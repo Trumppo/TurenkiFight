@@ -112,10 +112,27 @@ for (const route of ['local', 'create', 'join'] as const) {
     } else {
       await expect(page).toHaveURL(new RegExp(`/online\\.html\\?action=${route}$`));
       await expect(page.locator('#room-action')).toHaveValue(route);
-      await expect(page.locator('#online-connect-form')).toBeVisible();
+      await expect(page.getByRole('button', { name: route === 'join' ? 'Join room' : 'Create room', exact: true })).toBeVisible();
+      for (const id of ['room-mode', 'room-arena', 'room-player-count', 'room-duration']) {
+        await expect(page.locator(`#${id}`)).toBeEnabled({ enabled: route === 'create' });
+      }
     }
   });
 }
+
+test('an invalid auto-join link returns a usable join form', async ({ page }) => {
+  // Auto-join takes priority over action=create. An invalid slot keeps this
+  // check local and makes the form visible without connecting to a server.
+  await page.goto('/online.html?action=create&server=ws://127.0.0.1:8787&player=P9');
+  await expect(page.locator('#online-error')).toContainText('Choose a slot');
+  await expect(page.locator('#room-action')).toHaveValue('join');
+  await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
+  await expect(page.locator('#room-mode')).toBeDisabled();
+
+  await page.locator('#room-action').selectOption('create');
+  await expect(page.getByRole('button', { name: 'Create room', exact: true })).toBeVisible();
+  await expect(page.locator('#room-mode')).toBeEnabled();
+});
 
 test('shared helper retains the eager-canvas path when onboarding is absent', async ({ page }) => {
   await page.route('**/', route => route.fulfill({
