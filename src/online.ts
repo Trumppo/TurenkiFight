@@ -388,12 +388,12 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   start(serverInput.value, playerSelect.value, roomInput.value, roomAction.value);
 });
-roomAction.addEventListener('change', () => {
+function syncRoomAction(): void {
   const creating = roomAction.value === 'create';
   for (const control of [roomMode, roomArena, roomPlayerCount, roomDuration]) control.disabled = !creating;
   document.getElementById('online-connect')!.textContent = creating ? 'Create room' : 'Join room';
-});
-document.getElementById('online-connect')!.textContent = roomAction.value === 'create' ? 'Create room' : 'Join room';
+}
+roomAction.addEventListener('change', syncRoomAction);
 playerSelect.addEventListener('change', () => updateKeyHint(playerSelect.value));
 
 /**
@@ -441,26 +441,18 @@ window.addEventListener('beforeunload', leave);
 updateKeyHint(playerSelect.value);
 updatePanel();
 
-if (serverParam && playerParam) {
-  serverInput.value = serverParam;
-  roomInput.value = roomParam;
-  if (/^P[1-8]$/.test(playerParam)) playerSelect.value = playerParam;
-  // Deep links are join links; room creation uses the explicit setup form so
-  // its settings are never accidentally inferred from a player slot.
-  const queryAction = 'join';
-  roomAction.value = queryAction;
-  for (const control of [roomMode, roomArena, roomPlayerCount, roomDuration]) control.disabled = true;
-  start(serverParam, playerParam, roomParam, queryAction);
-} else {
-  if (requestedRoomAction === 'create' || requestedRoomAction === 'join') roomAction.value = requestedRoomAction;
-  serverInput.value = serverParam || defaultServerUrl(window.location.protocol);
-  roomInput.value = roomParam;
-  if (/^P[1-8]$/.test(playerParam)) {
-    playerSelect.value = playerParam;
-    updateKeyHint(playerParam);
-  }
-  setup.hidden = false;
+// Server + player deep links always join; creating a room requires the setup form.
+const autoJoin = Boolean(serverParam && playerParam);
+roomAction.value = autoJoin || requestedRoomAction === 'join' ? 'join' : 'create';
+syncRoomAction();
+serverInput.value = serverParam || defaultServerUrl(window.location.protocol);
+roomInput.value = roomParam;
+if (/^P[1-8]$/.test(playerParam)) {
+  playerSelect.value = playerParam;
+  updateKeyHint(playerParam);
 }
+if (autoJoin) start(serverParam, playerParam, roomParam);
+else setup.hidden = false;
 
 // Development-only browser test hook; omitted from production bundles.
 if (import.meta.env.DEV) {
