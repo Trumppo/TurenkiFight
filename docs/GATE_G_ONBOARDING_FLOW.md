@@ -1,9 +1,13 @@
 # Gate G playtest prerequisite: start screen, lobby and player identity
 
-**Status:** Owner-requested scope, refined and approved in this session on
-2026-11-12. Implementation has not started; task slices below are plans, not
-claims about shipped behaviour. This work prepares the experience for Gate G
-but does not constitute Gate G playtest or acceptance.
+**Implementation status (2026-12-16):** The title and three-route menu are on `main` via [PR #199](https://github.com/Trumppo/TurenkiFight/pull/199). The owner approved the target flow on 2026-11-12; Gate G still awaits owner playtest and acceptance.
+
+| Route | Implemented | Remaining work |
+| --- | --- | --- |
+| Title → menu | Activation opens LOCAL FIGHT, CREATE ROOM and JOIN ROOM. Local Phaser startup is deferred until LOCAL FIGHT. | Owner playtest of the entry experience. |
+| LOCAL FIGHT | Arena, mode, roster and existing character selection. | Editable display names, a READY barrier for local human seats, and aliases in the HUD/results. |
+| CREATE ROOM / JOIN ROOM | Separate online client; the room already supports READY and host START with a match server. | Synchronize each player's name and character, clear READY when identity changes, and display aliases. |
+
 
 ## Owner direction recorded 2026-11-12
 
@@ -23,7 +27,7 @@ but does not constitute Gate G playtest or acceptance.
   Browser audio is gesture-gated: the first activation must unlock/start audio
   and proceed to the menu. Do not claim reliable sound before that gesture.
 
-## Proposed end-user flow
+## Target end-user flow
 
 1. **Start screen:** retro splash/title, game title and a concise “PRESS ANY
    BUTTON” prompt. It is a presentation state; no match starts here.
@@ -72,7 +76,7 @@ but does not constitute Gate G playtest or acceptance.
 
 - **Objective:** make the start/title screen the first visible application
   state, then enter a main menu on the first valid user activation.
-- **Rationale:** the current page boots directly into the live local arena and
+- **Rationale:** before this work, the page booted directly into the local arena and
   lobby, so first-time players have no clear entry point.
 - **Dependencies:** this specification; coordinate against open PR #196's
   retro-only asset/style changes before implementation.
