@@ -1,11 +1,11 @@
 # TurenkiFight: short- and medium-term development plan
 
-**Updated:** 2026-11-14
+**Updated:** 2026-12-16
 **Status:** Planning document; it does not itself approve new product scope or accept a milestone.
 
 ## Direction and current baseline
 
-The immediate goal is to finish the owner-requested Gate G onboarding prerequisite, have the owner playtest it, and then continue the identity/READY slices in dependency order. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI, and the owner chose not to use the VM unless there is a concrete need for remote multiplayer/performance testing. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
+The immediate goal is to have the owner playtest the merged title/menu, and then continue the identity/READY slices in dependency order. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI, and the owner chose not to use the VM unless there is a concrete need for remote multiplayer/performance testing. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
 
 ### Decisions and status (not interchangeable)
 
@@ -17,16 +17,15 @@ The immediate goal is to finish the owner-requested Gate G onboarding prerequisi
 
 ## Short term — finish onboarding and playtest
 
-### S1. Integrate title flow, regression tests and presentation fixes
+### S1. Title flow, regression tests and presentation fixes (merged)
 
 - **Objective:** ship the title/menu route without regressing the existing game, browser harnesses, audio, or visual layout.
 - **Rationale:** PR #199 deferred Phaser startup until LOCAL FIGHT, which invalidated legacy browser-test assumptions; testing also exposed duplicate audio controls and HUD/scale issues.
-- **Dependencies:** owner-approved Gate G scope; current open PRs #199, #204 and #206. PR #205 (test-task scope update) is merged.
+- **Dependencies:** owner-approved Gate G scope; integration PRs #199, #204 and #206. PR #205 (test-task scope update) is merged.
 - **Files / ownership:** Graphics: `index.html`, `src/main.ts`, `src/style.css`, `src/game/presentation/**`, `public/assets/**`; Tester: `tests/browser/**/*.spec.ts`, `tests/browser/**/*.ts`; Designer coordinates integration and task docs. Preserve these boundaries when resolving the PR chain.
 - **Out of scope:** local/online identity protocol, combat or simulation changes, new music, arena redesign, Gate G acceptance.
 - **Acceptance:** fresh load is title-only with no match canvas; gesture opens the menu and unlocks existing music; LOCAL FIGHT enters the old local flow; CREATE/JOIN use existing routes; only one audio-control set exists; 640×360 and 1280×720 checks pass; full required unit/build/browser/game-harness/retro-visual CI passes on the final integrated SHA; no gameplay assertions are skipped or weakened.
-- **Risk:** separate PRs currently depend on each other's code/tests, and overlapping `main.ts`/presentation changes from PR #196 may complicate later integration.
-- **Branch / PR:** current dependency order is `GRAPHICS: #206` (targets the Tester branch) → `TESTER: #204` (targets the title feature branch) → `GRAPHICS: #199` (main). Recheck live PR bases before merging; if required checks cannot run green on the chain, prepare one explicitly reviewed integration PR instead. Merge only after all required checks and review pass. Preserve worker-specific title prefixes and `Task: <ID>` markers.
+- **Integration:** #206 and #204 were incorporated into [#199](https://github.com/Trumppo/TurenkiFight/pull/199), merged to `main` at `9ce7f12`.
 - **Owner decision gate:** implementation scope is already approved. Owner performs the local playtest after integration; that playtest is not delegated to CI.
 
 ### S2. Owner playtest and short defect-fix loop
@@ -111,4 +110,6 @@ The immediate goal is to finish the owner-requested Gate G onboarding prerequisi
 
 ## Current PR checkpoint
 
-Checkpoint 2026-11-14 (live PR metadata checked; latest completed CI runs are from 2026-11-13): PR #205 is merged. PRs #199 (title/menu), #204 (browser regressions) and #206 (audio/HUD integration) remain open. PR #206 targets the Tester branch; its latest reported run has `game-harness` failed, `retro-visual-qa` failed, and `browser-smoke` cancelled after its 20-minute limit, while `quality` and task validation passed. PR #204's latest completed checks are not green. These results are not acceptance evidence for the fully integrated final SHA; investigate and rerun after fixing the failures. PR #196 remains open and based on stale main. Recheck live PR state before acting; this paragraph is a checkpoint, not a status guarantee.
+**Current checkpoint (2026-12-16):** The integrated title/menu commit `9ce7f12` passed [main CI](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146476) and the [Pages workflow](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146587). S2 (owner playtest) is next; the identity/READY slices remain separate.
+
+Historical checkpoint 2026-11-14 (live PR metadata checked; latest completed CI runs are from 2026-11-13): PR #205 is merged. PRs #199 (title/menu), #204 (browser regressions) and #206 (audio/HUD integration) remain open. PR #206 targets the Tester branch; its latest reported run has `game-harness` failed, `retro-visual-qa` failed, and `browser-smoke` cancelled after its 20-minute limit, while `quality` and task validation passed. PR #204's latest completed checks are not green. These results are not acceptance evidence for the fully integrated final SHA; investigate and rerun after fixing the failures. PR #196 remains open and based on stale main. Recheck live PR state before acting; this paragraph is a checkpoint, not a status guarantee.

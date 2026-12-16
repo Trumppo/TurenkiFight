@@ -1,9 +1,9 @@
 # TurenkiFight – Technical Architecture v0.5
 
-**Updated:** 2026-11-03 (player limit, modes, bots, audio, online prototype).
+**Updated:** 2026-12-16 (implemented online topology and hosting).
 
 **Date:** 2026-11-01
-**Status:** Partially implemented. The client, deterministic simulation, transport-neutral protocol v1 and in-memory authorized session ingress exist; **network transport and authority placement are undecided pending comparative tests**. See [NETWORK_BENCHMARK_PLAN.md](NETWORK_BENCHMARK_PLAN.md), [M2_INPUT_PROTOCOL.md](M2_INPUT_PROTOCOL.md) and [M2_SESSION_ENVELOPE_V1.md](M2_SESSION_ENVELOPE_V1.md).
+**Status:** Partially implemented. The client, deterministic simulation, transport-neutral protocol v1 and in-memory authorized session ingress exist; the current online match runs on a central authoritative WebSocket server ([ADR 0001](adr/0001-network-topology.md)). Real-network performance remains unmeasured. See [NETWORK_BENCHMARK_PLAN.md](NETWORK_BENCHMARK_PLAN.md), [M2_INPUT_PROTOCOL.md](M2_INPUT_PROTOCOL.md) and [M2_SESSION_ENVELOPE_V1.md](M2_SESSION_ENVELOPE_V1.md).
 
 ## High-level model
 
@@ -20,20 +20,18 @@ GitHub repository
                       authoritative match host
                                 ↑
                 small external Linux backend
-                lobby / rooms / signaling
+                match server / room lobby
 ```
 
 GitHub Pages serves static files only; it **cannot** host a persistent WebSocket server, run server-side game sessions, or act as a TURN server.
 
-## Candidate stack
+## Implemented stack
 
 - **Client:** TypeScript + Vite + Phaser 3 for rendering/input/scene management.
 - **Simulation:** framework-independent TypeScript module with fixed 60 Hz update, seeded randomness, explicit input frames and serializable state.
 - **Tests:** Vitest for deterministic simulation and rules; Playwright for browser smoke tests.
-- **Lobby/signaling or central authority:** small WebSocket service on a separately hosted Linux machine, exposed via HTTPS/WSS (Caddy or Nginx), depending on benchmark results.
-- **Transport candidates:** central WebSocket/WSS and browser-host WebRTC DataChannel, with STUN and TURN fallback (coturn if required) for WebRTC.
-- **Dedicated server mode:** optional later; WebSocket or WebRTC transports can share the same simulation/protocol.
-- These choices are candidates to validate, not immutable commitments.
+- **Online matches:** a separately hosted WebSocket server runs the simulation. See the [hosting guide](GATE_F_HOSTING_GUIDE.md) for LAN/VPN and TLS/WSS setup.
+- **Alternative:** the browser-hosted WebRTC prototype has a signaling relay and may require TURN. The online game menu uses WebSocket.
 
 ## Module boundaries
 
@@ -44,14 +42,14 @@ src/
     modes/           # ScoreBrawlMode, future modes
     protocol/        # versioned InputFrame, StateSnapshot, EventBatch, replay
     session/         # trusted-identity ingress, roster, bounded input staging
-    networking/      # transport adapters (future: local, WebSocket, WebRTC)
+    networking/      # WebSocket client and online match controller
     input/           # keyboard/gamepad → player input frame
     presentation/    # Phaser scenes, camera, animation, HUD
     assets/          # stage art, sprites, audio
 benchmarks/          # deterministic fixtures, in-memory transport adapter, manifests
 server/
-  signaling/         # rooms, lobby, WebRTC offer/answer/ICE (future)
-  session/           # optional dedicated authoritative simulation (future)
+  ws/                # authoritative WebSocket session and match server
+  signaling/         # signaling relay for the WebRTC alternative
 tests/
 ```
 
@@ -61,20 +59,11 @@ Simulation owns the truth of positions, health, scores and match state. Presenta
 
 ## Networking approach
 
-**Authoritative** topology, with authority placement **not yet selected**. Candidate A runs the authoritative simulation on a central WebSocket server; candidate B runs it in one player's browser with WebRTC DataChannel star connections. Clients send timestamped/sequence-numbered input frames, predict their own movement, interpolate other fighters, and reconcile corrections from the host.
-
-- Prefer star topology for many players; avoid full peer-to-peer mesh because connection count grows quadratically.
-- WebRTC requires signaling to establish peer connections. TURN relaying may be necessary when direct connections fail; this adds bandwidth and hosting cost.
-- Full multiplayer rollback is **not required for the first prototype**. Start with prediction, interpolation and reconciliation; benchmark feel and consistency.
-- A browser host disconnecting ends the session unless host migration is implemented later.
-- Server-side checks and protocol limits should prevent malformed messages and unbounded rooms.
+The server advances the simulation from player inputs. The online client interpolates authoritative snapshots; it does not predict local movement. The session layer binds connections to player slots independently of the rendering code. See [ADR 0001](adr/0001-network-topology.md) for the topology decision and [the benchmark plan](NETWORK_BENCHMARK_PLAN.md) for comparative testing.
 
 ## LAN and remote play
 
-- **Online:** clients download from GitHub Pages, then either connect directly to an authoritative WSS server (candidate A), or use WSS signaling to establish WebRTC connections to a browser host (candidate B).
-- **LAN with internet access:** the same flow may work; peers can negotiate local network paths.
-- **Fully offline LAN:** static client and signaling service must be served locally; GitHub Pages cannot be depended on during offline operation. Browsers may require a secure context for some APIs, so local deployment needs testing.
-- Multiple players on one browser can send separate logical player inputs through one transport connection.
+The Pages client requires a separately reachable match server for online play. Use WSS for a public HTTPS client; for a fully offline LAN, serve both the static client and match server locally. See the [hosting guide](GATE_F_HOSTING_GUIDE.md) for configuration.
 
 ## Rendering and fixed camera
 
