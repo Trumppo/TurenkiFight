@@ -9,6 +9,10 @@
 | CREATE ROOM / JOIN ROOM | Separate online client; the room already supports READY and host START with a match server. | Synchronize each player's name and character, clear READY when identity changes, and display aliases. |
 
 
+### Published client check — 2026-12-16
+
+In Chrome on [GitHub Pages](https://trumppo.github.io/TurenkiFight/), both click and Enter advanced from the splash to the menu. LOCAL FIGHT with a P2 bot showed the countdown, station arena and two fighters. Both online routes opened their intended URLs. On `?action=join`, the selector showed JOIN ROOM, but the submit button still said “Create room” and host settings were enabled. No match server connection, physical gamepad or audible playback was verified in this check.
+
 ## Owner direction recorded 2026-11-12
 
 - A fresh browser load shows a retro title/start screen before the game lobby.
