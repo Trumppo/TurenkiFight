@@ -31,7 +31,7 @@ GitHub Pages serves static files only; it **cannot** host a persistent WebSocket
 - **Simulation:** framework-independent TypeScript module with fixed 60 Hz update, seeded randomness, explicit input frames and serializable state.
 - **Tests:** Vitest for deterministic simulation and rules; Playwright for browser smoke tests.
 - **Online matches:** a separately hosted WebSocket server runs the simulation. See the [hosting guide](GATE_F_HOSTING_GUIDE.md) for LAN/VPN and TLS/WSS setup.
-- **Alternative:** browser-hosted WebRTC would require signaling and potentially TURN; it is not the shipped client path.
+- **Alternative:** the browser-hosted WebRTC prototype has a signaling relay and may require TURN. The online game menu uses WebSocket.
 
 ## Module boundaries
 
@@ -49,6 +49,7 @@ src/
 benchmarks/          # deterministic fixtures, in-memory transport adapter, manifests
 server/
   ws/                # authoritative WebSocket session and match server
+  signaling/         # signaling relay for the WebRTC alternative
 tests/
 ```
 
