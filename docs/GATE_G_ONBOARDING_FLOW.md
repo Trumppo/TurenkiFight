@@ -1,10 +1,10 @@
 # Gate G playtest prerequisite: start screen, lobby and player identity
 
-**Implementation status (2026-12-16):** The title and three-route menu are on `main` via [PR #199](https://github.com/Trumppo/TurenkiFight/pull/199). The owner approved the target flow on 2026-11-12; Gate G still awaits owner playtest and acceptance.
+**Entry design (2026-12-18):** The owner chose concept C, a pixel-art station platform at dusk. The first screen offers **LOCAL** (local setup) and **ONLINE** (CREATE ROOM, JOIN ROOM or BACK). There is no preliminary activation screen. Local Phaser startup still waits for the LOCAL choice. This supersedes the November title and menu requirements below; the identity, READY and owner playtest requirements remain in effect.
 
 | Route | Implemented | Remaining work |
 | --- | --- | --- |
-| Title → menu | Activation opens LOCAL FIGHT, CREATE ROOM and JOIN ROOM. Local Phaser startup is deferred until LOCAL FIGHT. | Owner playtest of the entry experience. |
+| Entry menu | LOCAL and ONLINE appear immediately. ONLINE opens the room choices. | Owner playtest of the entry experience. |
 | LOCAL FIGHT | Arena, mode, roster and existing character selection. | Editable display names, a READY barrier for local human seats, and aliases in the HUD/results. |
 | CREATE ROOM / JOIN ROOM | Separate online client; the room already supports READY and host START with a match server. | Synchronize each player's name and character, clear READY when identity changes, and display aliases. |
 
@@ -13,7 +13,7 @@
 
 In Chrome on [GitHub Pages](https://trumppo.github.io/TurenkiFight/), both click and Enter advanced from the splash to the menu. LOCAL FIGHT with a P2 bot showed the countdown, station arena and two fighters. Both online routes opened their intended URLs. On `?action=join`, the selector showed JOIN ROOM, but the submit button still said “Create room” and host settings were enabled. No match server connection, physical gamepad or audible playback was verified in this check.
 
-## Owner direction recorded 2026-11-12
+## Earlier owner direction recorded 2026-11-12 (entry sequence superseded)
 
 - A fresh browser load shows a retro title/start screen before the game lobby.
 - A user activation leaves the start screen for a main menu with **LOCAL FIGHT**,
@@ -31,7 +31,7 @@ In Chrome on [GitHub Pages](https://trumppo.github.io/TurenkiFight/), both click
   Browser audio is gesture-gated: the first activation must unlock/start audio
   and proceed to the menu. Do not claim reliable sound before that gesture.
 
-## Target end-user flow
+## Original November target flow (steps 1–2 superseded)
 
 1. **Start screen:** retro splash/title, game title and a concise “PRESS ANY
    BUTTON” prompt. It is a presentation state; no match starts here.
