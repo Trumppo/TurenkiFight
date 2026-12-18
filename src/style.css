@@ -673,3 +673,28 @@ body.integer-scale-2 .hud-player { min-height: 22px; padding: 1px 6px; }
 .hud-ready[aria-pressed="true"] { color: #b6ffba; border-color: #75b887; }
 .hud-ready:disabled { cursor: default; }
 .hud-alias[hidden], .hud-ready[hidden] { display: none; }
+
+/* The roster and match setup share the width of the playfield. */
+#lobby-actions:not([hidden]) {
+  box-sizing: border-box; display: flex; flex-flow: row wrap; align-items: center;
+  width: min(100%, 960px); max-width: 100%; gap: 6px 12px;
+}
+#lobby-actions .lobby-summary { order: -1; flex: 1 0 100%; white-space: normal; overflow-wrap: anywhere; }
+#lobby-actions > p:not(.lobby-summary) { flex: 1 0 100%; text-align: center; }
+body.integer-scale-2 #lobby-actions { width: min(96vw, 960px); }
+#player-hud .hud-player.is-lobby-slot {
+  grid-template-columns: 32px minmax(0,1fr) auto auto;
+  grid-template-areas: "portrait slot character bot" "portrait alias alias ready";
+  min-height: 38px; gap: 1px 3px; align-items: center;
+}
+.hud-costume { grid-area: portrait; width: 32px; height: 40px; object-fit: contain; image-rendering: pixelated; background: #172433; }
+.hud-costume[hidden] { display: none; }
+.is-lobby-slot .hud-name { grid-area: slot; }
+.is-lobby-slot .hud-character-choice { grid-area: character; }
+.is-lobby-slot .hud-slot-action { grid-area: bot; }
+.is-lobby-slot .hud-alias { grid-area: alias; }
+.is-lobby-slot .hud-ready { grid-area: ready; }
+@media (max-width: 720px) {
+  #player-hud:has(.is-lobby-slot) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #lobby-actions > button { width: auto; }
+}
