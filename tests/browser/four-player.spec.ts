@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -66,6 +67,7 @@ test('four local fighters can join through simulated gamepads', async ({ page })
     expect(panel).toEqual({ id, name: names[i], score: '0', health: 'H100', label: `${id}, score 0, health 100` });
   }
   expect(hud.pads).toEqual(['P3', 'P4']);
+  await readyRoster(page, 4, 'P1', 'P2', 'P3', 'P4');
   await page.keyboard.down('Enter');
   await expect.poll(async () => page.evaluate(() => {
     const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => { state: { phase: string } } } } }).__turenkiGame;

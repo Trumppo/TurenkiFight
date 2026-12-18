@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -135,6 +136,7 @@ test('the selected arena wires into normal, reset, ALL BOTS and wave state creat
   await page.keyboard.down('Shift');
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').state.fighters.map((fighter: any) => fighter.id))).toEqual(['P1', 'P2']);
   await page.keyboard.up('Shift');
+  await readyRoster(page, 2, 'P1', 'P2');
   await page.locator('#start-match').click();
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').state.phase)).toBe('countdown');
   expect(await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').state.arena)).toBe('kkauppa');
@@ -150,11 +152,18 @@ test('the selected arena wires into normal, reset, ALL BOTS and wave state creat
     scene.botSlots.add('P2');
     scene.state = scene.createLobbyState(['P1', 'P2']);
     const waveLobby = { arena: scene.state.arena, mode: scene.state.mode };
-    scene.startLocalMatch();
-    return { resetArena, allBotsArena, waveArena: scene.state.arena, waveMode: scene.state.mode, waveLobby };
+    scene.drawFighters();
+    return { resetArena, allBotsArena, waveLobby };
   });
+  await readyRoster(page, 2, 'P1');
+  await page.locator('#start-match').click();
+  const wave = await page.evaluate(() => {
+    const { phase, arena, mode } = (window as any).__turenkiGame.scene.getScene('StationScene').state;
+    return { phase, arena, mode };
+  });
+  expect(wave).toEqual({ phase: 'countdown', arena: 'kkauppa', mode: 'wave' });
   expect(paths).toEqual({
-    resetArena: 'kkauppa', allBotsArena: 'kkauppa', waveArena: 'kkauppa', waveMode: 'wave',
+    resetArena: 'kkauppa', allBotsArena: 'kkauppa',
     waveLobby: { arena: 'kkauppa', mode: 'wave' },
   });
 
@@ -246,12 +255,15 @@ test('the selected arena wires into normal, reset, ALL BOTS and wave state creat
 test('station keeps default state bytes and has no shelf band', async ({ page }) => {
   await enterLocalFight(page, '/');
   await waitForBackdrop(page, 'station-backdrop');
+  await page.keyboard.down('Shift');
+  await expect(page.locator('[data-player="P2"] .hud-ready')).toBeEnabled();
+  await page.keyboard.up('Shift');
+  await readyRoster(page, 2, 'P1', 'P2');
   const station = await page.evaluate(async () => {
     const moduleUrl = '/src/game/simulation/step.ts';
     const simulation = await import(/* @vite-ignore */ moduleUrl);
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
     scene.scene.pause('StationScene');
-    scene.state = scene.createLobbyState(['P1', 'P2']);
     scene.startLocalMatch();
     const actual = scene.state;
     const expected = simulation.createState(['P1', 'P2'], 'countdown');

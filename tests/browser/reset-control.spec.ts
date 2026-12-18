@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test, type Page } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
@@ -67,6 +68,7 @@ async function startBotMatch(page: Page, mode?: string): Promise<void> {
   await expect.poll(async () => (await readScene(page)).ids).toEqual(['P1', 'P2']);
   await expect(page.locator('[data-player="P2"]')).toHaveAttribute('data-bot', 'true');
 
+  await readyRoster(page, 2, 'P1');
   await page.keyboard.down('Enter');
   await expect.poll(async () => (await readScene(page)).phase).toBe('countdown');
   await page.keyboard.up('Enter');

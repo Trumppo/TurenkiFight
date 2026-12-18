@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -43,6 +44,7 @@ test('lobby requires explicit joining, P1 host and two players', async ({ page }
     buttons[9].pressed = true;
   });
   await expect.poll(state).toEqual({ phase: 'lobby', count: 2 });
+  await readyRoster(page, 2, 'P1', 'P2');
   await page.keyboard.down('Enter');
   await expect.poll(state).toEqual({ phase: 'countdown', count: 2 });
   await page.keyboard.up('Enter');

@@ -7,10 +7,11 @@ type SceneProbe = {
   drawFighters: () => void;
 };
 
-async function scene(page: import('@playwright/test').Page): Promise<SceneProbe> {
+async function scene(page: import('@playwright/test').Page): Promise<Pick<SceneProbe, 'state'>> {
   return page.evaluate(() => {
     const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => SceneProbe } } }).__turenkiGame;
-    return game!.scene.getScene('StationScene');
+    const { phase, fighters } = game!.scene.getScene('StationScene').state;
+    return { state: { phase, fighters: fighters.map(({ id, x }) => ({ id, x })) } };
   });
 }
 

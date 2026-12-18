@@ -3,6 +3,13 @@ import { mkdirSync } from 'node:fs';
 import { createState } from '../../src/game/simulation/step';
 import { enterLocalGame } from './titleFlow';
 
+// The lobby has its own identity cards. Exercise the compact score overlay in a running game.
+async function enterScoreboard(page: import('@playwright/test').Page): Promise<void> {
+  await page.keyboard.down('o');
+  await expect(page.locator('#pause-match')).toBeEnabled();
+  await page.keyboard.up('o');
+}
+
 const sizes = [
   { name: 'native', width: 640, height: 360 },
   { name: 'double', width: 1280, height: 720 },
@@ -80,6 +87,7 @@ for (const size of [
     await page.setViewportSize(size.name === '1280' ? { width: 640, height: 720 } : { width: size.width, height: size.height });
     await enterLocalGame(page, '/?scale=2');
     if (size.name === '1280') await page.setViewportSize({ width: size.width, height: size.height });
+    await enterScoreboard(page);
     await expect(page).toHaveURL(/scale=2/);
     const canvas = page.locator('#game canvas');
     await expect(canvas).toBeVisible();
@@ -119,6 +127,7 @@ test('VIS-05 2x preference falls back cleanly on a short viewport', async ({ pag
   await enterLocalGame(page, '/?scale=2');
   const canvas = page.locator('#game canvas');
   await expect(canvas).toBeVisible();
+  await enterScoreboard(page);
   const layout = await page.evaluate(() => {
     const c = document.querySelector('#game canvas') as HTMLCanvasElement;
     const canvasRect = c.getBoundingClientRect();
@@ -185,19 +194,19 @@ test('VIS-05 native short-viewport lobby status is fully readable', async ({ pag
   await page.setViewportSize({ width: 640, height: 360 });
   await enterLocalGame(page, '/');
   const status = page.locator('#match-status');
-  await expect.poll(() => status.textContent()).toBe('SHIFT/PAD JOIN · START');
+  await expect.poll(() => status.textContent()).toMatch(/FILL.*1\/8/i);
   const metrics = await page.evaluate(() => {
     const text = document.querySelector('#match-status')!;
-    const canvas = document.querySelector('#game canvas')!.getBoundingClientRect();
+    const cards = Array.from(document.querySelectorAll('.hud-ready')).map(el=>el.getBoundingClientRect());
     const hud = document.querySelector('#fight-hud')!.getBoundingClientRect();
     return { scrollWidth: text.scrollWidth, clientWidth: text.clientWidth, fullStatus: text.getAttribute('aria-label'),
-      hudBottom: hud.bottom, scoreboardBottom: canvas.top + canvas.height * 35 / 216,
+      controlsInHud: cards.every(r => r.left >= hud.left && r.right <= hud.right + 1 && r.top >= hud.top && r.bottom <= hud.bottom + 1),
       fontSize: Number.parseFloat(getComputedStyle(text).fontSize) };
   });
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
   expect(metrics.fullStatus).toContain('P5–P8 GAMEPAD OR BOT');
   expect(metrics.fontSize).toBeGreaterThanOrEqual(14);
-  expect(metrics.hudBottom).toBeLessThanOrEqual(metrics.scoreboardBottom + 1);
+  expect(metrics.controlsInHud).toBe(true);
   await expect(page.locator('[data-player="P1"] .hud-score')).toHaveText('0');
   mkdirSync('artifacts/visual', { recursive: true });
   await page.screenshot({ path: 'artifacts/visual/vis-05-status-native.png', fullPage: true });
@@ -212,6 +221,7 @@ for (const size of [
     await enterLocalGame(page, '/');
     const canvas = page.locator('#game canvas');
     await expect(canvas).toBeVisible();
+    await enterScoreboard(page);
     const hud = page.locator('#fight-hud');
     await expect(hud).toBeVisible();
     const fontSizes = await page.locator('#match-timer, #match-status, .hud-player, .hud-name, .hud-score, .hud-health, .hud-slot-action, .scale-control select').evaluateAll(elements =>

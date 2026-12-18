@@ -131,18 +131,23 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
       tintFill: sprite.tintFill,
     };
   });
-  expect(ko.texture).toMatch(/^fighter-P5-ko-/);
+  expect(ko.texture).toMatch(/^local-fighter-P5-ko-/);
   expect(ko.tintFill, 'KO shading is multiplicative, not a flat fill').toBe(false);
   expect(ko.markerVisible, 'An outlined monochrome KO marker appears above the fighter').toBe(true);
   expect(ko.markerText, 'The KO marker preserves the player identifier').toBe('P5');
   expect(ko.markerPosition.x).toBe(ko.spritePosition.x + 10);
   expect(ko.markerPosition.y).toBeGreaterThan(ko.spritePosition.y - 40);
   expect(ko.markerPosition.y).toBeLessThan(ko.spritePosition.y - 16);
+  // Compare identical screen-space samples: the local 88×112 art is downscaled,
+  // so some source colours never reach the display even without KO shading.
+  const unshaded = await renderedSpriteSample(page, 'P5', 0, false);
   const koSample = await renderedSpriteSample(page, 'P5', 0);
+  expect(unshaded.textureKey).toBe(koSample.textureKey);
+  expect(unshaded.renderedColours).toBeGreaterThan(8);
   console.log(`KO colour counts: source=${koSample.sourceColours}, rendered=${koSample.renderedColours}`);
   expect(koSample.renderedColours, 'The rendered KO sprite retains multiple character colours').toBeGreaterThan(1);
-  expect(koSample.renderedColours, 'KO rendering retains a colour count close to its source texture')
-    .toBeGreaterThanOrEqual(Math.ceil(koSample.sourceColours * 0.8));
+  expect(koSample.renderedColours, 'KO shading retains the unshaded on-screen character detail')
+    .toBeGreaterThanOrEqual(Math.ceil(unshaded.renderedColours * 0.8));
 
   mkdirSync(visualDirectory, { recursive: true });
   await page.addStyleTag({ content: '#game canvas { filter: grayscale(1) !important; }' });
@@ -180,7 +185,7 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
       downTag: scene.koMarkers.get('P8').text,
     };
   });
-  expect(crowdVisuals.hitTexture).toMatch(/^fighter-P4-hit-/);
+  expect(crowdVisuals.hitTexture).toMatch(/^local-fighter-P4-hit-/);
   expect(crowdVisuals.downTag).toBe('P8');
   await page.screenshot({ path: `${visualDirectory}/m9-eight-fighter-crowd-grayscale-640x360.png`, fullPage: true });
 
@@ -206,7 +211,7 @@ test('retro hit cycle keeps detail on five frames and a high-contrast pop on the
     scene.sys.pause();
   }, state);
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').fighterSprites.get('P1').texture.key))
-    .toMatch(/^fighter-P1-hit-/);
+    .toMatch(/^local-fighter-P1-hit-/);
 
   mkdirSync(visualDirectory, { recursive: true });
   const baseline = await renderedSpriteSample(page, 'P1', 102, false);

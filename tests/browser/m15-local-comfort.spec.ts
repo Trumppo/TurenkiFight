@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { mkdir } from 'node:fs/promises';
@@ -71,6 +72,7 @@ test('four local humans occupy keyboard and paired pads; local pause freezes and
   });
   expect((await scene()).slots).toEqual([[0, 'P3'], [1, 'P4']]);
 
+  await readyRoster(page, 4, 'P1', 'P2', 'P3', 'P4');
   await page.locator('#start-match').click();
   await expect.poll(async () => (await scene()).phase).toBe('fighting');
   await page.locator('#pause-match').click();

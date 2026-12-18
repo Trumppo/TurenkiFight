@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -21,6 +22,7 @@ test('player count limits the local roster and persists across reload', async ({
     return { count: scene.selectedPlayerCount, ids: scene.state.fighters.map((fighter: { id: string }) => fighter.id) };
   })).toEqual({ count: 1, ids: ['P1'] });
   await expect(page.locator('.hud-player[data-player="P2"]')).toBeHidden();
+  await readyRoster(page, 1, 'P1');
   await expect(page.locator('#start-match')).toBeEnabled();
 
   await page.locator('#start-match').click();

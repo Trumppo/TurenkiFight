@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect, type Page } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -32,6 +33,7 @@ test('pressing T picks up a nearby bottle through the local keyboard input path'
   await page.keyboard.down('Shift');
   await expect.poll(async () => (await station(page)).fighters.length).toBe(2);
   await page.keyboard.up('Shift');
+  await readyRoster(page, 2, 'P1', 'P2');
   await page.keyboard.down('Enter');
   await expect.poll(async () => (await station(page)).phase).toBe('countdown');
   await page.keyboard.up('Enter');

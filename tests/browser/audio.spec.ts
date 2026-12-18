@@ -116,7 +116,7 @@ test('header audio controls stay outside the HUD and leave status readable on sh
       fontSize: Number.parseFloat(getComputedStyle(controls.querySelector('button')!).fontSize),
     };
   });
-  expect(native.text).toBe('SHIFT/PAD JOIN · START');
+  expect(native.text).toMatch(/FILL.*1\/8/i);
   expect(native.scrollWidth).toBeLessThanOrEqual(native.clientWidth);
   expect(native.outsideHud).toBe(true);
   expect(native.fontSize).toBeGreaterThanOrEqual(14);

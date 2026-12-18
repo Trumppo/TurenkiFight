@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { mkdirSync } from 'node:fs';
@@ -19,6 +20,7 @@ test('Wave selection shows the human-plus-bot lobby rule and passes explicit tea
 
   await page.locator('[data-player="P2"] .hud-slot-action').click();
   await expect(page.locator('[data-player="P2"] .hud-name')).toHaveText('P2 ENEMY');
+  await readyRoster(page, 2, 'P1');
   await expect(page.locator('#start-match')).toBeEnabled();
   const lobbyTeams = await page.evaluate(() => {
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');

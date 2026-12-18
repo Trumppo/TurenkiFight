@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { mkdirSync } from 'node:fs';
@@ -130,6 +131,7 @@ for (const viewport of viewports) {
     await enterLocalGame(page, '/');
     await expect(page.locator('#game canvas')).toBeVisible();
     await addBots(page);
+    await readyRoster(page, 8, 'P1');
     await page.keyboard.down('Enter');
     await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').state.phase)).toBe('countdown');
     await page.keyboard.up('Enter');
@@ -166,7 +168,8 @@ for (const viewport of viewports) {
     expect(layout.bots).toBe(true);
     expect(layout.fieldOverflow).toEqual([]);
     expect(layout.fighters).toHaveLength(8);
-    expect(new Set(layout.fighters.map(fighter => fighter.texture.split('-').slice(0, 2).join('-'))).size).toBe(8);
+    expect(layout.fighters.map(({ id }) => id)).toEqual(ids);
+    for (const { id, texture } of layout.fighters) expect(texture).toMatch(new RegExp(`^local-fighter-${id}-[a-z]+-[0-3]$`));
     expect(layout.markers.map((marker: { id: string }) => marker.id)).toEqual(ids);
     expect(layout.markers.map((marker: { label: string }) => marker.label)).toEqual(ids);
     expect(layout.markers.every((marker: { visible: boolean }) => marker.visible)).toBe(true);

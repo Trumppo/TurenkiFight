@@ -3,7 +3,8 @@ import { createState, step, standings, TICK_RATE, WAVE_RULES } from '../simulati
 import type { ArenaId, EndReason, GameEvent, GameState, ModeId, PlayerInput, Fighter, Team } from '../simulation/types';
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT, cameraScale } from './viewport';
-import { fighterKey, type FighterPose } from './fighterSprites';
+import { createLocalFighterArt, localFighterKey, LOCAL_FIGHTER_SCALE } from './localFighterArt';
+import { type FighterPose } from './fighterSprites';
 import { createRetroP1Textures } from './retroPrototype';
 import { createRetroP2Textures } from './retroP2';
 import { createRetroExtraTextures } from './retroExtras';
@@ -74,6 +75,16 @@ export class StationScene extends Phaser.Scene {
   private state!: GameState;
   private selectedMode: ModeId = 'score-brawl';
   private selectedPlayerCount = MAX_PLAYERS;
+  private readonly readyHumans = new Set<string>();
+  private readonly aliases = new Map<string, string>();
+  private displayIdentity(id: string): string {
+    const alias = this.aliases.get(id);
+    return alias ? `${alias} · ${id}` : id;
+  }
+  private cleanAlias(raw: string): string {
+    return Array.from(raw).filter(c => c >= ' ' && !(c >= '\u007f' && c <= '\u009f')).join('').trim().slice(0, 12).replace(/[\uD800-\uDBFF]$/, '');
+  }
+
   private characterSelections = new Map<string, string>();
   private elapsedMs = 0;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -114,7 +125,7 @@ export class StationScene extends Phaser.Scene {
     lobbySummary?: HTMLElement;
     waveHelp?: HTMLElement;
     playerList: HTMLElement;
-    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement }>;
+    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>;
   };
   private previous = new Map<string, { x: number; y: number; health: number }>();
   private hitFlash = new Map<string, number>();
@@ -194,6 +205,7 @@ export class StationScene extends Phaser.Scene {
     createRetroP2Textures(this);
     createRetroExtraTextures(this);
     createRetroP5P8Textures(this);
+    createLocalFighterArt(this);
     const textureKey = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
     const backgroundDepth = this.arenaSelection.layers.find(layer => layer.id === 'architecture')?.depth ?? -100;
     if (this.textures.exists(textureKey)) {
@@ -211,6 +223,9 @@ export class StationScene extends Phaser.Scene {
     try { storage = window.localStorage; } catch { /* Private browsing may disable storage. */ }
     this.keyboardStore = new KeyboardMappingStore(storage);
     this.loadCharacterSelections(storage);
+    for (const id of PLAYER_IDS) {
+      try { this.aliases.set(id, this.cleanAlias(storage?.getItem('turenkifight.alias.' + id) ?? '')); } catch { /* Optional storage. */ }
+    }
     const persistedKeyboardSlots = (['P3', 'P4'] as const).filter(slot => this.keyboardStore.hasKeyboardBindings(slot));
     if (persistedKeyboardSlots.length) {
       this.state = this.createLobbyState([...this.state.fighters.map(fighter => fighter.id), ...persistedKeyboardSlots]);
@@ -260,6 +275,10 @@ export class StationScene extends Phaser.Scene {
       this.audio = undefined;
     });
     this.keyboardKeyDownHandler = event => {
+      if (event.target instanceof HTMLElement && (event.target.matches('.hud-alias') || (event.target.matches('.hud-ready') && ['Enter','Space'].includes(event.code)))) {
+        event.stopImmediatePropagation(); // Preserve native editing/button activation; keep Phaser shortcuts idle.
+        return;
+      }
       this.pressedKeyboardCodes.add(event.code);
       if (!this.keyboardCapture) return;
       event.preventDefault();
@@ -329,6 +348,7 @@ export class StationScene extends Phaser.Scene {
     const connected = new Set(pads.map(pad => pad.index));
     for (const [index, id] of this.gamepadSlots) {
       if (!connected.has(index)) {
+        this.readyHumans.delete(id);
         if (id !== 'P1') this.reclaimableGamepadSlots.add(id);
         const remembered = this.rememberedGamepadSlots.get(index);
         if (remembered) remembered.slot = id;
@@ -589,6 +609,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Rebuild a lobby using its selected local rules; an incomplete wave roster stays a neutral lobby. */
   private createLobbyState(ids: string[]): GameState {
+    this.readyHumans.clear();
     const allowed = new Set(this.activePlayerIds());
     const roster = Array.from(new Set(ids)).filter(id => allowed.has(id));
     if (!roster.includes('P1')) roster.unshift('P1');
@@ -640,6 +661,7 @@ export class StationScene extends Phaser.Scene {
 
   private setCharacterSelection(slotId: string, characterId: string): void {
     if (this.state.phase !== 'lobby' || !PLAYER_IDS.includes(slotId) || !PLAYER_IDS.includes(characterId)) return;
+    if (this.characterFor(slotId) !== characterId) this.readyHumans.delete(slotId);
     this.characterSelections.set(slotId, characterId);
     try {
       window.localStorage.setItem(CHARACTER_SELECTION_STORAGE_KEY, JSON.stringify(Object.fromEntries(this.characterSelections)));
@@ -684,6 +706,7 @@ export class StationScene extends Phaser.Scene {
   /** Lobby Start requires two fighters normally, and both control sides in Wave. */
   private canStartLocalMatch(): boolean {
     if (this.state.phase !== 'lobby') return false;
+    if (!this.activePlayerIds().every(id => this.state.fighters.some(f => f.id === id) && (this.botSlots.has(id) || (this.readyHumans.has(id) && !this.reclaimableGamepadSlots.has(id))))) return false;
     return this.selectedMode === 'wave'
       ? this.waveRosterReady()
       : this.state.fighters.length >= (this.selectedPlayerCount === 1 ? 1 : 2);
@@ -823,7 +846,7 @@ export class StationScene extends Phaser.Scene {
     for (const f of this.state.fighters) {
       if (!this.fighterSprites.has(f.id)) {
         this.shadows.set(f.id, this.add.ellipse(0, 0, 22, 7, 0x283640, 0.55));
-        this.fighterSprites.set(f.id, this.add.image(0, 0, fighterKey(this.characterFor(f.id), 'idle', 0)).setOrigin(0.5, 1));
+        this.fighterSprites.set(f.id, this.add.image(0, 0, localFighterKey(this.characterFor(f.id), 'idle', 0)).setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE));
         const marker = createFighterMarker(this, f.id);
         this.fighterMarkers.set(f.id, marker);
         this.koMarkers.set(f.id, marker.label);
@@ -845,7 +868,7 @@ export class StationScene extends Phaser.Scene {
       const x = Math.round(f.x), y = Math.round(f.y);
       this.shadows.get(f.id)!.setPosition(x, y).setDepth(y - 0.2).setVisible(f.koTimer === 0);
       const sprite = this.fighterSprites.get(f.id)!;
-      sprite.setTexture(fighterKey(this.characterFor(f.id), pose, frame)).setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
+      sprite.setTexture(localFighterKey(this.characterFor(f.id), pose, frame)).setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
       // Keep one strong retro hit-pop frame in each six-tick cycle, then show the
       // character's pixels on the remaining flash frames so the silhouette persists.
       if (f.eliminated) {
@@ -922,7 +945,7 @@ export class StationScene extends Phaser.Scene {
     const resetKeyboardSlot = document.getElementById('keyboard-reset-slot') as HTMLButtonElement | null;
     const resetAllKeyboard = document.getElementById('keyboard-reset-all') as HTMLButtonElement | null;
     if (!timer || !status || !modeSelect || !playerCountSelect || !playerList) return;
-    const players = new Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement }>();
+    const players = new Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>();
     for (const node of Array.from(document.querySelectorAll('.hud-player[data-player]'))) {
       const root = node as HTMLElement;
       const id = root.dataset.player;
@@ -931,14 +954,34 @@ export class StationScene extends Phaser.Scene {
       const name = root.querySelector('.hud-name') as HTMLElement | null;
       const character = root.querySelector('.hud-character-select') as HTMLSelectElement | null;
       const action = root.querySelector('.hud-slot-action') as HTMLButtonElement | null;
-      if (id && score && health && name && character && action) {
+      const alias = root.querySelector<HTMLInputElement>('.hud-alias');
+      const ready = root.querySelector<HTMLButtonElement>('.hud-ready');
+      if (id && score && health && name && character && action && alias && ready) {
+        const preview = document.createElement('img');
+        preview.className = 'hud-costume';
+        preview.alt = '';
+        root.prepend(preview);
+        alias.value = this.aliases.get(id) ?? '';
+        alias.addEventListener('input', () => {
+          const value = this.cleanAlias(alias.value);
+          if (value !== (this.aliases.get(id) ?? '')) this.readyHumans.delete(id);
+          this.aliases.set(id, value);
+          try { localStorage.setItem('turenkifight.alias.' + id, value); } catch { /* Optional storage. */ }
+          this.drawFighters();
+        });
+        alias.addEventListener('blur', () => { alias.value = this.aliases.get(id) ?? ''; });
+        ready.addEventListener('click', () => {
+          if (this.state.phase !== 'lobby' || ready.disabled) return;
+          if (!this.readyHumans.delete(id)) this.readyHumans.add(id);
+          this.drawFighters();
+        });
         character.addEventListener('change', () => this.setCharacterSelection(id, character.value));
         action.addEventListener('click', () => {
           if (this.botSlots.has(id)) this.removeBotSlot(id);
           else this.addBotSlot(id);
           this.drawFighters();
         });
-        players.set(id, { root, score, health, name, character, action });
+        players.set(id, { root, score, health, name, character, action, alias, ready, preview });
       }
     }
     modeSelect.value = this.selectedMode;
@@ -1206,6 +1249,11 @@ export class StationScene extends Phaser.Scene {
       nodes.root.classList.toggle('is-bot', isBot);
       nodes.root.classList.toggle('is-lobby-slot', this.state.phase === 'lobby');
       nodes.root.hidden = !slotActive || (this.state.phase !== 'lobby' && !fighter);
+      if (nodes.preview.dataset.costume !== characterId) {
+        nodes.preview.src = this.textures.getBase64(localFighterKey(characterId, 'idle', 0));
+        nodes.preview.dataset.costume = characterId;
+      }
+      nodes.preview.hidden = this.state.phase !== 'lobby';
       nodes.character.value = characterId;
       const characterChoice = nodes.character.parentElement as HTMLElement | null;
       if (characterChoice) characterChoice.hidden = this.state.phase !== 'lobby' || !slotActive;
@@ -1224,6 +1272,15 @@ export class StationScene extends Phaser.Scene {
                 : fighter && id === 'P2' ? `${id} KEYBOARD`
                 : fighter ? `${id} NO PAD` : slotNumber === 2 ? `${id} KEY/PAD` : slotNumber <= 4 ? `${id} PAD` : `${id} PAD/BOT`
         : id;
+      if (this.state.phase !== 'lobby') nodes.name.textContent = this.displayIdentity(id);
+      const waiting = this.state.phase === 'lobby';
+      nodes.alias.hidden = !waiting;
+      nodes.alias.disabled = !fighter;
+      nodes.ready.hidden = !waiting;
+      nodes.ready.disabled = !fighter || isBot || this.reclaimableGamepadSlots.has(id);
+      const confirmed = isBot || this.readyHumans.has(id);
+      nodes.ready.textContent = isBot ? 'AUTO READY' : confirmed ? 'READY ✓' : fighter ? 'READY?' : 'EMPTY';
+      nodes.ready.setAttribute('aria-pressed', String(confirmed));
       const canEditBot = this.state.phase === 'lobby' && id !== 'P1' && (!fighter || isBot);
       nodes.action.hidden = !canEditBot;
       nodes.action.textContent = isBot ? '−BOT' : 'BOT';
@@ -1283,7 +1340,7 @@ export class StationScene extends Phaser.Scene {
       fullStatusText = `LOBBY · P1 HOST · P2 KEYBOARD/GAMEPAD · P3–P4 GAMEPAD · P5–P8 GAMEPAD OR BOT · B/V BOT SHORTCUTS · O: ALL BOTS (P1 BOT-DRIVEN) · ENTER/PAD START${pairing}`;
       if (this.selectedMode === 'wave') {
         const hasBot = this.state.fighters.some(fighter => this.botSlots.has(fighter.id));
-        const ready = this.waveRosterReady();
+        const ready = this.canStartLocalMatch();
         fullStatusText += ' · WAVE RULE: AT LEAST ONE HUMAN AND ONE BOT; HUMANS ARE PLAYERS, BOTS ARE ENEMIES.';
         statusText = ready
           ? compactDesktopHud ? 'WAVE READY' : `WAVE READY · HUMANS=PLAYERS · BOTS=ENEMIES · ENTER TO START${pairing}`
@@ -1293,6 +1350,12 @@ export class StationScene extends Phaser.Scene {
         statusText = compactDesktopHud ? 'SHIFT/PAD JOIN · START'
           : window.innerHeight <= 540 ? `SHIFT/PAD JOIN${pairing} · START` : `SHIFT/PAD JOIN${pairing} · ENTER`;
       }
+      if (!this.canStartLocalMatch() && (this.selectedMode !== 'wave' || this.waveRosterReady())) {
+        const filled = this.state.fighters.length;
+        statusText = filled < this.selectedPlayerCount ? `FILL SLOTS ${filled}/${this.selectedPlayerCount}${compactDesktopHud || window.innerWidth < 601 ? '' : ' · OR REDUCE PLAYERS'}` : compactDesktopHud ? 'WAITING FOR READY' : 'WAITING FOR HUMAN READY';
+        if (!compactDesktopHud) statusText += pairing;
+      }
+      fullStatusText += ' · Fill every selected slot, then READY each human.';
     }
     else if (this.paused && this.canPauseLocal()) {
       fullStatusText = 'PAUSED · LOCAL MATCH FROZEN · PRESS P OR RESUME';
@@ -1302,23 +1365,23 @@ export class StationScene extends Phaser.Scene {
       const winner = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.winner : resultWinner(this.state);
       const reason = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.reason : resultReason(this.state);
       const compactResult = compactDesktopHud
-        ? `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'}`
+        ? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'}`
         : undefined;
       if (this.state.mode === 'last-man-standing') {
         const roster = this.state.fighters.map(f => `${f.id} ${f.eliminated ? 'OUT' : 'STOCK 1'}`).join(' · ');
         const reasonLabel = RESULT_REASON_LABELS[reason] ?? reason;
-        fullStatusText = `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ENTER: REMATCH`;
-        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
+        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ENTER: REMATCH`;
+        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
       } else if (this.state.mode === 'deathmatch') {
         const reasonLabel = RESULT_REASON_LABELS[reason] ?? reason;
         const roster = this.state.fighters.map(f => `${f.id} ${f.frags ?? 0}F/${f.deaths ?? 0}D`).join(' · ');
-        fullStatusText = `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ENTER: REMATCH`;
-        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
+        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ENTER: REMATCH`;
+        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
       } else {
         const reasonLabel = RESULT_REASON_LABELS[reason] ?? reason;
         const scoreTable = standings(this.state).map(s => `#${s.rank} ${s.id}: ${s.score}`).join(' · ');
-        fullStatusText = `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'} · REASON: ${reasonLabel} · ${scoreTable} · ENTER: REMATCH`;
-        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${winner}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
+        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${scoreTable} · ENTER: REMATCH`;
+        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
       }
     }
     else if (this.state.phase === 'countdown') {
@@ -1379,16 +1442,16 @@ export class StationScene extends Phaser.Scene {
     const winner = ranking.winners[0];
     const color = winner ? this.playerColorCss(winner) : '#fff1b7';
     title.style.setProperty('--player-color', color);
-    title.textContent = ranking.draw ? 'DRAW' : winner ?? 'DRAW';
+    title.textContent = ranking.draw ? 'DRAW' : (winner ? this.displayIdentity(winner) : 'DRAW');
     ties.textContent = '';
     if (ranking.draw) {
       const tied = document.createElement('span');
       tied.className = 'victory-tie-names';
-      tied.textContent = `TIED PLAYERS: ${ranking.winners.join(' · ')}`;
+      tied.textContent = `TIED PLAYERS: ${ranking.winners.map(id => this.displayIdentity(id)).join(' · ')}`;
       ties.append(tied);
-      title.setAttribute('aria-label', `Draw. Tied players: ${ranking.winners.join(', ')}`);
+      title.setAttribute('aria-label', `Draw. Tied players: ${ranking.winners.map(id => this.displayIdentity(id)).join(', ')}`);
     } else {
-      title.setAttribute('aria-label', `Winner: ${winner}`);
+      title.setAttribute('aria-label', `Winner: ${winner ? this.displayIdentity(winner) : ''}`);
     }
     podium.replaceChildren();
     const remainingTop = ranking.draw ? entries.filter(entry => entry.rank > 1 && entry.rank <= 3) : entries.filter(entry => entry.rank === 2 || entry.rank === 3);
@@ -1398,7 +1461,7 @@ export class StationScene extends Phaser.Scene {
     rest.textContent = '';
     const laterPlaces = entries.slice(3);
     if (this.state.fighters.length > 3 && laterPlaces.length) {
-      rest.textContent = `PLACES: ${laterPlaces.map(entry => `${this.ordinal(entry.rank)} ${entry.id}`).join('  ·  ')}`;
+      rest.textContent = `PLACES: ${laterPlaces.map(entry => `${this.ordinal(entry.rank)} ${this.displayIdentity(entry.id)}`).join('  ·  ')}`;
     }
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {
@@ -1419,11 +1482,11 @@ export class StationScene extends Phaser.Scene {
     label.textContent = this.ordinal(entry.rank);
     const name = document.createElement('strong');
     name.className = 'victory-place-name';
-    name.textContent = entry.id;
+    name.textContent = this.displayIdentity(entry.id);
     const metric = document.createElement('span');
     metric.className = 'victory-place-metric';
     metric.textContent = this.metricLabel(entry, mode);
-    item.setAttribute('aria-label', `${this.ordinal(entry.rank)} place, ${entry.id}, ${metric.textContent}`);
+    item.setAttribute('aria-label', `${this.ordinal(entry.rank)} place, ${this.displayIdentity(entry.id)}, ${metric.textContent}`);
     item.append(label, name, metric);
     return item;
   }
