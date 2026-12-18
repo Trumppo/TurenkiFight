@@ -5,7 +5,7 @@
 | Route | Implemented | Remaining work |
 | --- | --- | --- |
 | Entry menu | LOCAL and ONLINE appear immediately. ONLINE opens the room choices. | Owner playtest of the entry experience. |
-| LOCAL FIGHT | Arena, mode, roster and existing character selection. | Editable display names, a READY barrier for local human seats, and aliases in the HUD/results. |
+| LOCAL | Local names, appearance selection, READY per human, automatically ready bots, aliases alongside stable slot IDs, and a distinct local fighter renderer. | Owner playtest: check recognizability and crowded fights at native game size before adapting the art or identity flow to online. |
 | CREATE ROOM / JOIN ROOM | Separate online client; the room already supports READY and host START with a match server. | Synchronize each player's name and character, clear READY when identity changes, and display aliases. |
 
 
@@ -52,6 +52,10 @@ In Chrome on [GitHub Pages](https://trumppo.github.io/TurenkiFight/), both click
 5. **Match/results:** show the chosen display name prominently and retain a
    smaller P1-P8 slot marker for unambiguous identity. Arena, mode, roster and
    character presentation match the confirmed lobby setup.
+
+## Local art direction — 2026-12-18
+
+Develop and playtest the local experience first. Judge the eight fighters in the arena: distinguish their silhouettes without relying only on colour, tell a punch from a kick in motion, and recognize the same costume in the lobby and match. Local animation art may evolve independently of hitboxes and simulation. Adapt the approved presentation to online as a later slice.
 
 ## Identity and ready contract
 
