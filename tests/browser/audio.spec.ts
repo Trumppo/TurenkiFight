@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
-test('audio stays lazy before title activation, remains active in a local fight, and mute persists', async ({ page }) => {
+test('audio stays lazy before menu selection, remains active in a local fight, and mute persists', async ({ page }) => {
   const audioErrors: string[] = [];
   await page.addInitScript(() => {
     const Original = window.AudioContext;
@@ -20,13 +20,15 @@ test('audio stays lazy before title activation, remains active in a local fight,
     if (/audio|audiocontext|resume|webaudio/i.test(error.message)) audioErrors.push(error.message);
   });
   await page.goto('/');
-  await expect(page.locator('#onboarding')).toHaveAttribute('data-screen', 'title');
+  await expect(page.locator('#onboarding')).toHaveAttribute('data-screen', 'menu');
   await expect(page.locator('#audio-mute')).toHaveCount(0);
   await expect(page.locator('#audio-volume')).toHaveCount(0);
   await expect(page.locator('#audio-mute')).toBeHidden();
   expect(await page.evaluate(() => (window as typeof window & { __audioContextCreations?: () => number }).__audioContextCreations?.() ?? 0)).toBe(0);
 
-  await page.locator('#title-start').click();
+  await page.locator('[data-route="online"]').click();
+  await expect(page.locator('#onboarding')).toHaveAttribute('data-screen', 'online');
+  await page.locator('[data-route="back"]').click();
   await expect(page.locator('#onboarding')).toHaveAttribute('data-screen', 'menu');
   await expect.poll(() => page.evaluate(() => (window as typeof window & { __audioContextCreations?: () => number }).__audioContextCreations?.() ?? 0)).toBeGreaterThan(0);
   await page.locator('[data-route="local"]').click();
