@@ -23,12 +23,21 @@ test('fresh load offers Local and Online without an activation step', async ({ p
 
 test('keyboard can open the online choices and return without starting a game', async ({ page }) => {
   await page.goto('/');
-  await page.locator('[data-route="online"]').focus();
-  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-route="local"]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-route="online"]')).toBeFocused();
+  await page.keyboard.down('Enter');
   await expectMenu(page, 'online');
-  await page.locator('[data-route="back"]').focus();
+  await expect(page.locator('[data-route="create"]')).toBeFocused();
+  await page.keyboard.down('Enter'); // A repeat must not activate the newly focused Create link.
+  await page.keyboard.up('Enter');
+  await expectMenu(page, 'online');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-route="back"]')).toBeFocused();
   await page.keyboard.press('Space');
   await expectMenu(page, 'menu');
+  await expect(page.locator('[data-route="online"]')).toBeFocused();
 });
 
 test('gamepad can choose Online and holding confirm does not select a room route', async ({ page }) => {
