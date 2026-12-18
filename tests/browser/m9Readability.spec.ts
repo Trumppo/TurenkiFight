@@ -138,11 +138,16 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
   expect(ko.markerPosition.x).toBe(ko.spritePosition.x + 10);
   expect(ko.markerPosition.y).toBeGreaterThan(ko.spritePosition.y - 40);
   expect(ko.markerPosition.y).toBeLessThan(ko.spritePosition.y - 16);
+  // Compare identical screen-space samples: the local 88×112 art is downscaled,
+  // so some source colours never reach the display even without KO shading.
+  const unshaded = await renderedSpriteSample(page, 'P5', 0, false);
   const koSample = await renderedSpriteSample(page, 'P5', 0);
+  expect(unshaded.textureKey).toBe(koSample.textureKey);
+  expect(unshaded.renderedColours).toBeGreaterThan(8);
   console.log(`KO colour counts: source=${koSample.sourceColours}, rendered=${koSample.renderedColours}`);
   expect(koSample.renderedColours, 'The rendered KO sprite retains multiple character colours').toBeGreaterThan(1);
-  expect(koSample.renderedColours, 'KO rendering retains a colour count close to its source texture')
-    .toBeGreaterThanOrEqual(Math.ceil(koSample.sourceColours * 0.8));
+  expect(koSample.renderedColours, 'KO shading retains the unshaded on-screen character detail')
+    .toBeGreaterThanOrEqual(Math.ceil(unshaded.renderedColours * 0.8));
 
   mkdirSync(visualDirectory, { recursive: true });
   await page.addStyleTag({ content: '#game canvas { filter: grayscale(1) !important; }' });
