@@ -1352,7 +1352,7 @@ export class StationScene extends Phaser.Scene {
       }
       if (!this.canStartLocalMatch() && (this.selectedMode !== 'wave' || this.waveRosterReady())) {
         const filled = this.state.fighters.length;
-        statusText = filled < this.selectedPlayerCount ? `FILL SLOTS ${filled}/${this.selectedPlayerCount} · OR REDUCE PLAYERS` : 'WAITING FOR HUMAN READY';
+        statusText = filled < this.selectedPlayerCount ? `FILL SLOTS ${filled}/${this.selectedPlayerCount}${compactDesktopHud || window.innerWidth < 601 ? '' : ' · OR REDUCE PLAYERS'}` : compactDesktopHud ? 'WAITING FOR READY' : 'WAITING FOR HUMAN READY';
         if (!compactDesktopHud) statusText += pairing;
       }
       fullStatusText += ' · Fill every selected slot, then READY each human.';
