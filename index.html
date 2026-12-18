@@ -7,22 +7,23 @@
     <title>TurenkiFight – Prototype</title>
   </head>
   <body>
-    <div id="onboarding" class="onboarding" data-screen="title" aria-label="TurenkiFight start screen">
-      <div class="onboarding-art" aria-hidden="true"></div>
+    <div id="onboarding" class="onboarding" data-screen="menu" aria-label="TurenkiFight start screen">
+
       <section class="onboarding-panel" aria-live="polite">
-        <p class="onboarding-eyebrow">TURenki · ARCADE BRAWLER</p>
         <h1 class="onboarding-title">TURENKI<span>FIGHT</span></h1>
-        <p class="onboarding-caption">A PIXEL-POWERED PLATFORM SHOWDOWN</p>
-        <button id="title-start" class="onboarding-start" type="button">PRESS ANY BUTTON</button>
-        <nav class="onboarding-menu" aria-label="Main menu" hidden>
-          <button type="button" data-route="local">LOCAL FIGHT</button>
-          <button type="button" data-route="create">CREATE ROOM</button>
-          <button type="button" data-route="join">JOIN ROOM</button>
+        <nav id="main-menu" class="onboarding-menu" aria-label="Main menu">
+          <button type="button" data-route="local"><svg class="menu-icon" viewBox="0 0 32 24" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M12 2h7v7h-2v7h-4V9h-1zM6 17h20v2h3v4H3v-4h3z"/><path fill="#ffc76d" d="M13 3h4v2h-4zM21 14h4v3h-4z"/></svg><span>LOCAL</span></button>
+          <button type="button" data-route="online"><svg class="menu-icon" viewBox="0 0 32 24" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M1 3h13v10H9v2h6v2H1v-2h5v-2H1zM18 7h13v10h-5v2h5v2H18v-2h5v-2h-5z"/><path fill="#263353" d="M3 5h9v6H3zM20 9h9v6h-9z"/><path fill="#ffc76d" d="M13 7h4v5h2v2h-4V9h-2z"/></svg><span>ONLINE</span></button>
+        </nav>
+        <nav id="online-menu" class="onboarding-menu" aria-label="Online menu" hidden>
+          <a data-route="create" href="online.html?action=create">CREATE ROOM</a>
+          <a data-route="join" href="online.html?action=join">JOIN ROOM</a>
+          <button type="button" data-route="back">BACK</button>
         </nav>
       </section>
-      <span class="onboarding-footer">TURenki STATION · 16-BIT ARCADE</span>
+
     </div>
-    <main>
+    <main inert>
       <header class="page-header">
         <h1>TurenkiFight</h1>
         <p>Turengin rautatieasema · 2.5D arena prototype</p>

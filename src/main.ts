@@ -7,37 +7,27 @@ import { audioControlsHost, createAudioPresentation } from './game/presentation/
 
 document.body.classList.add('onboarding-active');
 const onboarding = document.getElementById('onboarding');
-const titleStart = document.getElementById('title-start');
-const menu = document.querySelector<HTMLElement>('.onboarding-menu');
-let onboardingState: 'title' | 'menu' | 'entered' = 'title';
-// Install the lazy gesture listeners before any title activation. Creating the
-// presentation does not create an AudioContext; AudioDirector does that only
-// inside unlock(), invoked from the first user activation.
-let audioPresentation: ReturnType<typeof createAudioPresentation>;
+const mainMenu = document.querySelector<HTMLElement>('#main-menu')!;
+const onlineMenu = document.querySelector<HTMLElement>('#online-menu')!;
+const audioPresentation = createAudioPresentation(null);
 let game: Phaser.Game | null = null;
+let entered = false;
 
-function enterMenu(): void {
-  if (onboardingState !== 'title') return;
-  onboardingState = 'menu';
-  // Do this synchronously in the activation handler so AudioContext.resume()
-  // remains within the browser's transient user-activation window. Audio is
-  // optional and failures are reported by AudioDirector without blocking flow.
-  void audioPresentation.director.unlock();
-  if (onboarding) onboarding.dataset.screen = 'menu';
-  if (titleStart) titleStart.hidden = true;
-  if (menu) menu.hidden = false;
+function items(): HTMLElement[] {
+  return Array.from((mainMenu.hidden ? onlineMenu : mainMenu).querySelectorAll('[data-route]'));
 }
-function enterRoute(route: string): void {
-  if (onboardingState !== 'menu') return;
-  audioPresentation.mountControls(audioControlsHost());
-  onboardingState = 'entered';
-  onboarding?.setAttribute('hidden', '');
-  document.body.classList.remove('onboarding-active');
-  if (route === 'create' || route === 'join') {
-    window.location.assign(`online.html?action=${route}`);
-    return;
-  }
-  startLocalGame();
+
+function moveFocus(delta: number): void {
+  const options = items();
+  const index = options.indexOf(document.activeElement as HTMLElement);
+  options[(index + delta + options.length) % options.length]?.focus();
+}
+
+function showMenu(online: boolean): void {
+  mainMenu.hidden = online;
+  onlineMenu.hidden = !online;
+  if (onboarding) onboarding.dataset.screen = online ? 'online' : 'menu';
+  (online ? items()[0] : mainMenu.querySelector<HTMLElement>('[data-route="online"]'))?.focus();
 }
 
 function startLocalGame(): void {
@@ -56,40 +46,61 @@ function startLocalGame(): void {
   if (import.meta.env.DEV) (window as typeof window & { __turenkiGame?: Phaser.Game }).__turenkiGame = game;
 }
 
-titleStart?.addEventListener('click', enterMenu);
-onboarding?.addEventListener('pointerdown', () => enterMenu());
-document.addEventListener('keydown', (event) => {
-  if (onboardingState !== 'title' || event.repeat || event.key === 'Tab' || event.key === 'Shift' || event.key === 'Control' || event.key === 'Alt' || event.key === 'Meta') return;
-  event.preventDefault();
-  enterMenu();
-}, true);
-menu?.querySelectorAll<HTMLButtonElement>('button[data-route]').forEach((button) => {
-  button.addEventListener('click', () => enterRoute(button.dataset.route ?? 'local'));
+onboarding?.addEventListener('click', event => {
+  const choice = (event.target as Element).closest<HTMLElement>('[data-route]');
+  if (entered || !choice || !items().includes(choice)) return;
+  void audioPresentation.director.unlock();
+  switch (choice.dataset.route) {
+    case 'online': showMenu(true); break;
+    case 'back': showMenu(false); break;
+    case 'local':
+      entered = true;
+      onboarding.hidden = true;
+      document.querySelector('main')?.removeAttribute('inert');
+      document.body.classList.remove('onboarding-active');
+      audioPresentation.mountControls(audioControlsHost());
+      startLocalGame();
+      break;
+    // Create and join are ordinary relative links, including on GitHub Pages.
+  }
 });
 
-// Gamepad APIs do not expose button events on all browsers, so sample briefly
-// while the title is active. This only advances presentation state.
+items()[0]?.focus({ preventScroll: true });
+document.addEventListener('keydown', event => {
+  if (entered) return;
+  if (event.key.startsWith('Arrow')) {
+    event.preventDefault();
+    moveFocus(event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1);
+  } else if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+  } else if (event.key === 'Escape' && !onlineMenu.hidden) {
+    event.preventDefault();
+    showMenu(false);
+  }
+  // Tab and Enter use native focus and activation.
+});
+
 let previousPadButtons = new Map<number, boolean>();
-let gamepadMenuIndex = 0;
 function pollGamepadActivation(): void {
-  const pads = Array.from(navigator.getGamepads?.() ?? []).filter((pad): pad is Gamepad => pad !== null);
+  if (entered) return;
   const current = new Map<number, boolean>();
-  let pressedIndex = -1;
-  for (const pad of pads) pad.buttons.forEach((button, index) => {
-    const key = pad.index * 32 + index;
-    current.set(key, button.pressed);
-    if (button.pressed && !previousPadButtons.get(key) && pressedIndex < 0) pressedIndex = index;
-  });
-  if (onboardingState === 'title' && pressedIndex >= 0) enterMenu();
-  else if (onboardingState === 'menu' && pressedIndex >= 0) {
-    const buttons = Array.from(menu?.querySelectorAll<HTMLButtonElement>('button[data-route]') ?? []);
-    if (pressedIndex === 12 || pressedIndex === 14) gamepadMenuIndex = (gamepadMenuIndex + buttons.length - 1) % buttons.length;
-    else if (pressedIndex === 13 || pressedIndex === 15) gamepadMenuIndex = (gamepadMenuIndex + 1) % buttons.length;
-    else buttons[gamepadMenuIndex]?.click();
-    buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === gamepadMenuIndex)));
+  let edge = -1;
+  for (const pad of navigator.getGamepads?.() ?? []) {
+    pad?.buttons.forEach((button, index) => {
+      const key = pad.index * 32 + index;
+      current.set(key, button.pressed);
+      if (button.pressed && !previousPadButtons.get(key) && edge < 0) edge = index;
+    });
   }
   previousPadButtons = current;
-  if (onboardingState !== 'entered') requestAnimationFrame(pollGamepadActivation);
+  if (edge === 12 || edge === 14) moveFocus(-1);
+  else if (edge === 13 || edge === 15) moveFocus(1);
+  else if (edge === 1 && !onlineMenu.hidden) showMenu(false);
+  else if (edge === 0 || edge === 9) {
+    const choices = items();
+    (choices.find(choice => choice === document.activeElement) ?? choices[0])?.click();
+  }
+  if (!entered) requestAnimationFrame(pollGamepadActivation);
 }
 requestAnimationFrame(pollGamepadActivation);
 
@@ -115,10 +126,6 @@ if (arenaSelect) {
 
 const displayScale = new URLSearchParams(window.location.search).get('scale') === '2' ? '2' : 'fit';
 if (displayScale === '2') document.body.classList.add('integer-scale-2');
-// Install only the lazy gesture owner before title activation. Controls remain
-// unmounted behind the title/menu; the selected host is known and visible when
-// the user chooses a route.
-audioPresentation = createAudioPresentation(null);
 const scaleSelect = document.getElementById('display-scale') as HTMLSelectElement | null;
 if (scaleSelect) {
   scaleSelect.value = displayScale;
