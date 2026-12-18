@@ -125,7 +125,7 @@ export class StationScene extends Phaser.Scene {
     lobbySummary?: HTMLElement;
     waveHelp?: HTMLElement;
     playerList: HTMLElement;
-    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement }>;
+    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>;
   };
   private previous = new Map<string, { x: number; y: number; health: number }>();
   private hitFlash = new Map<string, number>();
@@ -945,7 +945,7 @@ export class StationScene extends Phaser.Scene {
     const resetKeyboardSlot = document.getElementById('keyboard-reset-slot') as HTMLButtonElement | null;
     const resetAllKeyboard = document.getElementById('keyboard-reset-all') as HTMLButtonElement | null;
     if (!timer || !status || !modeSelect || !playerCountSelect || !playerList) return;
-    const players = new Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement }>();
+    const players = new Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>();
     for (const node of Array.from(document.querySelectorAll('.hud-player[data-player]'))) {
       const root = node as HTMLElement;
       const id = root.dataset.player;
@@ -957,6 +957,10 @@ export class StationScene extends Phaser.Scene {
       const alias = root.querySelector<HTMLInputElement>('.hud-alias');
       const ready = root.querySelector<HTMLButtonElement>('.hud-ready');
       if (id && score && health && name && character && action && alias && ready) {
+        const preview = document.createElement('img');
+        preview.className = 'hud-costume';
+        preview.alt = '';
+        root.prepend(preview);
         alias.value = this.aliases.get(id) ?? '';
         alias.addEventListener('input', () => {
           const value = this.cleanAlias(alias.value);
@@ -977,7 +981,7 @@ export class StationScene extends Phaser.Scene {
           else this.addBotSlot(id);
           this.drawFighters();
         });
-        players.set(id, { root, score, health, name, character, action, alias, ready });
+        players.set(id, { root, score, health, name, character, action, alias, ready, preview });
       }
     }
     modeSelect.value = this.selectedMode;
@@ -1245,6 +1249,11 @@ export class StationScene extends Phaser.Scene {
       nodes.root.classList.toggle('is-bot', isBot);
       nodes.root.classList.toggle('is-lobby-slot', this.state.phase === 'lobby');
       nodes.root.hidden = !slotActive || (this.state.phase !== 'lobby' && !fighter);
+      if (nodes.preview.dataset.costume !== characterId) {
+        nodes.preview.src = this.textures.getBase64(localFighterKey(characterId, 'idle', 0));
+        nodes.preview.dataset.costume = characterId;
+      }
+      nodes.preview.hidden = this.state.phase !== 'lobby';
       nodes.character.value = characterId;
       const characterChoice = nodes.character.parentElement as HTMLElement | null;
       if (characterChoice) characterChoice.hidden = this.state.phase !== 'lobby' || !slotActive;
