@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -22,6 +23,7 @@ async function startMatch(page: import('@playwright/test').Page): Promise<void> 
   })).toBe(2);
   await page.keyboard.up('Shift');
 
+  await readyRoster(page, 2, 'P1', 'P2');
   await page.keyboard.down('Enter');
   await expect.poll(() => page.evaluate(() => {
     const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => { state: { phase: string } } } } }).__turenkiGame;

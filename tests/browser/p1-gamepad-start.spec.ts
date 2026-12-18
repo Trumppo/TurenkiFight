@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -44,6 +45,7 @@ test('P1 explicitly binds an unassigned gamepad Start; nonhost cannot start; rec
   await expect.poll(async () => (await inspect()).roster).toEqual(['P1', 'P2', 'P3', 'P4']);
   await button(2, 8, false);
 
+  await readyRoster(page, 4, 'P1', 'P2', 'P3', 'P4');
   await button(1, 9, true); // P3 is not the host.
   await expect.poll(async () => (await inspect()).phase).toBe('lobby');
   await button(1, 9, false);

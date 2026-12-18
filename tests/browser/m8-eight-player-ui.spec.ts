@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { mkdirSync } from 'node:fs';
@@ -130,6 +131,7 @@ for (const viewport of viewports) {
     await enterLocalGame(page, '/');
     await expect(page.locator('#game canvas')).toBeVisible();
     await addBots(page);
+    await readyRoster(page, 8, 'P1');
     await page.keyboard.down('Enter');
     await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').state.phase)).toBe('countdown');
     await page.keyboard.up('Enter');

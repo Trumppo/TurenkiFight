@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { installVirtualPads, setPadButton, snapshot, advanceUntilResults } from './harness/gameHarness';
@@ -27,6 +28,7 @@ test.describe('M1 automated game harness', () => {
     await page.screenshot({ path: testInfo.outputPath('four-player-lobby.png') });
     await testInfo.attach('four-player-lobby', { path: testInfo.outputPath('four-player-lobby.png'), contentType: 'image/png' });
 
+    await readyRoster(page, 4, 'P1', 'P2', 'P3', 'P4');
     await page.keyboard.down('Enter');
     await page.evaluate(() => {
       const game = (window as typeof window & { __turenkiGame: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame;
@@ -57,6 +59,7 @@ test.describe('M1 automated game harness', () => {
     });
     await page.keyboard.up('Shift');
     expect((await snapshot(page)).fighters).toHaveLength(2);
+    await readyRoster(page, 2, 'P1', 'P2');
     await page.keyboard.down('Enter');
     await page.evaluate(() => {
       const game = (window as typeof window & { __turenkiGame: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame;

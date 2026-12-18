@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -63,6 +64,7 @@ test('a lobby bot joins, is marked in the HUD and moves during the match', async
     await expect.poll(() => state(page)).toMatchObject({ phase: 'lobby', ids: expected });
   }
 
+  await readyRoster(page, 4, 'P1');
   await page.keyboard.down('Enter');
   await expect.poll(() => state(page)).toMatchObject({ phase: 'countdown' });
   await page.keyboard.up('Enter');

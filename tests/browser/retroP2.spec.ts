@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { mkdirSync } from 'node:fs';
@@ -56,6 +57,7 @@ for (const [label, width, height] of [
       return game?.scene.getScene('StationScene').fighterSprites.size ?? 0;
     })).toBeGreaterThanOrEqual(2);
     await page.keyboard.up('Shift');
+    await readyRoster(page, 2, 'P1', 'P2');
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => {
       const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (name: string) => {

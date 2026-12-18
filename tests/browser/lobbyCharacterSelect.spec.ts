@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { test, expect, type Page } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -25,7 +26,7 @@ const diagnostics = (page: Page) => page.evaluate<CharacterDiagnostics>(() => {
     p1Name: document.querySelector('[data-player="P1"] .hud-name')?.textContent ?? '',
     activeCount: scene.selectedPlayerCount,
     p5SelectorHidden: p5Select.hidden || !!p5Select.parentElement?.hidden,
-    textureKeys: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'].map(id => `fighter-${id}-idle-0`)
+    textureKeys: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'].map(id => `local-fighter-${id}-idle-0`)
       .filter(key => scene.textures.exists(key)),
   };
 });
@@ -56,7 +57,7 @@ test('local character selection remaps presentation only and persists', async ({
   const after2 = await diagnostics(page);
   // The sprite keeps animating while the browser test polls; assert the chosen
   // character's idle animation, not one timing-dependent animation frame.
-  expect(after2.p1Texture).toMatch(/^fighter-P6-idle-\d+$/);
+  expect(after2.p1Texture).toMatch(/^local-fighter-P6-idle-\d+$/);
   expect(after2.stateJson).toBe(before.stateJson);
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR');
   expect(after2.textureKeys).toHaveLength(8);
@@ -76,6 +77,7 @@ test('character selectors follow the active player-count boundary', async ({ pag
 
   await page.locator('[data-player="P1"] .hud-character-select').selectOption('P8');
   await page.locator('#player-count').selectOption('1');
+  await readyRoster(page, 1, 'P1');
   await page.locator('#start-match').click();
   await expect.poll(() => page.evaluate(() => {
     const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => any } } }).__turenkiGame!;

@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -86,6 +87,7 @@ test('disconnected pad releases its slot; replacement joins without a phantom fi
   expect((await snapshot()).slots).toEqual([[1, 'P2']]);
 
   // During an active match, disconnect never removes a fighter or adds a new one.
+  await readyRoster(page, 2, 'P1', 'P2');
   await page.keyboard.down('Enter');
   await expect.poll(async () => (await snapshot()).phase).toBe('countdown');
   await page.keyboard.up('Enter');

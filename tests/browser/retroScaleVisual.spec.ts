@@ -185,7 +185,7 @@ test('VIS-05 native short-viewport lobby status is fully readable', async ({ pag
   await page.setViewportSize({ width: 640, height: 360 });
   await enterLocalGame(page, '/');
   const status = page.locator('#match-status');
-  await expect.poll(() => status.textContent()).toBe('SHIFT/PAD JOIN · START');
+  await expect.poll(() => status.textContent()).toMatch(/FILL.*1\/8/i);
   const metrics = await page.evaluate(() => {
     const text = document.querySelector('#match-status')!;
     const canvas = document.querySelector('#game canvas')!.getBoundingClientRect();

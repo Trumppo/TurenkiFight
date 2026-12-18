@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
 import { mkdirSync } from 'node:fs';
@@ -26,6 +27,7 @@ test('mode selection is part of local match creation and preserves the join flow
   await page.keyboard.down('Shift');
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').state.fighters.length)).toBe(2);
   await page.keyboard.up('Shift');
+  await readyRoster(page, 2, 'P1', 'P2');
   await page.keyboard.down('Enter');
   await expect.poll(() => page.evaluate(() => {
     const state = (window as any).__turenkiGame.scene.getScene('StationScene').state;

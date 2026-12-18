@@ -1,3 +1,4 @@
+import { readyRoster } from './readyRoster';
 import { expect, test } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
@@ -21,6 +22,11 @@ test('reported tick stays at the match-end tick across frames in results, then r
   await enterLocalGame(page, '/');
   await expect(page.locator('#game canvas')).toBeVisible();
 
+  await page.locator('#player-count').selectOption('2');
+  await page.keyboard.down('Shift');
+  await expect(page.locator('[data-player="P2"] .hud-ready')).toBeEnabled();
+  await page.keyboard.up('Shift');
+  await readyRoster(page, 2, 'P1', 'P2');
   const measured = await page.evaluate(() => {
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene') as {
       state: ResultsState;
@@ -28,13 +34,7 @@ test('reported tick stays at the match-end tick across frames in results, then r
       keys: Record<string, { isDown: boolean }>;
     };
     const phaseNow = () => scene.state.phase;
-    // Lobby -> match through the scene's normal keyboard adapter: P2 joins,
-    // then the host starts. Fixed 17 ms calls keep this independent of rAF.
-    scene.keys.SHIFT.isDown = true;
-    scene.update(0, 17);
-    scene.keys.SHIFT.isDown = false;
-    scene.update(0, 17);
-    if (scene.state.fighters.length !== 2) throw new Error('P2 did not join');
+    // Enter through the real keyboard adapter; fixed updates keep the timing deterministic.
     scene.keys.ENTER.isDown = true;
     scene.update(0, 17);
     scene.keys.ENTER.isDown = false;

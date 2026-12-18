@@ -131,7 +131,7 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
       tintFill: sprite.tintFill,
     };
   });
-  expect(ko.texture).toMatch(/^fighter-P5-ko-/);
+  expect(ko.texture).toMatch(/^local-fighter-P5-ko-/);
   expect(ko.tintFill, 'KO shading is multiplicative, not a flat fill').toBe(false);
   expect(ko.markerVisible, 'An outlined monochrome KO marker appears above the fighter').toBe(true);
   expect(ko.markerText, 'The KO marker preserves the player identifier').toBe('P5');
@@ -180,7 +180,7 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
       downTag: scene.koMarkers.get('P8').text,
     };
   });
-  expect(crowdVisuals.hitTexture).toMatch(/^fighter-P4-hit-/);
+  expect(crowdVisuals.hitTexture).toMatch(/^local-fighter-P4-hit-/);
   expect(crowdVisuals.downTag).toBe('P8');
   await page.screenshot({ path: `${visualDirectory}/m9-eight-fighter-crowd-grayscale-640x360.png`, fullPage: true });
 
@@ -206,7 +206,7 @@ test('retro hit cycle keeps detail on five frames and a high-contrast pop on the
     scene.sys.pause();
   }, state);
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').fighterSprites.get('P1').texture.key))
-    .toMatch(/^fighter-P1-hit-/);
+    .toMatch(/^local-fighter-P1-hit-/);
 
   mkdirSync(visualDirectory, { recursive: true });
   const baseline = await renderedSpriteSample(page, 'P1', 102, false);
