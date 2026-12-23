@@ -174,6 +174,7 @@ export class OnlineMatchController {
   private lastDetail: string | undefined;
   private identityChoice: { name: string; look?: LookId } | null = null;
   private identityMap: ReadonlyMap<string, PlayerIdentity> = new Map();
+  private resultIdentityMap: ReadonlyMap<string, PlayerIdentity> = new Map();
 
   private matchStartValue: MatchStartInfo | null = null;
   private matchStartedAt: number | null = null;
@@ -221,6 +222,8 @@ export class OnlineMatchController {
   get rematchRefusedCode(): string | null { return this.rematchRefusedCodeValue; }
   /** Server-authored names and costumes by slot; a missing slot wears its default. */
   get identities(): ReadonlyMap<string, PlayerIdentity> { return this.identityMap; }
+  /** Names as the last match ended; its slots may have changed hands since. */
+  get resultIdentities(): ReadonlyMap<string, PlayerIdentity> { return this.resultIdentityMap; }
 
   /** This player's own choice, sent now if seated and again after every join. */
   setIdentity(choice: { name: string; look?: LookId }): void {
@@ -397,6 +400,7 @@ export class OnlineMatchController {
       onMatchEnd: (tick, result) => {
         if (attempt !== this.attemptToken || this.terminal) return;
         this.matchResultValue = result ?? null;
+        this.resultIdentityMap = this.identityMap;
         this.rematchRefusedCodeValue = null;
         this.terminal = true;
         this.running = false;

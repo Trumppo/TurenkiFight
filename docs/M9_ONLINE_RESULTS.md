@@ -73,3 +73,21 @@ Gameplay ships first; the UI builds on the message contract it lands.
   many tests assume is terminal. Guard with explicit tests for the old terminal behaviour where it is still wanted.
 - The client's interpolation buffer must be cleared on rematch, or the new countdown will render stale positions.
 - A rank payload increases the `match-end` message size slightly; it is sent once per match, not per tick.
+
+## Amendment 2026-12-23: joining on the results screen (`LAN-RESULTS-REJOIN`)
+
+The LAN soak showed a dead end: when someone left or dropped and was not back before the match ended, every rematch
+was refused and they could not get back in until the host left and created a new room. With rematch enabled:
+
+- A join on the results screen takes a free slot. A slot still held for a dropped player is offered first; a wave
+  room keeps at least one slot for the enemies. The room code is required as always.
+- The joiner receives the finished match's `match-start`, snapshot and `match-end`, so it shows the same result card.
+  No message type or field changes.
+- Anyone can start a rematch while every player of the last match is still connected.
+- **Without a missing player (chosen rule):** the room host's REMATCH starts the match without them. Guests are
+  refused (`roster-incomplete`). A free-for-all match has fighters for the connected players only (at least two), so
+  there is no idle fighter to score on; in wave the vacated slot becomes a bot enemy. A held seat is released. The
+  slot stays part of the room and can be taken on the next results screen.
+
+This amends point 3 above for the host only: the smaller match starts on the host's press, without a confirmation
+step. A player who is still reconnecting at that moment waits for the next results screen.

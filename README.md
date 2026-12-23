@@ -55,7 +55,7 @@ npm run serve:match -- --host=127.0.0.1 --port=8787 --players=4 --snapshot-hz=20
 | `--players` | `4` | Claimable slots `P1`..`PN`, 1-8. |
 | `--snapshot-hz` | `20` | Snapshot rate: 10, 20 or 30. Ticks stay at 60 Hz. |
 | `--start` | `auto` | `auto` starts when every slot is claimed; `manual` waits for an explicit `start` line on stdin. |
-| `--rematch` | off | Allow an accepted `rematch` to start another match in the same process with the same roster. Without it, a rematch request is refused and the one-shot lifecycle stands. |
+| `--rematch` | off | Allow an accepted `rematch` to start another match in the same process, and let players join a free slot on the results screen. If a player is missing, only the host can start the rematch, without them. Without the flag, a rematch request is refused and the one-shot lifecycle stands. |
 
 The command prints exactly one machine-readable ready line on stdout (for example `{"kind":"match-server-ready","url":"ws://127.0.0.1:8787",...}`) and human-readable status on stderr. Type `start` to request an explicit start (the roster must still be full) and `quit` to stop. Ctrl+C/SIGINT and SIGTERM stop the 60 Hz loop and close every socket.
 

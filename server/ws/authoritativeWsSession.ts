@@ -43,6 +43,10 @@ import { computeMatchResult } from './matchResult';
  *   unclaimed, with the unclaimed slots filled by seeded bot enemies);
  * - the roster is frozen from `starting` onwards (wave: from `running` onwards,
  *   so additional humans can join the short lobby window);
+ * - with rematch enabled, free slots open again on the results screen. The next
+ *   match needs every player of the last one, or the host, who may start without
+ *   the missing ones: their slots get no fighter (wave: a bot enemy) and stay
+ *   free for the following results screen;
  * - a host disconnect terminates the session with `session-closed: host-lost`,
  *   never migrating host authority;
  * - a non-host disconnect during `running` keeps that player's slot reserved
@@ -193,6 +197,8 @@ export class AuthoritativeWsSession {
   private matchId = 1;
   /** Start tick of the current match, replayed to a rejoining connection. */
   private matchStartTick = 0;
+  /** The last `match-end`, replayed to a connection that joins on the results screen. */
+  private lastMatchEnd: WsServerMessage | null = null;
   /** True between an accepted rematch and the first tick of the new match. */
   private rematchInProgress = false;
 
@@ -358,7 +364,7 @@ export class AuthoritativeWsSession {
       // slots are only classified as enemies when the match starts. Every
       // other mode keeps the historical freeze at `starting`.
       const waveStarting = this.mode === 'wave' && this.phaseValue === 'starting';
-      if (this.phaseValue !== 'lobby' && !waveStarting) {
+      if (this.phaseValue !== 'lobby' && !waveStarting && !this.resultsOpen()) {
         return this.denyRoom(
           connectionId,
           this.phaseValue === 'results' ? 'match-complete' : 'match-started',
@@ -374,6 +380,11 @@ export class AuthoritativeWsSession {
           'Join claims a player outside the configured roster',
           header,
         );
+      }
+      // A rematch could never start with no slot left for the wave enemies.
+      if (this.resultsOpen() && this.mode === 'wave' &&
+          this.claimedPlayerIds().length + claim.length >= this.playerIds.length) {
+        return this.denyRoom(connectionId, 'room-full', 'Every player slot in this room is taken', header);
       }
     }
 
@@ -412,14 +423,8 @@ export class AuthoritativeWsSession {
             header,
           );
         }
-        if (!this.rematchRosterReady()) {
-          return this.denyRoom(
-            connectionId,
-            'roster-incomplete',
-            'Every configured player must still be connected for a rematch',
-            header,
-          );
-        }
+        const refusal = this.rematchRefusal(connectionId);
+        if (refusal !== null) return this.denyRoom(connectionId, 'roster-incomplete', refusal, header);
       }
     }
 
@@ -456,6 +461,10 @@ export class AuthoritativeWsSession {
       if (this.host === null) this.host = connectionId;
       this.emit(connectionId, { version: 1, kind: 'join-result', accepted: true, playerIds: slots });
       this.emitRoster();
+      if (this.phaseValue === 'results') {
+        this.showResults(connectionId, slots);
+        return result;
+      }
       if (rejoin !== null) {
         // Fresh snapshot stream: the rejoining peer gets the current authority
         // immediately and then joins the ordinary broadcast cadence. No
@@ -607,19 +616,28 @@ export class AuthoritativeWsSession {
   }
 
   /**
-   * Starts another match with the same roster and mode after an accepted
-   * `rematch`. Counters that define a match reset; the absolute tick and every
-   * connection keep moving forward so client input targets stay valid and a
-   * late snapshot from the previous match is never mistaken for this one.
+   * Starts another match in the same mode after an accepted `rematch`, with the
+   * slots claimed now. Counters that define a match reset; the absolute tick and
+   * every connection keep moving forward so client input targets stay valid and
+   * a late snapshot from the previous match is never mistaken for this one.
    */
   private beginRematch(): void {
     const startTick = this.gateway.nextTick;
     this.matchId += 1;
     this.eventLog.length = 0;
     this.gateway.discardPendingInputs();
+    // A seat still held for someone absent is freed: the match starts without them.
+    for (const connectionId of this.reservations.keys()) this.gateway.releaseReserved(connectionId);
+    this.reservations.clear();
+    const claimed = this.claimedPlayerIds();
+    for (const playerId of this.identities.keys()) {
+      if (!claimed.includes(playerId)) this.identities.delete(playerId);
+    }
+    if (this.mode === 'wave') this.waveTeams = this.waveTeamAssignment();
     const teams = this.mode === 'wave' ? this.waveTeams : null;
     this.state = createState({
-      ids: [...this.playerIds],
+      // Wave keeps every slot, so a vacated one turns into a bot enemy.
+      ids: this.mode === 'wave' ? [...this.playerIds] : claimed,
       phase: 'countdown',
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
@@ -630,6 +648,27 @@ export class AuthoritativeWsSession {
     this.rematchInProgress = true;
     this.setPhase('running');
     this.emitMatchStart();
+    // Clients ignore roster changes on the results screen, so repeat it here.
+    this.emitRoster();
+  }
+
+  /**
+   * Catches a connection that joined on the results screen up on the finished
+   * match, using the messages it would have received by playing it. A name left
+   * on its slot is dropped only afterwards, so its result card still shows who
+   * played.
+   */
+  private showResults(connectionId: string, slots: readonly string[]): void {
+    this.emit(connectionId, this.matchStartMessage());
+    this.emit(connectionId, { version: 1, kind: 'snapshot', snapshot: this.snapshot() });
+    if (this.lastMatchEnd !== null) this.emit(connectionId, this.lastMatchEnd);
+    let renamed = false;
+    for (const playerId of slots) renamed = this.identities.delete(playerId) || renamed;
+    if (renamed) this.emitRoster();
+  }
+
+  private resultsOpen(): boolean {
+    return this.phaseValue === 'results' && this.allowRematch && !this.runComplete;
   }
 
   private emitMatchStart(): void {
@@ -672,12 +711,13 @@ export class AuthoritativeWsSession {
         snapshotSent = true;
       }
       this.setPhase('results');
-      this.emit(null, {
+      this.lastMatchEnd = {
         version: 1,
         kind: 'match-end',
         tick: this.state.tick,
         result: computeMatchResult(this.state, this.eventLog),
-      });
+      };
+      this.emit(null, this.lastMatchEnd);
     }
 
     if (this.maxTicks !== null && this.state.tick >= this.maxTicks) {
@@ -780,19 +820,21 @@ export class AuthoritativeWsSession {
   }
 
   /**
-   * Slot choice for an `autoSlot` join: the first free lobby slot, or during a
-   * match the oldest slot held for a dropped player, who can then come back
-   * without naming it.
+   * Slot choice for an `autoSlot` join: the first free slot in the lobby or on
+   * the results screen. A slot held for a dropped player goes first, so they can
+   * come back without naming it; during a match it is the only one offered.
    */
   private chooseSlot(roomConfig: RoomConfiguration | undefined):
     | { playerIds: readonly string[]; rejoin: RejoinReservation | null }
     | { code: string; message: string } {
-    if (this.phaseValue === 'running') {
+    if (this.phaseValue === 'running' || this.resultsOpen()) {
       const reservation = this.reservations.values().next().value;
       if (reservation) return { playerIds: reservation.playerIds, rejoin: reservation };
+    }
+    if (this.phaseValue === 'running') {
       return { code: 'match-started', message: 'The match is already running; join before the next one starts' };
     }
-    if (this.phaseValue === 'results') {
+    if (this.phaseValue === 'results' && !this.resultsOpen()) {
       return { code: 'match-complete', message: 'The match has finished; wait for the host to open a new room' };
     }
     // Without this a guest who joins first would silently become the host.
@@ -811,11 +853,12 @@ export class AuthoritativeWsSession {
 
   /**
    * The reservation a join claim may reattach, or null when this is an ordinary
-   * join. Rejoin is allowed only while the match is running and only for the
-   * complete reserved slot set; the claim itself is never trusted as identity.
+   * join. Rejoin is allowed only while the match is running or its results are
+   * open, and only for the complete reserved slot set; the claim itself is never
+   * trusted as identity.
    */
   private rejoinReservationFor(playerIds: readonly string[]): RejoinReservation | null {
-    if (this.rejoinWindowMs === 0 || this.phaseValue !== 'running') return null;
+    if (this.rejoinWindowMs === 0 || (this.phaseValue !== 'running' && !this.resultsOpen())) return null;
     const claim = [...playerIds].sort();
     for (const reservation of this.reservations.values()) {
       const reserved = [...reservation.playerIds].sort();
@@ -870,18 +913,18 @@ export class AuthoritativeWsSession {
   }
 
   /**
-   * A rematch keeps the original roster. Wave only requires the human slots to
-   * still be connected; the enemy slots stay bots by design.
+   * Why this connection may not start a rematch, or null. Anyone may while every
+   * player of the last match is still connected (wave enemies are bots and need
+   * nobody); leaving someone behind is the host's decision.
    */
-  private rematchRosterReady(): boolean {
-    const owned = new Set([...this.ownership.values()].flat());
-    if (this.mode === 'wave') {
-      if (this.waveTeams === null) return false;
-      return this.playerIds
-        .filter(playerId => this.waveTeams?.[playerId] === 'players')
-        .every(playerId => owned.has(playerId));
-    }
-    return this.playerIds.every(playerId => owned.has(playerId));
+  private rematchRefusal(connectionId: string): string | null {
+    const claimed = new Set(this.claimedPlayerIds());
+    const missing = this.state.fighters.some(fighter =>
+      (this.mode !== 'wave' || fighter.team === 'players') && !claimed.has(fighter.id));
+    if (!missing) return null;
+    if (connectionId !== this.host) return 'A player is missing; only the host can start without them';
+    if (this.mode !== 'wave' && claimed.size < 2) return 'A rematch needs at least two players';
+    return null;
   }
 
   /**

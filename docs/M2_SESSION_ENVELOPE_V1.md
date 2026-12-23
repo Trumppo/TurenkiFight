@@ -15,7 +15,7 @@
 - The session removes control, line-separator, bidirectional-override and lone-surrogate characters, trims and keeps 12 code points. Duplicate names are allowed; the slot ID stays visible. Clients render names as text only.
 - Server: `{"version":1,"kind":"identities","players":[{"playerId":"P2","name":"Liisa","look":"P7"}]}` lists every slot that differs from the default (no name, own costume) and replaces the previous list.
 - A change clears only that connection's READY. Sending the current value changes nothing.
-- A slot freed in the lobby is forgotten. From match start on, identities stay for the fighters, results and rematch. A rejoining client sends its own choice again, so another person taking a held slot replaces the previous name.
+- A slot freed in the lobby is forgotten. From match start on, identities stay for the fighters, results and rematch. A rejoining client sends its own choice again, so another person taking a held slot replaces the previous name. A slot taken on the results screen drops the previous name after the joiner has received the result.
 - Compatibility: the protocol stays version 1 because no existing message changed. `identities` is sent only once someone has a non-default identity, so other rooms keep the previous message stream. An older client ignores the unknown kind and reports a non-fatal protocol detail. A newer client on an older server gets a non-fatal `unknown-kind` error and plays with default names. The LAN host serves client and server from one build.
 
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
