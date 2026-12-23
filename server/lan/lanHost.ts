@@ -14,8 +14,9 @@ import { createStaticHandler } from './staticFiles';
  * LAN host: the built client and the authoritative match server on one port.
  *
  * Differences from `serve:match` are defaults only, plus static serving and a
- * fresh lobby after the room host leaves. Authority, protocol and limits are
- * the same.
+ * fresh lobby after the room host leaves. No room code is required unless one
+ * is given with `--room`: the LAN is trusted. Authority, protocol and limits
+ * are the same.
  */
 
 /** Later flags override earlier ones, so every default stays overridable. */
@@ -43,7 +44,7 @@ export function serveLanUsage(): string {
     '  --snapshot-hz=<hz>   Snapshot rate 10, 20 or 30 (default 20)',
     '  --mode=<mode>        Server default mode; the room creator can choose another',
     '  --start=<mode>       manual (default): the room host presses HOST START',
-    '  --room=<code>        Fixed room code (default: generated)',
+    '  --room=<code>        Require this room code (default: no code)',
     '  --cert=<pem> --key=<pem>   Serve https/wss with your own certificate',
     '  --help               Show this text',
     '',
@@ -68,7 +69,7 @@ export async function startLanHost(
     allowRematch: true,
     startMode: 'manual',
     ...options,
-    httpHandler: createStaticHandler(root),
+    httpHandler: createStaticHandler(root, options.roomCode !== undefined),
     recycleClosedRoom: true,
   });
 }

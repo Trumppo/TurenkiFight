@@ -332,10 +332,22 @@ export class AuthoritativeWsSession {
 
     // A mid-match rejoin is the only join allowed after the lobby. It must
     // claim the complete reserved slot set; every other claim follows the
-    // ordinary frozen-roster path below.
-    const rejoin = header?.kind === 'join-request'
-      ? this.rejoinReservationFor(header.playerIds ?? [])
-      : null;
+    // ordinary frozen-roster path below. For an `autoSlot` join the session
+    // chooses the claim itself.
+    let rejoin: RejoinReservation | null = null;
+    let claim: readonly string[] = header?.kind === 'join-request' ? header.playerIds ?? [] : [];
+    let assigned: readonly string[] | null = null;
+    if (header?.kind === 'join-request') {
+      // An already joined connection is left for the gateway to deny.
+      if (header.autoSlot && !this.ownership.has(connectionId)) {
+        const choice = this.chooseSlot(header.roomConfig);
+        if ('code' in choice) return this.denyRoom(connectionId, choice.code, choice.message, header);
+        ({ rejoin } = choice);
+        claim = assigned = choice.playerIds;
+      } else {
+        rejoin = this.rejoinReservationFor(claim);
+      }
+    }
 
     if (header?.kind === 'join-request' && rejoin === null) {
       // Wave accepts humans until the first authoritative tick: unclaimed
@@ -408,18 +420,19 @@ export class AuthoritativeWsSession {
     }
 
     if (header?.kind === 'join-request' && header.roomConfig !== undefined) {
-      const slots = header.playerIds ?? [];
+      const slots = claim;
       const selectedRoster = this.playerIds.slice(0, header.roomConfig.playerCount);
       if (this.host !== null || this.phaseValue !== 'lobby' || this.gateway.playerCount !== 0 ||
           slots.some(id => !this.playerIdSet.has(id) || !selectedRoster.includes(id)) ||
           header.roomConfig.playerCount < slots.length || header.roomConfig.playerCount > this.playerIds.length) {
-        return this.denyRoom(connectionId, 'room-config-refused', 'Room configuration is only allowed on the first host join and must fit the server capacity', header);
+        return this.denyRoom(connectionId, 'room-config-refused', 'A room already exists (choose JOIN ROOM), or the room does not fit the server capacity', header);
       }
     }
 
-    const result = rejoin === null
-      ? this.gateway.handle(this.binding(connectionId), data)
-      : this.gateway.handle(this.binding(connectionId), data, { rejoinPlayerIds: rejoin.playerIds });
+    const result = this.gateway.handle(this.binding(connectionId), data, {
+      ...(rejoin === null ? {} : { rejoinPlayerIds: rejoin.playerIds }),
+      ...(assigned === null ? {} : { assignedPlayerIds: assigned }),
+    });
     if (!result.accepted) {
       this.emitError(connectionId, result.code, result.message, header);
       return result;
@@ -591,6 +604,8 @@ export class AuthoritativeWsSession {
       phase: 'countdown',
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
+      ...(this.arena === 'station' ? {} : { arena: this.arena }),
+      durationMinutes: this.durationMinutes,
     });
     this.state.tick = startTick;
     this.rematchInProgress = true;
@@ -743,6 +758,36 @@ export class AuthoritativeWsSession {
 
   private binding(connectionId: string): TrustedSessionBinding {
     return { connectionId, roomId: this.roomId };
+  }
+
+  /**
+   * Slot choice for an `autoSlot` join: the first free lobby slot, or during a
+   * match the oldest slot held for a dropped player, who can then come back
+   * without naming it.
+   */
+  private chooseSlot(roomConfig: RoomConfiguration | undefined):
+    | { playerIds: readonly string[]; rejoin: RejoinReservation | null }
+    | { code: string; message: string } {
+    if (this.phaseValue === 'running') {
+      const reservation = this.reservations.values().next().value;
+      if (reservation) return { playerIds: reservation.playerIds, rejoin: reservation };
+      return { code: 'match-started', message: 'The match is already running; join before the next one starts' };
+    }
+    if (this.phaseValue === 'results') {
+      return { code: 'match-complete', message: 'The match has finished; wait for the host to open a new room' };
+    }
+    // Without this a guest who joins first would silently become the host.
+    if (this.host === null && roomConfig === undefined) {
+      return { code: 'no-room-yet', message: 'No room has been created yet; ask the host to create one, then join' };
+    }
+    const roster = roomConfig === undefined ? this.playerIds : this.playerIds.slice(0, roomConfig.playerCount);
+    const claimed = new Set(this.claimedPlayerIds());
+    const free = roster.filter(playerId => !claimed.has(playerId));
+    // A wave match cannot start without at least one slot left for the enemies.
+    if (free.length === 0 || (roomConfig === undefined && this.mode === 'wave' && free.length === 1)) {
+      return { code: 'room-full', message: 'Every player slot in this room is taken' };
+    }
+    return { playerIds: [free[0] as string], rejoin: null };
   }
 
   /**

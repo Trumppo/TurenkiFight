@@ -11,11 +11,14 @@ import { pipeline } from 'node:stream';
  */
 
 /**
- * Marker injected into served HTML. The online page uses it to default the
- * server URL to the host that served the page; Vite dev and GitHub Pages never
- * carry it.
+ * Marker injected into served HTML. The online page uses it to talk to the host
+ * that served it, to let the server pick the slot and to ask for a room code
+ * only when one is enforced; Vite dev and GitHub Pages never carry it.
  */
-export const MATCH_HOST_META = '<meta name="turenkifight-match-host" content="same-origin" />';
+export function matchHostMeta(roomCodeRequired: boolean): string {
+  return '<meta name="turenkifight-match-host" content="same-origin" ' +
+    `data-room-code="${roomCodeRequired ? 'required' : 'none'}" />`;
+}
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.css': 'text/css; charset=utf-8',
@@ -65,7 +68,12 @@ function reply(response: ServerResponse, status: number, text: string, headers: 
   response.end(text);
 }
 
-async function serve(root: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+async function serve(
+  root: string,
+  meta: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     reply(response, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
     return;
@@ -97,7 +105,7 @@ async function serve(root: string, request: IncomingMessage, response: ServerRes
   };
 
   if (extension === '.html') {
-    const html = (await readFile(file, 'utf8')).replace('<head>', `<head>\n    ${MATCH_HOST_META}`);
+    const html = (await readFile(file, 'utf8')).replace('<head>', `<head>\n    ${meta}`);
     response.writeHead(200, { ...headers, 'Content-Length': Buffer.byteLength(html) });
     response.end(request.method === 'HEAD' ? undefined : html);
     return;
@@ -112,9 +120,10 @@ async function serve(root: string, request: IncomingMessage, response: ServerRes
   pipeline(createReadStream(file), response, () => undefined);
 }
 
-export function createStaticHandler(root: string): RequestListener {
+export function createStaticHandler(root: string, roomCodeRequired = false): RequestListener {
+  const meta = matchHostMeta(roomCodeRequired);
   return (request, response) => {
-    serve(root, request, response).catch(() => {
+    serve(root, meta, request, response).catch(() => {
       if (response.headersSent) response.destroy();
       else reply(response, 500, 'Internal error');
     });

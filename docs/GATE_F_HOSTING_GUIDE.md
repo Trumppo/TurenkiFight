@@ -9,14 +9,16 @@ On a Windows PC with [Node.js](https://nodejs.org/) 22 or newer and this reposit
 - double-click `host-lan.cmd`, or
 - run `npm ci` once and then `npm run serve:lan`.
 
-The command builds the client and serves the page and the match server on **one port** (default 8787). It prints the address to open on every computer, for example `http://192.168.1.20:8787/`, plus a room code. A PC with virtual or VPN adapters also lists those addresses; use the first one unless it does not work.
+The command builds the client and serves the page and the match server on **one port** (default 8787). It prints the address to open on every computer, for example `http://192.168.1.20:8787/`. That address is all the other players need: no server URL, room code or player slot. A PC with virtual or VPN adapters also lists those addresses; use the first one unless it does not work.
 
 1. On each computer open the address and choose **ONLINE**. One player per computer.
-2. The host player chooses **CREATE ROOM**, the room options, the room code and slot P1, then connects. The server field is already filled in.
-3. Others choose **JOIN ROOM**, type the room code, pick a free slot and connect.
+2. The host player chooses **CREATE ROOM**, sets **Players** to the number of computers, picks the other room options and presses **Create room** (gets P1).
+3. Once the room exists, others choose **JOIN ROOM** and press **Join room**; each gets the next free slot.
 4. Everyone presses **READY**; the room creator presses **HOST START**. **REMATCH** works at the results screen.
 
-When the room creator leaves, the room closes and the server immediately opens an empty one; the other players reload the page and join again. Type `quit` or press Ctrl+C to stop. Options go after `--`, for example `npm run serve:lan -- --port=9000` or `host-lan.cmd --port=9000`; `--help` lists them. `--cert`/`--key` work as with `serve:match`.
+The page shows which fighter you are. Every computer uses the same keys: WASD, Space, F, G, H, T.
+
+When the room creator leaves, the room closes and the server immediately opens an empty one; the others get the form back and join again once a new room is created, without reloading. A player whose connection drops mid-match gets the form back and has 30 seconds to press **Join room** and take over the held fighter. Reloading or closing the tab counts as leaving, so do not do that during a match. To require a room code anyway, start with `--room=CODE`. Type `quit` or press Ctrl+C to stop. Options go after `--`, for example `npm run serve:lan -- --port=9000` or `host-lan.cmd --port=9000`; `--help` lists them. `--cert`/`--key` work as with `serve:match`.
 
 The first run usually triggers a Windows Defender Firewall prompt for Node.js: allow it on **private** networks only. Traffic is plain `http://` and `ws://` without authentication, so use this only on a network you trust and do not forward the port on the router.
 
@@ -68,7 +70,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 
 - `wss` encrypts traffic but does not authenticate players. The room code is an admission secret, not an identity or anti-cheat mechanism; share it only with the intended group.
 - Defaults: one room per process, up to eight player slots, a small connection margin for reconnects, 5120-byte messages, 240 messages per 1000 ms, five consecutive invalid-message failures, and a 30-second non-host rejoin window. These are policy limits, not performance measurements.
-- Rejoin requires the same room code and player slot; do not treat it as account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
+- With `serve:match`, rejoin requires the same room code and player slot; a page served by `serve:lan` asks for neither and gets a held slot back. Do not treat either as account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
 - No capacity guarantee is made for LAN or internet. Gate E's two-machine RTT, jitter, loss and bandwidth values remain `NOT_MEASURED`; loopback and single-machine tests are not network evidence.
 - The online client uses authoritative snapshots and has no prediction. Input responsiveness depends on the actual link and snapshot interval.
 
@@ -80,6 +82,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 | Room code rejected | Use the exact code from the ready line; codes are normalized to uppercase. |
 | Slot rejected | Ensure each client uses a different configured player slot and the server `--players` count includes it. |
 | HTTPS page reports mixed content | Use a `wss://` server URL with a valid certificate; browsers block insecure WebSocket from secure pages. |
+| A player drops after the screen or network froze for a few seconds | Known limitation: the queued input then arrives at once and exceeds the message limit. Join again within 30 seconds; if the host dropped, create a new room. |
 | Rejoin fails | Rejoin within 30 seconds using the same room code and slot. The host cannot rejoin as host. |
 | Rematch refused | Start the host with `--rematch` and ensure the required roster is connected again. |
 

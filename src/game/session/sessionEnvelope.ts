@@ -98,6 +98,11 @@ export type JoinRequestEnvelope = {
   roomCode?: string;
   roomId?: string;
   playerIds: string[];
+  /**
+   * Ask the authoritative session to choose one free slot. `playerIds` is then
+   * empty: the client claims nothing and learns its slot from `join-result`.
+   */
+  autoSlot?: true;
   /** Present only on the initial host join that creates a room. */
   roomConfig?: RoomConfiguration;
 };
@@ -177,6 +182,7 @@ export type ClientEnvelopeHeader = {
   roomCode?: string;
   targetTick?: number;
   playerIds?: string[];
+  autoSlot?: true;
   frame?: unknown;
   roomConfig?: RoomConfiguration;
 };
@@ -241,6 +247,7 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     allowed.add('playerIds');
     allowed.add('roomCode');
     allowed.add('roomConfig');
+    allowed.add('autoSlot');
   } else if (kind === 'ready-request') {
     allowed.add('playerIds');
   }
@@ -270,7 +277,11 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     return { version: SESSION_ENVELOPE_VERSION, kind, sequence, ...(roomId === undefined ? {} : { roomId }), targetTick, frame: value.frame };
   }
   if (kind === 'join-request') {
-    const playerIds = readPlayerIds(value.playerIds);
+    const autoSlot = own(value, 'autoSlot');
+    if (autoSlot && (value.autoSlot !== true || !Array.isArray(value.playerIds) || value.playerIds.length !== 0)) {
+      throw new SessionEnvelopeError('invalid-envelope', 'An automatic slot request cannot name player slots');
+    }
+    const playerIds = autoSlot ? [] : readPlayerIds(value.playerIds);
     let roomConfig: RoomConfiguration | undefined;
     if (own(value, 'roomConfig')) {
       const raw = value.roomConfig;
@@ -295,6 +306,7 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
       ...(roomCode === undefined ? {} : { roomCode }),
       ...(roomId === undefined ? {} : { roomId }),
       playerIds,
+      ...(autoSlot ? { autoSlot: true as const } : {}),
       ...(roomConfig === undefined ? {} : { roomConfig }),
     };
   }
@@ -343,6 +355,7 @@ function completeEnvelope(header: ClientEnvelopeHeader): ClientSessionEnvelope {
       ...(header.roomId === undefined ? {} : { roomId: header.roomId }),
       // Canonical slot order makes join encoding deterministic regardless of claims order.
       playerIds: [...(header.playerIds as string[])].sort(),
+      ...(header.autoSlot ? { autoSlot: true as const } : {}),
       ...(header.roomConfig === undefined ? {} : { roomConfig: header.roomConfig }),
     };
   }

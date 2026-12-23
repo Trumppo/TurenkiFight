@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { SessionClientHandlers } from '../src/game/networking/wsSessionClient';
 import { lanAddressCandidates } from '../server/lan/lanAddresses';
 import { lanHostBanner, parseServeLanArgs, startLanHost } from '../server/lan/lanHost';
-import { MATCH_HOST_META, resolveStaticPath } from '../server/lan/staticFiles';
+import { matchHostMeta, resolveStaticPath } from '../server/lan/staticFiles';
 import type { MatchServerHandle } from '../server/ws/matchServer';
 import { openNodeSession, type NodeSession } from '../server/ws/nodeWsClient';
 
@@ -88,7 +88,7 @@ describe('LAN host static files', () => {
       const page = await get(port, path);
       expect(page.status).toBe(200);
       expect(page.type).toContain('text/html');
-      expect(page.body).toContain(MATCH_HOST_META);
+      expect(page.body).toContain(matchHostMeta(true));
     }
     const script = await get(port, '/assets/app.js');
     expect(script).toMatchObject({ status: 200, body: 'export const ok = 1;' });

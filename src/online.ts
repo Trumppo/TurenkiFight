@@ -33,7 +33,8 @@ const requestedRoomAction = params.get('action');
 const arenaSelection = resolveArenaSelection(window.location.search);
 // The LAN host marks the pages it serves: the match server is then this very
 // origin. Vite dev and static hosting keep the local default.
-const pageServerUrl = document.querySelector('meta[name="turenkifight-match-host"]')
+const hostMeta = document.querySelector<HTMLMetaElement>('meta[name="turenkifight-match-host"]');
+const pageServerUrl = hostMeta
   ? `${sessionScheme(window.location.protocol)}://${window.location.host}`
   : defaultServerUrl(window.location.protocol);
 const pageDescription = document.querySelector('.page-header p');
@@ -54,6 +55,19 @@ const roomMode = document.getElementById('room-mode') as HTMLSelectElement;
 const roomArena = document.getElementById('room-arena') as HTMLSelectElement;
 const roomPlayerCount = document.getElementById('room-player-count') as HTMLSelectElement;
 const roomDuration = document.getElementById('room-duration') as HTMLSelectElement;
+// On the LAN host one computer is one player: the server picks the slot, and
+// only the room choice is asked. An explicit ?server= link keeps every field.
+const autoSlot = hostMeta !== null && !serverParam;
+function hideField(control: HTMLElement): void {
+  control.hidden = true;
+  const label = document.querySelector<HTMLElement>(`label[for="${control.id}"]`);
+  if (label) label.hidden = true;
+}
+if (autoSlot) {
+  hideField(serverInput);
+  hideField(playerSelect);
+  if (hostMeta?.dataset.roomCode !== 'required') hideField(roomInput);
+}
 const errorBox = document.getElementById('online-error') as HTMLElement;
 const statusEl = document.getElementById('online-status') as HTMLElement;
 const metricsEl = document.getElementById('online-metrics') as HTMLElement;
@@ -108,7 +122,8 @@ const controller = new OnlineMatchController({
   onStatus: () => updatePanel(),
 });
 controller.setInputReader(() =>
-  keyboardPlayerInput(controller.playerId || 'P1', code => pressed.has(code)));
+  // Alone at a keyboard, every slot uses the P1 keys.
+  keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)));
 
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
@@ -119,6 +134,10 @@ function setDataState(element: HTMLElement, state: string): void {
 }
 
 function layoutText(playerId: string): string {
+  if (autoSlot) {
+    const keys = 'WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw';
+    return playerId ? `You are ${playerId} · ${keys}` : keys;
+  }
   if (playerId === 'P2') {
     return 'P2 layout: arrow keys move · K jump · L punch · J kick · U jump kick · I pick up/throw';
   }
@@ -185,6 +204,10 @@ function hideResultCard(): void {
 /** Displays only server-authored match-end fields. No ranking is reconstructed here. */
 function updateResultCard(): void {
   const status = controller.status;
+  if (status.state === 'closed' || status.state === 'error') {
+    rematchWaiting = false;
+    rematchRefusal = '';
+  }
   const result = controller.matchResult;
   const hasResultScreen = status.state === 'ended' && result !== null;
 
@@ -315,6 +338,10 @@ function updatePanel(): void {
   const age = info.lastSnapshotAgeMs === null ? '—' : `${Math.round(info.lastSnapshotAgeMs)} ms`;
   setText(metricsEl,
     `LINK ${label} · RTT ${rtt} · SNAP ${info.snapshotCount} · TICK ${info.tick} · AGE ${age}`);
+  if (autoSlot) {
+    const seated = info.state === 'joined' || info.state === 'running' || info.state === 'ended';
+    updateKeyHint(seated ? controller.playerId : '');
+  }
   const lobby = controller.lobbyState;
   const inLobby = info.state === 'joined' && lobby.requiredPlayerIds.length > 0;
   lobbyPanel.hidden = !inLobby;
@@ -329,7 +356,8 @@ function updatePanel(): void {
     const rosterText = lobby.requiredPlayerIds.map(playerId => {
       const status = !connectedSet.has(playerId) ? 'OPEN'
         : readySet.has(playerId) ? 'READY' : 'WAITING';
-      return `${playerId} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}`;
+      const you = autoSlot && playerId === controller.playerId ? ' (YOU)' : '';
+      return `${playerId}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}`;
     }).join(' · ');
     setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY`);
     setText(lobbyRoster, rosterText);
@@ -338,9 +366,9 @@ function updatePanel(): void {
     hostStartButton.hidden = !isHost;
     hostStartButton.disabled = !isHost || !hostCanStart;
   }
-  // A connection failure reopens the form so the URL can be corrected. A
+  // A failed or closed session reopens the form, so no reload is needed. A
   // running or ended match keeps it hidden to leave the arena unobstructed.
-  if (info.state === 'error' && setup.hidden) setup.hidden = false;
+  if ((info.state === 'error' || info.state === 'closed') && setup.hidden) setup.hidden = false;
   // LEAVE only means something while a session exists or its match is final.
   if (leaveButton) {
     const leaveDisabled = !(info.state === 'connecting' || info.state === 'joined' ||
@@ -352,12 +380,13 @@ function updatePanel(): void {
 function start(url: string, requestedPlayer: string, requestedRoom: string, action = roomAction.value): void {
   showError(null);
   const playerId = requestedPlayer.trim().toUpperCase();
-  if (!/^P[1-8]$/.test(playerId)) {
+  const anySlot = autoSlot && playerId === '';
+  if (!anySlot && !/^P[1-8]$/.test(playerId)) {
     showError('Choose a slot between P1 and P8.');
     return;
   }
   const playerCount = Number(roomPlayerCount.value);
-  if (action === 'create' && Number(playerId.slice(1)) > playerCount) {
+  if (action === 'create' && !anySlot && Number(playerId.slice(1)) > playerCount) {
     showError('Host slot must be within the selected room player count.');
     return;
   }
@@ -369,12 +398,14 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
   const roomCode = requestedRoom.trim().toUpperCase();
   serverInput.value = resolvedUrl;
   roomInput.value = roomCode;
-  playerSelect.value = playerId;
-  updateKeyHint(playerId);
+  if (!anySlot) {
+    playerSelect.value = playerId;
+    updateKeyHint(playerId);
+  }
   try {
     controller.connect({
       url: resolvedUrl,
-      playerId,
+      ...(anySlot ? {} : { playerId }),
       ...(roomCode.length === 0 ? {} : { roomCode }),
       ...(action === 'create' ? { roomConfig: {
         mode: roomMode.value as 'score-brawl' | 'last-man-standing' | 'deathmatch' | 'wave',
@@ -391,7 +422,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  start(serverInput.value, playerSelect.value, roomInput.value, roomAction.value);
+  start(serverInput.value, autoSlot ? '' : playerSelect.value, roomInput.value, roomAction.value);
 });
 function syncRoomAction(): void {
   const creating = roomAction.value === 'create';
@@ -400,6 +431,7 @@ function syncRoomAction(): void {
 }
 roomAction.addEventListener('change', syncRoomAction);
 playerSelect.addEventListener('change', () => updateKeyHint(playerSelect.value));
+if (autoSlot) updateKeyHint('');
 
 /**
  * Close the session and return to the join form without reloading the page.
@@ -443,7 +475,7 @@ const leave = (): void => {
 window.addEventListener('pagehide', leave);
 window.addEventListener('beforeunload', leave);
 
-updateKeyHint(playerSelect.value);
+updateKeyHint(autoSlot ? '' : playerSelect.value);
 updatePanel();
 
 // Server + player deep links always join; creating a room requires the setup form.

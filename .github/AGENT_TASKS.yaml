@@ -2260,11 +2260,14 @@ tasks:
   - id: LAN-JOIN-ADDRESS-ONLY
     title: Join a LAN room with only the host address
     assigned_role: gameplay-session
-    status: backlog
+    status: review
+    session_id: ses_d5e436d52ffesp9n0fdbkog4QB
+    branch: coder/lan-join-address-only
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/222"
     priority: P0
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: [LAN-HOST-ONE-COMMAND]
-    scope: [server/, src/online.ts, online.html, src/game/session/, src/game/networking/, tests/]
+    scope: [server/, src/online.ts, online.html, src/game/session/, src/game/networking/, tests/, docs/GATE_F_HOSTING_GUIDE.md, docs/M2_SESSION_ENVELOPE_V1.md]
     acceptance:
       - "In LAN host mode no room code is required and a free slot is assigned automatically"
       - "Room-code enforcement stays available and unchanged for serve:match"
