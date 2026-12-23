@@ -1,7 +1,7 @@
 import { createState, step, TICK_RATE } from '../../src/game/simulation/step';
 import { MODE_IDS, matchDurationTicks, type MatchDurationMinutes } from '../../src/game/simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
-import { botInput } from '../../src/game/input/botPolicy';
+import { botInput, matchBotSeed } from '../../src/game/input/botPolicy';
 import { cleanDisplayName, type PlayerIdentity } from '../../src/game/session/playerIdentity';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
@@ -85,8 +85,9 @@ export const DEFAULT_REJOIN_WINDOW_MS = 30_000;
 /** Upper bound so a misconfiguration cannot pin a slot indefinitely. */
 export const MAX_REJOIN_WINDOW_MS = 10 * 60_000;
 /**
- * Fixed seed for the deterministic bots, both wave enemies and room bots. The same roster,
- * seed and accepted human inputs therefore produce the same wave outcomes.
+ * Base seed for the deterministic bots, both wave enemies and room bots. Each
+ * match of a room derives its own from this (`matchBotSeed`), so the same
+ * roster, match number and accepted human inputs produce the same outcomes.
  */
 export const DEFAULT_WAVE_BOT_SEED = 20261107;
 
@@ -132,6 +133,11 @@ export type WsSessionOptions = {
   maxLead?: number;
   /** Benchmark-only bound. Stops after this many authoritative ticks. */
   maxTicks?: number;
+  /**
+   * For benchmarks and transport tests: false starts a lobby match already
+   * fighting, as their pinned tick references do. Default true.
+   */
+  openingCountdown?: boolean;
   /**
    * Opt-in repeatable session. When false (the default), a `rematch` is denied
    * with `rematch-disabled` and the historical one-match lifecycle is intact.
@@ -191,6 +197,7 @@ export class AuthoritativeWsSession {
   private readonly snapshotHz: SnapshotHz;
   private readonly maxLead: number;
   private readonly maxTicks: number | null;
+  private readonly openingPhase: 'countdown' | 'fighting';
   private readonly allowRematch: boolean;
   private readonly rejoinWindowMs: number;
   private readonly clock: () => number;
@@ -265,6 +272,7 @@ export class AuthoritativeWsSession {
     this.snapshotInterval = TICK_RATE / snapshotHz;
     this.maxLead = options.maxLead ?? DEFAULT_MAX_INPUT_LEAD_TICKS;
     this.maxTicks = options.maxTicks ?? null;
+    this.openingPhase = options.openingCountdown === false ? 'fighting' : 'countdown';
     this.allowRematch = options.allowRematch === true;
     const rejoinWindowMs = options.rejoinWindowMs ?? 0;
     if (!Number.isSafeInteger(rejoinWindowMs) || rejoinWindowMs < 0 || rejoinWindowMs > MAX_REJOIN_WINDOW_MS) {
@@ -289,7 +297,8 @@ export class AuthoritativeWsSession {
     //
     // A wave match cannot exist before its teams are known, so the wave
     // session starts with a neutral placeholder that is replaced atomically in
-    // `beginMatch` once the human claims are frozen.
+    // `beginMatch` once the human claims are frozen. Every match replaces this
+    // placeholder and opens with the countdown.
     this.state = mode === 'wave'
       ? createState({ ids: [...this.playerIds], phase: 'lobby' })
       : createState({ ids: [...this.playerIds], phase: 'fighting', mode });
@@ -681,12 +690,12 @@ export class AuthoritativeWsSession {
       }
       this.waveTeams = teams;
       this.state = createState({
-        ids: [...this.playerIds], phase: 'fighting', mode: 'wave', teams, startTick,
+        ids: [...this.playerIds], phase: this.openingPhase, mode: 'wave', teams, startTick,
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     } else {
       this.state = createState({
-        ids: [...this.playerIds], phase: 'fighting', mode: this.mode, startTick,
+        ids: [...this.playerIds], phase: this.openingPhase, mode: this.mode, startTick,
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     }
@@ -1098,9 +1107,10 @@ export class AuthoritativeWsSession {
     const driven = new Set(this.playerIds.filter(playerId =>
       this.matchBots.includes(playerId) || teams?.[playerId] === 'enemies'));
     if (driven.size === 0) return [...humanInputs];
+    const seed = matchBotSeed(DEFAULT_WAVE_BOT_SEED, this.matchId);
     return [
       ...humanInputs.filter(input => !driven.has(input.playerId)),
-      ...[...driven].map(playerId => botInput(this.state, playerId, DEFAULT_WAVE_BOT_SEED)),
+      ...[...driven].map(playerId => botInput(this.state, playerId, seed)),
     ];
   }
 

@@ -21,6 +21,8 @@ describe('M8 eight-player cap through the authoritative session', () => {
     const outgoing: WsServerMessage[] = [];
     const room = new AuthoritativeWsSession({
       playerIds: players,
+      // The pinned bytes below are those of a match already fighting at tick 3.
+      openingCountdown: false,
       onOutgoing: (_target, message) => outgoing.push(message),
     });
 

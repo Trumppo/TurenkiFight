@@ -80,6 +80,7 @@ async function main(): Promise<void> {
     snapshotHz,
     maxLead: MAX_LEAD_TICKS,
     maxTicks: ticks,
+    openingCountdown: false,
   });
 
   const clients: { playerId: string; session: DataChannelSession }[] = [];

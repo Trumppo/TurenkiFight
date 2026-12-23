@@ -21,6 +21,7 @@ type OnlineBridge = {
   snapshotCount: number;
   rttMs: number | null;
   tick: number;
+  latestSnapshot(): { phase: string } | null;
   renderedFighters(): RenderedFighter[];
   statusText(): string;
   metricsText(): string;
@@ -106,6 +107,12 @@ test('online page joins P1, sends input and renders authoritative snapshots', as
         return api?.snapshotCount ?? 0;
       }), { timeout: 10_000 }).toBeGreaterThan(0);
     }
+
+    // Nobody moves before the opening countdown is over.
+    await expect.poll(() => p1.evaluate(() => {
+      const api = (window as typeof window & { __turenkiOnline?: OnlineBridge }).__turenkiOnline;
+      return api?.latestSnapshot()?.phase ?? 'missing';
+    }), { timeout: 10_000 }).toBe('fighting');
 
     const before = await renderedX(p1, 'P1');
     expect(before).not.toBeNull();

@@ -12,7 +12,7 @@ import {
   type ClientSessionEnvelope,
   type RoomConfiguration,
 } from '../src/game/session/sessionEnvelope';
-import { createState, step } from '../src/game/simulation/step';
+import { COUNTDOWN_TICKS, createState, step } from '../src/game/simulation/step';
 import type { GameState } from '../src/game/simulation/types';
 import {
   AuthoritativeWsSession,
@@ -191,8 +191,8 @@ describe('bots in a match', () => {
     const room = harness();
     room.join('host', { ...ROOM, botCount: 3 });
     room.start('host');
-    let expected = createState({ ids: ['P1', 'P2', 'P3', 'P4'], phase: 'fighting', mode: 'score-brawl', durationMinutes: 1 });
-    for (let tick = 0; tick < 600; tick += 1) {
+    let expected = createState({ ids: ['P1', 'P2', 'P3', 'P4'], phase: 'countdown', mode: 'score-brawl', durationMinutes: 1 });
+    for (let tick = 0; tick < COUNTDOWN_TICKS + 600; tick += 1) {
       expected = step(expected, ['P2', 'P3', 'P4'].map(id => botInput(expected, id, DEFAULT_WAVE_BOT_SEED)));
       room.session.stepOnce();
     }
@@ -277,7 +277,7 @@ describe('bots in a match', () => {
     const teams = Object.fromEntries(room.state().fighters.map(f => [f.id, f.team]));
     expect(teams).toEqual({ P1: 'players', P2: 'players', P3: 'enemies', P4: 'players' });
     const before = room.state().fighters.find(f => f.id === 'P4')!;
-    for (let tick = 0; tick < 120; tick += 1) room.session.stepOnce();
+    for (let tick = 0; tick < COUNTDOWN_TICKS + 120; tick += 1) room.session.stepOnce();
     const after = room.state().fighters.find(f => f.id === 'P4')!;
     expect([after.x, after.y]).not.toEqual([before.x, before.y]);
     room.finish();

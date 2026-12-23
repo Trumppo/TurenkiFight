@@ -65,6 +65,12 @@ Behaviour decisions:
 - Everything a match schedules counts from there (`tick - startTick`): the Deathmatch zone, arena hazards, item spawns, bot decisions and the matching client presentation.
 - Compatibility: version stays 1. A client older than this rejects the snapshots of a later match (unknown field). The LAN host serves client and server from one build; a page left open over a server update has to be reloaded once.
 
+**Addition (LAN-MATCH-START-POLISH):**
+
+- A room's first match, and a match after the lobby, now open in phase `countdown` (180 ticks), as rematches already did. `match-start.startTick` is the first countdown tick; input during the countdown moves nobody. No message changes.
+- Bots are seeded per match from the fixed base seed and the room's `matchId`, so each match of a room plays differently and the same history repeats. Match 1 keeps the base seed. Local play is unchanged.
+- The session option `openingCountdown: false` is for benchmarks and transport tests whose tick references start in `fighting`. No server command exposes it.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.
