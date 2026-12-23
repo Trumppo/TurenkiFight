@@ -442,6 +442,14 @@ export function botItemIntent(state: GameState, playerId: string, seed: number):
 }
 
 /**
+ * Seed for the match with this number in one room, so bots do not replay the
+ * same match. A pure function of both; match 1 keeps the given seed.
+ */
+export function matchBotSeed(seed: number, matchNumber: number): number {
+  return (seed ^ Math.imul(matchNumber - 1, 0x9e3779b1)) >>> 0;
+}
+
+/**
  * One tick of bot input. The caller passes the same seed for the whole match;
  * using the state tick keeps the result reproducible from a replay.
  */

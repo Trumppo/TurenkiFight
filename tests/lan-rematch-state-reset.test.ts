@@ -94,6 +94,9 @@ const CASES = (['score-brawl', 'last-man-standing', 'deathmatch', 'wave'] as con
 describe('a later match starts from a clean slate', () => {
   it.each(CASES)('%s at %s after the room went back to its lobby', (mode, arena) => {
     const fresh = openRoom(room(mode, arena));
+    // Bots are seeded by the match number, so the fresh match is counted as the
+    // second one too; everything else about it is a first match.
+    (fresh.session as unknown as { matchId: number }).matchId = 2;
     fresh.start();
     const later = openRoom(room(mode, arena));
     later.start();

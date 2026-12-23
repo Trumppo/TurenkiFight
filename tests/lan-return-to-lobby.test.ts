@@ -6,6 +6,7 @@ import {
   type ClientSessionEnvelope,
   type RoomConfiguration,
 } from '../src/game/session/sessionEnvelope';
+import { COUNTDOWN_TICKS } from '../src/game/simulation/step';
 import type { GameState } from '../src/game/simulation/types';
 import { AuthoritativeWsSession, type WsSessionOptions } from '../server/ws/authoritativeWsSession';
 
@@ -98,7 +99,7 @@ describe('room durations', () => {
       room.join('host', { ...ROOM, durationMinutes });
       room.join('guest');
       room.start('host', 'guest');
-      for (let tick = 0; tick < 3; tick += 1) room.session.stepOnce();
+      for (let tick = 0; tick < COUNTDOWN_TICKS + 3; tick += 1) room.session.stepOnce();
       expect(room.last('snapshot')!.snapshot.state.remainingTicks).toBe(durationMinutes * 3600 - 3);
     }
   });
@@ -160,6 +161,11 @@ describe('back to the lobby', () => {
         frame: { version: 1, tick: startTick, inputs: [{ playerId: 'P2', moveX: -1, moveY: 0, jump: false, punch: false, kick: false, jumpkick: false }] },
       });
       expect(room.last('error')?.code).not.toBe('late-tick');
+      for (let tick = 0; tick < COUNTDOWN_TICKS; tick += 1) room.session.stepOnce();
+      room.send('guest', {
+        kind: 'input', targetTick: startTick + COUNTDOWN_TICKS,
+        frame: { version: 1, tick: startTick + COUNTDOWN_TICKS, inputs: [{ playerId: 'P2', moveX: -1, moveY: 0, jump: false, punch: false, kick: false, jumpkick: false }] },
+      });
       const x = room.state().fighters.find(f => f.id === 'P2')!.x;
       room.session.stepOnce();
       expect(room.state().fighters.find(f => f.id === 'P2')!.x).toBeLessThan(x);

@@ -119,6 +119,8 @@ export type WsServerConfig = {
   snapshotHz?: SnapshotHz;
   maxLead?: number;
   maxTicks?: number;
+  /** See `AuthoritativeWsSession`; default true. */
+  openingCountdown?: boolean;
   /** Opt-in repeatable session; see `AuthoritativeWsSession`. Default false. */
   allowRematch?: boolean;
   /**
@@ -463,6 +465,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     ...(config.snapshotHz === undefined ? {} : { snapshotHz: config.snapshotHz }),
     ...(config.maxLead === undefined ? {} : { maxLead: config.maxLead }),
     ...(config.maxTicks === undefined ? {} : { maxTicks: config.maxTicks }),
+    ...(config.openingCountdown === undefined ? {} : { openingCountdown: config.openingCountdown }),
     ...(config.allowRematch === undefined ? {} : { allowRematch: config.allowRematch }),
     rejoinWindowMs,
     onOutgoing: (targetConnectionId, message) => {

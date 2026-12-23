@@ -36,6 +36,8 @@ function captureRoom(options: WsSessionOptions = {}): {
   const phases: WsSessionPhase[] = [];
   const room = new AuthoritativeWsSession({
     roomId: ROOM,
+    // Tick-level assertions from the first tick; the opening countdown has its own test.
+    openingCountdown: false,
     ...options,
     onOutgoing: (target, message) => messages.push({ target, message }),
     onPhaseChange: phase => phases.push(phase),

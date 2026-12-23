@@ -324,6 +324,7 @@ export async function runServerRole(options: ServerRoleOptions): Promise<ServerR
       snapshotHz: options.snapshotHz,
       maxLead: MAX_LEAD_TICKS,
       maxTicks: options.ticks,
+      openingCountdown: false,
       startDelayMs: START_DELAY_MS,
       firstTickDelayMs: FIRST_TICK_DELAY_MS,
       tickMode: options.tickMode,
