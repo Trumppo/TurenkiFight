@@ -29,6 +29,20 @@ The sections below keep the original scope and acceptance criteria. Where they d
 - **Implemented code:** tracked by merged PRs and the live task queue, not by this plan. Gate G remains pending owner playtest and acceptance.
 - **Network architecture:** do not change or claim a benchmark-based selection in this plan. Existing network documents contain conflicting status statements; reconcile them before any future transport comparison or decision.
 
+## Goal: LAN party release 1.0 (set 2026-12-23)
+
+A host on a Windows PC double-clicks one file, friends open the printed address, and an evening of matches runs without anyone touching a terminal or restarting the server.
+
+| Stage | Done when |
+| --- | --- |
+| G1 Host and join | One command serves the game; joining needs only the address; a new match starts without a restart |
+| G2 Identity | Names and fighter choice are synchronised and shown in lobby, HUD and results |
+| G3 Same game online | Online matches use the same fighters, arenas and modes as local play, with sound and volume controls |
+| G4 Holds an evening | An automated soak runs 50 consecutive matches with 8 clients, including leave and rejoin, without a crash, stuck lobby or desync |
+| G5 Ready to hand out | A one-page Finnish and English guide; the host works from a fresh clone; gamepad and keyboard paths covered by tests |
+
+Work runs in parallel where file ownership allows. Automated evidence does not replace the owner's play session: release acceptance stays an owner decision, and real-network performance stays `NOT_MEASURED` until measured.
+
 ## LAN play first (owner direction 2026-12-23)
 
 Goal: a static HTML client backed by one small server application, playable locally or over a LAN. This section takes priority over the order below. The owner asked for development to continue without per-step approval or owner testing; designer recommendations apply unless a decision is truly blocking. Gate acceptance is still not claimed.
