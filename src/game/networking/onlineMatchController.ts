@@ -28,11 +28,21 @@ import type { SnapshotHz, WsMatchResult } from './wsMessages';
  * It never calls `step()`, never extrapolates and never claims authority.
  */
 export const ONLINE_INPUT_LEAD_TICKS = 3;
-export const ONLINE_PING_INTERVAL_MS = 500;
+export const ONLINE_PING_INTERVAL_MS = 250;
 export const ONLINE_CONNECT_TIMEOUT_MS = 10_000;
 export const ONLINE_STALE_SNAPSHOT_MS = 3_000;
 export const ONLINE_SNAPSHOT_HISTORY = 3;
 const MAX_INPUT_LEAD = 8;
+/** Input frames the client may send back to back after a quiet spell. */
+export const ONLINE_INPUT_BURST = MAX_INPUT_LEAD + 1;
+/**
+ * Input frames that may be sent beyond the last answered ping. This bounds what
+ * a stall can deliver at once: these frames, the unanswered pings and one second
+ * of resumed input stay under the server's 240 messages per second. Latency
+ * alone does not fill the window up to a round trip of about two seconds.
+ */
+export const ONLINE_INPUT_WINDOW = 150;
+export const ONLINE_MAX_UNANSWERED_PINGS = 12;
 
 export type OnlineConnectionState =
   | 'idle'
@@ -156,7 +166,10 @@ export class OnlineMatchController {
   private snapshotCountValue = 0;
   private lastSnapshotAt: number | null = null;
   private rttSamples: number[] = [];
-  private pingSends = new Map<number, number>();
+  /** Unanswered pings, with the number of input frames sent before each. */
+  private pingSends = new Map<number, { sentAt: number; inputsBefore: number }>();
+  private inputsSent = 0;
+  private inputsAnswered = 0;
   private lastDetail: string | undefined;
 
   private matchStartValue: MatchStartInfo | null = null;
@@ -164,6 +177,8 @@ export class OnlineMatchController {
   private matchResultValue: WsMatchResult | null = null;
   private rematchRefusedCodeValue: string | null = null;
   private nextTick = 0;
+  private inputBudget = ONLINE_INPUT_BURST;
+  private inputBudgetAt = 0;
   private joined = false;
   private running = false;
   private terminal = false;
@@ -313,6 +328,8 @@ export class OnlineMatchController {
         this.setStatus('running', `Match started at tick ${info.startTick} · ` +
           `${info.snapshotHz} Hz snapshots · ${info.tickRate} Hz ticks`);
         this.startInputTimer();
+        // A finished match stopped the pings; a rematch needs them again.
+        if (this.pingTimer === null) this.startPingTimer();
       },
       onSnapshot: snapshot => {
         if (attempt !== this.attemptToken) return;
@@ -568,11 +585,16 @@ export class OnlineMatchController {
   }
 
   private notePong(sequence: number): void {
-    const sentAt = this.pingSends.get(sequence);
-    if (sentAt === undefined) return;
-    this.pingSends.delete(sequence);
+    const ping = this.pingSends.get(sequence);
+    if (ping === undefined) return;
+    // Frames sent before this ping have arrived, so they leave the window.
+    this.inputsAnswered = Math.max(this.inputsAnswered, ping.inputsBefore);
+    // The link keeps order, so an answer also settles every earlier ping.
+    for (const earlier of this.pingSends.keys()) {
+      if (earlier <= sequence) this.pingSends.delete(earlier);
+    }
     // A delayed pong still measures this link honestly; keep a bounded window.
-    this.rttSamples.push(Math.max(0, this.clock() - sentAt));
+    this.rttSamples.push(Math.max(0, this.clock() - ping.sentAt));
     if (this.rttSamples.length > 16) this.rttSamples.shift();
   }
 
@@ -586,10 +608,11 @@ export class OnlineMatchController {
     this.stopPingTimer();
     this.pingTimer = setInterval(() => {
       if (this.session === null || this.terminal) return;
+      // A stall must not pile up pings either.
+      if (this.pingSends.size >= ONLINE_MAX_UNANSWERED_PINGS) return;
       try {
         const sequence = this.session.client.ping();
-        if (this.pingSends.size > 64) this.pingSends.clear();
-        this.pingSends.set(sequence, this.clock());
+        this.pingSends.set(sequence, { sentAt: this.clock(), inputsBefore: this.inputsSent });
       } catch {
         // A closed transport is reported by its own handler.
       }
@@ -601,10 +624,23 @@ export class OnlineMatchController {
    * snapshot, so input stays inside the server's bounded look-ahead window
    * without prediction. Multiple ticks are sent after a snapshot arrives; the
    * input source is the local keyboard state at that instant.
+   *
+   * A stall must not turn into a flood that the server disconnects for. Queued
+   * snapshots arrive all at once, so sending is budgeted by the local clock at
+   * one frame per tick. If only the outgoing direction stalls, frames would
+   * pile up on the way, so only a limited window may be sent beyond what an
+   * answered ping has confirmed. Answers keep coming on a slow link, which
+   * tells latency apart from a stall.
    */
   private pumpInput(): void {
     if (!this.running || this.terminal || !this.joined || this.session === null) return;
     const client = this.session.client;
+    const now = this.clock();
+    this.inputBudget = Math.min(
+      ONLINE_INPUT_BURST,
+      this.inputBudget + (Math.max(0, now - this.inputBudgetAt) * TICK_RATE) / 1000,
+    );
+    this.inputBudgetAt = now;
     const serverTick = client.serverTick;
     // If a stall put the local schedule behind the authoritative tick, do not
     // flood the server with already-consumed ticks. The next input can only
@@ -616,9 +652,9 @@ export class OnlineMatchController {
       Math.max(this.nextTick, serverTick + ONLINE_INPUT_LEAD_TICKS),
       serverTick + MAX_INPUT_LEAD,
     );
-    let guard = 0;
-    while (this.nextTick <= target && guard < MAX_INPUT_LEAD + 1) {
-      guard += 1;
+    while (this.nextTick <= target && this.inputBudget >= 1 &&
+        this.inputsSent - this.inputsAnswered < ONLINE_INPUT_WINDOW) {
+      this.inputBudget -= 1;
       let input: PlayerInput;
       try {
         input = this.inputReader?.() ?? neutralInput(this.playerIdValue);
@@ -628,6 +664,7 @@ export class OnlineMatchController {
       try {
         client.submitInput(this.nextTick, [{ ...input, playerId: this.playerIdValue }]);
         this.nextTick += 1;
+        this.inputsSent += 1;
       } catch (error) {
         this.lastDetail = `input: ${error instanceof Error ? error.message : String(error)}`;
         this.emitStatus();
@@ -650,6 +687,10 @@ export class OnlineMatchController {
     this.matchResultValue = null;
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
+    this.inputBudget = ONLINE_INPUT_BURST;
+    this.inputBudgetAt = 0;
+    this.inputsSent = 0;
+    this.inputsAnswered = 0;
     this.joined = false;
     this.running = false;
     this.terminal = false;

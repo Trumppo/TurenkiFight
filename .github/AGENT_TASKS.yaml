@@ -2274,6 +2274,26 @@ tasks:
       - "Two browsers can create, join, ready, play and rematch in an end-to-end test"
     last_updated: "2026-12-23"
 
+  - id: LAN-INPUT-BURST
+    title: Keep the room open when a client resumes after a stall
+    assigned_role: gameplay-session
+    status: review
+    session_id: ses_d5d2d5cbeffemxBdwtxrR61f2u
+    branch: coder/lan-input-burst
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/223"
+    priority: P0
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: [LAN-JOIN-ADDRESS-ONLY]
+    scope: [src/game/networking/onlineMatchController.ts, tests/online-input-burst.test.ts, tests/browser/lan-host.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "A page freeze, a stall in both directions and a send-only stall of several seconds do not get the client disconnected for exceeding the message rate"
+      - "Input resumes after the stall and a healthy link still sends input for every tick"
+      - "Latency alone does not pause input: a round trip of 1.5 to 2 s keeps sending every tick"
+      - "A key released during a stall does not stay down, and pacing is correct after a rematch and a rejoin"
+      - "Server message limits, the wire protocol and the simulation are unchanged"
+    out_of_scope: [raising-server-limits, protocol-changes, simulation-changes, online-hud]
+    last_updated: "2026-12-23"
+
   - id: GATE-G-ONBOARDING-SPEC
     title: Specify the Gate G start screen, main menu and readiness flow
     assigned_role: planning-session
