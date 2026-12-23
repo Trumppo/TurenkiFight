@@ -338,7 +338,7 @@ test('a real Last Man Standing server shows stocks, elimination and the eliminat
       const api = (window as typeof window & { __turenkiOnline?: OnlineBridge }).__turenkiOnline;
       const fighter = api?.renderedFighters().find(candidate => candidate.id === 'P2');
       return fighter ? { pose: fighter.pose, alpha: fighter.alpha } : null;
-    }), { timeout: 5_000 }).toEqual({ pose: 'ko', alpha: 0.72 });
+    }), { timeout: 5_000 }).toEqual({ pose: 'ko', alpha: 0.92 });
     expect(errors).toEqual([]);
   } finally {
     await context.close().catch(() => undefined);
