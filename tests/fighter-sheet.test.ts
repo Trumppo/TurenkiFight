@@ -70,7 +70,7 @@ describe('frame choice', () => {
 
 describe('station layers and the classic switch', () => {
   it('ships every layer at the render resolution', () => {
-    for (const { name } of STATION_LAYERS) expect(pngSize(asset(stationLayerPath(name))), name).toEqual([640, 360]);
+    for (const name of STATION_LAYERS) expect(pngSize(asset(stationLayerPath(name))), name).toEqual([640, 360]);
   });
 
   it('turns the new art off only on request', () => {

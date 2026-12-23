@@ -220,9 +220,12 @@ export class StationScene extends Phaser.Scene {
     const textureKey = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
     const backgroundDepth = this.arenaSelection.layers.find(layer => layer.id === 'architecture')?.depth ?? -100;
     if (this.textures.exists(textureKey)) {
-      this.add.image(0, 0, textureKey).setOrigin(0, 0)
+      const backdrop = this.add.image(0, 0, textureKey).setOrigin(0, 0)
         .setDisplaySize(VIEWPORT.logicalWidth, VIEWPORT.logicalHeight).setDepth(backgroundDepth);
-      if (this.arenaSelection.manifest.id === 'station') this.stationLayers = new StationLayers(this);
+      if (this.arenaSelection.manifest.id === 'station') {
+        this.stationLayers = new StationLayers(this);
+        backdrop.setVisible(!this.stationLayers.present);
+      }
     } else {
       this.add.text(12, 42, `ARENA ART ERROR\n${this.arenaSelection.manifest.displayName}\n${this.arenaSelection.backdropPath}`, {
         color: '#fff1b7', backgroundColor: '#172536', fontFamily: 'monospace', fontSize: '14px', padding: { x: 8, y: 6 },

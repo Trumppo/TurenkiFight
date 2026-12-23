@@ -224,6 +224,7 @@ export class OnlineScene extends Phaser.Scene {
     } else if (this.arenaBackdrop.texture.key !== key) {
       this.arenaBackdrop.setTexture(key).setDepth(depth);
     }
+    this.arenaBackdrop.setVisible(!(arenaId === 'station' && this.stationLayers?.present));
   }
 
   /** Read-only audio diagnostics used by browser QA; no simulation state is exposed. */
