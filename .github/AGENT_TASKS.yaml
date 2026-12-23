@@ -2563,4 +2563,5 @@ tasks:
       - A clicked audio control does not keep keyboard focus
       - No server, networking, protocol or simulation change
     out_of_scope: [server, networking, protocol, simulation-changes, online-bot-slots, keyboard-remapping-online]
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/227"
     last_updated: "2026-12-23"
