@@ -14,8 +14,10 @@ import {
   type SessionClosedReason,
   type SnapshotHz,
   type WsMatchResult,
+  type WsPlayerIdentity,
   type WsServerMessage,
 } from './wsMessages';
+import type { LookId } from '../session/playerIdentity';
 
 /**
  * Transport-injected client core shared by the Node benchmark driver and the
@@ -30,6 +32,8 @@ export type SessionClientHandlers = {
   onJoinResult?: (info: { accepted: boolean; playerIds: readonly string[]; code?: string }) => void;
   onRoster?: (playerIds: readonly string[]) => void;
   onLobbyState?: (state: { requiredPlayerIds: readonly string[]; playerIds: readonly string[]; readyPlayerIds: readonly string[]; hostPlayerId: string | null; mode: string; arena: string; durationMinutes: number }) => void;
+  /** Complete replacement of every non-default name and costume. */
+  onIdentities?: (players: readonly WsPlayerIdentity[]) => void;
   onMatchStart?: (info: {
     startTick: number;
     tickRate: number;
@@ -153,6 +157,12 @@ export class SessionClientCore {
     return this.send({ version: 1, kind: 'start-request', sequence: this.nextSequence() });
   }
 
+  /** Asks the server to show this owned slot under a name and costume. */
+  identify(playerId: string, name: string, look: LookId): number {
+    if (this.state !== 'joined') throw new Error('Identity requires an accepted join');
+    return this.send({ version: 1, kind: 'identity-request', sequence: this.nextSequence(), playerId, name, look });
+  }
+
   submitInput(tick: number, inputs: readonly PlayerInput[]): number {
     if (this.state !== 'joined') throw new Error('Input requires an accepted join');
     if (!Number.isSafeInteger(tick) || tick < 0) throw new Error('Invalid target tick');
@@ -208,6 +218,9 @@ export class SessionClientCore {
           arena: message.arena,
           durationMinutes: message.durationMinutes,
         });
+        return;
+      case 'identities':
+        this.handlers.onIdentities?.(message.players.map(player => ({ ...player })));
         return;
       case 'match-start': {
         const previousMatchId = this.matchIdValue;

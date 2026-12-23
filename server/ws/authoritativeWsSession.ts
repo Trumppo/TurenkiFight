@@ -2,6 +2,7 @@ import { createState, step, TICK_RATE } from '../../src/game/simulation/step';
 import { MODE_IDS, matchDurationTicks, type MatchDurationMinutes } from '../../src/game/simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
 import { botInput } from '../../src/game/input/botPolicy';
+import { cleanDisplayName, type PlayerIdentity } from '../../src/game/session/playerIdentity';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
 import { DEFAULT_MAX_INPUT_LEAD_TICKS } from '../../src/game/session/sessionInputBuffer';
@@ -178,6 +179,9 @@ export class AuthoritativeWsSession {
   private readonly ownership = new Map<string, string[]>();
   private readonly reservations = new Map<string, RejoinReservation>();
   private readonly readys = new Set<string>(); // ready connections for room contract (Gate D)
+  /** Presentation only, by slot; never read by the simulation or the result. */
+  private readonly identities = new Map<string, PlayerIdentity>();
+  private identitiesAnnounced = false;
   private readonly eventLog: GameEvent[] = [];
   private state: GameState;
   /** Team split frozen when a wave match starts; null for every other mode. */
@@ -463,6 +467,21 @@ export class AuthoritativeWsSession {
       }
       if (this.phaseValue === 'lobby' && this.canAutoStart()) {
         this.setPhase('starting');
+      }
+      return result;
+    }
+
+    if (result.envelope.kind === 'identity-request') {
+      const { playerId, look } = result.envelope;
+      const name = cleanDisplayName(result.envelope.name);
+      const current = this.identities.get(playerId) ?? { name: '', look: playerId };
+      if (current.name !== name || current.look !== look) {
+        // The slot's own costume without a name is the default: nothing to keep.
+        if (name === '' && look === playerId) this.identities.delete(playerId);
+        else this.identities.set(playerId, { name, look });
+        // Only the participant who changed has to confirm READY again.
+        this.readys.delete(connectionId);
+        this.emitRoster();
       }
       return result;
     }
@@ -910,6 +929,28 @@ export class AuthoritativeWsSession {
       mode: this.mode,
       durationMinutes: this.durationMinutes,
       arena: this.arena,
+    });
+    this.emitIdentities(owned);
+  }
+
+  private emitIdentities(claimed: ReadonlySet<string>): void {
+    // A slot freed before the match forgets its player. Once running, the name
+    // stays on the fighter and on the result card.
+    if (this.phaseValue === 'lobby' || this.phaseValue === 'starting') {
+      for (const playerId of this.identities.keys()) {
+        if (!claimed.has(playerId)) this.identities.delete(playerId);
+      }
+    }
+    // Rooms where nobody chose anything keep the historical message stream.
+    if (this.identities.size === 0 && !this.identitiesAnnounced) return;
+    this.identitiesAnnounced = this.identities.size > 0;
+    this.emit(null, {
+      version: 1,
+      kind: 'identities',
+      players: this.playerIds.flatMap(playerId => {
+        const identity = this.identities.get(playerId);
+        return identity ? [{ playerId, ...identity }] : [];
+      }),
     });
   }
 

@@ -7,6 +7,9 @@ import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
 import { VIEWPORT } from './game/presentation/viewport';
 import { arenaBackdropTextureKey, resolveArenaSelection } from './game/presentation/arenaVisuals';
+import {
+  cleanDisplayName, DISPLAY_NAME_MAX_CODE_POINTS, isLookId, LOOK_IDS, LOOK_NAMES,
+} from './game/session/playerIdentity';
 
 /**
  * Online entry page.
@@ -125,6 +128,49 @@ controller.setInputReader(() =>
   // Alone at a keyboard, every slot uses the P1 keys.
   keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)));
 
+const identityPanel = document.getElementById('online-identity') as HTMLElement;
+const identityName = document.getElementById('identity-name') as HTMLInputElement;
+const identityLook = document.getElementById('identity-look') as HTMLSelectElement;
+const IDENTITY_STORAGE_KEY = 'turenkifight.online.identity';
+for (const look of LOOK_IDS) identityLook.add(new Option(LOOK_NAMES[look], look));
+try {
+  const stored = JSON.parse(window.localStorage.getItem(IDENTITY_STORAGE_KEY) ?? '{}') as { name?: unknown; look?: unknown };
+  if (typeof stored.name === 'string') identityName.value = cleanDisplayName(stored.name);
+  if (isLookId(stored.look)) identityLook.value = stored.look;
+} catch { /* Storage is optional. */ }
+
+/** Sends the choice to the server, which alone decides what everyone sees. */
+function applyIdentity(): void {
+  const choice = {
+    name: cleanDisplayName(identityName.value),
+    ...(isLookId(identityLook.value) ? { look: identityLook.value } : {}),
+  };
+  try { window.localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(choice)); } catch { /* Storage is optional. */ }
+  controller.setIdentity(choice);
+}
+
+// The native maxlength counts UTF-16 units, so the field is trimmed here instead.
+identityName.addEventListener('input', event => {
+  if (!(event as InputEvent).isComposing && Array.from(identityName.value).length > DISPLAY_NAME_MAX_CODE_POINTS) {
+    identityName.value = cleanDisplayName(identityName.value);
+  }
+});
+identityName.addEventListener('change', () => {
+  identityName.value = cleanDisplayName(identityName.value);
+  applyIdentity();
+});
+identityLook.addEventListener('change', applyIdentity);
+applyIdentity();
+
+/** "Name · P1" where a name is alone, "Name (P1)" inside a list. */
+function playerLabel(playerId: string, inList = false): string {
+  const name = controller.identities.get(playerId)?.name;
+  if (!name) return playerId;
+  return inList ? `${name} (${playerId})` : `${name} · ${playerId}`;
+}
+
+let renderedRosterKey = '';
+
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
@@ -241,7 +287,7 @@ function updateResultCard(): void {
   setText(rematchStatus, rematchWaiting ? 'Waiting for the others to start the rematch.' : rematchRefusal);
 
   const mode = controller.latestState()?.mode ?? 'score-brawl';
-  const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal });
+  const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal, identities: [...controller.identities] });
   if (renderedResultKey === cardKey) return;
   renderedResultKey = cardKey;
   clearResultRows();
@@ -250,13 +296,14 @@ function updateResultCard(): void {
     setText(resultReason, 'The server did not send an authoritative result payload.');
     return;
   }
-  setText(resultWinner, result.winner === null ? 'DRAW' : result.winner);
-  resultWinner.setAttribute('aria-label', result.winner === null ? 'Draw' : `Winner: ${result.winner}`);
+  const winner = result.winner === null ? null : playerLabel(result.winner);
+  setText(resultWinner, winner ?? 'DRAW');
+  resultWinner.setAttribute('aria-label', winner === null ? 'Draw' : `Winner: ${winner}`);
   setText(resultReason, `END REASON · ${resultReasonLabel(result.reason)}`);
 
   if (result.winner === null) {
     const tiedEntries = result.ranking.filter(entry => entry.rank === 1);
-    const tiedNames = tiedEntries.map(entry => entry.id).join(' · ');
+    const tiedNames = tiedEntries.map(entry => playerLabel(entry.id, true)).join(' · ');
     if (tiedEntries.length > 1) {
       setText(resultTies, `TIED PLAYERS · ${tiedNames}`);
       resultTies.hidden = false;
@@ -272,12 +319,12 @@ function updateResultCard(): void {
     place.textContent = ordinal(entry.rank);
     const name = document.createElement('strong');
     name.className = 'online-result-place-name';
-    name.textContent = entry.id;
+    name.textContent = playerLabel(entry.id);
     const metric = document.createElement('span');
     metric.className = 'online-result-place-metric';
     const metricName = mode === 'deathmatch' ? 'FRAGS' : mode === 'last-man-standing' ? 'SURVIVAL' : 'SCORE';
     metric.textContent = `${metricName} ${entry.metric}`;
-    item.setAttribute('aria-label', `${ordinal(entry.rank)} place, ${entry.id}, ${metric.textContent}`);
+    item.setAttribute('aria-label', `${ordinal(entry.rank)} place, ${playerLabel(entry.id)}, ${metric.textContent}`);
     item.append(place, name, metric);
     resultPodium.append(item);
   }
@@ -285,7 +332,7 @@ function updateResultCard(): void {
   if (result.ranking.length > 3) {
     const laterPlaces = result.ranking.filter(entry => entry.rank >= 4 && entry.rank <= 8);
     if (laterPlaces.length) {
-      setText(resultRest, `PLACES · ${laterPlaces.map(entry => `${ordinal(entry.rank)} ${entry.id}`).join(' · ')}`);
+      setText(resultRest, `PLACES · ${laterPlaces.map(entry => `${ordinal(entry.rank)} ${playerLabel(entry.id, true)}`).join(' · ')}`);
     }
   }
 }
@@ -342,6 +389,12 @@ function updatePanel(): void {
     const seated = info.state === 'joined' || info.state === 'running' || info.state === 'ended';
     updateKeyHint(seated ? controller.playerId : '');
   }
+  // Name and fighter are chosen before and in the lobby, not over a match.
+  const playing = info.state === 'running' || info.state === 'ended';
+  if (identityPanel.hidden !== playing) {
+    if (playing && identityPanel.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    identityPanel.hidden = playing;
+  }
   const lobby = controller.lobbyState;
   const inLobby = info.state === 'joined' && lobby.requiredPlayerIds.length > 0;
   lobbyPanel.hidden = !inLobby;
@@ -353,14 +406,27 @@ function updatePanel(): void {
       ? lobby.playerIds.length > 0 && lobby.playerIds.length < lobby.requiredPlayerIds.length &&
         lobby.playerIds.every(playerId => readySet.has(playerId))
       : lobby.requiredPlayerIds.every(playerId => connectedSet.has(playerId) && readySet.has(playerId));
-    const rosterText = lobby.requiredPlayerIds.map(playerId => {
+    const rosterRows = lobby.requiredPlayerIds.map(playerId => {
+      const identity = controller.identities.get(playerId);
       const status = !connectedSet.has(playerId) ? 'OPEN'
         : readySet.has(playerId) ? 'READY' : 'WAITING';
       const you = autoSlot && playerId === controller.playerId ? ' (YOU)' : '';
-      return `${playerId}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}`;
-    }).join(' · ');
+      const name = identity?.name ? `${identity.name} · ` : '';
+      const look = identity?.look ?? (isLookId(playerId) ? playerId : null);
+      const fighter = connectedSet.has(playerId) && look ? ` · ${LOOK_NAMES[look]}` : '';
+      return `${name}${playerId}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
+    });
     setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY`);
-    setText(lobbyRoster, rosterText);
+    // Rebuilt only on change; names are inserted as text, never as markup.
+    const rosterKey = JSON.stringify(rosterRows);
+    if (rosterKey !== renderedRosterKey) {
+      renderedRosterKey = rosterKey;
+      lobbyRoster.replaceChildren(...rosterRows.map(row => {
+        const line = document.createElement('span');
+        line.textContent = row;
+        return line;
+      }));
+    }
     readyButton.disabled = info.state !== 'joined' || !connectedSet.has(controller.playerId) || readySet.has(controller.playerId);
     readyButton.textContent = readySet.has(controller.playerId) ? 'READY ✓' : 'READY';
     hostStartButton.hidden = !isHost;

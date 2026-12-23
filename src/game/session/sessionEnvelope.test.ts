@@ -220,9 +220,9 @@ describe('M2 session envelope codec', () => {
   });
 
   it('documents the approved client and server kind names', () => {
-    expect([...CLIENT_SESSION_ENVELOPE_KINDS]).toEqual(['join-request', 'leave-request', 'input', 'ping', 'rematch', 'ready-request', 'start-request']);
+    expect([...CLIENT_SESSION_ENVELOPE_KINDS]).toEqual(['join-request', 'leave-request', 'input', 'ping', 'rematch', 'ready-request', 'start-request', 'identity-request']);
     expect([...SERVER_SESSION_ENVELOPE_KINDS]).toEqual([
-      'join-result', 'roster', 'lobby-state', 'match-start', 'snapshot', 'events', 'error', 'pong',
+      'join-result', 'roster', 'lobby-state', 'identities', 'match-start', 'snapshot', 'events', 'error', 'pong',
     ]);
   });
 

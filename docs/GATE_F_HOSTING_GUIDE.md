@@ -87,3 +87,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 | Rematch refused | Start the host with `--rematch` and ensure the required roster is connected again. |
 
 For verified local checks, see the browser and server tests in the repository. Automated loopback tests validate the code path but do not certify the operator's DNS, firewall, certificate, router or internet path.
+
+## Names and fighters
+
+Each player can type a name (up to 12 characters) and pick one of the eight fighters on the online page, before joining or in the lobby. The browser remembers the choice. Changing it in the lobby means pressing READY again. Names are shown in the lobby, HUD, arena and results next to the slot P1-P8.

@@ -7,6 +7,7 @@ import {
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../protocol/players';
+import { DISPLAY_NAME_MAX_WIRE_LENGTH, isLookId, type LookId } from './playerIdentity';
 
 export type RoomConfiguration = {
   mode: (typeof MODE_IDS)[number];
@@ -28,7 +29,7 @@ export const SESSION_ENVELOPE_VERSION = 1 as const;
 
 /** Client-authored envelopes understood by the transport-neutral boundary. */
 export const CLIENT_SESSION_ENVELOPE_KINDS = [
-  'join-request', 'leave-request', 'input', 'ping', 'rematch', 'ready-request', 'start-request',
+  'join-request', 'leave-request', 'input', 'ping', 'rematch', 'ready-request', 'start-request', 'identity-request',
 ] as const;
 export type ClientSessionEnvelopeKind = (typeof CLIENT_SESSION_ENVELOPE_KINDS)[number];
 
@@ -37,7 +38,7 @@ export type ClientSessionEnvelopeKind = (typeof CLIENT_SESSION_ENVELOPE_KINDS)[n
  * their wire schema and this module does not encode them yet.
  */
 export const SERVER_SESSION_ENVELOPE_KINDS = [
-  'join-result', 'roster', 'lobby-state', 'match-start', 'snapshot', 'events', 'error', 'pong',
+  'join-result', 'roster', 'lobby-state', 'identities', 'match-start', 'snapshot', 'events', 'error', 'pong',
 ] as const;
 export type ServerSessionEnvelopeKind = (typeof SERVER_SESSION_ENVELOPE_KINDS)[number];
 
@@ -160,7 +161,23 @@ export type StartRequestEnvelope = {
   roomId?: string;
 };
 
+/**
+ * Sets the presentation name and costume of one slot the connection owns.
+ * `playerId` is an assertion the gateway verifies; the name is cleaned and cut
+ * by the authoritative session.
+ */
+export type IdentityRequestEnvelope = {
+  version: typeof SESSION_ENVELOPE_VERSION;
+  kind: 'identity-request';
+  sequence: number;
+  roomId?: string;
+  playerId: string;
+  name: string;
+  look: LookId;
+};
+
 export type ClientSessionEnvelope =
+  | IdentityRequestEnvelope
   | JoinRequestEnvelope
   | LeaveRequestEnvelope
   | InputEnvelope
@@ -185,6 +202,9 @@ export type ClientEnvelopeHeader = {
   autoSlot?: true;
   frame?: unknown;
   roomConfig?: RoomConfiguration;
+  playerId?: string;
+  name?: string;
+  look?: LookId;
 };
 
 export const isSessionIdentifier = (value: unknown): value is string =>
@@ -250,6 +270,10 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     allowed.add('autoSlot');
   } else if (kind === 'ready-request') {
     allowed.add('playerIds');
+  } else if (kind === 'identity-request') {
+    allowed.add('playerId');
+    allowed.add('name');
+    allowed.add('look');
   }
   if (Object.keys(value).some(key => !allowed.has(key))) throw new SessionEnvelopeError('unknown-field', 'Unknown envelope field');
 
@@ -310,6 +334,14 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
       ...(roomConfig === undefined ? {} : { roomConfig }),
     };
   }
+  if (kind === 'identity-request') {
+    const { playerId, name, look } = value;
+    if (!isSessionIdentifier(playerId) || typeof name !== 'string' ||
+        name.length > DISPLAY_NAME_MAX_WIRE_LENGTH || !isLookId(look)) {
+      throw new SessionEnvelopeError('invalid-envelope', 'Invalid player identity');
+    }
+    return { version: SESSION_ENVELOPE_VERSION, kind, sequence, ...(roomId === undefined ? {} : { roomId }), playerId, name, look };
+  }
   if (kind === 'ready-request') {
     let playerIds: string[] | undefined;
     if (own(value, 'playerIds')) {
@@ -357,6 +389,17 @@ function completeEnvelope(header: ClientEnvelopeHeader): ClientSessionEnvelope {
       playerIds: [...(header.playerIds as string[])].sort(),
       ...(header.autoSlot ? { autoSlot: true as const } : {}),
       ...(header.roomConfig === undefined ? {} : { roomConfig: header.roomConfig }),
+    };
+  }
+  if (header.kind === 'identity-request') {
+    return {
+      version: SESSION_ENVELOPE_VERSION,
+      kind: 'identity-request',
+      sequence: header.sequence,
+      ...(header.roomId === undefined ? {} : { roomId: header.roomId }),
+      playerId: header.playerId as string,
+      name: header.name as string,
+      look: header.look as LookId,
     };
   }
   if (header.kind === 'ready-request') {

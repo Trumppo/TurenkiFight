@@ -15,8 +15,8 @@ The immediate goal is the owner playtest of the entry screen (#211) and the loca
 | S2 owner playtest | **Next** |
 | S3 retro-only | In `main`; PR #196 closed |
 | M1 local identity and READY | Merged (#212); no independent review recorded; owner playtest pending |
-| M2 online identity contract | Not started |
-| M3 online identity UI | Not started, depends on M2 |
+| M2 online identity contract | Implemented, in review with M3 (stage G2) |
+| M3 online identity UI | Implemented, in review; owner playtest pending |
 | M4 Gate G acceptance | Owner decision, pending |
 
 The sections below keep the original scope and acceptance criteria. Where they describe the November menu or a not-yet-merged step, the table above is current.
