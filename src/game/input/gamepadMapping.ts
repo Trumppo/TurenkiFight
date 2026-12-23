@@ -32,6 +32,27 @@ export type GamepadLike = {
 
 const down = (pad: GamepadLike, button: number): boolean => !!pad.buttons[button]?.pressed;
 
+/**
+ * One player per computer (online): the keyboard and every connected pad drive
+ * the same fighter. A held direction or button on either one counts.
+ */
+export function withGamepads(base: PlayerInput, pads: ReadonlyArray<GamepadLike | null>): PlayerInput {
+  return pads.reduce<PlayerInput>((input, pad) => {
+    if (!pad) return input;
+    const next = gamepadPlayerInput(input.playerId, pad);
+    return {
+      playerId: input.playerId,
+      moveX: input.moveX || next.moveX,
+      moveY: input.moveY || next.moveY,
+      jump: input.jump || next.jump,
+      punch: input.punch || next.punch,
+      kick: input.kick || next.kick,
+      jumpkick: input.jumpkick || next.jumpkick,
+      grab: input.grab || next.grab,
+    };
+  }, base);
+}
+
 /** Normalize one physical pad into the shared logical input contract. */
 export function gamepadPlayerInput(playerId: string, pad: GamepadLike): PlayerInput {
   const x = pad.axes[0] ?? 0;

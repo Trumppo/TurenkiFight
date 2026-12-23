@@ -5,6 +5,7 @@ import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networ
 import { OnlineScene } from './game/presentation/OnlineScene';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
+import { GAMEPAD_BUTTONS, withGamepads } from './game/input/gamepadMapping';
 import { VIEWPORT } from './game/presentation/viewport';
 import { arenaBackdropTextureKey, resolveArenaSelection } from './game/presentation/arenaVisuals';
 import {
@@ -124,9 +125,51 @@ window.addEventListener('blur', () => pressed.clear());
 const controller = new OnlineMatchController({
   onStatus: () => updatePanel(),
 });
-controller.setInputReader(() =>
+const gamepads = (): ReadonlyArray<Gamepad | null> => navigator.getGamepads?.() ?? [];
+
+/** While a form field is in use the pads do nothing. A hidden field is not in use. */
+function fieldActive(): boolean {
+  const element = document.activeElement;
+  return element instanceof HTMLElement && element.closest('[hidden]') === null &&
+    (element.matches('input, textarea, select') || element.isContentEditable);
+}
+
+controller.setInputReader(() => withGamepads(
   // Alone at a keyboard, every slot uses the P1 keys.
-  keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)));
+  keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)),
+  fieldActive() ? [] : gamepads()));
+
+// Start presses the one button the lobby or the result card is waiting for.
+let padStartHeld = false;
+function pollGamepadStart(): void {
+  // Tracked even while a field is active, so leaving it with Start held is not a new press.
+  const held = Array.from(gamepads()).some(pad => pad?.buttons[GAMEPAD_BUTTONS.start]?.pressed);
+  if (held && !padStartHeld && !fieldActive()) {
+    [readyButton, hostStartButton, rematchButton]
+      .find(button => !button.disabled && button.closest('[hidden]') === null)?.click();
+  }
+  padStartHeld = held;
+}
+
+// A clicked audio control must give the keyboard back: otherwise the game keys
+// are ignored and Space presses the button again. Keyboard focus is left alone.
+document.addEventListener('pointerup', event => {
+  const control = (event.target as Element).closest<HTMLElement>('.audio-controls button, .audio-controls input');
+  // After the click or change that this release produces.
+  if (control) setTimeout(() => control.blur());
+});
+
+// The same for a dropdown choice made with the pointer, which would leave the pad
+// and the game keys ignored. A choice made with the keyboard keeps its focus.
+let pointerSelect: HTMLSelectElement | null = null;
+document.addEventListener('pointerdown', event => {
+  pointerSelect = event.target instanceof HTMLSelectElement ? event.target : null;
+});
+document.addEventListener('keydown', () => { pointerSelect = null; }, true);
+document.addEventListener('change', event => {
+  if (event.target === pointerSelect) pointerSelect?.blur();
+  pointerSelect = null;
+});
 
 const identityPanel = document.getElementById('online-identity') as HTMLElement;
 const identityName = document.getElementById('identity-name') as HTMLInputElement;
@@ -519,7 +562,10 @@ function leaveMatch(): void {
 }
 leaveButton?.addEventListener('click', leaveMatch);
 
-const onlineScene = new OnlineScene(controller, updatePanel, arenaSelection);
+const onlineScene = new OnlineScene(controller, () => {
+  updatePanel();
+  pollGamepadStart();
+}, arenaSelection);
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -549,6 +595,8 @@ const autoJoin = Boolean(serverParam && playerParam);
 roomAction.value = autoJoin || requestedRoomAction === 'join' ? 'join' : 'create';
 syncRoomAction();
 serverInput.value = serverParam || pageServerUrl;
+// An `?arena=` link preselects the room arena, as it picks the local one.
+roomArena.value = arenaSelection.manifest.id;
 // Do not wipe a code typed before this script finished loading.
 if (roomParam) roomInput.value = roomParam;
 if (/^P[1-8]$/.test(playerParam)) {
@@ -633,9 +681,9 @@ if (import.meta.env.DEV) {
       const card = document.querySelector<HTMLElement>('.hud-player');
       return card ? window.getComputedStyle(card).fontSize : '';
     },
-    audioDiagnostics(): { state: string; muted: boolean; volume: number } {
+    audioDiagnostics(): ReturnType<OnlineScene['audioDiagnostics']> {
       const scene = game.scene.getScene('OnlineScene') as OnlineScene | null;
-      return scene?.audioDiagnostics() ?? { state: 'not-ready', muted: false, volume: 0.55 };
+      return scene?.audioDiagnostics() ?? { state: 'not-ready', muted: false, volume: 0.55, cueCounts: {} };
     },
     arenaTextureExists(): boolean {
       const scene = game.scene.getScene('OnlineScene');
