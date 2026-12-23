@@ -271,7 +271,8 @@ test('expanded P1 keeps the same feet anchor and leaves P2 unchanged', async ({ 
   });
   expect(result.p1).toEqual([48, 64]);
   expect(result.p2).toEqual([32, 48]);
-  expect(result.origin).toEqual([0.5, 1]);
+  // The drawn P1 comes from its PNG sheet in this variant too.
+  expect(result.origin).toEqual([0.5, 108 / 112]);
   expect(result.transparentBottom).toBe(true);
 });
 
