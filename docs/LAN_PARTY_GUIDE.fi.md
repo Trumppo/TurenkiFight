@@ -1,0 +1,53 @@
+# TurenkiFight lähiverkkopeleihin
+
+[In English](LAN_PARTY_GUIDE.en.md)
+
+## Isäntä (Windows-kone)
+
+**Tarvitset:** [Node.js](https://nodejs.org/) 22 tai uudemman (LTS), pelin tiedostot (`git clone` tai GitHubin ZIP, **purettuna kokonaan**) ja internetyhteyden ensimmäiseen käynnistykseen.
+
+1. Kaksoisnapsauta `host-lan.cmd`. Ensimmäinen kerta lataa kirjastot; joka kerta peli rakennetaan ennen käynnistystä.
+2. Kun Windowsin palomuuri kysyy Node.js:stä, salli se **yksityisissä** verkoissa. Verkon tulee olla Windowsissa tyyppiä *Yksityinen*.
+3. Ikkunaan tulostuu osoite, esim. `http://192.168.1.20:8787/`. Anna se muille. Jos se ei toimi, kokeile listan muita osoitteita.
+4. Pidä ikkuna auki ja estä koneen nukahtaminen. Älä maalaa ikkunan tekstiä: se voi pysäyttää palvelimen (paina Esc). Lopetus: kirjoita `quit` + Enter.
+
+Liikenne on salaamatonta eikä käyttäjiä tunnisteta: käytä vain luotettua verkkoa äläkä avaa porttia internetiin.
+
+## Pelaajat (myös isäntä)
+
+Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai Firefox).
+
+1. Avaa isännän antama osoite, paina jotain näppäintä ja valitse **ONLINE**.
+2. Yksi (huoneen luoja) valitsee **CREATE ROOM**, asettaa **Players**-kohtaan koneiden määrän (2–8), valitsee pelimuodon, areenan ja keston ja painaa **Create room**. Wave-muodossa aseta määrä pelaajia suuremmaksi: tyhjät paikat ovat vihollisia.
+3. Kun huone on luotu, muut valitsevat **JOIN ROOM** ja painavat **Join room**.
+4. Kirjoita nimi (enintään 12 merkkiä) ja valitse hahmo. Muutos poistaa READY-tilan.
+5. Kaikki painavat **READY**, huoneen luoja **HOST START**.
+
+| Toiminto | Näppäimistö (kaikilla samat) | Peliohjain (Xbox / PlayStation) |
+| --- | --- | --- |
+| Liiku | W A S D | vasen sauva (ei ristiohjain) |
+| Hyppy | Välilyönti | A / risti |
+| Lyönti | F | X / neliö |
+| Potku | G | B / ympyrä |
+| Hyppypotku | H | Y / kolmio |
+| Poimi / heitä | T | LB / L1 |
+| READY, HOST START, REMATCH | hiirellä | Start / Options |
+
+Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Ohjain ei toimi, kun nimikenttä tai valikko on valittuna. Huoneeseen liitytään hiirellä tai näppäimistöllä.
+
+## Uusintaottelu
+
+Tulosruudussa **REMATCH** käy keneltä tahansa, kun kaikki ovat paikalla. Jos joku puuttuu, hän tai uusi pelaaja voi liittyä vapaalle paikalle **JOIN ROOM** -valinnalla. Muuten vain huoneen luoja voi aloittaa ilman puuttuvaa (vähintään 2 pelaajaa; Wavessa paikka muuttuu viholliseksi).
+
+## Kun jokin katkeaa
+
+| Tilanne | Toimi näin |
+| --- | --- |
+| Sivu ei aukea | Sama verkko (ei vierasverkko, joka estää koneiden välisen liikenteen)? Osoite oikein, `http://`? Salli Node.js: Windowsin suojaus → Palomuuri → Salli sovellus → *Node.js*, Yksityinen. |
+| Yhteys katkeaa kesken ottelun | Paina **Join room** 30 sekunnin kuluessa, niin saat saman hahmon. Myöhemmin pääset mukaan tulosruudussa. |
+| Kuva jähmettyy, tilarivillä `NO SNAPSHOTS` | **LEAVE**, odota hetki, **Join room**. Jos peli ilmoittaa ottelun jo alkaneen, yritä tulosruudun aikaan. |
+| Huoneen luoja katoaa | Huone sulkeutuu. Luoja tekee ensin uuden (**CREATE ROOM**), sitten muut liittyvät. |
+| Palvelinikkuna sulkeutui | Käynnistä `host-lan.cmd` uudelleen ja luokaa huone uudelleen. |
+| `Port 8787 is already in use` | Peli on ehkä jo auki toisessa ikkunassa. Muuten aja kansiossa `.\host-lan.cmd --port=9000`. |
+
+Sivun lataus uudelleen tai välilehden sulkeminen kesken ottelun on poistuminen: paikkaa ei varata.

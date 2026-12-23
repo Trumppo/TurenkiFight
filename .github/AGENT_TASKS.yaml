@@ -2588,3 +2588,21 @@ tasks:
     out_of_scope: [server, networking, protocol, simulation-changes, online-bot-slots, keyboard-remapping-online]
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/227"
     last_updated: "2026-12-23"
+
+  - id: LAN-PARTY-GUIDE
+    title: One-page LAN party guide and a host that works from a fresh clone (stage G5)
+    assigned_role: coder-session
+    session_id: ses_d5c6dda9cffe6DBdcFlY9LjtKZ
+    status: in_progress
+    branch: coder/lan-party-guide
+    priority: P1
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: [LAN-SOAK]
+    scope: [docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, host-lan.cmd, server/lan/lanHost.ts, tests/lan-host.test.ts, tests/browser/online-parity.spec.ts, README.md, docs/GATE_F_HOSTING_GUIDE.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A one-page guide in Finnish and English covers the host, the guests, keyboard and gamepad controls, rematch and dropped connections
+      - host-lan.cmd works from a fresh clone and says what to do when Node.js is missing or too old, the files are not extracted or the download fails
+      - A taken port gives a message with the way out instead of a stack trace
+      - Gamepad Start on the result card is covered by a browser test
+      - No server session, networking, protocol or simulation change
+    out_of_scope: [server-session, networking, protocol, simulation-changes, real-network-measurement]

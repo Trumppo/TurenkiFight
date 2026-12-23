@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { NetworkInterfaceInfo } from 'node:os';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -128,6 +129,24 @@ describe('LAN host static files', () => {
   it('refuses to start without a built client', async () => {
     await expect(startLanHost(join(base, 'nowhere'), { host: '127.0.0.1', port: 0 }))
       .rejects.toThrow(/npm run build/);
+  });
+
+  it('says what to do when the port is taken instead of crashing', async () => {
+    const other = createServer();
+    await new Promise<void>(resolve => other.listen(0, '127.0.0.1', resolve));
+    const { port } = other.address() as AddressInfo;
+    try {
+      // A wildcard bind would succeed beside this on Windows and lose the host's own browser.
+      for (const address of ['127.0.0.1', '0.0.0.0']) {
+        await expect(startLanHost(root, { host: address, port }))
+          .rejects.toThrow(new RegExp(`Port ${port} is already in use.*--port=`));
+      }
+    } finally {
+      await new Promise(resolve => other.close(resolve));
+    }
+    // The check itself leaves the port free.
+    server = await startLanHost(root, { host: '127.0.0.1', port });
+    expect(server.port).toBe(port);
   });
 });
 

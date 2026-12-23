@@ -234,6 +234,30 @@ test('a finished match plays the victory fanfare once', async ({ page }) => {
   }
 });
 
+test('gamepad Start on the result card starts the rematch', async ({ page }) => {
+  server = await startMatchServer({
+    host: '127.0.0.1', port: 0, playerIds: ['P1', 'P2'], snapshotHz: 20, startDelayMs: 50, firstTickDelayMs: 50,
+    allowRematch: true,
+  });
+  await addPad(page);
+  await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P1`);
+  await expect.poll(() => bridge(page, 'state')).toBe('joined');
+  const peer = await openNodeSession({ url: server.url!, handlers: {} });
+  peer.client.join(['P2']);
+  try {
+    await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+    (server.room as unknown as { state: { remainingTicks: number } }).state.remainingTicks = 1;
+    await expect(page.locator('#online-result')).toBeVisible({ timeout: 10_000 });
+
+    await button(page, 9, true);
+    await expect.poll(() => server.room.matchIdValue, { timeout: 10_000 }).toBe(2);
+    await button(page, 9, false);
+    await expect(page.locator('#online-result')).toBeHidden({ timeout: 10_000 });
+  } finally {
+    peer.close();
+  }
+});
+
 test('the online HUD marks wave enemies as the local one does', async ({ page }) => {
   await page.goto('/online.html');
   await page.waitForFunction(() => !!(window as unknown as { __turenkiOnlineScene?: unknown }).__turenkiOnlineScene);

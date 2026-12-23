@@ -1,0 +1,53 @@
+# TurenkiFight LAN party guide
+
+[Suomeksi](LAN_PARTY_GUIDE.fi.md)
+
+## Host (a Windows PC)
+
+**You need:** [Node.js](https://nodejs.org/) 22 or newer (LTS), the game files (`git clone` or the GitHub ZIP, **fully extracted**) and an internet connection for the first start.
+
+1. Double-click `host-lan.cmd`. The first run downloads the libraries; every run builds the game before starting.
+2. When Windows Firewall asks about Node.js, allow it on **private** networks. The network must be set to *Private* in Windows.
+3. The window prints an address such as `http://192.168.1.20:8787/`. Give it to the others. If it does not work, try the other addresses listed.
+4. Keep the window open and do not let the PC sleep. Do not select text in the window: that can pause the server (press Esc). To stop, type `quit` + Enter.
+
+Traffic is unencrypted and nobody is authenticated: use a network you trust and do not forward the port to the internet.
+
+## Players (the host too)
+
+One player per computer, on the same network, with a current browser (Chrome, Edge or Firefox).
+
+1. Open the host's address, press any key and choose **ONLINE**.
+2. One player (the room creator) chooses **CREATE ROOM**, sets **Players** to the number of computers (2–8), picks mode, arena and duration and presses **Create room**. In Wave, set it higher than the number of players: empty slots are the enemies.
+3. Once the room exists, the others choose **JOIN ROOM** and press **Join room**.
+4. Type a name (up to 12 characters) and pick a fighter. A change clears your READY.
+5. Everyone presses **READY**; the room creator presses **HOST START**.
+
+| Action | Keyboard (same for everyone) | Gamepad (Xbox / PlayStation) |
+| --- | --- | --- |
+| Move | W A S D | left stick (not the D-pad) |
+| Jump | Space | A / Cross |
+| Punch | F | X / Square |
+| Kick | G | B / Circle |
+| Jump kick | H | Y / Triangle |
+| Pick up / throw | T | LB / L1 |
+| READY, HOST START, REMATCH | mouse | Start / Options |
+
+The browser only notices a gamepad after you press a button on it in the game window. The pad does nothing while the name field or a dropdown is selected. Join the room with the mouse or keyboard.
+
+## Rematch
+
+On the result screen anyone can press **REMATCH** while everyone is present. If someone is missing, they or a new player can take the free slot with **JOIN ROOM**. Otherwise only the room creator can start without them (at least 2 players; in Wave the slot becomes an enemy).
+
+## When something drops
+
+| Situation | What to do |
+| --- | --- |
+| The page does not open | Same network (not a guest Wi-Fi that isolates computers)? Correct address, `http://`? Allow Node.js: Windows Security → Firewall → Allow an app → *Node.js*, Private. |
+| Your connection drops mid-match | Press **Join room** within 30 seconds to get the same fighter back. Later, join on the result screen. |
+| The picture freezes, status says `NO SNAPSHOTS` | **LEAVE**, wait a moment, **Join room**. If it says the match has already started, try again on the result screen. |
+| The room creator disappears | The room closes. The creator makes a new one first (**CREATE ROOM**), then the others join. |
+| The server window was closed | Start `host-lan.cmd` again and create the room again. |
+| `Port 8787 is already in use` | The game may already be running in another window. Otherwise run `.\host-lan.cmd --port=9000` in the folder. |
+
+Reloading the page or closing the tab during a match counts as leaving: the slot is not held for you.

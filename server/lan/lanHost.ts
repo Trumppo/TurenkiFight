@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
+  DEFAULT_MATCH_HOST,
+  DEFAULT_MATCH_PORT,
   parseServeMatchArgs,
   startMatchServer,
   type MatchServerHandle,
@@ -60,11 +63,43 @@ export function assertBuiltClient(root: string): void {
   }
 }
 
+function probeListen(host: string, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen({ host, port, exclusive: true }, () => probe.close(() => resolve()));
+  });
+}
+
+/**
+ * Says why a port cannot be used before the server binds it, where the failure
+ * would be a stack trace. A wildcard bind also checks loopback: Windows lets
+ * another program keep 127.0.0.1, and the host's own browser would reach that.
+ */
+export async function assertPortFree(host: string, port: number): Promise<void> {
+  if (port === 0) return;
+  for (const address of host === '0.0.0.0' ? ['127.0.0.1', host] : [host]) {
+    try {
+      await probeListen(address, port);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EADDRINUSE' && code !== 'EACCES') throw error;
+      throw new Error(
+        `Port ${port} ${code === 'EADDRINUSE' ? 'is already in use' : 'is not allowed on this computer'}. ` +
+        (code === 'EADDRINUSE'
+          ? 'TurenkiFight may already be running in another window: use that one, or close it first. '
+          : '') +
+        `To use another port: host-lan.cmd --port=9000 (or npm run serve:lan -- --port=9000).`);
+    }
+  }
+}
+
 export async function startLanHost(
   root: string,
   options: MatchServerOptions,
 ): Promise<MatchServerHandle> {
   assertBuiltClient(root);
+  await assertPortFree(options.host ?? DEFAULT_MATCH_HOST, options.port ?? DEFAULT_MATCH_PORT);
   return startMatchServer({
     allowRematch: true,
     startMode: 'manual',
