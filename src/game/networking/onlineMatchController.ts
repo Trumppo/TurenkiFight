@@ -1,5 +1,6 @@
 import type { StateSnapshot } from '../protocol/stateSnapshot';
 import { isRoomCode, normalizeRoomCode, type RoomConfiguration } from '../session/sessionEnvelope';
+import { cleanDisplayName, isLookId, type LookId, type PlayerIdentity } from '../session/playerIdentity';
 import { TICK_RATE } from '../simulation/step';
 import type { GameState, PlayerInput } from '../simulation/types';
 import {
@@ -158,6 +159,8 @@ export class OnlineMatchController {
   private rttSamples: number[] = [];
   private pingSends = new Map<number, number>();
   private lastDetail: string | undefined;
+  private identityChoice: { name: string; look?: LookId } | null = null;
+  private identityMap: ReadonlyMap<string, PlayerIdentity> = new Map();
 
   private matchStartValue: MatchStartInfo | null = null;
   private matchStartedAt: number | null = null;
@@ -201,6 +204,26 @@ export class OnlineMatchController {
   get matchResult(): WsMatchResult | null { return this.matchResultValue; }
   /** Typed server denial for the most recent rematch request, if refused. */
   get rematchRefusedCode(): string | null { return this.rematchRefusedCodeValue; }
+  /** Server-authored names and costumes by slot; a missing slot wears its default. */
+  get identities(): ReadonlyMap<string, PlayerIdentity> { return this.identityMap; }
+
+  /** This player's own choice, sent now if seated and again after every join. */
+  setIdentity(choice: { name: string; look?: LookId }): void {
+    this.identityChoice = { ...choice };
+    this.sendIdentity();
+  }
+
+  private sendIdentity(): void {
+    const choice = this.identityChoice;
+    const look = choice?.look ?? (isLookId(this.playerIdValue) ? this.playerIdValue : undefined);
+    if (choice === null || look === undefined || this.session?.client.sessionState !== 'joined') return;
+    try {
+      this.session.client.identify(this.playerIdValue, cleanDisplayName(choice.name), look);
+    } catch {
+      // A closed transport is reported by its own handler.
+    }
+  }
+
   get ownedPlayerIds(): readonly string[] { return this.session?.client.ownedPlayerIds ?? []; }
   get isRunning(): boolean { return this.running; }
 
@@ -269,6 +292,12 @@ export class OnlineMatchController {
         this.clearConnectTimer();
         this.setStatus('joined', `Joined ${this.playerIdValue}. Waiting for every configured slot…`);
         this.startPingTimer();
+        this.sendIdentity();
+      },
+      onIdentities: players => {
+        if (attempt !== this.attemptToken) return;
+        this.identityMap = new Map(players.map(({ playerId, name, look }) => [playerId, { name, look }]));
+        this.emitStatus();
       },
       onRoster: playerIds => {
         if (attempt !== this.attemptToken || this.terminal || !this.joined ||
@@ -539,6 +568,7 @@ export class OnlineMatchController {
     this.matchStartValue = null;
     this.matchStartedAt = null;
     this.matchResultValue = null;
+    this.identityMap = new Map();
     this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2 };
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
@@ -655,6 +685,7 @@ export class OnlineMatchController {
     this.terminal = false;
     this.disconnecting = false;
     this.roomCodeValue = '';
+    this.identityMap = new Map();
     this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2 };
   }
 

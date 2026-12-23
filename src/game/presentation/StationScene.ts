@@ -6,6 +6,7 @@ import { VIEWPORT, cameraScale } from './viewport';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
+import { LOOK_NAMES } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
 import { createRetroP1Textures } from './retroPrototype';
 import { createRetroP2Textures } from './retroP2';
@@ -35,10 +36,7 @@ const PLAYER_IDS = Array.from({ length: MAX_PLAYERS }, (_, index) => `P${index +
 const ALIAS_MAX_CODE_POINTS = 12;
 const PLAYER_COUNT_STORAGE_KEY = 'turenkifight.playerCount';
 const CHARACTER_SELECTION_STORAGE_KEY = 'turenkifight.characterSelections';
-const CHARACTER_NAMES: Record<string, string> = {
-  P1: 'RED COAT', P2: 'BLUE JACKET', P3: 'RED HOOD', P4: 'GREEN COAT',
-  P5: 'STATION MASTER', P6: 'KIOSK VENDOR', P7: 'HOODED STUDENT', P8: 'COMMUTER',
-};
+const CHARACTER_NAMES: Record<string, string> = LOOK_NAMES;
 
 const MODE_NAMES: Record<ModeId, string> = {
   'score-brawl': 'Score Brawl',

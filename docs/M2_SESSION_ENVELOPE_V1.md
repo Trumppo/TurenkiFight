@@ -9,6 +9,15 @@
 4. **Reconnect:** a reconnect is a **fresh join** with new authorization. No implicit ownership recovery and no reconnect token in v1.
 
 **Addition (LAN-JOIN-ADDRESS-ONLY):** a `join-request` may carry `"playerIds":[],"autoSlot":true`. The authoritative session chooses one free slot (during a running match, only a slot held for a dropped player) and names it in `join-result`. Room-code checks apply unchanged.
+**Addition (GATE-G-ONLINE-IDENTITY-CONTRACT, 2026-12-23): names and fighter choice.** Presentation metadata only: it is not part of simulation state, snapshots, events, results, replay fingerprints or hashes.
+
+- Client: `{"version":1,"kind":"identity-request","sequence":n,"playerId":"P2","name":"Liisa","look":"P7"}` (`roomId` optional as elsewhere). `playerId` is an assertion; the gateway rejects a slot the connection does not own (`unauthorized-player`). `look` is one of the eight costumes `P1`-`P8`. A `name` that is not a string, is longer than 64 UTF-16 units, or any other malformed field rejects the message (`invalid-envelope`).
+- The session removes control, line-separator, bidirectional-override and lone-surrogate characters, trims and keeps 12 code points. Duplicate names are allowed; the slot ID stays visible. Clients render names as text only.
+- Server: `{"version":1,"kind":"identities","players":[{"playerId":"P2","name":"Liisa","look":"P7"}]}` lists every slot that differs from the default (no name, own costume) and replaces the previous list.
+- A change clears only that connection's READY. Sending the current value changes nothing.
+- A slot freed in the lobby is forgotten. From match start on, identities stay for the fighters, results and rematch. A rejoining client sends its own choice again, so another person taking a held slot replaces the previous name.
+- Compatibility: the protocol stays version 1 because no existing message changed. `identities` is sent only once someone has a non-default identity, so other rooms keep the previous message stream. An older client ignores the unknown kind and reports a non-fatal protocol detail. A newer client on an older server gets a non-fatal `unknown-kind` error and plays with default names. The LAN host serves client and server from one build.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.

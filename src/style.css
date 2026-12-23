@@ -500,6 +500,10 @@ body.integer-scale-2 .hud-player { min-height: 22px; padding: 1px 6px; }
 .online-lobby button { min-height: 32px; margin: 4px 6px 0 0; padding: 4px 12px; border: 1px solid #c7a76a; border-radius: 0; background: #172536; color: #fff1b7; font: inherit; font-weight: 700; cursor: pointer; }
 .online-lobby button:hover:not(:disabled) { background: #2b3a4c; }
 .online-lobby button:disabled { opacity: .55; cursor: default; }
+#online-lobby-roster span { display: block; overflow-wrap: anywhere; }
+.online-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.online-identity[hidden] { display: none; }
+.online-identity input, .online-identity select { min-width: 0; min-height: 30px; padding: 3px 6px; border: 1px solid #c7a76a; border-radius: 0; background: #172536; color: #fff1b7; font: inherit; }
 .online-link-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .online-leave { flex: 0 0 auto; min-height: 30px; padding: 3px 10px; border: 1px solid #c7a76a; border-radius: 0; background: #172536; color: #fff1b7; font: inherit; font-weight: 700; cursor: pointer; }
 .online-leave:hover:not(:disabled) { background: #2b3a4c; }
@@ -730,4 +734,12 @@ body.integer-scale-2 #lobby-actions { width: min(96vw, 960px); }
 @container (max-width: 199px) {
   .online-page #player-hud.mode-specific :is(.hud-score, .hud-health) { font-size: 0; }
   .online-page #player-hud.mode-specific :is(.hud-score, .hud-health)::after { content: attr(data-short); font-size: 14px; }
+}
+
+/* A named card stays one line: the name takes the free width and is shortened last. */
+.online-page #player-hud .hud-player.has-alias { grid-template-columns: minmax(0, 1fr) auto auto; }
+.online-page .hud-player.has-alias .hud-name { overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 199px) {
+  .online-page .hud-player.has-alias .hud-health { font-size: 0; }
+  .online-page .hud-player.has-alias .hud-health::after { content: attr(data-short); font-size: 14px; }
 }

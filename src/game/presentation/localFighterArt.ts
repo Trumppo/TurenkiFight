@@ -29,10 +29,10 @@ export function applyLocalFighterTint(
 }
 
 /** Slot tag anchor: follows the fallen head on KO, otherwise fans out above the fighter. */
-export function localFighterMarkerPosition(fighter: Fighter): { x: number; y: number } {
+export function localFighterMarkerPosition(fighter: Fighter, look: string = fighter.id): { x: number; y: number } {
   const x = Math.round(fighter.x), y = Math.round(fighter.y) - Math.round(fighter.z);
   if (fighter.eliminated || fighter.koTimer > 0) {
-    const koHeadOffset = [15, 15, 15, 15, 21, 22, 18, 19][Number(fighter.id.slice(1)) - 1] ?? 19;
+    const koHeadOffset = [15, 15, 15, 15, 21, 22, 18, 19][Number(look.slice(1)) - 1] ?? 19;
     return { x: x + 10 * (fighter.facing < 0 ? -1 : 1), y: y - koHeadOffset - 2 };
   }
   const offset = fighterMarkerOffset(fighter.id);

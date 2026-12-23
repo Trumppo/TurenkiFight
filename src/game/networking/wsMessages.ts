@@ -2,6 +2,7 @@ import { END_REASONS } from '../protocol/gameEvent';
 import { MAX_PLAYERS_PER_FRAME } from '../protocol/inputFrame';
 import { MAX_SNAPSHOT_BYTES, parseStateSnapshot, type StateSnapshot } from '../protocol/stateSnapshot';
 import { isSessionIdentifier } from '../session/sessionEnvelope';
+import { cleanDisplayName, isLookId, type PlayerIdentity } from '../session/playerIdentity';
 import type { EndReason, PlayerId } from '../simulation/types';
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
@@ -28,6 +29,7 @@ export const WS_SERVER_MESSAGE_KINDS = [
   'join-result',
   'roster',
   'lobby-state',
+  'identities',
   'match-start',
   'snapshot',
   'error',
@@ -61,7 +63,11 @@ export type WsMatchResult = {
   ranking: WsRankedEntry[];
 };
 
+/** Server-authored name and costume of one slot. Slots without one wear their default. */
+export type WsPlayerIdentity = PlayerIdentity & { playerId: string };
+
 export type WsServerMessage =
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'identities'; players: WsPlayerIdentity[] }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'welcome'; connectionId: string; roomId: string }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'join-result'; accepted: boolean; playerIds: string[]; code?: string }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'roster'; playerIds: string[] }
@@ -204,6 +210,25 @@ function parseMatchResult(value: unknown, roster?: ReadonlySet<string>): WsMatch
   return { reason: value.reason as EndReason, winner: value.winner as PlayerId | null, ranking };
 }
 
+function parseIdentities(value: Record<string, unknown>): WsServerMessage {
+  if (!keys(value, ['version', 'kind', 'players']) || !Array.isArray(value.players) ||
+      value.players.length > MAX_PLAYERS_PER_FRAME) {
+    throw new Error('Malformed server message');
+  }
+  const seen = new Set<string>();
+  const players: WsPlayerIdentity[] = value.players.map((entry: unknown) => {
+    if (!isRecord(entry) || !keys(entry, ['playerId', 'name', 'look']) ||
+        !isSessionIdentifier(entry.playerId) || seen.has(entry.playerId) ||
+        typeof entry.name !== 'string' || cleanDisplayName(entry.name) !== entry.name ||
+        !isLookId(entry.look)) {
+      throw new Error('Malformed server message');
+    }
+    seen.add(entry.playerId);
+    return { playerId: entry.playerId, name: entry.name, look: entry.look };
+  });
+  return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'identities', players };
+}
+
 function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsServerMessage {
   if (!isRecord(value) || value.version !== WS_SERVER_PROTOCOL_VERSION || typeof value.kind !== 'string') {
     throw new Error('Unsupported server message');
@@ -227,6 +252,8 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         throw new Error('Malformed server message');
       }
       return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'roster', playerIds: [...value.playerIds] };
+    case 'identities':
+      return parseIdentities(value);
     case 'lobby-state': {
       if (!keys(value, ['version', 'kind', 'requiredPlayerIds', 'playerIds', 'readyPlayerIds', 'hostPlayerId', 'mode', 'arena', 'durationMinutes']) ||
           !slotIds(value.requiredPlayerIds) || value.requiredPlayerIds.length < 1 ||

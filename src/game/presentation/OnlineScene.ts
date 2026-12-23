@@ -17,6 +17,7 @@ import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHa
 import { StationEventPresentation } from './stationEvent';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { CombatFeedbackState } from './combatFeedback';
+import type { PlayerIdentity } from '../session/playerIdentity';
 
 type HudCard = { root: HTMLElement; name: HTMLElement; score: HTMLElement; health: HTMLElement };
 
@@ -53,6 +54,7 @@ export class OnlineScene extends Phaser.Scene {
   private fighterSprites = new Map<string, Phaser.GameObjects.Image>();
   private fighterMarkers = new Map<string, FighterMarker>();
   private shadows = new Map<string, Phaser.GameObjects.Ellipse>();
+  private nameTags = new Map<string, Phaser.GameObjects.Text>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
@@ -269,12 +271,18 @@ export class OnlineScene extends Phaser.Scene {
     if (state) {
       for (const fighter of state.fighters) {
         ids.add(fighter.id);
+        // Presentation only: the chosen costume and name never reach the state.
+        const identity: PlayerIdentity | undefined = this.controller.identities.get(fighter.id);
+        const look = identity?.look ?? fighter.id;
         if (!this.fighterSprites.has(fighter.id)) {
           this.shadows.set(fighter.id, this.add.ellipse(0, 0, 22, 7, 0x283640, 0.55));
-          // Online look choice is not synchronised yet: the authoritative slot ID selects the costume.
-          this.fighterSprites.set(fighter.id, this.add.image(0, 0, localFighterKey(fighter.id, 'idle', 0))
+          this.fighterSprites.set(fighter.id, this.add.image(0, 0, localFighterKey(look, 'idle', 0))
             .setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE));
           this.fighterMarkers.set(fighter.id, createFighterMarker(this, fighter.id));
+          this.nameTags.set(fighter.id, this.add.text(0, 0, '', {
+            fontFamily: 'monospace', fontSize: '12px', fontStyle: 'bold', color: '#fff1b7',
+            stroke: '#101820', strokeThickness: 3,
+          }).setOrigin(0.5).setName(`fighter-name-${fighter.id}`).setDepth(999_998));
         }
         const previous = this.previous.get(fighter.id);
         const lastHealth = this.lastHealth.get(fighter.id);
@@ -307,14 +315,22 @@ export class OnlineScene extends Phaser.Scene {
         const shadow = this.shadows.get(fighter.id)!;
         shadow.setPosition(x, y).setDepth(y - 0.2).setVisible(fighter.koTimer === 0);
         const sprite = this.fighterSprites.get(fighter.id)!;
-        sprite.setTexture(localFighterKey(fighter.id, pose, frame))
+        sprite.setTexture(localFighterKey(look, pose, frame))
           .setPosition(x, y - Math.round(fighter.z))
           .setFlipX(fighter.facing < 0)
           .setDepth(y);
-        const markerPosition = localFighterMarkerPosition(fighter);
+        const markerPosition = localFighterMarkerPosition(fighter, look);
         const marker = this.fighterMarkers.get(fighter.id)!;
         marker.face.setPosition(markerPosition.x, markerPosition.y);
         marker.label.setPosition(markerPosition.x, markerPosition.y);
+        const nameTag = this.nameTags.get(fighter.id)!;
+        const name = identity?.name ?? '';
+        if (nameTag.text !== name) nameTag.setText(name);
+        // Above the slot tag, kept inside the arena at its edges.
+        const half = nameTag.width / 2;
+        nameTag.setPosition(
+          Math.round(Math.min(VIEWPORT.logicalWidth - half, Math.max(half, x))),
+          Math.max(8, markerPosition.y - 14));
         applyLocalFighterTint(sprite, fighter,
           !reducedMotion && (this.hitUntil.get(fighter.id) ?? 0) > state.tick, state.tick);
         this.previous.set(fighter.id, { x: fighter.x, y: fighter.y, z: fighter.z });
@@ -337,6 +353,8 @@ export class OnlineScene extends Phaser.Scene {
       marker?.face.destroy();
       marker?.label.destroy();
       this.fighterMarkers.delete(id);
+      this.nameTags.get(id)?.destroy();
+      this.nameTags.delete(id);
       this.poses.delete(id);
       this.previous.delete(id);
       this.lastHealth.delete(id);
@@ -453,8 +471,12 @@ export class OnlineScene extends Phaser.Scene {
       nodes.root.hidden = !slots.includes(id);
       const local = id === localId;
       nodes.root.classList.toggle('is-local', local);
-      const nameText = local ? `${id} YOU` : id;
+      // Slot first, so a shortened name never hides which player the card is.
+      const alias = this.controller.identities.get(id)?.name ?? '';
+      nodes.root.classList.toggle('has-alias', alias !== '');
+      const nameText = alias ? `${id} ${alias}` : local ? `${id} YOU` : id;
       if (nodes.name.textContent !== nameText) nodes.name.textContent = nameText;
+      if (nodes.name.title !== nameText) nodes.name.title = nameText;
       const fighter = state?.fighters.find(f => f.id === id);
       nodes.root.classList.toggle('is-empty', !fighter);
       nodes.root.classList.toggle('is-eliminated', !!fighter?.eliminated);
@@ -494,9 +516,12 @@ export class OnlineScene extends Phaser.Scene {
         scoreText = String(fighter.score);
         healthText = `HP ${Math.max(0, Math.min(100, fighter.health))}`;
         label = `${id}, score ${fighter.score}, health ${Math.max(0, Math.min(100, fighter.health))}`;
+        // A named card needs the room: narrow ones drop the "HP" prefix.
+        if (alias) healthShort = String(Math.max(0, Math.min(100, fighter.health)));
       }
       setCardText(nodes.score, scoreText, scoreShort ?? scoreText);
       setCardText(nodes.health, healthText, healthShort ?? healthText);
+      if (alias) label = `${alias}, ${label}`;
       if (local) label = `${label}, you`;
       const accessibleLabel = outsideZone ? `${label}, outside the safe zone` : label;
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);

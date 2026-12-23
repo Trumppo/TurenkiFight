@@ -272,6 +272,14 @@ export class SessionEnvelopeGateway {
         this.sequences.set(connectionId, header.sequence);
         return accepted(envelope);
       }
+      case 'identity-request': {
+        const envelope = decodeClientEnvelope(message, header);
+        if (envelope.kind === 'identity-request' && !this.ingress.owns(connectionId, envelope.playerId)) {
+          return denied('unauthorized-player', 'Identity request claims an unauthorized player');
+        }
+        this.sequences.set(connectionId, header.sequence);
+        return accepted(envelope);
+      }
       case 'start-request': {
         const envelope = decodeClientEnvelope(message, header);
         this.sequences.set(connectionId, header.sequence);

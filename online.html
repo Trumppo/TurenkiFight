@@ -64,6 +64,15 @@
         <p id="online-error" class="online-error" hidden></p>
       </section>
 
+      <section id="online-identity" class="online-panel online-identity" aria-label="Your name and fighter">
+        <label for="identity-name">Your name</label>
+        <input id="identity-name" type="text" autocomplete="off" spellcheck="false" placeholder="max 12" />
+        <label for="identity-look">Fighter</label>
+        <select id="identity-look">
+          <option value="">Slot default</option>
+        </select>
+      </section>
+
       <section class="online-panel online-link" aria-label="Connection state and network metrics">
         <div class="online-link-head">
           <p id="online-status" role="status" aria-live="polite" data-state="idle">Not connected.</p>
