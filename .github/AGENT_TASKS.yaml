@@ -2695,8 +2695,9 @@ tasks:
     title: Bots vary from match to match and the first online match counts down
     assigned_role: coder-session
     session_id: coder-session-20261223-match-start-polish
-    status: in_progress
+    status: review
     branch: coder/lan-match-start-polish
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/234"
     priority: P2
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: [LAN-REMATCH-STATE-RESET]
