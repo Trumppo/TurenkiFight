@@ -2335,7 +2335,7 @@ tasks:
     rationale: "Character looks already vary locally, but player identity remains only P1-P8 and the requested READY barrier is absent from the local lobby."
     out_of_scope: [online-protocol, simulation-state, scoring, new-characters, accounts]
     user_decision_gate: "Owner approved local READY. Automatic READY for bots and P1 local host role are designer recommendations recorded for review."
-    notes: "Implemented and merged in #212 with green CI. No independent review is recorded and results-screen alias display was not separately verified; owner playtest pending."
+    notes: "Implemented and merged in #212. Independent review found missing evidence; the follow-up adds tests/browser/lobbyIdentity.spec.ts (results alias, identity-independent per-tick state hashes, sanitising, alias typing, 640x360 and 1280x720 layout) and fixes what they revealed: the alias limit is now 12 code points (was 12 UTF-16 units), long aliases no longer overlap HUD score/health or the mode control (four two-line cards while an alias is in use), and P1 HOST / KEY is no longer clipped. Simplest open choices: emoji count as one code point each, grapheme clusters may be cut. Independent re-review and owner playtest pending."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/212"
     last_updated: "2026-12-23"
 
