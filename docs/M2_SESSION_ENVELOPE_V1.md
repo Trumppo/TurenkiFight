@@ -46,6 +46,19 @@ Behaviour decisions:
 - `serve:match --start=auto` counts bots as taken seats, so a room created with a full set of bots starts at once. The LAN host starts on HOST START.
 - Compatibility: the protocol stays version 1 and all fields are optional. A server older than this rejects `botCount` and `bots-request`; an older client rejects `lobby-state` and `match-end` that list bots. The LAN host serves client and server from one build; reload a page left open across an update.
 
+**Addition (LAN-RETURN-TO-LOBBY): back to the lobby after a match.**
+
+- Client: `{"version":1,"kind":"lobby-request","sequence":n}` (`roomId` optional). Host only (`host-only`), on the results screen of a rematch-enabled session (`not-in-results`, `rematch-disabled`).
+- Server: `{"version":1,"kind":"lobby-return"}` to everyone, followed by `roster` and `lobby-state`. Clients drop the finished match's snapshots and result. The next `match-start` carries the next `matchId`, and its `startTick` carries on from the previous match, so input ticks never go backwards.
+- Client: `{"version":1,"kind":"room-config-request","sequence":n,"roomConfig":{...}}`, the same object as in the initial join. Host only, in the lobby only (`not-in-lobby`). It is refused (`invalid-room-config`) if a human or a held seat would fall outside `playerCount`, or if humans, bots and (in wave) one enemy do not fit. A change clears every READY; an unchanged configuration does nothing.
+
+Behaviour decisions:
+
+- Seats, names and costumes stay. Nobody is ready.
+- A seat held for a dropped player stays held in the lobby until they return with their rejoin token or the 30 s window ends. A free-for-all cannot start over it. A wave match or a rematch may, and then releases it.
+- With `serve:match --start=auto` a room that has returned to its lobby waits for HOST START, so it can be changed.
+- Compatibility: version stays 1. A server older than this rejects both requests (`unknown-kind`); an older client ignores `lobby-return` as unknown and cannot follow the room. The LAN host serves client and server from one build.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.

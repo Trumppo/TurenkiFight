@@ -47,7 +47,7 @@ export type WsServerEnvelopeEvent =
   | { connectionId: string; accepted: true; kind: 'leave-request' }
   | { connectionId: string; accepted: true; kind: 'rematch' }
   | { connectionId: string; accepted: true; kind: 'identity-request' }
-  | { connectionId: string; accepted: true; kind: 'bots-request' }
+  | { connectionId: string; accepted: true; kind: 'bots-request' | 'lobby-request' | 'room-config-request' }
   | { connectionId: string; accepted: true; kind: 'ready-request'; playerIds?: readonly string[] }
   | { connectionId: string; accepted: true; kind: 'start-request' }
   | { connectionId: string; accepted: false; code: string; source: 'gateway' | 'room' };
@@ -218,7 +218,9 @@ function envelopeEvent(connectionId: string, result: SessionEnvelopeResult): WsS
     case 'identity-request':
       return { connectionId, accepted: true, kind: 'identity-request' };
     case 'bots-request':
-      return { connectionId, accepted: true, kind: 'bots-request' };
+    case 'lobby-request':
+    case 'room-config-request':
+      return { connectionId, accepted: true, kind: envelope.kind };
   }
 }
 
@@ -417,6 +419,8 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   function scheduleStart(): void {
     // Manual mode never starts on its own; the caller invokes `beginMatch()`.
     if (tickMode !== 'interval' || closed || startMode !== 'auto') return;
+    // A room the host took back to the lobby waits for the host, or it could not be changed.
+    if (room.returnedToLobby) return;
     if (room.phase !== 'starting') return;
     startTimer = setTimeout(() => {
       startTimer = null;

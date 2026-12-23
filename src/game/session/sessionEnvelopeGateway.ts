@@ -281,6 +281,8 @@ export class SessionEnvelopeGateway {
         return accepted(envelope);
       }
       case 'bots-request':
+      case 'lobby-request':
+      case 'room-config-request':
       case 'start-request': {
         const envelope = decodeClientEnvelope(message, header);
         this.sequences.set(connectionId, header.sequence);

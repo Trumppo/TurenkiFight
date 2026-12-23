@@ -210,7 +210,7 @@ test('rematch refusal explains the missing roster and keeps the result card', as
     peers[0].close();
     await peers[0].closed;
     await expect.poll(() => server.room.connectionCount).toBe(1);
-    await p1.getByRole('button', { name: 'REMATCH' }).click();
+    await p1.getByRole('button', { name: 'PELAA UUDESTAAN' }).click();
     await expect(p1.locator('#online-rematch-status')).toHaveText(
       'Rematch refused: a player is missing. Only the host can start without them, with at least two players.',
       { timeout: 10_000 });
@@ -235,7 +235,7 @@ test('disabled rematch gives a readable typed refusal and retains the result', a
     const p1 = page;
     finishAtTime(server, [1]);
     await expect(p1.locator('#online-result')).toBeVisible({ timeout: 10_000 });
-    await p1.getByRole('button', { name: 'REMATCH' }).click();
+    await p1.getByRole('button', { name: 'PELAA UUDESTAAN' }).click();
     await expect(p1.locator('#online-rematch-status')).toHaveText('Rematch is disabled on this server.', {
       timeout: 10_000,
     });
@@ -266,7 +266,7 @@ test('not-in-results refusal is readable and leaves the finished result visible'
     // Simulate the server leaving results between display and request, as can
     // happen in a state race. The authoritative handler still emits its typed refusal.
     (server.room as unknown as { phaseValue: string }).phaseValue = 'starting';
-    await p1.getByRole('button', { name: 'REMATCH' }).click();
+    await p1.getByRole('button', { name: 'PELAA UUDESTAAN' }).click();
     await expect(p1.locator('#online-rematch-status')).toHaveText(
       'Rematch is only available after a finished match.', { timeout: 10_000 });
     await expect(p1.locator('#online-result')).toBeVisible();
@@ -296,7 +296,7 @@ test('accepted rematch clears the old result and returns to countdown before a s
       return api.controller.matchStart?.matchId;
     });
 
-    await p1.getByRole('button', { name: 'REMATCH' }).click();
+    await p1.getByRole('button', { name: 'PELAA UUDESTAAN' }).click();
     await expect(p1.locator('#online-rematch-status')).toContainText('Waiting for the others');
     await expect(p1.locator('#online-result')).toBeHidden({ timeout: 10_000 });
     await expect.poll(() => p1.evaluate(() => {
@@ -353,7 +353,7 @@ test('a browser that joins on the results screen sees the result and can start t
     await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P2`);
     await expect(page.locator('#online-result')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('#online-result-winner')).toHaveText('P1');
-    await page.getByRole('button', { name: 'REMATCH' }).click();
+    await page.getByRole('button', { name: 'PELAA UUDESTAAN' }).click();
     await expect(page.locator('#online-result')).toBeHidden({ timeout: 10_000 });
     expect(server.room.matchIdValue).toBe(2);
   } finally {

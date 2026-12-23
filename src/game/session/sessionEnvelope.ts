@@ -32,7 +32,7 @@ export const SESSION_ENVELOPE_VERSION = 1 as const;
 /** Client-authored envelopes understood by the transport-neutral boundary. */
 export const CLIENT_SESSION_ENVELOPE_KINDS = [
   'join-request', 'leave-request', 'input', 'ping', 'rematch', 'ready-request', 'start-request', 'identity-request',
-  'bots-request',
+  'bots-request', 'lobby-request', 'room-config-request',
 ] as const;
 export type ClientSessionEnvelopeKind = (typeof CLIENT_SESSION_ENVELOPE_KINDS)[number];
 
@@ -198,7 +198,26 @@ export type BotsRequestEnvelope = {
   botCount: number;
 };
 
+/** Host-only: take the whole room from the results screen back to the lobby. */
+export type LobbyRequestEnvelope = {
+  version: typeof SESSION_ENVELOPE_VERSION;
+  kind: 'lobby-request';
+  sequence: number;
+  roomId?: string;
+};
+
+/** Host-only: change the rules of the room while it is in the lobby. */
+export type RoomConfigRequestEnvelope = {
+  version: typeof SESSION_ENVELOPE_VERSION;
+  kind: 'room-config-request';
+  sequence: number;
+  roomId?: string;
+  roomConfig: RoomConfiguration;
+};
+
 export type ClientSessionEnvelope =
+  | LobbyRequestEnvelope
+  | RoomConfigRequestEnvelope
   | BotsRequestEnvelope
   | IdentityRequestEnvelope
   | JoinRequestEnvelope
@@ -276,6 +295,25 @@ function readTargetTick(value: unknown): number {
   return value as number;
 }
 
+function readRoomConfig(raw: unknown): RoomConfiguration {
+  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount'].includes(key)) ||
+      !MODE_IDS.includes(raw.mode as (typeof MODE_IDS)[number]) ||
+      !ARENA_RULE_IDS.includes(raw.arena as ArenaRuleId) ||
+      !Number.isSafeInteger(raw.playerCount) || (raw.playerCount as number) < MIN_PLAYERS + 1 || (raw.playerCount as number) > MAX_PLAYERS ||
+      !MATCH_DURATION_MINUTES.includes(raw.durationMinutes as MatchDurationMinutes) ||
+      (own(raw, 'botCount') && !isBotCount(raw.botCount, raw.playerCount as number))) {
+    throw new SessionEnvelopeError('invalid-envelope', 'Invalid room configuration');
+  }
+  return {
+    mode: raw.mode as (typeof MODE_IDS)[number],
+    arena: raw.arena as ArenaRuleId,
+    playerCount: raw.playerCount as number,
+    durationMinutes: raw.durationMinutes as MatchDurationMinutes,
+    // Zero is left out, so a room without bots keeps its historical bytes.
+    ...(raw.botCount ? { botCount: raw.botCount as number } : {}),
+  };
+}
+
 /** At least one of the seats is always a human's. */
 const isBotCount = (value: unknown, seats: number): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) < seats;
@@ -306,6 +344,8 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     allowed.add('look');
   } else if (kind === 'bots-request') {
     allowed.add('botCount');
+  } else if (kind === 'room-config-request') {
+    allowed.add('roomConfig');
   }
   if (Object.keys(value).some(key => !allowed.has(key))) throw new SessionEnvelopeError('unknown-field', 'Unknown envelope field');
 
@@ -338,26 +378,7 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
       throw new SessionEnvelopeError('invalid-envelope', 'An automatic slot request cannot name player slots');
     }
     const playerIds = autoSlot ? [] : readPlayerIds(value.playerIds);
-    let roomConfig: RoomConfiguration | undefined;
-    if (own(value, 'roomConfig')) {
-      const raw = value.roomConfig;
-      if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount'].includes(key)) ||
-          !MODE_IDS.includes(raw.mode as (typeof MODE_IDS)[number]) ||
-          !ARENA_RULE_IDS.includes(raw.arena as ArenaRuleId) ||
-          !Number.isSafeInteger(raw.playerCount) || (raw.playerCount as number) < MIN_PLAYERS + 1 || (raw.playerCount as number) > MAX_PLAYERS ||
-          !MATCH_DURATION_MINUTES.includes(raw.durationMinutes as MatchDurationMinutes) ||
-          (own(raw, 'botCount') && !isBotCount(raw.botCount, raw.playerCount as number))) {
-        throw new SessionEnvelopeError('invalid-envelope', 'Invalid room configuration');
-      }
-      roomConfig = {
-        mode: raw.mode as (typeof MODE_IDS)[number],
-        arena: raw.arena as ArenaRuleId,
-        playerCount: raw.playerCount as number,
-        durationMinutes: raw.durationMinutes as MatchDurationMinutes,
-        // Zero is left out, so a room without bots keeps its historical bytes.
-        ...(raw.botCount ? { botCount: raw.botCount as number } : {}),
-      };
-    }
+    const roomConfig = own(value, 'roomConfig') ? readRoomConfig(value.roomConfig) : undefined;
     let rejoinToken: string | undefined;
     if (own(value, 'rejoinToken')) {
       if (!isRejoinToken(value.rejoinToken)) throw new SessionEnvelopeError('invalid-envelope', 'Invalid rejoin token');
@@ -386,6 +407,10 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
   if (kind === 'bots-request') {
     if (!isBotCount(value.botCount, MAX_PLAYERS)) throw new SessionEnvelopeError('invalid-envelope', 'Invalid bot count');
     return { version: SESSION_ENVELOPE_VERSION, kind, sequence, ...(roomId === undefined ? {} : { roomId }), botCount: value.botCount };
+  }
+  if (kind === 'room-config-request') {
+    const roomConfig = readRoomConfig(value.roomConfig);
+    return { version: SESSION_ENVELOPE_VERSION, kind, sequence, ...(roomId === undefined ? {} : { roomId }), roomConfig };
   }
   if (kind === 'ready-request') {
     let playerIds: string[] | undefined;
@@ -455,6 +480,15 @@ function completeEnvelope(header: ClientEnvelopeHeader): ClientSessionEnvelope {
       sequence: header.sequence,
       ...(header.roomId === undefined ? {} : { roomId: header.roomId }),
       botCount: header.botCount as number,
+    };
+  }
+  if (header.kind === 'room-config-request') {
+    return {
+      version: SESSION_ENVELOPE_VERSION,
+      kind: 'room-config-request',
+      sequence: header.sequence,
+      ...(header.roomId === undefined ? {} : { roomId: header.roomId }),
+      roomConfig: header.roomConfig as RoomConfiguration,
     };
   }
   if (header.kind === 'ready-request') {

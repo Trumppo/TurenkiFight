@@ -99,6 +99,13 @@
         <h2>ROOM LOBBY</h2>
         <p id="online-lobby-summary" role="status" aria-live="polite">Waiting for the room state…</p>
         <p id="online-lobby-roster"></p>
+        <p id="online-lobby-wait" role="status" aria-live="polite"></p>
+        <p id="online-lobby-config" hidden>
+          <label for="lobby-mode">Mode</label> <select id="lobby-mode"></select>
+          <label for="lobby-arena">Arena</label> <select id="lobby-arena"></select>
+          <label for="lobby-player-count">Players</label> <select id="lobby-player-count"></select>
+          <label for="lobby-duration">Duration</label> <select id="lobby-duration"></select>
+        </p>
         <p id="online-lobby-bots-row" hidden><label for="online-lobby-bots">Bots</label>
           <select id="online-lobby-bots"></select></p>
         <button id="online-ready" type="button" disabled>READY</button>
@@ -145,7 +152,11 @@
           <ol id="online-result-podium" class="online-result-podium" aria-label="Podium"></ol>
           <p id="online-result-rest" class="online-result-rest"></p>
           <p id="online-rematch-status" class="online-rematch-status" role="status" aria-live="polite" hidden></p>
-          <button id="online-rematch" class="online-rematch" type="button">REMATCH</button>
+          <p id="online-result-next" class="online-result-next"></p>
+          <div class="online-result-actions">
+            <button id="online-rematch" class="online-rematch" type="button">PELAA UUDESTAAN</button>
+            <button id="online-to-lobby" class="online-rematch" type="button" hidden>TAKAISIN AULAAN</button>
+          </div>
         </section>
       </div>
 
@@ -160,7 +171,8 @@
             <tr><th>Kick</th><td>G</td><td>J</td><td>B / button 1</td></tr>
             <tr><th>Jump kick</th><td>H</td><td>U</td><td>Y / button 3</td></tr>
             <tr><th>Pick up / throw</th><td>T</td><td>I</td><td>LB / button 4</td></tr>
-            <tr><th>Ready / start / rematch</th><td>Buttons</td><td>Buttons</td><td>Start / button 9</td></tr>
+            <tr><th>Ready / start / play again</th><td>Buttons (Enter plays again)</td><td>Buttons</td><td>Start / button 9</td></tr>
+            <tr><th>Back to the lobby (room creator)</th><td>Esc on the result screen</td><td>Button</td><td>Back / button 8</td></tr>
           </tbody>
         </table>
         <p>P3–P8 use the P1 keyboard layout. A connected gamepad controls your own fighter. LEAVE closes the session and returns to the join form; leaving the page also closes it.</p>
