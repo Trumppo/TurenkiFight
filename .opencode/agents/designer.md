@@ -1,7 +1,7 @@
 ---
 description: TurenkiFight design lead, architecture steward and task coordinator
 mode: primary
-model: openai/gpt-6-luna
+model: openai/gpt-6.1-terra#high
 permissions:
   - action: subagent
     resource: "*"
@@ -14,6 +14,9 @@ permissions:
     effect: allow
   - action: subagent
     resource: tester
+    effect: allow
+  - action: subagent
+    resource: coder
     effect: allow
   - action: edit
     resource: "*"

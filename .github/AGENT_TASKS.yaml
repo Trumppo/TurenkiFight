@@ -1900,7 +1900,7 @@ tasks:
     title: Add an arena selector to the lobby
     assigned_role: graphics-session
     session_id: graphics-session-20261110-l1
-    status: in_progress
+    status: done
     priority: P1
     specification: docs/LOBBY_SELECTION.md
     depends_on: [GRAPHICS-G6-HAZARD-ZONE-VISUALS]
@@ -1910,14 +1910,14 @@ tasks:
       - "Selecting an arena updates the backdrop, the URL ?arena= value and the arena passed to createState"
       - "The K-kauppa hazard applies only when K-kauppa is the selected arena"
       - "Station remains byte-identical when selected; reload keeps the choice"
-    last_updated: "2026-11-10"
-    notes: "Implemented locally and covered by lobbyArenaSelect.spec.ts; PR #196 remains open for owner merge. Owner requirement 2026-11-10: arena, mode, players and characters all selectable in the browser."
+    last_updated: "2026-12-23"
+    notes: "Merged in main; covered by the lobby browser specs, which pass in main CI at 6c90ec5."
 
   - id: LOBBY-L2-PLAYER-COUNT
     title: Let the lobby choose how many slots play
     assigned_role: graphics-session
     session_id: graphics-session-20261110-l2
-    status: in_progress
+    status: done
     priority: P1
     specification: docs/LOBBY_SELECTION.md
     depends_on: [LOBBY-L1-ARENA-SELECT]
@@ -1927,14 +1927,14 @@ tasks:
       - "Slots above the count are not created in the match state and do not appear in results"
       - "Bots fill the active slots that no human claimed"
       - "Wave mode keeps its human/enemy split"
-    last_updated: "2026-11-11"
-    notes: "Implemented and pushed on graphics/lobby-player-count; local verification is green. Update to done after the branch is reviewed/merged."
+    last_updated: "2026-12-23"
+    notes: "Merged in main; covered by the lobby browser specs, which pass in main CI at 6c90ec5."
 
   - id: LOBBY-L3-CHARACTER-SELECT
     title: Let each slot choose which fighter it looks like
     assigned_role: graphics-session
     session_id: graphics-session-20261110-l3
-    status: in_progress
+    status: done
     priority: P1
     specification: docs/LOBBY_SELECTION.md
     depends_on: [LOBBY-L2-PLAYER-COUNT]
@@ -1944,14 +1944,14 @@ tasks:
       - "The choice is presentation only: simulation ids, scores, replays and state hashes are unchanged"
       - "The HUD shows the chosen character name next to the slot"
       - "The choice persists in localStorage and the eight looks stay distinct in retro"
-    last_updated: "2026-11-11"
-    notes: "Implemented locally on graphics/lobby-player-count; full Vitest and browser evidence is green after one isolated unrelated Deathmatch timing-flake rerun. A character is a slot-to-art mapping, never a simulation field; classic mode was removed by the retro-only decision. Update to done after review/merge."
+    last_updated: "2026-12-23"
+    notes: "Merged in main; covered by the lobby browser specs, which pass in main CI at 6c90ec5."
 
   - id: LOBBY-L4-SUMMARY
     title: Show the chosen setup and start from it
     assigned_role: graphics-session
     session_id: graphics-session-20261110-l4
-    status: in_progress
+    status: done
     priority: P1
     specification: docs/LOBBY_SELECTION.md
     depends_on: [LOBBY-L3-CHARACTER-SELECT]
@@ -1960,8 +1960,8 @@ tasks:
       - "One summary line shows arena, mode, players and bots"
       - "The line matches the match that actually starts and updates when any control changes"
       - "Starting needs no URL editing or documentation"
-    last_updated: "2026-11-11"
-    notes: "Implemented locally on graphics/lobby-player-count; summary is placed before START MATCH and reports selected players plus current humans/bots without inventing missing bots. Full Vitest and browser evidence is green. Update to done after review/merge."
+    last_updated: "2026-12-23"
+    notes: "Merged in main; covered by the lobby browser specs, which pass in main CI at 6c90ec5."
 
   - id: M1-5-RESPONSIVE-VISUAL-REVIEW
     title: Review 3x desktop scaling and mobile HUD legibility
@@ -2129,7 +2129,7 @@ tasks:
   - id: GATE-F-ONLINE-PRODUCTIZATION
     title: Productize the browser multiplayer loop for Gate F
     assigned_role: planning-session
-    status: in_progress
+    status: done
     session_id: designer-session-20261112-gate-f
     branch: designer/gate-f-online
     priority: P0
@@ -2144,8 +2144,9 @@ tasks:
       - No account, matchmaking or progression systems are added before Gate G
       - Network-performance unknowns stay NOT_MEASURED; tests do not imply real-link performance
       - Full relevant browser/unit tests and production build pass
-    notes: "Active. Owner selected one room per process and 1/2/3 minute durations on 2026-11-11. F3 now adds explicit browser CREATE/JOIN, canonical validated first-join room settings, authoritative lobby configuration, and create-to-results E2E. Remaining: Graphics-owned online arena backdrop must follow authoritative room state; rerun comprehensive M14/security and full CI after integration; retain honest real-network unknowns and do not mark Gate F accepted."
-    last_updated: "2026-11-11"
+    notes: "Implementation merged in #197, including the online arena backdrop following room state. Gate F is not owner-accepted; real-network performance stays NOT_MEASURED."
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/197"
+    last_updated: "2026-12-23"
 
   - id: GATE-F-ONLINE-BASELINE
     title: Expose P1-P8 online slots, verify 8-player browser session, and document hosting
@@ -2214,7 +2215,7 @@ tasks:
   - id: GATE-F-BROWSER-ROOM-CREATION
     title: Create one configured room from the browser and verify full match flow
     assigned_role: planning-session
-    status: in_progress
+    status: done
     session_id: designer-session-20261112-gate-f
     priority: P0
     specification: docs/GATE_PLANS.md#gate-f
@@ -2230,16 +2231,16 @@ tasks:
       - "npm test, relevant browser E2E and production build pass; no network-performance claim"
     rationale: "Server startup flags previously controlled all room settings, so browser users could not create a chosen room under the selected single-process model."
     out_of_scope: [multi-room, accounts, matchmaking, progression, real-network-measurements]
-    pull_request: "DESIGNER: complete Gate F browser room creation; Task: GATE-F-ONLINE-PRODUCTIZATION"
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/197"
     user_decision_gate: "Room count choices cannot exceed process --players capacity; duration 1/2/3 min and one room/process are owner decisions."
-    notes: "Implementation and technical verification complete 2026-11-11: online browser/results E2E 14/14 (including room create through real one-minute results and Mesku texture on both clients), M14 TLS/rate/rejoin tests 39/39, full unit 72 files/630 tests, build green. Existing --players roster is hard capacity; set --players=8 for browser selection through eight. Owner review/approval and merge remain pending; no Gate F acceptance or real-link performance claim."
-    last_updated: "2026-11-11"
+    notes: "Implementation merged in #197, including the online arena backdrop following room state. Gate F is not owner-accepted; real-network performance stays NOT_MEASURED."
+    last_updated: "2026-12-23"
 
   - id: GATE-G-ONBOARDING-SPEC
     title: Specify the Gate G start screen, main menu and readiness flow
     assigned_role: planning-session
     session_id: designer-session-20261112-gateg
-    status: in_progress
+    status: done
     priority: P0
     specification: docs/GATE_G_ONBOARDING_FLOW.md
     depends_on: []
@@ -2254,15 +2255,15 @@ tasks:
     rationale: "Owner requested a clearer first-load experience and player identities before Gate G playtesting; implementation spans presentation and authoritative online room metadata."
     out_of_scope: [gameplay-mechanics, new-music, arena-art-overhaul, accounts, matchmaking, gate-g-acceptance]
     branch: designer/gate-g-onboarding
-    pull_request: "pending; title must start DESIGNER:; Task: GATE-G-ONBOARDING-SPEC"
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/198"
     user_decision_gate: "Owner approved the new splash exception, Local/Create/Join menu and READY gating for local+online. Reuse current chiptune after user activation; bot-ready details remain a designer recommendation."
-    notes: "Planning task only; implementation tasks must be explicitly claimed by their assigned workers. Open PR #196 remains an integration consideration; do not claim it merged."
-    last_updated: "2026-11-12"
+    notes: "Merged in #198."
+    last_updated: "2026-12-23"
 
   - id: GATE-G-TITLE-SCREEN
     title: Add retro title screen and Local/Create/Join main menu
     assigned_role: graphics-session
-    status: review
+    status: done
     session_id: ses_e24f491cfffeFTwTkc2b3jw0ZE
     branch: graphics/gate-g-title-screen
     priority: P0
@@ -2280,13 +2281,14 @@ tasks:
     out_of_scope: [new-music, arena-art-overhaul, simulation-changes, online-identity-protocol, account-systems]
     user_decision_gate: "Owner approved a new retro splash image as a narrow pre-Gate-G exception; no new soundtrack is approved."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/199"
-    notes: "Canonical integration PR #199 contains the original title implementation, Tester regression commits from #204, and presentation fixes from #206. Exact combined head c405630 passed CI and received independent Tester PASS; latest main merge ab7eee9 awaits renewed CI/review. Owner Gate G playtest remains pending."
-    last_updated: "2026-11-14"
+    notes: "Merged in #199; entry design replaced by LOCAL/ONLINE station screen in #211. Owner Gate G playtest remains pending."
+    last_updated: "2026-12-23"
 
   - id: GATE-G-LOCAL-IDENTITY-READY
     title: Add local slot display names and READY-before-host-start
     assigned_role: graphics-session
-    status: backlog
+    status: review
+    session_id: github-pr-212
     priority: P0
     specification: docs/GATE_G_ONBOARDING_FLOW.md#gate-g-local-identity-ready
     depends_on: [GATE-G-TITLE-SCREEN]
@@ -2301,7 +2303,9 @@ tasks:
     rationale: "Character looks already vary locally, but player identity remains only P1-P8 and the requested READY barrier is absent from the local lobby."
     out_of_scope: [online-protocol, simulation-state, scoring, new-characters, accounts]
     user_decision_gate: "Owner approved local READY. Automatic READY for bots and P1 local host role are designer recommendations recorded for review."
-    last_updated: "2026-11-12"
+    notes: "Implemented and merged in #212 with green CI. No independent review is recorded and results-screen alias display was not separately verified; owner playtest pending."
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/212"
+    last_updated: "2026-12-23"
 
   - id: GATE-G-ONLINE-IDENTITY-CONTRACT
     title: Synchronize room-scoped online names and character presentation metadata
@@ -2391,7 +2395,7 @@ tasks:
     title: Adapt browser regression harness to the title-to-local flow
     assigned_role: tester-session
     session_id: ses_e24f47978ffeaYDC11gujnqELi
-    status: review
+    status: done
     branch: tester/gate-g-title-flow-regression-tests
     priority: P0
     specification: docs/GATE_G_ONBOARDING_FLOW.md#gate-g-title-screen
@@ -2412,8 +2416,8 @@ tasks:
     out_of_scope: [title-screen-product-code, simulation-changes, arena-behavior-changes, online-protocol, relaxing-regression-checks]
     user_decision_gate: "No new product decision; tests retain the owner-approved title screen and Local/Create/Join flow."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/199"
-    notes: "Tester commits from PR #204 (head 0e1cc63) are incorporated in canonical PR #199; GitHub marked #204 merged into its advanced base c405630. The combined c405630 suite passed CI; latest main merge ab7eee9 awaits renewed CI/review."
-    last_updated: "2026-11-14"
+    notes: "Merged in #199 and updated for the new entry menu in #211."
+    last_updated: "2026-12-23"
 
   - id: DEVELOPMENT-PLAN-SHORT-MID-TERM
     title: Document the short- and medium-term development plan

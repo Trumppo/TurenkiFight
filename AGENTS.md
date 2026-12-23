@@ -10,7 +10,7 @@ Keep simulation headless and deterministic, separate from Phaser rendering. Keep
 
 ## OpenCode multi-agent workflow
 
-`opencode.json` makes `designer` the default primary agent. Designer may invoke only `gameplay`, `graphics` and `tester`; `subagent_depth: 1` prevents worker-to-worker delegation. In this workspace the project configuration allows agents to edit files, run commands, push branches, open PRs and merge them under the policy above. Force-push and `git reset --hard` remain denied; do not weaken those protections or bypass GitHub branch protection.
+`opencode.json` makes `designer` the default primary agent. Designer may invoke only `gameplay`, `graphics`, `tester` and `coder` (a Claude-based implementation agent for scoped coding tasks, also selectable as a primary agent); `subagent_depth: 1` prevents worker-to-worker delegation. In this workspace the project configuration allows agents to edit files, run commands, push branches, open PRs and merge them under the policy above. Force-push and `git reset --hard` remain denied; do not weaken those protections or bypass GitHub branch protection.
 
 Designer first reads the current repository and task specification, then creates a small task with ownership and acceptance criteria. Gameplay and Graphics implement independent slices, Tester verifies the resulting changes and returns reproducible findings to Designer. Defects go back to the owning worker and Tester re-checks them. Designer reviews evidence and prepares or coordinates the PR; any authorized agent may merge once required checks and review pass. Product/design decisions and milestone acceptance remain owner-controlled.
 

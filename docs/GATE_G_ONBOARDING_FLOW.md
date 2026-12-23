@@ -13,6 +13,8 @@
 
 In Chrome on [GitHub Pages](https://trumppo.github.io/TurenkiFight/), both click and Enter advanced from the splash to the menu. LOCAL FIGHT with a P2 bot showed the countdown, station arena and two fighters. Both online routes opened their intended URLs. On `?action=join`, the selector showed JOIN ROOM, but the submit button still said “Create room” and host settings were enabled. No match server connection, physical gamepad or audible playback was verified in this check.
 
+The join-form mismatch was fixed in code by #211 (carrying #210). It has not been re-checked on the published client.
+
 ## Earlier owner direction recorded 2026-11-12 (entry sequence superseded)
 
 - A fresh browser load shows a retro title/start screen before the game lobby.

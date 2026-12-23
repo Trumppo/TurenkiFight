@@ -1,12 +1,6 @@
 # Lobby selection: arena, mode, players and character
 
-**Status:** Owner requirement 2026-11-10. L1 arena selection, L2 player count and L3 character selection are
-implemented locally; L4 summary is implemented locally as well.
-**Owner direction 2026-11-12:** a pre-Gate-G title/menu, per-slot display names,
-and READY-before-start for local and online are specified in
-[GATE_G_ONBOARDING_FLOW.md](GATE_G_ONBOARDING_FLOW.md); they are not yet
-implemented.
-**Related:** [GRAPHICS_ROADMAP.md](GRAPHICS_ROADMAP.md), [GAME_DESIGN.md](GAME_DESIGN.md), [M1_GAMEPLAY_CONTROLS.md](M1_GAMEPLAY_CONTROLS.md).
+**Status:** Owner requirement 2026-11-10. L1 arena selection, L2 player count, L3 character selection and L4 summary are merged in `main`. Local names and READY were added later (#212, see [Gate G onboarding](GATE_G_ONBOARDING_FLOW.md)). Online identity is not implemented.
 
 ## 1. The gap
 

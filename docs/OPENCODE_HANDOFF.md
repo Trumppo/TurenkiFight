@@ -10,16 +10,16 @@ Move ongoing TurenkiFight development from three manually coordinated ChatGPT se
 - M1: owner accepted 2026-10-30 with documented limitations. See docs/M1_ACCEPTANCE_REPORT.md.
 - M1.5: accepted with documented limitations on 2026-11-01; VIS05-02/03 and the arena work were approved later under M7.
 - M2+: the transport is **decided: central authoritative WebSocket server** ([ADR 0001](adr/0001-network-topology.md)), on literature plus single-machine measurements only. No network measurement exists; every network field stays `NOT_MEASURED`.
-- Current checkpoint (2026-11-05, `main` at `4153156`): three modes, eight players, bots, ALL BOTS, the local results celebration, the online result card with an opt-in rematch, retro art for P1-P8, and MIT/CC0 licensing are merged. Milestone acceptance for M5, M7, M8 and M9 and the playtest verdicts are still owner decisions.
+- Current checkpoint (2026-12-23): see [ROADMAP.md](ROADMAP.md) and [DEVELOPMENT_PLAN_SHORT_MID_TERM.md](DEVELOPMENT_PLAN_SHORT_MID_TERM.md). Milestone and Gate acceptance remain owner decisions.
 - Main gameplay arena: Turenki railway station; later arenas remain candidates.
 - Resolution: 640×360 logical presentation, configurable rendering; provisional 320×180 raster art grid.
 
 ## Installation and usage
 Install OpenCode using its current official instructions, connect the configured OpenAI account with `/connect`, open a terminal in the repository root and launch `opencode`. The project-local agent definitions live in `.opencode/agents/`, and `opencode.json` sets `designer` as the default primary agent. In OpenCode V2, agents use `mode`, `model`, and ordered `permissions` rules; the project keeps `subagent_depth: 1` so workers cannot create further delegation chains.
 
-Configured model ID as of 2026-11-13 (verify with the installed version's `/models` or `opencode models`): Designer, Gameplay, Graphics and Tester use `openai/gpt-6-luna`. Availability, entitlements and provider routing remain runtime facts; report a failed lookup rather than silently substituting another model. No agent is assumed to generate bitmap files without an image tool.
+Configured models as of 2026-12-23 (verify with `/models`): Designer `openai/gpt-6.1-terra#high`; Gameplay, Graphics and Tester `openai/gpt-6-luna`; Coder `claude-agent/sonnet#high` (uses a local Claude Code sign-in through the Claude Agent provider). Availability, entitlements and provider routing remain runtime facts; report a failed lookup rather than silently substituting another model. No agent is assumed to generate bitmap files without an image tool.
 
-Do not change provider privacy, routing or account settings automatically. If the configured GPT-6 Luna model is unavailable, stop and report the observed limitation instead of substituting another provider or model. Check current provider terms before sending sensitive material; this repository does not set or override account privacy policy.
+Do not change provider privacy, routing or account settings automatically. If a configured model is unavailable, stop and report the observed limitation instead of substituting another provider or model. Check current provider terms before sending sensitive material; this repository does not set or override account privacy policy.
 
 Recommended work sequence:
 1. **designer** inspects current GitHub branches, PRs, docs and CI, then produces a small scoped task with acceptance criteria and file ownership.

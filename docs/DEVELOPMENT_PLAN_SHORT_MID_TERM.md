@@ -1,11 +1,25 @@
 # TurenkiFight: short- and medium-term development plan
 
-**Updated:** 2026-12-16
+**Updated:** 2026-12-23
 **Status:** Planning document; it does not itself approve new product scope or accept a milestone.
 
 ## Direction and current baseline
 
-The immediate goal is to have the owner playtest the merged title/menu, and then continue the identity/READY slices in dependency order. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI, and the owner chose not to use the VM unless there is a concrete need for remote multiplayer/performance testing. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
+The immediate goal is the owner playtest of the entry screen (#211) and the local roster (#212). Online identity follows that playtest. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
+
+## Where we are (2026-12-23)
+
+| Step | State |
+| --- | --- |
+| S1 title/menu | Merged (#199), then replaced by the LOCAL / ONLINE station entry (#211) |
+| S2 owner playtest | **Next** |
+| S3 retro-only | In `main`; PR #196 closed |
+| M1 local identity and READY | Merged (#212); no independent review recorded; owner playtest pending |
+| M2 online identity contract | Not started |
+| M3 online identity UI | Not started, depends on M2 |
+| M4 Gate G acceptance | Owner decision, pending |
+
+The sections below keep the original scope and acceptance criteria. Where they describe the November menu or a not-yet-merged step, the table above is current.
 
 ### Decisions and status (not interchangeable)
 
