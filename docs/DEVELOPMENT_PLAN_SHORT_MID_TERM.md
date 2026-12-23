@@ -43,6 +43,12 @@ A host on a Windows PC double-clicks one file, friends open the printed address,
 
 Work runs in parallel where file ownership allows. Automated evidence does not replace the owner's play session: release acceptance stays an owner decision, and real-network performance stays `NOT_MEASURED` until measured.
 
+### Status 2026-12-23
+
+G1-G5 are implemented and merged in `main` (PRs #217-#229) with CI and independent Tester review. **Release 1.0 is not accepted.** Open: owner play session on two or more physical computers; Windows firewall prompt, physical gamepad and audible sound checks; real-network performance (`NOT_MEASURED`). The older step table and LAN list below are history.
+
+Known follow-ups: flaky browser tests under load (`online-mode` approach logic, `online.spec` one-minute match); `serve:match` crashes with a stack trace when its port is busy; bots in online rooms; returning to the lobby to change mode or arena without the host leaving; events between snapshots; input tolerance on high-latency links.
+
 ## LAN play first (owner direction 2026-12-23)
 
 Goal: a static HTML client backed by one small server application, playable locally or over a LAN. This section takes priority over the order below. The owner asked for development to continue without per-step approval or owner testing; designer recommendations apply unless a decision is truly blocking. Gate acceptance is still not claimed.
