@@ -121,6 +121,19 @@ test('two browsers join by address alone, play, rematch and move to a new room w
     await expect.poll(() => snapshots(host), LINK).toBeGreaterThan(beforeResume + 40);
     for (const page of [host, guest]) await expect(status(page)).toHaveAttribute('data-state', 'running');
 
+    // A key released while the page was frozen must not stay down afterwards.
+    await guest.keyboard.down('a');
+    const frozen = guest.evaluate(() => {
+      const until = performance.now() + 3000;
+      while (performance.now() < until) { /* block the main thread */ }
+    });
+    await Promise.all([frozen, guest.keyboard.up('a')]);
+    const rested = fighterX('P2');
+    // With `a` stuck the two directions would cancel out.
+    await guest.keyboard.down('d');
+    await expect.poll(() => fighterX('P2'), LINK).toBeGreaterThan(rested + 20);
+    await guest.keyboard.up('d');
+
     // The match itself lasts a minute.
     for (const page of [host, guest]) {
       await expect(status(page)).toHaveAttribute('data-state', 'ended', { timeout: 90_000 });

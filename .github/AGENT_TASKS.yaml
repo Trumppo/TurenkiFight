@@ -2288,6 +2288,8 @@ tasks:
     acceptance:
       - "A page freeze, a stall in both directions and a send-only stall of several seconds do not get the client disconnected for exceeding the message rate"
       - "Input resumes after the stall and a healthy link still sends input for every tick"
+      - "Latency alone does not pause input: a round trip of 1.5 to 2 s keeps sending every tick"
+      - "A key released during a stall does not stay down, and pacing is correct after a rematch and a rejoin"
       - "Server message limits, the wire protocol and the simulation are unchanged"
     out_of_scope: [raising-server-limits, protocol-changes, simulation-changes, online-hud]
     last_updated: "2026-12-23"
