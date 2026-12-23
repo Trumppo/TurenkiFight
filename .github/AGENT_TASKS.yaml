@@ -2629,3 +2629,23 @@ tasks:
     notes: "Merge after LAN-RESULTS-REJOIN (PR 228): the guide describes its behaviour. No second computer, firewall prompt or physical gamepad was tried."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/229"
     last_updated: "2026-12-23"
+
+  - id: ART-PILOT-PIXEL
+    title: Pixel art pilot - PNG sheet pipeline, P1 fighter and layered Turenki station
+    assigned_role: coder-session
+    session_id: coder-session-20261223-art-pilot-pixel
+    status: review
+    branch: graphics/art-pilot-pixel
+    priority: P1
+    specification: docs/art/README.md
+    depends_on: []
+    scope: [scripts/art, public/assets/fighters, public/assets/station/pixel, src/game/presentation, tests/fighter-sheet.test.ts, tests/browser, docs/art, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A PNG sheet with Aseprite-compatible JSON drives a fighter in local and online matches, with the code-drawn art as fallback
+      - P1 has idle, walk, jump, punch, kick, jumpkick, hit and KO animations
+      - The station has a layered pixel backdrop with low contrast behind the fighters
+      - Presentation only; no simulation, protocol, server or hitbox change
+      - The owner judges the look from the committed before and after images before merge
+    out_of_scope: [simulation-changes, protocol, server, other-fighters, other-arenas, paid-image-generation]
+    notes: "Owner approval of the look is required before merge; do not merge on CI alone."
+    last_updated: "2026-12-23"

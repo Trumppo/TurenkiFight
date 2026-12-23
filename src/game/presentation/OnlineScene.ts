@@ -8,6 +8,8 @@ import { type FighterPose } from './fighterSprites';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
+import { createFighterSheets, FighterArt, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
+import { preloadStationLayers, StationLayers } from './stationLayers';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { snapshotTransitions } from './snapshotTransitions';
@@ -57,6 +59,8 @@ export class OnlineScene extends Phaser.Scene {
   private shadows = new Map<string, Phaser.GameObjects.Ellipse>();
   private nameTags = new Map<string, Phaser.GameObjects.Text>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
+  private readonly fighterArt = new FighterArt(this);
+  private stationLayers?: StationLayers;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
   private stationEvent?: StationEventPresentation;
@@ -102,6 +106,8 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   preload(): void {
+    preloadFighterSheets(this);
+    preloadStationLayers(this);
     const failures = new Map<string, { name: string; path: string }>();
     for (const arenaId of Object.keys(ARENA_MANIFESTS)) {
       const selection = resolveArenaVisual(arenaId);
@@ -123,6 +129,8 @@ export class OnlineScene extends Phaser.Scene {
     this.cameras.main.setZoom(cameraScale(this.scale.width, this.scale.height));
     this.cameras.main.centerOn(VIEWPORT.logicalWidth / 2, VIEWPORT.logicalHeight / 2);
     createLocalFighterArt(this);
+    createFighterSheets(this);
+    this.stationLayers = new StationLayers(this);
     this.setArenaBackdrop(this.arenaSelection.manifest.id);
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
@@ -195,6 +203,7 @@ export class OnlineScene extends Phaser.Scene {
     const visual = resolveArenaVisual(arenaId);
     const key = arenaBackdropTextureKey(arenaId);
     this.activeArenaId = arenaId;
+    this.stationLayers?.setVisible(arenaId === 'station');
     if (!this.textures.exists(key)) {
       if (!this.arenaArtError) {
         this.arenaArtError = this.add.text(12, 42,
@@ -346,17 +355,17 @@ export class OnlineScene extends Phaser.Scene {
         this.lastHealth.set(fighter.id, fighter.health);
         const pose = this.pose(fighter, previous, state.tick);
         this.poses.set(fighter.id, pose);
-        const frame = Math.floor(state.tick / (pose === 'idle' ? 15 : 6)) % 4;
         const x = Math.round(fighter.x);
         const y = Math.round(fighter.y);
         const shadow = this.shadows.get(fighter.id)!;
         shadow.setPosition(x, y).setDepth(y - 0.2).setVisible(fighter.koTimer === 0);
         const sprite = this.fighterSprites.get(fighter.id)!;
-        sprite.setTexture(localFighterKey(look, pose, frame))
-          .setPosition(x, y - Math.round(fighter.z))
+        this.fighterArt.apply(sprite, fighter, look, pose, state.tick,
+          !!previous && (fighter.x - previous.x) * fighter.facing < 0);
+        sprite.setPosition(x, y - Math.round(fighter.z))
           .setFlipX(fighter.facing < 0)
           .setDepth(y);
-        const markerPosition = localFighterMarkerPosition(fighter, look);
+        const markerPosition = localFighterMarkerPosition(fighter, look, sheetKoAnchor(this, look));
         const marker = this.fighterMarkers.get(fighter.id)!;
         marker.face.setPosition(markerPosition.x, markerPosition.y);
         marker.label.setPosition(markerPosition.x, markerPosition.y);
@@ -375,6 +384,7 @@ export class OnlineScene extends Phaser.Scene {
     }
     if (state) {
       this.lastPresentedTick = state.tick;
+      this.stationLayers?.update(state.tick, reducedMotion);
       this.arenaTelegraph?.update(state.tick, state.phase === 'fighting', state.arena);
     }
     this.observeImpacts(state, reducedMotion);
@@ -397,6 +407,7 @@ export class OnlineScene extends Phaser.Scene {
       this.previous.delete(id);
       this.lastHealth.delete(id);
       this.hitUntil.delete(id);
+      this.fighterArt.forget(id);
     }
     this.itemPresentation?.draw(state);
   }

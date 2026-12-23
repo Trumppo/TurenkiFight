@@ -58,7 +58,9 @@ test('local fighters use distinct silhouettes, action poses and a consistent foo
   }, poses);
   expect(new Set(result.silhouettes).size).toBe(8);
   expect(result.moves).toEqual(Array(8).fill(4));
-  expect(result.anchor).toEqual([0.5,1]);
-  expect(result.size).toEqual([44,56]);
-  expect(result.current).toMatch(/^local-fighter-P1-idle-/);
+  // P1 has a PNG sheet: a 160x112 cell, one texel per render pixel, feet on row 108.
+  expect(result.anchor).toEqual([0.5, 108 / 112]);
+  expect(result.size[0]).toBeCloseTo(96);
+  expect(result.size[1]).toBeCloseTo(67.2);
+  expect(result.current).toMatch(/^sheet-fighter-P1-idle-/);
 });

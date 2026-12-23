@@ -105,7 +105,7 @@ test('identical inputs give identical states and events whatever the alias and f
   // The presentation really differs between the runs.
   expect(plain.name).toBe('P1');
   expect(custom.name).toBe('Nimi 0 · P1');
-  expect(plain.texture).toMatch(/^local-fighter-P1-/);
+  expect(plain.texture).toMatch(/^sheet-fighter-P1-/);
   expect(custom.texture).toMatch(/^local-fighter-P8-/);
   // The simulation does not.
   expect(plain.hashes.length).toBeGreaterThan(1000);

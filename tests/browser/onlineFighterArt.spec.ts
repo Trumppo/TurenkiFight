@@ -62,8 +62,10 @@ test('online match draws all eight dedicated fighters from authoritative state',
 
     await expect.poll(async () => (await drawn(page)).length).toBe(8);
     for (const fighter of await drawn(page)) {
-      expect(fighter.texture).toMatch(new RegExp(`^local-fighter-${fighter.id}-[a-z]+-[0-3]$`));
-      expect(fighter.scale).toBe(0.5);
+      // P1 is drawn from its PNG sheet, the others from the built-in art.
+      const sheet = fighter.id === 'P1';
+      expect(fighter.texture).toMatch(sheet ? /^sheet-fighter-P1-[a-z]+-\d+$/ : new RegExp(`^local-fighter-${fighter.id}-[a-z]+-[0-3]$`));
+      expect(fighter.scale).toBeCloseTo(sheet ? 0.6 : 0.5);
     }
     await mkdir('artifacts/visual', { recursive: true });
     await page.locator('#game canvas').screenshot({ path: 'artifacts/visual/online-eight-fighters.png' });

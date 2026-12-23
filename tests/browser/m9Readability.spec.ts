@@ -211,7 +211,7 @@ test('retro hit cycle keeps detail on five frames and a high-contrast pop on the
     scene.sys.pause();
   }, state);
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').fighterSprites.get('P1').texture.key))
-    .toMatch(/^local-fighter-P1-hit-/);
+    .toMatch(/^sheet-fighter-P1-hit-/);
 
   mkdirSync(visualDirectory, { recursive: true });
   const baseline = await renderedSpriteSample(page, 'P1', 102, false);
