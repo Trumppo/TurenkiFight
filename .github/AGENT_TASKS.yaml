@@ -2640,7 +2640,7 @@ tasks:
     priority: P1
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: []
-    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/online.ts, online.html, src/style.css, src/game/presentation/OnlineScene.ts, tests/lan-online-bots.test.ts, tests/lan-soak.test.ts, tests/browser/online-bots.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/online.ts, online.html, src/style.css, src/game/presentation/OnlineScene.ts, src/game/session/sessionEnvelope.test.ts, tests/lan-online-bots.test.ts, tests/lan-soak.test.ts, tests/browser/online-bots.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
     acceptance:
       - The room creator chooses the number of bots and the host can change it in the lobby; humans plus bots never exceed eight and one human can play
       - Bots run on the server with the deterministic local bot policy, are always ready and are marked BOT in lobby, HUD and results
@@ -2660,7 +2660,7 @@ tasks:
     priority: P1
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: [LAN-ONLINE-BOTS]
-    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/game/protocol/stateSnapshot.ts, src/game/protocol/stateSnapshot.test.ts, src/online.ts, online.html, src/style.css, tests/lan-return-to-lobby.test.ts, tests/lan-soak.test.ts, tests/browser/online-return-to-lobby.spec.ts, tests/browser/online-results.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/game/protocol/stateSnapshot.ts, src/game/protocol/stateSnapshot.test.ts, src/game/session/sessionEnvelope.test.ts, src/online.ts, online.html, src/style.css, tests/lan-return-to-lobby.test.ts, tests/lan-soak.test.ts, tests/browser/online-return-to-lobby.spec.ts, tests/browser/online-results.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
     acceptance:
       - The result screen offers PELAA UUDESTAAN to everyone and TAKAISIN AULAAN to the room creator, by mouse, keyboard and gamepad
       - Back in the lobby of the same room, seats, names and fighters stay and the creator can change mode, arena, duration, players and bots before a new READY
