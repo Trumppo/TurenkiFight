@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
 import { OnlineMatchController, type OnlineConnectionState } from './game/networking/onlineMatchController';
-import { defaultServerUrl, resolveServerUrl } from './game/networking/wsEndpoint';
+import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
 import { OnlineScene } from './game/presentation/OnlineScene';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
@@ -31,6 +31,11 @@ const STATE_LABEL: Record<OnlineConnectionState, string> = {
 const params = new URLSearchParams(window.location.search);
 const requestedRoomAction = params.get('action');
 const arenaSelection = resolveArenaSelection(window.location.search);
+// The LAN host marks the pages it serves: the match server is then this very
+// origin. Vite dev and static hosting keep the local default.
+const pageServerUrl = document.querySelector('meta[name="turenkifight-match-host"]')
+  ? `${sessionScheme(window.location.protocol)}://${window.location.host}`
+  : defaultServerUrl(window.location.protocol);
 const pageDescription = document.querySelector('.page-header p');
 if (pageDescription) {
   if (arenaSelection.notice) pageDescription.textContent = arenaSelection.notice;
@@ -356,7 +361,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
     showError('Host slot must be within the selected room player count.');
     return;
   }
-  const resolvedUrl = resolveServerUrl(url, window.location.protocol);
+  const resolvedUrl = resolveServerUrl(url.trim() || pageServerUrl, window.location.protocol);
   if (resolvedUrl.length === 0) {
     showError('Enter the match server URL, for example ws://127.0.0.1:8787.');
     return;
@@ -445,8 +450,9 @@ updatePanel();
 const autoJoin = Boolean(serverParam && playerParam);
 roomAction.value = autoJoin || requestedRoomAction === 'join' ? 'join' : 'create';
 syncRoomAction();
-serverInput.value = serverParam || defaultServerUrl(window.location.protocol);
-roomInput.value = roomParam;
+serverInput.value = serverParam || pageServerUrl;
+// Do not wipe a code typed before this script finished loading.
+if (roomParam) roomInput.value = roomParam;
 if (/^P[1-8]$/.test(playerParam)) {
   playerSelect.value = playerParam;
   updateKeyHint(playerParam);

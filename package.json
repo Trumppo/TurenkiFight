@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "serve:match": "vite-node server/ws/serveMatch.ts",
+    "serve:lan": "npm run build && vite-node server/lan/serveLan.ts",
     "bot": "vite-node benchmarks/bot/cli.ts",
     "bench:ws": "vite-node benchmarks/ws/runWsBenchmark.ts",
     "bench:webrtc": "vite-node benchmarks/webrtc/runWebrtcBenchmark.ts",

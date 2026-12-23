@@ -2242,11 +2242,14 @@ tasks:
   - id: LAN-HOST-ONE-COMMAND
     title: Serve the client and match server from one command for LAN play
     assigned_role: gameplay-session
-    status: backlog
+    status: review
+    session_id: ses_d5e436d52ffesp9n0fdbkog4QB
+    branch: coder/lan-host-one-command
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/217"
     priority: P0
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
-    scope: [package.json, server/, online.html, src/online.ts, tests/, docs/GATE_F_HOSTING_GUIDE.md, README.md]
+    scope: [package.json, server/, online.html, src/online.ts, src/game/networking/, tests/, docs/GATE_F_HOSTING_GUIDE.md, README.md, host-lan.cmd, .gitattributes]
     acceptance:
       - "One command serves the built client over HTTP and the match WebSocket on the same port and prints the LAN URL"
       - "The online client defaults to the serving host, so no server URL is typed"

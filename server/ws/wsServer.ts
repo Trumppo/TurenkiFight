@@ -1,3 +1,4 @@
+import { createServer as createHttpServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createServer as createHttpsServer } from 'node:https';
 import { createSecureContext } from 'node:tls';
@@ -67,7 +68,9 @@ export type WsServerEvent =
     reason?: string;
   }
   | { kind: 'connection-rejected'; reason: 'connection-limit' | 'server-closed' }
-  | { kind: 'phase'; phase: WsSessionPhase };
+  | { kind: 'phase'; phase: WsSessionPhase }
+  /** A closed room was replaced by an empty lobby; see `recycleClosedRoom`. */
+  | { kind: 'room-recycled' };
 
 /**
  * Thin Node WebSocket transport around `AuthoritativeWsSession`.
@@ -101,6 +104,16 @@ export type WsServerConfig = {
    * without it the historical plain `ws://` transport is unchanged.
    */
   tls?: { readonly cert: string; readonly key: string };
+  /**
+   * Answers ordinary HTTP(S) requests on the same port as the WebSocket, for
+   * serving the browser client. Undefined keeps the WebSocket-only listener.
+   */
+  httpHandler?: RequestListener;
+  /**
+   * Replace a closed room (host left) with a fresh lobby instead of staying
+   * closed until the process restarts. Default false.
+   */
+  recycleClosedRoom?: boolean;
   snapshotHz?: SnapshotHz;
   maxLead?: number;
   maxTicks?: number;
@@ -271,6 +284,8 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   };
 
   const sockets = new Map<string, WebSocket>();
+  /** Sockets of a replaced room that have not finished closing. */
+  const departing = new Set<WebSocket>();
   const guards = new Map<string, ClientMessageGuard>();
   let nextConnectionId = 1;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
@@ -400,7 +415,24 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     guards.clear();
   }
 
-  const room = new AuthoritativeWsSession({
+  /** A closed room's peers leave; the listener stays up with an empty lobby. */
+  function recycleRoom(): void {
+    const previous = [...sockets.values()];
+    sockets.clear();
+    guards.clear();
+    for (const socket of previous) {
+      departing.add(socket);
+      socket.once('close', () => departing.delete(socket));
+    }
+    // Let the session-closed message flush before the transport closes.
+    setTimeout(() => {
+      for (const socket of previous) socket.close(1000, 'session closed');
+    }, CLOSE_FLUSH_MS);
+    room = createRoom();
+    notifyServerEvent({ kind: 'room-recycled' });
+  }
+
+  const createRoom = (): AuthoritativeWsSession => new AuthoritativeWsSession({
     ...(config.roomId === undefined ? {} : { roomId: config.roomId }),
     ...(config.roomCode === undefined ? {} : { roomCode: config.roomCode }),
     ...(config.playerIds === undefined ? {} : { playerIds: config.playerIds }),
@@ -435,8 +467,12 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       if (phase === 'running') scheduleFirstTick();
       if (phase === 'closed') {
         clearTimers();
-        // Let the session-closed message flush before the transport closes.
-        setTimeout(closeSockets, CLOSE_FLUSH_MS);
+        if (config.recycleClosedRoom === true && !closed) {
+          recycleRoom();
+        } else {
+          // Let the session-closed message flush before the transport closes.
+          setTimeout(closeSockets, CLOSE_FLUSH_MS);
+        }
       }
     },
     // Room-level denials are sent to the client by the session itself; this hook
@@ -454,14 +490,17 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     },
   });
 
+  let room = createRoom();
+
   const maxPayload = messagePolicy === null
     ? MAX_SESSION_ENVELOPE_BYTES
     : messagePolicy.maxMessageBytes + CLIENT_FRAME_SLACK_BYTES;
-  const httpsServer = tls === null ? null : createHttpsServer({ cert: tls.cert, key: tls.key });
-  const wss = httpsServer === null
+  const httpServer = tls !== null
+    ? createHttpsServer({ cert: tls.cert, key: tls.key }, config.httpHandler)
+    : config.httpHandler !== undefined ? createHttpServer(config.httpHandler) : null;
+  const wss = httpServer === null
     ? new WebSocketServer({ host, port: config.port, maxPayload })
-    : new WebSocketServer({ server: httpsServer, maxPayload });
-  const httpServer = httpsServer;
+    : new WebSocketServer({ server: httpServer, maxPayload });
 
   await new Promise<void>((resolve, reject) => {
     if (httpServer !== null) {
@@ -565,7 +604,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   const boundPort = typeof address === 'object' && address !== null ? (address as AddressInfo).port : config.port;
 
   return {
-    room,
+    get room() { return room; },
     port: boundPort,
     host,
     stepOnce: () => room.stepOnce(),
@@ -611,10 +650,11 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       }
       sockets.clear();
       guards.clear();
+      for (const socket of departing) socket.terminate();
       await new Promise<void>(resolve => {
         wss.close(() => resolve());
       });
-      // A WebSocketServer attached to an external HTTPS server does not close
+      // A WebSocketServer attached to an external HTTP(S) server does not close
       // that server; release the port explicitly.
       if (httpServer !== null && httpServer.listening) {
         httpServer.closeAllConnections();

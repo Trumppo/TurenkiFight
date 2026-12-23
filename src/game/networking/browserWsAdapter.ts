@@ -30,6 +30,10 @@ export type BrowserSessionOptions = {
 export type BrowserSession = {
   client: SessionClientCore;
   close: (code?: number, reason?: string) => void;
+  /** True once the handshake completed; before that nothing was sent. */
+  opened: () => boolean;
+  /** Closes the socket and ignores whatever it still reports. */
+  abandon: () => void;
 };
 
 const OPEN = 1;
@@ -75,32 +79,47 @@ export function openBrowserSession(options: BrowserSessionOptions): BrowserSessi
   const client = new SessionClientCore(options.handlers);
   const factory = options.socketFactory ?? createGlobalWebSocketFactory();
   let ready = false;
+  let opened = false;
+  let abandoned = false;
   const queued: string[] = [];
   let socket: SessionSocket;
   socket = factory(options.url, {
     onOpen: () => {
+      if (abandoned) return;
+      opened = true;
       // Messages requested before the handshake completes are flushed in order.
       ready = true;
       for (const data of queued.splice(0)) socket.send(data);
     },
-    onMessage: data => client.receive(data),
+    onMessage: data => {
+      if (!abandoned) client.receive(data);
+    },
     onClose: () => {
+      if (abandoned) return;
       ready = false;
       queued.length = 0;
       client.markTransportClosed();
     },
-    onError: error => client.markTransportError(error instanceof Error ? error.message : 'WebSocket error'),
+    onError: error => {
+      if (!abandoned) client.markTransportError(error instanceof Error ? error.message : 'WebSocket error');
+    },
   });
   client.attachTransport(data => {
     if (ready) socket.send(data);
     else queued.push(data);
   });
+  const close = (code?: number, reason?: string): void => {
+    ready = false;
+    queued.length = 0;
+    socket.close(code, reason);
+  };
   return {
     client,
-    close: (code?: number, reason?: string) => {
-      ready = false;
-      queued.length = 0;
-      socket.close(code, reason);
+    close,
+    opened: () => opened,
+    abandon: () => {
+      abandoned = true;
+      close(1000, 'handshake abandoned');
     },
   };
 }
