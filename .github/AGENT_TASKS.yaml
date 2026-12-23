@@ -2549,7 +2549,7 @@ tasks:
     title: Soak eight clients against the LAN host for 50 matches (stage G4)
     assigned_role: coder-session
     session_id: ses_d5cc9f6cdffe9RVjhwfP9Vh5JS
-    status: in_progress
+    status: review
     branch: coder/lan-soak
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2563,4 +2563,5 @@ tasks:
       - No message schema change; the only transport change is a WebSocket ping heartbeat on the operator-facing server
     out_of_scope: [presentation, online-html, simulation-changes, protocol-messages, real-network-measurement]
     notes: "Loopback with a virtual clock; real Wi-Fi behaviour and browser rendering are not covered."
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/226"
     last_updated: "2026-12-23"
