@@ -4,10 +4,10 @@ import { TICK_RATE, WAVE_RULES } from '../simulation/step';
 import type { OnlineMatchController } from '../networking/onlineMatchController';
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT, cameraScale } from './viewport';
-import { fighterKey, type FighterPose } from './fighterSprites';
-import { createRetroP1Textures } from './retroPrototype';
-import { createRetroP2Textures } from './retroP2';
-import { createRetroExtraTextures } from './retroExtras';
+import { type FighterPose } from './fighterSprites';
+import {
+  applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
+} from './localFighterArt';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge } from './audio/cueBridge';
 import { ARENA_MANIFESTS, arenaBackdropTextureKey, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
@@ -15,7 +15,7 @@ import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePrese
 import { ObjectPresentation } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
-import { createFighterMarker, fighterMarkerDiagnostics, fighterMarkerOffset, type FighterMarker } from './fighterMarker';
+import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { CombatFeedbackState } from './combatFeedback';
 
 const MODE_NAMES: Record<ModeId, string> = {
@@ -104,9 +104,7 @@ export class OnlineScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setZoom(cameraScale(this.scale.width, this.scale.height));
     this.cameras.main.centerOn(VIEWPORT.logicalWidth / 2, VIEWPORT.logicalHeight / 2);
-    createRetroP1Textures(this);
-    createRetroP2Textures(this);
-    createRetroExtraTextures(this);
+    createLocalFighterArt(this);
     this.setArenaBackdrop(this.arenaSelection.manifest.id);
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
@@ -133,6 +131,8 @@ export class OnlineScene extends Phaser.Scene {
       this.audio = undefined;
     });
     this.renderHud(null);
+    // Development-only read hook for browser checks of the drawn sprites.
+    if (import.meta.env.DEV) (window as typeof window & { __turenkiOnlineScene?: OnlineScene }).__turenkiOnlineScene = this;
   }
 
   update(_time: number, delta: number): void {
@@ -259,8 +259,9 @@ export class OnlineScene extends Phaser.Scene {
         ids.add(fighter.id);
         if (!this.fighterSprites.has(fighter.id)) {
           this.shadows.set(fighter.id, this.add.ellipse(0, 0, 22, 7, 0x283640, 0.55));
-          this.fighterSprites.set(fighter.id, this.add.image(0, 0, fighterKey(fighter.id, 'idle', 0))
-            .setOrigin(0.5, 1));
+          // Online look choice is not synchronised yet: the authoritative slot ID selects the costume.
+          this.fighterSprites.set(fighter.id, this.add.image(0, 0, localFighterKey(fighter.id, 'idle', 0))
+            .setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE));
           this.fighterMarkers.set(fighter.id, createFighterMarker(this, fighter.id));
         }
         const previous = this.previous.get(fighter.id);
@@ -294,25 +295,16 @@ export class OnlineScene extends Phaser.Scene {
         const shadow = this.shadows.get(fighter.id)!;
         shadow.setPosition(x, y).setDepth(y - 0.2).setVisible(fighter.koTimer === 0);
         const sprite = this.fighterSprites.get(fighter.id)!;
-        sprite.setTexture(fighterKey(fighter.id, pose, frame))
+        sprite.setTexture(localFighterKey(fighter.id, pose, frame))
           .setPosition(x, y - Math.round(fighter.z))
           .setFlipX(fighter.facing < 0)
           .setDepth(y);
-        const markerOffset = fighterMarkerOffset(fighter.id);
+        const markerPosition = localFighterMarkerPosition(fighter);
         const marker = this.fighterMarkers.get(fighter.id)!;
-        const markerX = Phaser.Math.Clamp(x + markerOffset.x, 14, VIEWPORT.logicalWidth - 14);
-        const markerY = Phaser.Math.Clamp(y - Math.round(fighter.z) + markerOffset.y, 12, VIEWPORT.logicalHeight - 12);
-        marker.face.setPosition(markerX, markerY);
-        marker.label.setPosition(markerX, markerY);
-        if (fighter.eliminated) {
-          sprite.setTintFill(0x4a5561).setAlpha(0.72);
-        } else if (!reducedMotion && (this.hitUntil.get(fighter.id) ?? 0) > state.tick && state.tick % 6 < 3) {
-          sprite.setTintFill(0xffe3a0);
-          sprite.setAlpha(1);
-        } else {
-          sprite.clearTint();
-          sprite.setAlpha(1);
-        }
+        marker.face.setPosition(markerPosition.x, markerPosition.y);
+        marker.label.setPosition(markerPosition.x, markerPosition.y);
+        applyLocalFighterTint(sprite, fighter,
+          !reducedMotion && (this.hitUntil.get(fighter.id) ?? 0) > state.tick, state.tick);
         this.previous.set(fighter.id, { x: fighter.x, y: fighter.y, z: fighter.z });
       }
     }
