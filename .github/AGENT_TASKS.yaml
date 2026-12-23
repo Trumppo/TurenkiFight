@@ -2544,3 +2544,23 @@ tasks:
     out_of_scope: [server, networking, protocol, simulation-changes, online-look-selection]
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/224"
     last_updated: "2026-12-23"
+
+  - id: LAN-SOAK
+    title: Soak eight clients against the LAN host for 50 matches (stage G4)
+    assigned_role: coder-session
+    session_id: ses_d5cc9f6cdffe9RVjhwfP9Vh5JS
+    status: in_progress
+    branch: coder/lan-soak
+    priority: P1
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [tests/lan-soak.test.ts, tests/lan-soak-regressions.test.ts, src/game/networking/onlineMatchController.ts, server/ws/wsServer.ts, server/ws/matchServer.ts, package.json, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - npm run soak:lan plays at least 50 consecutive matches with 8 production client controllers against the real LAN host, with rematches, new rooms, leaves, drops and rejoins
+      - The run fails on a crash, a stuck wait, a client state or result that differs from the server, leftover timers or sockets, or a rising heap
+      - npm test runs a short variant covering every scenario once
+      - Every defect fixed has a regression test that fails without the fix
+      - No message schema change; the only transport change is a WebSocket ping heartbeat on the operator-facing server
+    out_of_scope: [presentation, online-html, simulation-changes, protocol-messages, real-network-measurement]
+    notes: "Loopback with a virtual clock; real Wi-Fi behaviour and browser rendering are not covered."
+    last_updated: "2026-12-23"
