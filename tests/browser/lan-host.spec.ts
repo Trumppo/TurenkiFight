@@ -111,6 +111,16 @@ test('two browsers join by address alone, play, rematch and move to a new room w
     await expect.poll(() => fighterX('P2'), LINK).toBeLessThan(before - 20);
     await guest.keyboard.up('a');
 
+    // A frozen host page must not flood the server when it wakes up: being
+    // disconnected for that would close the room for everyone.
+    await host.evaluate(() => {
+      const until = performance.now() + 6000;
+      while (performance.now() < until) { /* block the main thread */ }
+    });
+    const beforeResume = await snapshots(host);
+    await expect.poll(() => snapshots(host), LINK).toBeGreaterThan(beforeResume + 40);
+    for (const page of [host, guest]) await expect(status(page)).toHaveAttribute('data-state', 'running');
+
     // The match itself lasts a minute.
     for (const page of [host, guest]) {
       await expect(status(page)).toHaveAttribute('data-state', 'ended', { timeout: 90_000 });

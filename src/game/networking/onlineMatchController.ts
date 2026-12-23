@@ -33,6 +33,10 @@ export const ONLINE_CONNECT_TIMEOUT_MS = 10_000;
 export const ONLINE_STALE_SNAPSHOT_MS = 3_000;
 export const ONLINE_SNAPSHOT_HISTORY = 3;
 const MAX_INPUT_LEAD = 8;
+/** Input frames the client may send back to back after a quiet spell. */
+export const ONLINE_INPUT_BURST = MAX_INPUT_LEAD + 1;
+/** Input is held while the server has left a ping unanswered this long. */
+export const ONLINE_INPUT_HOLD_MS = 1_000;
 
 export type OnlineConnectionState =
   | 'idle'
@@ -164,6 +168,8 @@ export class OnlineMatchController {
   private matchResultValue: WsMatchResult | null = null;
   private rematchRefusedCodeValue: string | null = null;
   private nextTick = 0;
+  private inputBudget = ONLINE_INPUT_BURST;
+  private inputBudgetAt = 0;
   private joined = false;
   private running = false;
   private terminal = false;
@@ -570,7 +576,10 @@ export class OnlineMatchController {
   private notePong(sequence: number): void {
     const sentAt = this.pingSends.get(sequence);
     if (sentAt === undefined) return;
-    this.pingSends.delete(sequence);
+    // The link keeps order, so an answer also settles every earlier ping.
+    for (const earlier of this.pingSends.keys()) {
+      if (earlier <= sequence) this.pingSends.delete(earlier);
+    }
     // A delayed pong still measures this link honestly; keep a bounded window.
     this.rttSamples.push(Math.max(0, this.clock() - sentAt));
     if (this.rttSamples.length > 16) this.rttSamples.shift();
@@ -588,7 +597,8 @@ export class OnlineMatchController {
       if (this.session === null || this.terminal) return;
       try {
         const sequence = this.session.client.ping();
-        if (this.pingSends.size > 64) this.pingSends.clear();
+        // Keep the oldest entry: forgetting it would hide an ongoing stall.
+        if (this.pingSends.size > 64) this.pingSends.delete([...this.pingSends.keys()][1]!);
         this.pingSends.set(sequence, this.clock());
       } catch {
         // A closed transport is reported by its own handler.
@@ -601,10 +611,23 @@ export class OnlineMatchController {
    * snapshot, so input stays inside the server's bounded look-ahead window
    * without prediction. Multiple ticks are sent after a snapshot arrives; the
    * input source is the local keyboard state at that instant.
+   *
+   * A stall must not turn into a flood that the server disconnects for. Queued
+   * snapshots arrive all at once, so sending is budgeted by the local clock at
+   * one frame per tick. If only the outgoing direction stalls, frames would
+   * pile up on the way, so input is held while a ping stays unanswered.
    */
   private pumpInput(): void {
     if (!this.running || this.terminal || !this.joined || this.session === null) return;
     const client = this.session.client;
+    const now = this.clock();
+    const unanswered = this.pingSends.values().next().value;
+    if (unanswered !== undefined && now - unanswered > ONLINE_INPUT_HOLD_MS) return;
+    this.inputBudget = Math.min(
+      ONLINE_INPUT_BURST,
+      this.inputBudget + (Math.max(0, now - this.inputBudgetAt) * TICK_RATE) / 1000,
+    );
+    this.inputBudgetAt = now;
     const serverTick = client.serverTick;
     // If a stall put the local schedule behind the authoritative tick, do not
     // flood the server with already-consumed ticks. The next input can only
@@ -616,9 +639,8 @@ export class OnlineMatchController {
       Math.max(this.nextTick, serverTick + ONLINE_INPUT_LEAD_TICKS),
       serverTick + MAX_INPUT_LEAD,
     );
-    let guard = 0;
-    while (this.nextTick <= target && guard < MAX_INPUT_LEAD + 1) {
-      guard += 1;
+    while (this.nextTick <= target && this.inputBudget >= 1) {
+      this.inputBudget -= 1;
       let input: PlayerInput;
       try {
         input = this.inputReader?.() ?? neutralInput(this.playerIdValue);
@@ -650,6 +672,8 @@ export class OnlineMatchController {
     this.matchResultValue = null;
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
+    this.inputBudget = ONLINE_INPUT_BURST;
+    this.inputBudgetAt = 0;
     this.joined = false;
     this.running = false;
     this.terminal = false;
