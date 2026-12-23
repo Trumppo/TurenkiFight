@@ -17,11 +17,13 @@ export type AudioVoiceAsset =
 
 /** Every cue has an explicit, intentionally simple placeholder definition. */
 export const PLACEHOLDER_CUE_ASSETS: Readonly<Record<AudioCue, AudioVoiceAsset>> = {
-  hit: { kind: 'synth', shape: { frequency: 300, duration: 0.06, waveform: 'square', peak: 0.12, attack: 0.003, release: 0.025, noise: 0.04, noiseDuration: 0.025 } },
-  kick: { kind: 'synth', shape: { frequency: 165, duration: 0.095, waveform: 'triangle', peak: 0.15, attack: 0.003, release: 0.03, pitchDrop: 0.72, noise: 0.08, noiseDuration: 0.055 } },
-  jump: { kind: 'synth', shape: { frequency: 540, duration: 0.09, waveform: 'square', peak: 0.095 } },
-  land: { kind: 'synth', shape: { frequency: 112, duration: 0.11, waveform: 'triangle', peak: 0.12, noise: 0.055, noiseDuration: 0.06 } },
-  ko: { kind: 'synth', shape: { frequency: 220, duration: 0.18, waveform: 'square', peak: 0.13, pitchDrop: 0.72, noise: 0.04, noiseDuration: 0.08 } },
+  // The five combat cues differ in envelope (length, attack, decay, pitch) and noise colour,
+  // so they stay distinguishable at equal loudness: tick, thud, rising chirp, rumble, crash.
+  hit: { kind: 'synth', shape: { frequency: 300, duration: 0.06, waveform: 'square', peak: 0.12, attack: 0.003, release: 0.02, sustain: 0.3, pitchDrop: 0.6, noise: 0.06, noiseDuration: 0.022 } },
+  kick: { kind: 'synth', shape: { frequency: 165, duration: 0.095, waveform: 'triangle', peak: 0.16, attack: 0.003, release: 0.05, sustain: 0.55, pitchDrop: 0.42, noise: 0.07, noiseDuration: 0.07, noiseRate: 6000 } },
+  jump: { kind: 'synth', shape: { frequency: 330, duration: 0.1, waveform: 'square', peak: 0.08, attack: 0.012, release: 0.03, pitchDrop: 1.9 } },
+  land: { kind: 'synth', shape: { frequency: 100, duration: 0.085, waveform: 'triangle', peak: 0.12, attack: 0.003, release: 0.055, sustain: 0.2, pitchDrop: 0.7, noise: 0.08, noiseDuration: 0.075, noiseRate: 1100 } },
+  ko: { kind: 'synth', shape: { frequency: 260, duration: 0.42, waveform: 'square', peak: 0.13, attack: 0.004, release: 0.2, sustain: 0.6, pitchDrop: 0.28, noise: 0.07, noiseDuration: 0.24, noiseRate: 3000 } },
   respawn: { kind: 'synth', shape: { frequency: 680, duration: 0.11, waveform: 'triangle', peak: 0.1 } },
   join: { kind: 'synth', shape: { frequency: 760, duration: 0.065, waveform: 'square', peak: 0.085 } },
   'match-start': { kind: 'synth', shape: { frequency: 880, duration: 0.14, waveform: 'square', peak: 0.11 } },
