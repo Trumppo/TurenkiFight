@@ -1,4 +1,5 @@
 import type { GameEvent, GameState } from '../../simulation/types';
+import { snapshotTransitions } from '../snapshotTransitions';
 
 export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'join' |
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
@@ -20,11 +21,27 @@ export class CueBridge {
   private readonly seenEvents = new Set<string>();
   private readonly recentEventKeys: string[] = [];
 
-  constructor(private readonly emit: (cue: AudioCue) => void, private readonly announceInitialRoster = false) {}
+  /**
+   * `sparseEvents` is for online snapshots, which skip most event ticks: combat
+   * and match-start cues are then read from state changes instead of events.
+   */
+  constructor(private readonly emit: (cue: AudioCue) => void, private readonly announceInitialRoster = false,
+    private readonly sparseEvents = false) {}
 
   observe(state: GameState): void {
     const previous = this.previous;
+    if (this.sparseEvents && previous) {
+      for (const transition of snapshotTransitions(previous, state)) {
+        if (transition.type === 'hit') {
+          this.emit(transition.move === 'kick' || transition.move === 'jumpkick' ? 'kick' : 'hit');
+        } else if (transition.type === 'knockout') this.emit('ko');
+        else if (transition.type === 'respawn') this.emit('respawn');
+        else this.emit('match-start');
+      }
+    }
     for (const event of state.events) {
+      // `match-end` is emitted on a tick that is always sent.
+      if (this.sparseEvents && event.type !== 'MatchEnded') continue;
       const key = `${event.tick}:${event.type}:${event.attacker ?? ''}:${event.target ?? ''}:${event.move ?? ''}`;
       if (this.seenEvents.has(key)) continue;
       this.seenEvents.add(key);
@@ -59,6 +76,9 @@ export class CueBridge {
       }
       if (previous.remainingTicks > 600 && state.remainingTicks <= 600 && state.remainingTicks > 0) this.emit('time-warning');
       if (previous.phase === 'results' && state.phase !== 'results') this.emit('confirm');
+    } else if (this.sparseEvents && state.phase === 'fighting') {
+      // The server's first match starts straight in `fighting`, with no countdown to observe.
+      this.emit('match-start');
     } else if (this.announceInitialRoster && state.fighters.length > 0) {
       this.emit('join');
     }

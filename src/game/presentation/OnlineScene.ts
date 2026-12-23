@@ -9,7 +9,8 @@ import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
-import { CueBridge } from './audio/cueBridge';
+import { CueBridge, type AudioCue } from './audio/cueBridge';
+import { snapshotTransitions } from './snapshotTransitions';
 import { ARENA_MANIFESTS, arenaBackdropTextureKey, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { ObjectPresentation } from './objectPresentation';
@@ -83,6 +84,9 @@ export class OnlineScene extends Phaser.Scene {
   };
   private audio?: AudioPresentation;
   private audioBridge?: CueBridge;
+  private readonly audioCueCounts: Partial<Record<AudioCue, number>> = {};
+  private previousState: GameState | null = null;
+  private fanfareResult: unknown = null;
   private readonly arenaSelection: ArenaSelection;
   private arenaBackdrop?: Phaser.GameObjects.Image;
   private arenaArtError?: Phaser.GameObjects.Text;
@@ -125,10 +129,10 @@ export class OnlineScene extends Phaser.Scene {
     this.itemPresentation = new ObjectPresentation(this);
     this.initDomHud();
     this.audio = createAudioPresentation(audioControlsHost());
-    this.audioBridge = new CueBridge(cue => this.audio?.director.playCue(cue), true);
+    this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), true, true);
     const status = document.getElementById('station-event-status');
-    if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.audio?.director.playCue(cue), true);
-    this.arenaTelegraph = new ArenaTelegraphPresentation(this, cue => this.audio?.director.playCue(cue));
+    if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
+    this.arenaTelegraph = new ArenaTelegraphPresentation(this, cue => this.playAudioCue(cue));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.audioBridge?.reset();
       this.audio?.dispose();
@@ -159,10 +163,21 @@ export class OnlineScene extends Phaser.Scene {
       : hasAuthoritativeLobby ? lobby.arena : this.activeArenaId;
     if (state !== null || hasAuthoritativeLobby) this.setArenaBackdrop(authoritativeArena);
     this.stationEvent?.update(state?.tick ?? 0, state?.phase === 'fighting' && authoritativeArena === 'station');
+    // A missing snapshot ends the observed match; the next one starts fresh.
     if (state) this.audioBridge?.observe(state);
+    else this.audioBridge?.reset();
     // No snapshot means the form or the room lobby, including after LEAVE.
     this.audio?.director.setMusicScene(
       state?.phase === 'results' ? 'results' : !state || state.phase === 'lobby' ? 'lobby' : 'fight');
+    // After the music scene: leaving `results` cancels a queued fanfare.
+    const result = this.controller.matchResult;
+    if (state?.phase === 'results' && result && result !== this.fanfareResult) {
+      this.fanfareResult = result;
+      // As locally: a winner or a shared first place is celebrated.
+      if (result.winner !== null || result.ranking.filter(entry => entry.rank === 1).length > 1) {
+        this.playAudioCue('victory');
+      }
+    }
     this.combatFeedback.advance(delta);
     this.drawFighters(state, now);
     const connectionState = this.controller.connectionState;
@@ -201,9 +216,31 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   /** Read-only audio diagnostics used by browser QA; no simulation state is exposed. */
-  audioDiagnostics(): { state: string; muted: boolean; volume: number } {
+  audioDiagnostics(): { state: string; muted: boolean; volume: number; cueCounts: Partial<Record<AudioCue, number>> } {
     const settings = this.audio?.director.settings;
-    return { state: this.audio?.director.contextState ?? 'not-created', muted: settings?.muted ?? false, volume: settings?.volume ?? 0.55 };
+    return {
+      state: this.audio?.director.contextState ?? 'not-created', muted: settings?.muted ?? false,
+      volume: settings?.volume ?? 0.55, cueCounts: { ...this.audioCueCounts },
+    };
+  }
+
+  private playAudioCue(cue: AudioCue): void {
+    this.audioCueCounts[cue] = (this.audioCueCounts[cue] ?? 0) + 1;
+    this.audio?.director.playCue(cue);
+  }
+
+  /** The local camera punch and knockout ring, driven by state changes between snapshots. */
+  private observeImpacts(state: GameState | null, reducedMotion: boolean): void {
+    const previous = this.previousState;
+    this.previousState = state;
+    if (!previous || !state) return;
+    const transitions = snapshotTransitions(previous, state);
+    for (const transition of transitions) {
+      if (transition.type === 'knockout') this.combatFeedback.observeKnockout(transition.target);
+    }
+    if (reducedMotion) return;
+    if (transitions.some(transition => transition.type === 'knockout')) this.cameras.main.shake(140, 0.007, true);
+    else if (transitions.some(transition => transition.type === 'hit')) this.cameras.main.shake(32, 0.0015, true);
   }
 
   /** Development harness hook for rendering a supplied authoritative snapshot without stepping it. */
@@ -340,6 +377,7 @@ export class OnlineScene extends Phaser.Scene {
       this.lastPresentedTick = state.tick;
       this.arenaTelegraph?.update(state.tick, state.phase === 'fighting', state.arena);
     }
+    this.observeImpacts(state, reducedMotion);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
     // The server roster is fixed for a match; this only removes stale sprites if
     // a new match with a smaller roster ever reuses the scene.
@@ -474,10 +512,12 @@ export class OnlineScene extends Phaser.Scene {
       // Slot first, so a shortened name never hides which player the card is.
       const alias = this.controller.identities.get(id)?.name ?? '';
       nodes.root.classList.toggle('has-alias', alias !== '');
-      const nameText = alias ? `${id} ${alias}` : local ? `${id} YOU` : id;
+      const fighter = state?.fighters.find(f => f.id === id);
+      // Wave: the unclaimed slots are bot enemies, marked as in local play.
+      const enemy = state?.mode === 'wave' && fighter?.team === 'enemies';
+      const nameText = alias ? `${id} ${alias}` : enemy ? `${id} ENEMY` : local ? `${id} YOU` : id;
       if (nodes.name.textContent !== nameText) nodes.name.textContent = nameText;
       if (nodes.name.title !== nameText) nodes.name.title = nameText;
-      const fighter = state?.fighters.find(f => f.id === id);
       nodes.root.classList.toggle('is-empty', !fighter);
       nodes.root.classList.toggle('is-eliminated', !!fighter?.eliminated);
       const outsideZone = !!fighter && zone.dangerIds.includes(id);
@@ -522,6 +562,7 @@ export class OnlineScene extends Phaser.Scene {
       setCardText(nodes.score, scoreText, scoreShort ?? scoreText);
       setCardText(nodes.health, healthText, healthShort ?? healthText);
       if (alias) label = `${alias}, ${label}`;
+      if (enemy) label = `${label}, enemy`;
       if (local) label = `${label}, you`;
       const accessibleLabel = outsideZone ? `${label}, outside the safe zone` : label;
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);

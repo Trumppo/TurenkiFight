@@ -2585,3 +2585,26 @@ tasks:
     out_of_scope: [simulation-changes, new-message-types, authentication, joining-a-running-match, host-migration]
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/228"
     last_updated: "2026-12-23"
+
+  - id: LAN-ONLINE-PARITY
+    title: Close the small gaps between online and local play
+    assigned_role: coder-session
+    session_id: coder-session-20261223-online-parity
+    status: review
+    branch: graphics/lan-online-parity
+    priority: P1
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [online.html, src/online.ts, src/game/presentation/OnlineScene.ts, src/game/presentation/snapshotTransitions.ts, src/game/presentation/combatFeedback.ts, src/game/presentation/audio/cueBridge.ts, src/game/input/gamepadMapping.ts, tests/online-parity.test.ts, tests/browser/online-parity.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Hit, kick, knockout, respawn and match-start cues follow the match although snapshots carry one tick of events
+      - Online knockouts and hits have the same camera punch and knockout ring as local ones, honouring reduced motion
+      - A finished match with a winner or a shared first place plays the victory fanfare once
+      - A gamepad drives the own fighter, and Start presses ready, host start or rematch
+      - A clicked audio control does not keep keyboard focus
+      - A pointer choice in a dropdown releases focus; a keyboard choice keeps it
+      - Gamepads do nothing while a form field is active
+      - No server, networking, protocol or simulation change
+    out_of_scope: [server, networking, protocol, simulation-changes, online-bot-slots, keyboard-remapping-online]
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/227"
+    last_updated: "2026-12-23"

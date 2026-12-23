@@ -168,7 +168,8 @@ describe('authoritative identity', () => {
     other.send('guest', { kind: 'ready-request' });
     other.send('host', { kind: 'start-request' });
     other.session.disconnect('guest');
-    other.join('stranger', undefined, { playerIds: ['P2'], autoSlot: undefined });
+    other.session.addConnection('stranger');
+    other.send('stranger', { kind: 'join-request', playerIds: ['P2'] });
     other.identify('stranger', 'P2', '');
     expect(other.players()).toEqual([]);
   });

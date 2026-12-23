@@ -58,6 +58,12 @@ export class CombatFeedbackState {
     this.addSpark(fighterCenter(fighter));
   }
 
+  /** Online fallback for a knockout whose event tick was not in a snapshot. */
+  observeKnockout(fighter: Fighter): void {
+    if (this.knockouts.some(cue => cue.fighterId === fighter.id)) return;
+    this.addKnockoutCue({ tick: this.lastEventTick, type: 'Knockout', target: fighter.id }, [fighter]);
+  }
+
   advance(deltaMs: number): void {
     const elapsed = Math.max(0, deltaMs);
     for (const spark of this.sparks) spark.ageMs += elapsed;
