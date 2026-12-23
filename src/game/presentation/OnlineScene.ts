@@ -145,10 +145,10 @@ export class OnlineScene extends Phaser.Scene {
       : hasAuthoritativeLobby ? lobby.arena : this.activeArenaId;
     if (state !== null || hasAuthoritativeLobby) this.setArenaBackdrop(authoritativeArena);
     this.stationEvent?.update(state?.tick ?? 0, state?.phase === 'fighting' && authoritativeArena === 'station');
-    if (state) {
-      this.audioBridge?.observe(state);
-      this.audio?.director.setMusicDucked(state.phase === 'results');
-    }
+    if (state) this.audioBridge?.observe(state);
+    // No snapshot means the form or the room lobby, including after LEAVE.
+    this.audio?.director.setMusicScene(
+      state?.phase === 'results' ? 'results' : !state || state.phase === 'lobby' ? 'lobby' : 'fight');
     this.combatFeedback.advance(delta);
     this.drawFighters(state, now);
     const connectionState = this.controller.connectionState;

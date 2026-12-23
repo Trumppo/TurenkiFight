@@ -2,6 +2,8 @@ import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession, type NodeSession } from '../../server/ws/nodeWsClient';
+import { createState, step } from '../../src/game/simulation/step';
+import type { GameState, PlayerInput } from '../../src/game/simulation/types';
 
 /**
  * Online matches draw the same dedicated fighter art as local play. The costume
@@ -90,4 +92,70 @@ test('online match draws all eight dedicated fighters from authoritative state',
     for (const peer of peers) peer.close();
     await server.close();
   }
+});
+
+/**
+ * The tests below need no server: simulation-produced snapshots enter the real
+ * controller, so interpolation, the scene update and drawing run as in a match,
+ * and each assertion belongs to an exact tick instead of wall-clock timing.
+ */
+async function openIdleOnlinePage(page: Page): Promise<void> {
+  await page.goto('/online.html');
+  await page.waitForFunction(() => !!(window as any).__turenkiOnlineScene && !!(window as any).__turenkiOnline);
+}
+
+async function presentSnapshot(page: Page, state: GameState): Promise<void> {
+  await page.evaluate(next => (window as any).__turenkiOnline.controller.noteSnapshot({ version: 1, state: next }), state);
+  await page.waitForFunction(tick => (window as any).__turenkiOnlineScene.lastPresentedTick === tick, state.tick);
+}
+
+const input = (playerId: string, punch = false): PlayerInput =>
+  ({ playerId, moveX: 0, moveY: 0, jump: false, punch, kick: false, jumpkick: false });
+
+test('a landed hit in authoritative snapshots flashes the online target and then clears', async ({ page }) => {
+  let state = createState(['P1', 'P2'], 'fighting');
+  Object.assign(state.fighters[0]!, { x: 200, y: 200, facing: 1 });
+  Object.assign(state.fighters[1]!, { x: 225, y: 200, facing: -1 });
+  let before = state;
+  for (let i = 0; i < 40 && !state.events.some(event => event.type === 'HitLanded'); i++) {
+    before = state;
+    state = step(state, [input('P1', i === 0), input('P2')]);
+  }
+  expect(state.events).toContainEqual(expect.objectContaining({ type: 'HitLanded', attacker: 'P1', target: 'P2' }));
+  expect(state.fighters[1]!.health).toBeLessThan(before.fighters[1]!.health);
+
+  await openIdleOnlinePage(page);
+  const untinted = { tint: 0xffffff, tintFill: false };
+  await presentSnapshot(page, before);
+  expect((await drawn(page)).map(({ tint, tintFill }) => ({ tint, tintFill }))).toEqual([untinted, untinted]);
+
+  const hitTick = state.tick;
+  for (let age = 0; age <= 13; age++) {
+    await presentSnapshot(page, state);
+    const [attacker, target] = await drawn(page);
+    expect(attacker, 'attacker age ' + age).toMatchObject(untinted);
+    if (age < 12) {
+      // One solid hit-pop frame per six ticks, a warm multiply tint otherwise.
+      expect(target, 'target age ' + age).toMatchObject({ tint: 0xffe3a0, tintFill: state.tick % 6 === 0 });
+      expect(target!.texture).toMatch(/^local-fighter-P2-hit-/);
+    } else {
+      expect(target, 'target age ' + age).toMatchObject(untinted);
+      expect(target!.texture).not.toContain('-hit-');
+    }
+    state = step(state, [input('P1'), input('P2')]);
+    expect(state.tick).toBe(hitTick + age + 1);
+  }
+});
+
+test('online music follows lobby, fight, results and leaving', async ({ page }) => {
+  await openIdleOnlinePage(page);
+  const musicScene = () => page.evaluate(() => (window as any).__turenkiOnlineScene.audio.director.musicScene as string);
+  await expect.poll(musicScene).toBe('lobby');
+  const state = createState(['P1', 'P2'], 'fighting');
+  await presentSnapshot(page, state);
+  await expect.poll(musicScene).toBe('fight');
+  await presentSnapshot(page, { ...state, tick: state.tick + 1, phase: 'results' });
+  await expect.poll(musicScene).toBe('results');
+  await page.evaluate(() => (window as any).__turenkiOnline.controller.disconnect());
+  await expect.poll(musicScene).toBe('lobby');
 });
