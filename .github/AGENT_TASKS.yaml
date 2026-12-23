@@ -2480,7 +2480,7 @@ tasks:
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
-    scope: [src/game/presentation/OnlineScene.ts, src/game/presentation/StationScene.ts, src/game/presentation/localFighterArt.ts, tests/browser/onlineFighterArt.spec.ts, .github/AGENT_TASKS.yaml]
+    scope: [src/game/presentation/OnlineScene.ts, src/game/presentation/StationScene.ts, src/game/presentation/localFighterArt.ts, tests/browser/onlineFighterArt.spec.ts, tests/browser/online-mode.spec.ts, .github/AGENT_TASKS.yaml]
     acceptance:
       - Online matches draw the same eight fighter textures, scale, KO and hit tints and slot tags as local matches
       - Drawing is driven only by authoritative snapshot state
