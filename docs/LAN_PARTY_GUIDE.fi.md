@@ -37,14 +37,14 @@ Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Oh
 
 ## Uusintaottelu
 
-Tulosruudussa **REMATCH** käy keneltä tahansa, kun kaikki ovat paikalla. Jos joku puuttuu, hän tai uusi pelaaja voi liittyä vapaalle paikalle **JOIN ROOM** -valinnalla. Muuten vain huoneen luoja voi aloittaa ilman puuttuvaa (vähintään 2 pelaajaa; Wavessa paikka muuttuu viholliseksi).
+Tulosruudussa **REMATCH** käy keneltä tahansa, kun kaikki ovat paikalla. Jos joku puuttuu, hän tai uusi pelaaja voi liittyä vapaalle paikalle **JOIN ROOM** -valinnalla (kesken pelin katkenneen paikka on ensin 30 sekuntia varattu hänen selaimelleen). Muuten vain huoneen luoja voi aloittaa ilman puuttuvaa (vähintään 2 pelaajaa; Wavessa paikka muuttuu viholliseksi).
 
 ## Kun jokin katkeaa
 
 | Tilanne | Toimi näin |
 | --- | --- |
 | Sivu ei aukea | Sama verkko (ei vierasverkko, joka estää koneiden välisen liikenteen)? Osoite oikein, `http://`? Salli Node.js: Windowsin suojaus → Palomuuri → Salli sovellus → *Node.js*, Yksityinen. |
-| Yhteys katkeaa kesken ottelun | Paina **Join room** 30 sekunnin kuluessa, niin saat saman hahmon. Myöhemmin pääset mukaan tulosruudussa. |
+| Yhteys katkeaa kesken ottelun | Paina **Join room** 30 sekunnin kuluessa **samalla selaimella**, niin saat saman hahmon. Muuten pääset mukaan tulosruudussa. |
 | Kuva jähmettyy, tilarivillä `NO SNAPSHOTS` | **LEAVE**, odota hetki, **Join room**. Jos peli ilmoittaa ottelun jo alkaneen, yritä tulosruudun aikaan. |
 | Huoneen luoja katoaa | Huone sulkeutuu. Luoja tekee ensin uuden (**CREATE ROOM**), sitten muut liittyvät. |
 | Palvelinikkuna sulkeutui | Käynnistä `host-lan.cmd` uudelleen ja luokaa huone uudelleen. |

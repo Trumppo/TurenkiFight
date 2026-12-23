@@ -37,14 +37,14 @@ The browser only notices a gamepad after you press a button on it in the game wi
 
 ## Rematch
 
-On the result screen anyone can press **REMATCH** while everyone is present. If someone is missing, they or a new player can take the free slot with **JOIN ROOM**. Otherwise only the room creator can start without them (at least 2 players; in Wave the slot becomes an enemy).
+On the result screen anyone can press **REMATCH** while everyone is present. If someone is missing, they or a new player can take the free slot with **JOIN ROOM** (a seat dropped mid-match is first held for that browser for 30 seconds). Otherwise only the room creator can start without them (at least 2 players; in Wave the slot becomes an enemy).
 
 ## When something drops
 
 | Situation | What to do |
 | --- | --- |
 | The page does not open | Same network (not a guest Wi-Fi that isolates computers)? Correct address, `http://`? Allow Node.js: Windows Security → Firewall → Allow an app → *Node.js*, Private. |
-| Your connection drops mid-match | Press **Join room** within 30 seconds to get the same fighter back. Later, join on the result screen. |
+| Your connection drops mid-match | Press **Join room** within 30 seconds **in the same browser** to get the same fighter back. Otherwise join on the result screen. |
 | The picture freezes, status says `NO SNAPSHOTS` | **LEAVE**, wait a moment, **Join room**. If it says the match has already started, try again on the result screen. |
 | The room creator disappears | The room closes. The creator makes a new one first (**CREATE ROOM**), then the others join. |
 | The server window was closed | Start `host-lan.cmd` again and create the room again. |
