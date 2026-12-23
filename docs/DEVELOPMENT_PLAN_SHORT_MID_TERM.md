@@ -154,3 +154,13 @@ Transport stays the authoritative WebSocket server ([ADR 0001](adr/0001-network-
 **Current checkpoint (2026-12-16):** The integrated title/menu commit `9ce7f12` passed [main CI](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146476) and the [Pages workflow](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146587). S2 (owner playtest) is next; the identity/READY slices remain separate.
 
 Historical checkpoint 2026-11-14 (live PR metadata checked; latest completed CI runs are from 2026-11-13): PR #205 is merged. PRs #199 (title/menu), #204 (browser regressions) and #206 (audio/HUD integration) remain open. PR #206 targets the Tester branch; its latest reported run has `game-harness` failed, `retro-visual-qa` failed, and `browser-smoke` cancelled after its 20-minute limit, while `quality` and task validation passed. PR #204's latest completed checks are not green. These results are not acceptance evidence for the fully integrated final SHA; investigate and rerun after fixing the failures. PR #196 remains open and based on stale main. Recheck live PR state before acting; this paragraph is a checkpoint, not a status guarantee.
+
+## Alternative to consider later: browser-to-browser LAN play (WebRTC)
+
+Recorded 2026-12-23 at the owner's request. **Not scheduled and not approved for implementation**; the WebSocket LAN host stays the current path ([ADR 0001](adr/0001-network-topology.md)).
+
+- Idea: the host's browser runs the authoritative match and other browsers connect to it over WebRTC data channels, so nobody runs a server program. The page can be served from GitHub Pages.
+- Signaling is still needed: players exchange codes or QR codes by hand (one round trip per joiner), or a hosted signaling service automates it and requires internet access.
+- Risks: a direct connection may fail on some LANs; the match ends if the host closes the tab; a background host tab may be throttled and slow everyone; a new transport needs its own tests.
+- Existing basis: the M2 WebRTC prototype. It is not a playable multiplayer mode.
+- Revisit when "nobody installs or runs anything" matters more than the cost above. Choosing it requires a new owner decision and an ADR update.
