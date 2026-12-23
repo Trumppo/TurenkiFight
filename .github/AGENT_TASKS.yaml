@@ -2498,3 +2498,20 @@ tasks:
     notes: "Online fighter choice is not synchronised yet, so the authoritative slot ID P1-P8 selects the costume. online.html still has HUD cards for P1-P4 only."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/218"
     last_updated: "2026-12-23"
+
+  - id: LAN-ONLINE-HUD-8
+    title: Show every configured player in the online match HUD
+    assigned_role: coder-session
+    session_id: ses_d5d2d541affekAPgxkccbl6By4
+    status: in_progress
+    branch: graphics/lan-online-hud-8
+    priority: P1
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [online.html, src/game/presentation/OnlineScene.ts, src/style.css, tests/browser/online-hud-eight.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - online.html shows one card with health and score for every configured slot, up to eight, and marks the local player
+      - Cards are readable at 640x360 and 1280x720 with at least 14px type and no clipped or overlapping fields
+      - With eight cards the toolbar and cards stay inside the arena scoreboard band; the conditional zone and station-event rows are excluded from that measurement
+      - Presentation only; no server, networking, protocol or simulation change
+    out_of_scope: [server, networking, protocol, simulation-changes, online-look-selection]

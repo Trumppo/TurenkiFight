@@ -18,6 +18,18 @@ import { StationEventPresentation } from './stationEvent';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { CombatFeedbackState } from './combatFeedback';
 
+type HudCard = { root: HTMLElement; name: HTMLElement; score: HTMLElement; health: HTMLElement };
+
+/** Cards shown before the server has said which slots the match has. */
+const UNCONFIGURED_SLOTS: readonly string[] = ['P1', 'P2', 'P3', 'P4'];
+
+/** Narrow cards show `data-short` through CSS; the full text stays in the DOM. */
+function setCardText(node: HTMLElement, text: string, short: string): void {
+  if (node.textContent !== text) node.textContent = text;
+  if (node.dataset.short !== short) node.dataset.short = short;
+  if (node.title !== text) node.title = text;
+}
+
 const MODE_NAMES: Record<ModeId, string> = {
   'score-brawl': 'Score Brawl',
   'last-man-standing': 'Last Man Standing',
@@ -65,7 +77,7 @@ export class OnlineScene extends Phaser.Scene {
     waveEnemies?: HTMLElement;
     waveCountdown?: HTMLElement;
     playerList: HTMLElement;
-    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement }>;
+    players: Map<string, HudCard>;
   };
   private audio?: AudioPresentation;
   private audioBridge?: CueBridge;
@@ -364,13 +376,14 @@ export class OnlineScene extends Phaser.Scene {
     const waveCountdown = document.getElementById('wave-countdown');
     const playerList = document.getElementById('player-hud');
     if (!timer || !status || !mode || !playerList) return;
-    const players = new Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement }>();
+    const players = new Map<string, HudCard>();
     for (const node of Array.from(document.querySelectorAll('.hud-player[data-player]'))) {
       const root = node as HTMLElement;
       const id = root.dataset.player;
+      const name = root.querySelector('.hud-name') as HTMLElement | null;
       const score = root.querySelector('.hud-score') as HTMLElement | null;
       const health = root.querySelector('.hud-health') as HTMLElement | null;
-      if (id && score && health) players.set(id, { root, score, health });
+      if (id && name && score && health) players.set(id, { root, name, score, health });
     }
     this.domHud = {
       timer, status, mode, zoneStatus: zoneStatus ?? undefined, zoneSummary: zoneSummary ?? undefined,
@@ -431,7 +444,17 @@ export class OnlineScene extends Phaser.Scene {
     } else if (hud.timer.textContent !== '--:--') {
       hud.timer.textContent = '--:--';
     }
+    const connection = this.controller.connectionState;
+    const seated = connection === 'joined' || connection === 'running' || connection === 'ended';
+    const localId = seated ? this.controller.playerId : '';
+    const lobbySlots = this.controller.lobbyState.requiredPlayerIds;
+    const slots = state ? state.fighters.map(f => f.id) : lobbySlots.length ? lobbySlots : UNCONFIGURED_SLOTS;
     for (const [id, nodes] of hud.players) {
+      nodes.root.hidden = !slots.includes(id);
+      const local = id === localId;
+      nodes.root.classList.toggle('is-local', local);
+      const nameText = local ? `${id} YOU` : id;
+      if (nodes.name.textContent !== nameText) nodes.name.textContent = nameText;
       const fighter = state?.fighters.find(f => f.id === id);
       nodes.root.classList.toggle('is-empty', !fighter);
       nodes.root.classList.toggle('is-eliminated', !!fighter?.eliminated);
@@ -439,6 +462,8 @@ export class OnlineScene extends Phaser.Scene {
       nodes.root.classList.toggle('is-zone-danger', outsideZone);
       let scoreText: string;
       let healthText: string;
+      let scoreShort: string | undefined;
+      let healthShort: string | undefined;
       let label: string;
       if (!fighter) {
         scoreText = '—';
@@ -449,6 +474,8 @@ export class OnlineScene extends Phaser.Scene {
         const status = fighter.eliminated ? 'ELIMINATED' : 'ALIVE';
         scoreText = `STOCK ${stocks}`;
         healthText = status;
+        scoreShort = `S${stocks}`;
+        healthShort = fighter.eliminated ? 'OUT' : status;
         label = `${id}, stock ${stocks}, ${status.toLowerCase()}`;
       } else if (state?.mode === 'deathmatch') {
         // Deathmatch always carries frags/deaths on the wire. If a snapshot is
@@ -458,6 +485,8 @@ export class OnlineScene extends Phaser.Scene {
         const deaths = fighter.deaths;
         scoreText = frags === undefined ? 'FRAGS —' : `FRAGS ${frags}`;
         healthText = deaths === undefined ? 'DEATHS —' : `DEATHS ${deaths}`;
+        scoreShort = `F${frags ?? '—'}`;
+        healthShort = `D${deaths ?? '—'}`;
         const fragsLabel = frags === undefined ? 'frags not measured' : `${frags} frags`;
         const deathsLabel = deaths === undefined ? 'deaths not measured' : `${deaths} deaths`;
         label = `${id}, ${fragsLabel}, ${deathsLabel}, health ${Math.max(0, Math.min(100, fighter.health))}`;
@@ -466,8 +495,9 @@ export class OnlineScene extends Phaser.Scene {
         healthText = `HP ${Math.max(0, Math.min(100, fighter.health))}`;
         label = `${id}, score ${fighter.score}, health ${Math.max(0, Math.min(100, fighter.health))}`;
       }
-      if (nodes.score.textContent !== scoreText) nodes.score.textContent = scoreText;
-      if (nodes.health.textContent !== healthText) nodes.health.textContent = healthText;
+      setCardText(nodes.score, scoreText, scoreShort ?? scoreText);
+      setCardText(nodes.health, healthText, healthShort ?? healthText);
+      if (local) label = `${label}, you`;
       const accessibleLabel = outsideZone ? `${label}, outside the safe zone` : label;
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);
     }
