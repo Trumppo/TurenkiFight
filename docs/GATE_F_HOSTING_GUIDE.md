@@ -4,6 +4,8 @@ This guide covers the current single-room authoritative server. It is intended f
 
 ## Quick LAN play (one command)
 
+To hand out: the one-page LAN party guide in [Finnish](LAN_PARTY_GUIDE.fi.md) or [English](LAN_PARTY_GUIDE.en.md).
+
 On a Windows PC with [Node.js](https://nodejs.org/) 22 or newer and this repository:
 
 - double-click `host-lan.cmd`, or
