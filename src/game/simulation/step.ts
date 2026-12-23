@@ -2,6 +2,7 @@ import type { ArenaId, Direction, Fighter, GameState, PlayerInput, Move, GameEve
 import { aliveCount, modeRules, modeWinner, matchDurationTicks, type MatchDurationMinutes } from './modes';
 import { arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
 import { isZoneDamageTick, zoneRangeAt, ZONE_DAMAGE_HP } from './zone';
+import { matchTick } from './matchTick';
 export { MATCH_TICKS } from './modes';
 export { MODE_RULES, aliveCount, compareTieBreak, modeMetric, modeRules, modeWinner, WAVE_RULES, MATCH_DURATION_MINUTES, matchDurationTicks } from './modes';
 export type { ArenaId, EndReason, ModeId, ModeRules, RespawnPolicy, Team, TieBreakCriterion, WaveRules, WaveState } from './types';
@@ -16,6 +17,8 @@ export type MatchSetup = {
   arena?: ArenaId;
   /** Supported room timer in minutes; omitted preserves the two-minute baseline. */
   durationMinutes?: MatchDurationMinutes;
+  /** Tick the match is created at; omitted or 0 except for a later online match. */
+  startTick?: number;
   /**
    * Explicit combat sides. Required in `wave` mode (both sides non-empty) and
    * optional elsewhere: an omitted team keeps the historical free-for-all.
@@ -238,8 +241,10 @@ export function createState(
     }
     waveState = { index: 0, countdownTicks: 0, remaining: active };
   }
+  const startTick = setup.startTick ?? 0;
+  if (!Number.isSafeInteger(startTick) || startTick < 0) throw new Error('Invalid match start tick');
   const timerTicks = setup.durationMinutes === undefined ? rules.timerTicks : matchDurationTicks(setup.durationMinutes);
-  return { tick: 0, phase, countdownTicks: COUNTDOWN_TICKS, remainingTicks: timerTicks, events: [],
+  return { tick: startTick, ...(startTick ? { startTick } : {}), phase, countdownTicks: COUNTDOWN_TICKS, remainingTicks: timerTicks, events: [],
     ...(mode ? { mode } : {}),
     ...(waveState ? { wave: waveState } : {}),
     ...(arena === undefined ? {} : { arena }),
@@ -264,6 +269,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   });
   const next: GameState = { ...state, tick: state.tick + 1, fighters, events: [],
     ...(state.wave ? { wave: { ...state.wave } } : {}) };
+  // Zone, hazard and item schedules count from the start of this match.
+  const now = matchTick(next);
   if (objects.length) next.objects = objects;
   else delete next.objects;
   if (next.hitStopTicks === 0) delete next.hitStopTicks;
@@ -387,7 +394,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         if (rules.respawn === 'respawn') {
           // A fresh fighter must not reappear outside the current safe range.
           // Combat modes without a zone keep their exact historical spawn.
-          const safe = rules.shrinkingZone ? zoneRangeAt(next.tick) : null;
+          const safe = rules.shrinkingZone ? zoneRangeAt(now) : null;
           const clampX = (x: number): number => safe ? Math.max(safe.minX, Math.min(safe.maxX, x)) : x;
           const origin = spawn(fighters.indexOf(f), fighters.length);
           const options = [origin, ...Array.from({ length: 8 }, (_, i) => ({
@@ -472,7 +479,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
    * While hit stop is active the whole interaction/physics stage is frozen
    * exactly like fighter movement (drop, pickup, throw, flight and impact do
    * not advance); only the tick-scheduled spawn still runs, so the cadence
-   * stays a pure function of the simulation tick.
+   * stays a pure function of the match tick.
    */
   const canHandleObjects = (fighter: Fighter): boolean =>
     !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0;
@@ -489,10 +496,10 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   if (!frozen) dropInvalidHeld();
   // One bottle per 600 fighting ticks, at the next point in the fixed table,
   // while the unbroken cap has room. Both conditions are pure functions of the
-  // tick and the state.
-  if (next.tick > 0 && next.tick % OBJECT_SPAWN_TABLE.intervalTicks === 0 &&
+  // match tick and the state.
+  if (now > 0 && now % OBJECT_SPAWN_TABLE.intervalTicks === 0 &&
       unbrokenCount(objects) < OBJECT_SPAWN_TABLE.maxUnbroken) {
-    const spawnIndex = Math.floor(next.tick / OBJECT_SPAWN_TABLE.intervalTicks) - 1;
+    const spawnIndex = Math.floor(now / OBJECT_SPAWN_TABLE.intervalTicks) - 1;
     const point = OBJECT_SPAWN_TABLE.points[spawnIndex % OBJECT_SPAWN_TABLE.points.length];
     objects.push({ id: nextObjectId(objects), kind: 'bottle', x: point.x, y: point.y, z: 0,
       state: 'ground', spawnTick: next.tick });
@@ -609,12 +616,12 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       if (attacker) attacker.frags = (attacker.frags ?? 0) + 1;
     }
   }
-  if (rules.shrinkingZone && isZoneDamageTick(next.tick)) {
+  if (rules.shrinkingZone && isZoneDamageTick(now)) {
     // Ordering is deliberate: all combat damage, knockouts and frag credit above
     // resolve first. A fighter knocked out by combat this tick has a `koTimer`
     // and is skipped here, so a knockout shared by combat and the zone belongs
     // to the attacker. The zone cannot revoke a frag credited on this tick.
-    const { minX, maxX } = zoneRangeAt(next.tick);
+    const { minX, maxX } = zoneRangeAt(now);
     for (const f of fighters) {
       if (f.eliminated || f.koTimer > 0) continue;
       if (f.x >= minX && f.x <= maxX) continue;
@@ -641,7 +648,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   // Like the zone, a hazard knockout credits no attacker, emits no player
   // `Knockout` event and records only the death (`deaths`/`koTimer`).
   const hazard = arena.hazard;
-  if (hazard && isHazardDamageTick(next.tick, hazard)) {
+  if (hazard && isHazardDamageTick(now, hazard)) {
     for (const f of fighters) {
       if (f.eliminated || f.koTimer > 0 || f.protection > 0) continue;
       if (!isInsideHazardBand(f.y, hazard.band)) continue;

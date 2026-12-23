@@ -68,7 +68,7 @@ const optionalFighterKeys = ['knockback', 'team'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for the default arena, or outside wave mode for `wave`. */
-const optionalStateKeys = ['hitStopTicks', 'objects', 'wave', 'arena'];
+const optionalStateKeys = ['startTick', 'hitStopTicks', 'objects', 'wave', 'arena'];
 const stateKeys = [...requiredStateKeys, 'mode', ...optionalStateKeys];
 /**
  * Non-default arena ids accepted on the wire. Derived from the arena rule
@@ -309,6 +309,8 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
   const state = value.state;
   if (!keys(state, stateKeys) || !requiredStateKeys.every(key => has(state, key)) ||
       !nonnegative(state.tick) || state.tick > MAX_SNAPSHOT_TICK ||
+      (has(state, 'startTick') &&
+        (!nonnegative(state.startTick) || (state.startTick as number) > state.tick)) ||
       (has(state, 'hitStopTicks') &&
         (!nonnegative(state.hitStopTicks) || (state.hitStopTicks as number) > KO_HIT_STOP_TICKS)) ||
       !phases.includes(state.phase as Phase) || !timersValid(state) ||
@@ -393,6 +395,7 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
     version: SNAPSHOT_VERSION,
     state: {
       tick: state.tick as number,
+      ...(has(state, 'startTick') && state.startTick !== 0 ? { startTick: state.startTick as number } : {}),
       fighters,
       phase: state.phase as Phase,
       countdownTicks: state.countdownTicks as number,
@@ -422,6 +425,7 @@ function withoutKey(source: Record<string, unknown>, key: string): Record<string
 
 /**
  * Canonical wire-form normalisations applied before strict validation:
+ * - a zero `startTick` is omitted; absent means the match started at tick 0.
  * - a zero `hitStopTicks` or `knockback` is omitted; absent means zero, so an
  *   idle snapshot keeps its pre-M11 bytes even though the in-memory object may
  *   carry explicit zeros.
@@ -435,6 +439,9 @@ function canonicalEncodeInput(value: unknown): unknown {
   if (!obj(value) || !obj(value.state)) return value;
   const state = value.state;
   let nextState: Record<string, unknown> = state;
+  if (has(nextState, 'startTick') && nextState.startTick === 0) {
+    nextState = withoutKey(nextState, 'startTick');
+  }
   if (has(nextState, 'hitStopTicks') && nextState.hitStopTicks === 0) {
     nextState = withoutKey(nextState, 'hitStopTicks');
   }

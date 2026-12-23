@@ -3,6 +3,7 @@ import {
   OBJECT_PICKUP_REACH_X,
   OBJECT_PICKUP_REACH_Y,
 } from '../simulation/step';
+import { matchTick } from '../simulation/matchTick';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/types';
 
 /**
@@ -247,7 +248,7 @@ function isEvasiveSituation(self: Fighter, target: Fighter): boolean {
  */
 function jumpReason(state: GameState, self: Fighter, target: Fighter, seed: number): BotJumpReason | null {
   if (self.z !== 0 || self.attackMove !== null || self.hitstun !== 0) return null;
-  const tick = state.tick;
+  const tick = matchTick(state);
 
   const dx = target.x - self.x;
   const distance = Math.abs(dx);
@@ -416,12 +417,12 @@ function canThrowNow(self: Fighter): boolean {
 function itemIntent(state: GameState, self: Fighter, target: Fighter, seed: number): BotItemIntent | null {
   const held = heldObject(state, self.id);
   if (held) {
-    if (!isThrowDecisionTick(seed, self.id, state.tick)) return null;
+    if (!isThrowDecisionTick(seed, self.id, matchTick(state))) return null;
     return canThrowNow(self) && canThrow(self, target)
       ? { action: 'throw', objectId: held.id }
       : null;
   }
-  if (!isItemDecisionTick(seed, self.id, state.tick)) return null;
+  if (!isItemDecisionTick(seed, self.id, matchTick(state))) return null;
   if (!canAct(self)) return null;
   const bottle = pickupCandidate(state, self, target);
   return bottle ? { action: 'pickup', objectId: bottle.id } : null;
@@ -453,7 +454,7 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
 
   const dx = target.x - self.x;
   const dy = target.y - self.y;
-  const tick = state.tick;
+  const tick = matchTick(state);
 
   const distance = Math.abs(dx);
   const inDepth = Math.abs(dy) <= BOT_TUNING.attackDepth;
