@@ -2236,6 +2236,35 @@ tasks:
     notes: "Implementation merged in #197, including the online arena backdrop following room state. Gate F is not owner-accepted; real-network performance stays NOT_MEASURED."
     last_updated: "2026-12-23"
 
+  - id: LAN-HOST-ONE-COMMAND
+    title: Serve the client and match server from one command for LAN play
+    assigned_role: gameplay-session
+    status: backlog
+    priority: P0
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [package.json, server/, online.html, src/online.ts, tests/, docs/GATE_F_HOSTING_GUIDE.md, README.md]
+    acceptance:
+      - "One command serves the built client over HTTP and the match WebSocket on the same port and prints the LAN URL"
+      - "The online client defaults to the serving host, so no server URL is typed"
+      - "Static serving cannot read files outside the build directory"
+      - "Existing serve:match, GitHub Pages build and TLS options keep working"
+    last_updated: "2026-12-23"
+
+  - id: LAN-JOIN-ADDRESS-ONLY
+    title: Join a LAN room with only the host address
+    assigned_role: gameplay-session
+    status: backlog
+    priority: P0
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: [LAN-HOST-ONE-COMMAND]
+    scope: [server/, src/online.ts, online.html, src/game/session/, src/game/networking/, tests/]
+    acceptance:
+      - "In LAN host mode no room code is required and a free slot is assigned automatically"
+      - "Room-code enforcement stays available and unchanged for serve:match"
+      - "Two browsers can create, join, ready, play and rematch in an end-to-end test"
+    last_updated: "2026-12-23"
+
   - id: GATE-G-ONBOARDING-SPEC
     title: Specify the Gate G start screen, main menu and readiness flow
     assigned_role: planning-session

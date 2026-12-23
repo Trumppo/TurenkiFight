@@ -29,6 +29,19 @@ The sections below keep the original scope and acceptance criteria. Where they d
 - **Implemented code:** tracked by merged PRs and the live task queue, not by this plan. Gate G remains pending owner playtest and acceptance.
 - **Network architecture:** do not change or claim a benchmark-based selection in this plan. Existing network documents contain conflicting status statements; reconcile them before any future transport comparison or decision.
 
+## LAN play first (owner direction 2026-12-23)
+
+Goal: a static HTML client backed by one small server application, playable locally or over a LAN. This section takes priority over the order below. The owner asked for development to continue without per-step approval or owner testing; designer recommendations apply unless a decision is truly blocking. Gate acceptance is still not claimed.
+
+Owner choices: one player per computer in LAN play; joiners need only the host address (no room code on the trusted LAN); merge after green CI and independent Tester review.
+
+Transport stays the authoritative WebSocket server ([ADR 0001](adr/0001-network-topology.md)). A browser page cannot listen for connections, so a browser-only variant would need WebRTC plus signaling; that is not planned unless the owner reopens the ADR.
+
+1. `LAN-HOST-ONE-COMMAND`: one command serves the built client and the match server on one port and prints the LAN address.
+2. `LAN-JOIN-ADDRESS-ONLY`: open the address, create or join; no server URL or room code to type, free slot picked automatically.
+3. Online names and fighter choice (M2, M3 below).
+4. Local fighter art in online matches.
+
 ## Short term — finish onboarding and playtest
 
 ### S1. Title flow, regression tests and presentation fixes (merged)
