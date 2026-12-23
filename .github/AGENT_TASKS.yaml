@@ -2676,8 +2676,9 @@ tasks:
     title: A later online match does not inherit the age of the room
     assigned_role: coder-session
     session_id: coder-session-20261223-rematch-state-reset
-    status: in_progress
+    status: review
     branch: coder/lan-rematch-state-reset
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/233"
     priority: P1
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: [LAN-RETURN-TO-LOBBY]
