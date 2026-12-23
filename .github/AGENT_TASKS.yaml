@@ -851,7 +851,8 @@ tasks:
   - id: M7-AUDIO-MIX
     title: Replace placeholder cues with final samples and tune the mix
     assigned_role: graphics-session
-    status: backlog
+    session_id: ses_d5e2f373effezBwjlgSVdmGw38
+    status: review
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     depends_on: [M7-AUDIO-CORE]
@@ -864,7 +865,9 @@ tasks:
       - Default levels are conservative; the effects bus stays clearly below full scale to avoid fatigue
       - Repeated matches do not accumulate gain nodes or stray scheduled events
       - Unit tests cover cue selection and ducking transitions; no simulation change
-    notes: "DEFERRED by owner clarification 2026-11-02: placeholders and the playback technology are enough for now; real samples and mixing come later. Do not start before the owner asks for it."
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/219
+    last_updated: "2026-12-23"
+    notes: "Assigned for implementation on 2026-12-23 (previously deferred until the owner asks). Simplest option chosen without owner approval: procedural voices only, no recorded samples or new arrangement, no new settings controls. The online lobby plays at the fight level because OnlineScene was out of scope. Nobody has listened to the result."
 
   - id: M7-AUDIO-ACCEPTANCE
     title: Verify audio wiring and produce an owner listening checklist
@@ -2335,7 +2338,7 @@ tasks:
     rationale: "Character looks already vary locally, but player identity remains only P1-P8 and the requested READY barrier is absent from the local lobby."
     out_of_scope: [online-protocol, simulation-state, scoring, new-characters, accounts]
     user_decision_gate: "Owner approved local READY. Automatic READY for bots and P1 local host role are designer recommendations recorded for review."
-    notes: "Implemented and merged in #212 with green CI. No independent review is recorded and results-screen alias display was not separately verified; owner playtest pending."
+    notes: "Implemented and merged in #212. Independent review found missing evidence; the follow-up adds tests/browser/lobbyIdentity.spec.ts (results alias, identity-independent per-tick state hashes, sanitising, alias typing, 640x360 and 1280x720 layout) and fixes what they revealed: the alias limit is now 12 code points (was 12 UTF-16 units), long aliases no longer overlap HUD score/health or the mode control (four two-line cards while an alias is in use), and P1 HOST / KEY is no longer clipped. Simplest open choices: emoji count as one code point each, grapheme clusters may be cut. Independent re-review and owner playtest pending."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/212"
     last_updated: "2026-12-23"
 

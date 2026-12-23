@@ -156,3 +156,18 @@ test('audio controls are tabbable and define no gameplay-key shortcuts', async (
     return scene?.audioDiagnostics?.().state ?? 'not-ready';
   })).toBe('running');
 });
+
+
+test('local music level follows lobby and fight without restarting the loop', async ({ page }) => {
+  await enterLocalGame(page, '/');
+  const musicScene = () => page.evaluate(() => {
+    const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame;
+    const scene = game?.scene.getScene('StationScene') as { audio?: { director: { musicScene: string; contextState: string } } } | undefined;
+    const director = scene?.audio?.director;
+    return director?.contextState === 'running' ? director.musicScene : 'not-ready';
+  });
+  await page.keyboard.press('Shift');
+  await expect.poll(musicScene).toBe('lobby');
+  await page.locator('#all-bots-match').click();
+  await expect.poll(musicScene).toBe('fight');
+});

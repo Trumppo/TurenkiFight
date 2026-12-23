@@ -30,6 +30,7 @@ import { StationEventPresentation } from './stationEvent';
 import { CombatFeedbackState } from './combatFeedback';
 
 const PLAYER_IDS = Array.from({ length: MAX_PLAYERS }, (_, index) => `P${index + 1}`);
+const ALIAS_MAX_CODE_POINTS = 12;
 const PLAYER_COUNT_STORAGE_KEY = 'turenkifight.playerCount';
 const CHARACTER_SELECTION_STORAGE_KEY = 'turenkifight.characterSelections';
 const CHARACTER_NAMES: Record<string, string> = {
@@ -82,7 +83,9 @@ export class StationScene extends Phaser.Scene {
     return alias ? `${alias} · ${id}` : id;
   }
   private cleanAlias(raw: string): string {
-    return Array.from(raw).filter(c => c >= ' ' && !(c >= '\u007f' && c <= '\u009f')).join('').trim().slice(0, 12).replace(/[\uD800-\uDBFF]$/, '');
+    // The limit counts code points, so an astral character (emoji) is one, not two.
+    const visible = Array.from(raw).filter(c => c >= ' ' && !(c >= '\u007f' && c <= '\u009f')).join('').trim();
+    return Array.from(visible).slice(0, ALIAS_MAX_CODE_POINTS).join('').trimEnd();
   }
 
   private characterSelections = new Map<string, string>();
@@ -525,9 +528,9 @@ export class StationScene extends Phaser.Scene {
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
     // Clear the cue bridge's seen events and previous frame: the results cue
-    // and the results music duck must not carry over into the fresh lobby.
+    // and the results music level must not carry over into the fresh lobby.
     this.audioBridge?.reset();
-    this.audio?.director.setMusicDucked(false);
+    this.audio?.director.setMusicScene('lobby');
     // Consume whatever is physically held right now, so the reset does not
     // hand a held key to the lobby action it was just used for.
     const down = (key: string): boolean => this.keys?.[key]?.isDown ?? false;
@@ -768,7 +771,8 @@ export class StationScene extends Phaser.Scene {
 
   private observeAudio(state: GameState): void {
     this.audioBridge?.observe(state);
-    this.audio?.director.setMusicDucked(state.phase === 'results');
+    this.audio?.director.setMusicScene(
+      state.phase === 'results' ? 'results' : state.phase === 'lobby' ? 'lobby' : 'fight');
   }
 
   private readInputs(pads: Gamepad[]): PlayerInput[] {
@@ -962,10 +966,12 @@ export class StationScene extends Phaser.Scene {
         preview.alt = '';
         root.prepend(preview);
         alias.value = this.aliases.get(id) ?? '';
-        alias.addEventListener('input', () => {
+        alias.addEventListener('input', event => {
           const value = this.cleanAlias(alias.value);
           if (value !== (this.aliases.get(id) ?? '')) this.readyHumans.delete(id);
           this.aliases.set(id, value);
+          // The native maxlength counts UTF-16 units, so the field is trimmed here instead.
+          if (!(event as InputEvent).isComposing && Array.from(alias.value).length > ALIAS_MAX_CODE_POINTS) alias.value = value;
           try { localStorage.setItem('turenkifight.alias.' + id, value); } catch { /* Optional storage. */ }
           this.drawFighters();
         });
@@ -1237,6 +1243,9 @@ export class StationScene extends Phaser.Scene {
         : `Fill all ${this.selectedPlayerCount} active slots with bots and start. P1 is bot-driven.`;
     }
     hud.playerList.classList.toggle('mode-specific', this.state.mode === 'last-man-standing' || this.state.mode === 'deathmatch');
+    // Aliases are much wider than slot IDs, so match and result cards need a roomier layout.
+    hud.playerList.classList.toggle('has-alias', this.state.phase !== 'lobby'
+      && this.state.fighters.some(fighter => !!this.aliases.get(fighter.id)));
     for (const [id, nodes] of hud.players) {
       const fighter = this.state.fighters.find(f => f.id === id);
       const slotActive = Number(id.slice(1)) <= this.selectedPlayerCount;

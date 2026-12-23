@@ -5,9 +5,14 @@ export type VoiceShape = {
   readonly peak?: number;
   readonly attack?: number;
   readonly release?: number;
+  /** End pitch as a ratio of the start pitch: below 1 falls, above 1 rises. */
   readonly pitchDrop?: number;
+  /** Level held before the release, as a ratio of the peak. Below 1 gives a percussive decay. */
+  readonly sustain?: number;
   readonly noise?: number;
   readonly noiseDuration?: number;
+  /** New random noise values per second; lower is darker. Omitted means full-band noise. */
+  readonly noiseRate?: number;
 };
 
 export type VoiceContext = Pick<BaseAudioContext,
@@ -32,7 +37,10 @@ export function createSynthVoice(
   if (shape.pitchDrop) osc.frequency.exponentialRampToValueAtTime(Math.max(20, shape.frequency * shape.pitchDrop), when + duration * 0.7);
   amp.gain.setValueAtTime(0.0001, when);
   amp.gain.linearRampToValueAtTime(peak, when + attack);
-  amp.gain.setValueAtTime(peak, when + Math.max(attack, duration - release));
+  const releaseStart = when + Math.max(attack, duration - release);
+  const sustain = Math.min(1, Math.max(0.01, shape.sustain ?? 1));
+  if (sustain < 1) amp.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * sustain), releaseStart);
+  else amp.gain.setValueAtTime(peak, releaseStart);
   amp.gain.exponentialRampToValueAtTime(0.0001, when + duration);
   osc.connect(amp);
   amp.connect(destination);
@@ -49,9 +57,15 @@ export function createSynthVoice(
     const samples = buffer.getChannelData(0);
     // Fixed-seed noise keeps voice construction reproducible and avoids Math.random side effects.
     let seed = 0x51f15e;
+    // Holding each value for several frames darkens the noise, like a chip noise channel.
+    const hold = shape.noiseRate ? Math.max(1, Math.round(context.sampleRate / shape.noiseRate)) : 1;
+    let value = 0;
     for (let i = 0; i < samples.length; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      samples[i] = ((seed / 0xffffffff) * 2 - 1) * 0.7;
+      if (i % hold === 0) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        value = ((seed / 0xffffffff) * 2 - 1) * 0.7;
+      }
+      samples[i] = value;
     }
     const noise = context.createBufferSource();
     const noiseGain = context.createGain();

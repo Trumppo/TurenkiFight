@@ -220,6 +220,7 @@ describe('audio director', () => {
     expect(buses).toHaveLength(3);
     expect(buses[0]!.gain.value).toBe(0.55);
     expect(buses[1]!.gain.value).toBeCloseTo(0.18);
+    expect(director.musicScene).toBe('lobby');
     expect(buses[2]!.gain.value).toBeCloseTo(0.3);
     director.setMuted(true);
     expect(buses[0]!.gain.value).toBe(0);
