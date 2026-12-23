@@ -2561,6 +2561,8 @@ tasks:
       - A finished match with a winner or a shared first place plays the victory fanfare once
       - A gamepad drives the own fighter, and Start presses ready, host start or rematch
       - A clicked audio control does not keep keyboard focus
+      - A pointer choice in a dropdown releases focus; a keyboard choice keeps it
+      - Gamepads do nothing while a form field is active
       - No server, networking, protocol or simulation change
     out_of_scope: [server, networking, protocol, simulation-changes, online-bot-slots, keyboard-remapping-online]
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/227"

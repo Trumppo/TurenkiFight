@@ -159,6 +159,18 @@ document.addEventListener('pointerup', event => {
   if (control) setTimeout(() => control.blur());
 });
 
+// The same for a dropdown choice made with the pointer, which would leave the pad
+// and the game keys ignored. A choice made with the keyboard keeps its focus.
+let pointerSelect: HTMLSelectElement | null = null;
+document.addEventListener('pointerdown', event => {
+  pointerSelect = event.target instanceof HTMLSelectElement ? event.target : null;
+});
+document.addEventListener('keydown', () => { pointerSelect = null; }, true);
+document.addEventListener('change', event => {
+  if (event.target === pointerSelect) pointerSelect?.blur();
+  pointerSelect = null;
+});
+
 const identityPanel = document.getElementById('online-identity') as HTMLElement;
 const identityName = document.getElementById('identity-name') as HTMLInputElement;
 const identityLook = document.getElementById('identity-look') as HTMLSelectElement;

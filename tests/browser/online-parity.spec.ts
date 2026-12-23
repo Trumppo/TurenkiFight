@@ -75,19 +75,25 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
 
   // The stick walks into reach, on both axes, and the X button punches. Input
   // lag can overshoot, so the position is corrected again before every punch.
+  let retreating = false;
   await expect.poll(async () => {
     const gap = fighter('P2').x - fighter('P1').x;
     const depth = fighter('P2').y - fighter('P1').y;
     const inLine = Math.abs(depth) <= 8;
-    // Stepping back turns the fighter around, so it must also face the target.
-    if (inLine && gap >= 10 && gap <= 28 && fighter('P1').facing === 1) {
+    const facing = fighter('P1').facing;
+    // Stepping back turns the fighter around, so it retreats well clear and then
+    // walks in again: a short correction could swing back and forth for ever.
+    if (gap < 6 || (facing !== 1 && gap < 18)) retreating = true;
+    else if (gap >= 24) retreating = false;
+    if (!retreating && inLine && gap <= 28 && facing === 1) {
       await stick(page, 0);
       await button(page, 2, true);
       await page.waitForTimeout(80);
       await button(page, 2, false);
       await page.waitForTimeout(250);
     } else {
-      await stick(page, gap < 10 ? -1 : gap > 28 || fighter('P1').facing !== 1 ? 1 : 0, inLine ? 0 : Math.sign(depth));
+      const x = retreating ? -1 : gap > 28 || facing !== 1 ? 1 : 0;
+      await stick(page, x, inLine ? 0 : Math.sign(depth));
     }
     return fighter('P2').hitsReceived;
   }, { intervals: [30], timeout: 15_000 }).toBeGreaterThan(0);
@@ -180,6 +186,27 @@ test('gamepad Start does nothing from a form field, nor when a held Start leaves
 
   // A new press outside the fields works again.
   await hold(true);
+  await expect(page.locator('#online-ready')).toBeDisabled();
+});
+
+test('a dropdown chosen with the mouse releases focus, one used with the keyboard keeps it', async ({ page }) => {
+  server = await start('manual');
+  await addPad(page);
+  await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P1`);
+  await expect(page.locator('#online-ready')).toBeEnabled();
+  const look = page.locator('#identity-look');
+
+  await look.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(look).not.toHaveValue('');
+  await expect(look).toBeFocused();
+  await look.blur();
+
+  // A real click opens the list; the choice itself arrives as a change.
+  await look.click();
+  await look.selectOption({ index: 3 });
+  await expect(look).not.toBeFocused();
+  await button(page, 9, true);
   await expect(page.locator('#online-ready')).toBeDisabled();
 });
 
