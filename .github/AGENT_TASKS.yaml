@@ -2634,8 +2634,9 @@ tasks:
     title: Bots in online and LAN rooms
     assigned_role: coder-session
     session_id: coder-session-20261223-online-bots
-    status: in_progress
+    status: review
     branch: coder/lan-online-bots
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/231"
     priority: P1
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: []
