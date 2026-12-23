@@ -2655,8 +2655,9 @@ tasks:
     title: Start the next LAN match without anyone reloading a page
     assigned_role: coder-session
     session_id: coder-session-20261223-return-to-lobby
-    status: in_progress
+    status: review
     branch: coder/lan-return-to-lobby
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/232"
     priority: P1
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: [LAN-ONLINE-BOTS]
