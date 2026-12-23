@@ -577,6 +577,7 @@ async function runServerChild(): Promise<void> {
     snapshotHz,
     maxLead: M14_MAX_LEAD_TICKS,
     maxTicks: ticks,
+    openingCountdown: false,
     startDelayMs: M14_START_DELAY_MS,
     firstTickDelayMs: M14_FIRST_TICK_DELAY_MS,
     tickMode: 'interval',

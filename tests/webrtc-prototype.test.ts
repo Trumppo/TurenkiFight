@@ -60,6 +60,8 @@ function createHost(options: WebrtcHostSessionOptions = {}): {
     roomId: ROOM,
     playerIds: PLAYERS,
     snapshotHz: 20,
+    // Tick-level assertions from the first tick; the opening countdown has its own test.
+    openingCountdown: false,
     ...options,
     onOutgoing: (target, message) => messages.push({ target, message }),
   });

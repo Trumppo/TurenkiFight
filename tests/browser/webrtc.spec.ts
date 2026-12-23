@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startSignalingServer, type SignalingServerHandle } from '../../server/signaling/signalingServer';
+import { COUNTDOWN_TICKS } from '../../src/game/simulation/step';
 
 /**
  * ONE real-browser architecture-B integration test.
@@ -134,6 +135,12 @@ test('browser host accepts one WebRTC client slot and one input', async ({ brows
     });
     expect(started).toBe(true);
 
+    // Nobody moves before the opening countdown is over.
+    await hostPage.evaluate(ticks => {
+      const host = (globalThis as unknown as { __webrtcHost: { session: { stepOnce(): unknown } } }).__webrtcHost;
+      for (let tick = 0; tick < ticks; tick += 1) host.session.stepOnce();
+    }, COUNTDOWN_TICKS);
+
     await expect.poll(
       () => clientPage.evaluate(() => {
         const client = (globalThis as unknown as {
@@ -144,12 +151,12 @@ test('browser host accepts one WebRTC client slot and one input', async ({ brows
       { timeout: 30_000 },
     ).toBe(0);
 
-    await clientPage.evaluate(() => {
+    await clientPage.evaluate(tick => {
       const client = (globalThis as unknown as {
         __webrtcClient: { client: { submitInput(tick: number, inputs: unknown[]): number } };
       }).__webrtcClient;
-      client.client.submitInput(0, [{ playerId: 'P1', moveX: 1, moveY: 0, jump: false }]);
-    });
+      client.client.submitInput(tick, [{ playerId: 'P1', moveX: 1, moveY: 0, jump: false }]);
+    }, COUNTDOWN_TICKS);
 
     await expect.poll(
       () => hostPage.evaluate(() => {
@@ -166,9 +173,9 @@ test('browser host accepts one WebRTC client slot and one input', async ({ brows
       }).__webrtcHost;
       return host.session.stepOnce();
     });
-    expect(step).toMatchObject({ stepped: true, tick: 1 });
+    expect(step).toMatchObject({ stepped: true, tick: COUNTDOWN_TICKS + 1 });
 
-    // 20 Hz snapshots are emitted on every third tick; advance to tick 3.
+    // 20 Hz snapshots are emitted on every third tick; advance two more.
     const later = await hostPage.evaluate(() => {
       const host = (globalThis as unknown as {
         __webrtcHost: { session: { stepOnce(): { stepped: boolean; tick: number } } };
@@ -176,7 +183,7 @@ test('browser host accepts one WebRTC client slot and one input', async ({ brows
       host.session.stepOnce();
       return host.session.stepOnce();
     });
-    expect(later).toMatchObject({ stepped: true, tick: 3 });
+    expect(later).toMatchObject({ stepped: true, tick: COUNTDOWN_TICKS + 3 });
 
     await expect.poll(
       () => clientPage.evaluate(() => {
@@ -186,7 +193,7 @@ test('browser host accepts one WebRTC client slot and one input', async ({ brows
         return client.client.lastSnapshot?.state.tick ?? -1;
       }),
       { timeout: 30_000 },
-    ).toBe(3);
+    ).toBe(COUNTDOWN_TICKS + 3);
 
     const outcome = await clientPage.evaluate(() => {
       const bridge = globalThis as unknown as {

@@ -47,6 +47,8 @@ const SCENARIOS = [
   'vanished-in-lobby',
   'vanished-mid-match',
   'host-vanishes-in-lobby',
+  'bots',
+  'back-to-lobby',
 ] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
@@ -277,7 +279,8 @@ class Evening {
     const host = this.host();
     for (const client of this.seated()) client.controller.requestReady();
     await this.until('everyone ready', () =>
-      this.seated().every(client => client.controller.lobbyState.readyPlayerIds.length === this.seated().length));
+      this.seated().every(client => client.controller.lobbyState.readyPlayerIds.length ===
+        this.seated().length + client.controller.lobbyState.botPlayerIds.length));
     this.lobbyAgrees();
     host.controller.requestHostStart();
     await this.until('the match to start', () =>
@@ -536,6 +539,60 @@ class Evening {
         await this.openRoom(this.roomConfig);
         await this.startMatch();
         await this.finishMatch();
+        return;
+      }
+
+      case 'bots': {
+        // The creator fills the room with bots; one late guest takes a seat from them.
+        const config = this.roomConfig;
+        const spare = config.mode === 'wave' ? 2 : 1;
+        for (const client of this.seated()) await this.leave(client);
+        await this.until('an empty lobby', () => this.room.phase === 'lobby' && this.room.playerCount === 0);
+        const [host, guest] = [this.clients[0]!, this.clients[1]!];
+        await this.join(host, { ...config, botCount: config.playerCount - spare });
+        await this.join(guest);
+        // Two humans, and in wave one seat still for an enemy.
+        const bots = config.playerCount - (config.mode === 'wave' ? 3 : 2);
+        await this.until('the bots to make room', () => host.controller.lobbyState.botPlayerIds.length === bots);
+        this.calm = true;
+        await this.startMatch();
+        await this.playTicks(5 * TICK_RATE);
+        const slot = guest.controller.playerId;
+        await this.drop(guest);
+        await this.join(guest);
+        await this.until('the rejoin', () => guest.controller.connectionState === 'running');
+        expect(guest.controller.playerId).toBe(slot);
+        this.calm = false;
+        await this.finishMatch();
+        expect(host.controller.matchResult?.botPlayerIds).toHaveLength(bots);
+        await this.rematch();
+        await this.finishMatch();
+        await this.leave(guest);
+        // Alone with the bots.
+        await this.rematch(host);
+        await this.finishMatch();
+        return;
+      }
+
+      case 'back-to-lobby': {
+        await this.startMatch();
+        await this.finishMatch();
+        // Twice back to the lobby of the same room, each time with other rules.
+        for (let round = 0; round < 2; round += 1) {
+          const host = this.host();
+          host.controller.requestLobby();
+          await this.until('everyone back in the lobby', () => this.seated().every(client =>
+            client.controller.connectionState === 'joined' && client.controller.matchResult === null));
+          const mode = this.roomConfig.mode === 'deathmatch' ? 'score-brawl' : 'deathmatch';
+          const botCount = this.roomConfig.playerCount - this.seated().length;
+          this.roomConfig = { mode, arena: 'mesku', playerCount: this.roomConfig.playerCount, durationMinutes: 1 };
+          host.controller.requestRoomConfig({ ...this.roomConfig, ...(botCount ? { botCount } : {}) });
+          await this.until('the new rules', () => this.seated().every(client =>
+            client.controller.lobbyState.mode === mode && client.controller.lobbyState.arena === 'mesku' &&
+            client.controller.lobbyState.botPlayerIds.length === botCount));
+          await this.startMatch();
+          await this.finishMatch();
+        }
         return;
       }
     }

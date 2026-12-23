@@ -37,6 +37,7 @@ export const WS_SERVER_MESSAGE_KINDS = [
   'match-end',
   'run-complete',
   'session-closed',
+  'lobby-return',
 ] as const;
 export type WsServerMessageKind = (typeof WS_SERVER_MESSAGE_KINDS)[number];
 
@@ -61,6 +62,8 @@ export type WsMatchResult = {
   reason: EndReason;
   winner: PlayerId | null;
   ranking: WsRankedEntry[];
+  /** Ranked fighters the server played itself. Omitted when there were none. */
+  botPlayerIds?: string[];
 };
 
 /** Server-authored name and costume of one slot. Slots without one wear their default. */
@@ -71,7 +74,9 @@ export type WsServerMessage =
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'welcome'; connectionId: string; roomId: string }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'join-result'; accepted: boolean; playerIds: string[]; code?: string }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'roster'; playerIds: string[] }
-  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'lobby-state'; requiredPlayerIds: string[]; playerIds: string[]; readyPlayerIds: string[]; hostPlayerId: string | null; mode: (typeof MODE_IDS)[number]; arena: ArenaRuleId; durationMinutes: MatchDurationMinutes }
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'lobby-state'; requiredPlayerIds: string[]; playerIds: string[]; readyPlayerIds: string[]; hostPlayerId: string | null; mode: (typeof MODE_IDS)[number]; arena: ArenaRuleId; durationMinutes: MatchDurationMinutes;
+      /** Seated, always-ready players the server plays itself. Omitted when there are none. */
+      botPlayerIds?: string[] }
   | {
       version: typeof WS_SERVER_PROTOCOL_VERSION;
       kind: 'match-start';
@@ -86,7 +91,9 @@ export type WsServerMessage =
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'pong'; sequence: number }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'match-end'; tick: number; result?: WsMatchResult }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'run-complete'; tick: number; reason: 'bounded' }
-  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'session-closed'; reason: SessionClosedReason };
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'session-closed'; reason: SessionClosedReason }
+  /** The finished match is over for everyone: the room is in its lobby again. */
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'lobby-return' };
 
 export type WsServerDecodeOptions = {
   /**
@@ -164,7 +171,10 @@ function parseJoinResult(value: Record<string, unknown>): WsServerMessage {
  * is rejected instead of being trusted.
  */
 function parseMatchResult(value: unknown, roster?: ReadonlySet<string>): WsMatchResult {
-  if (!isRecord(value) || !keys(value, ['reason', 'winner', 'ranking']) ||
+  if (!isRecord(value) || !keys(value, own(value, 'botPlayerIds')
+      ? ['reason', 'winner', 'ranking', 'botPlayerIds']
+      : ['reason', 'winner', 'ranking']) ||
+      (own(value, 'botPlayerIds') && (!slotIds(value.botPlayerIds) || value.botPlayerIds.length < 1)) ||
       !END_REASONS.includes(value.reason as EndReason) ||
       !(value.winner === null || isSessionIdentifier(value.winner)) ||
       !Array.isArray(value.ranking) || value.ranking.length < 1 || value.ranking.length > MAX_PLAYERS_PER_FRAME) {
@@ -207,7 +217,14 @@ function parseMatchResult(value: unknown, roster?: ReadonlySet<string>): WsMatch
     }
     if (value.winner !== null && !roster.has(value.winner)) throw new Error('Malformed server message');
   }
-  return { reason: value.reason as EndReason, winner: value.winner as PlayerId | null, ranking };
+  const botPlayerIds = value.botPlayerIds as string[] | undefined;
+  if (botPlayerIds?.some(id => !seen.has(id))) throw new Error('Malformed server message');
+  return {
+    reason: value.reason as EndReason,
+    winner: value.winner as PlayerId | null,
+    ranking,
+    ...(botPlayerIds === undefined ? {} : { botPlayerIds: [...botPlayerIds] }),
+  };
 }
 
 function parseIdentities(value: Record<string, unknown>): WsServerMessage {
@@ -255,7 +272,9 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
     case 'identities':
       return parseIdentities(value);
     case 'lobby-state': {
-      if (!keys(value, ['version', 'kind', 'requiredPlayerIds', 'playerIds', 'readyPlayerIds', 'hostPlayerId', 'mode', 'arena', 'durationMinutes']) ||
+      const bots = own(value, 'botPlayerIds') ? value.botPlayerIds : undefined;
+      if (!keys(value, ['version', 'kind', 'requiredPlayerIds', 'playerIds', 'readyPlayerIds', 'hostPlayerId', 'mode', 'arena', 'durationMinutes',
+        ...(own(value, 'botPlayerIds') ? ['botPlayerIds'] : [])]) ||
           !slotIds(value.requiredPlayerIds) || value.requiredPlayerIds.length < 1 ||
           !slotIds(value.playerIds) || !slotIds(value.readyPlayerIds) ||
           !(value.hostPlayerId === null || isSessionIdentifier(value.hostPlayerId)) ||
@@ -264,7 +283,9 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
           (value.hostPlayerId !== null && !value.playerIds.includes(value.hostPlayerId)) ||
           !MODE_IDS.includes(value.mode as (typeof MODE_IDS)[number]) ||
           !ARENA_RULE_IDS.includes(value.arena as ArenaRuleId) ||
-          !MATCH_DURATION_MINUTES.includes(value.durationMinutes as MatchDurationMinutes)) {
+          !MATCH_DURATION_MINUTES.includes(value.durationMinutes as MatchDurationMinutes) ||
+          (own(value, 'botPlayerIds') && (!slotIds(bots) || bots.length < 1 || bots.some(id => id === value.hostPlayerId ||
+            !(value.playerIds as string[]).includes(id) || !(value.readyPlayerIds as string[]).includes(id))))) {
         throw new Error('Malformed server message');
       }
       return {
@@ -277,6 +298,7 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         mode: value.mode as (typeof MODE_IDS)[number],
         arena: value.arena as ArenaRuleId,
         durationMinutes: value.durationMinutes as MatchDurationMinutes,
+        ...(bots === undefined ? {} : { botPlayerIds: [...bots as string[]] }),
       };
     }
     case 'match-start':
@@ -344,6 +366,9 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         throw new Error('Malformed server message');
       }
       return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'session-closed', reason: value.reason };
+    case 'lobby-return':
+      if (!keys(value, ['version', 'kind'])) throw new Error('Malformed server message');
+      return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'lobby-return' };
     default:
       throw new Error('Unknown server message kind');
   }

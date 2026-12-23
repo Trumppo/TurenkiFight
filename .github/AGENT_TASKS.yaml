@@ -2630,6 +2630,87 @@ tasks:
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/229"
     last_updated: "2026-12-23"
 
+  - id: LAN-ONLINE-BOTS
+    title: Bots in online and LAN rooms
+    assigned_role: coder-session
+    session_id: coder-session-20261223-online-bots
+    status: review
+    branch: coder/lan-online-bots
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/231"
+    priority: P1
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: []
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/online.ts, online.html, src/style.css, src/game/presentation/OnlineScene.ts, src/game/session/sessionEnvelope.test.ts, tests/lan-online-bots.test.ts, tests/lan-soak.test.ts, tests/browser/online-bots.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The room creator chooses the number of bots and the host can change it in the lobby; humans plus bots never exceed eight and one human can play
+      - Bots run on the server with the deterministic local bot policy, are always ready and are marked BOT in lobby, HUD and results
+      - Bots work in all modes (wave - allies, with at least one enemy seat) and survive rematches
+      - Guests get seats without a bot first, a late human can replace a bot, and a seat held for a returning player is never a bot's
+      - Rooms without bots keep the previous messages; no simulation change
+    out_of_scope: [simulation-changes, bot-difficulty, new-bot-behaviour, authentication, real-network-measurement]
+    notes: "Single-machine tests only; bot play was not assessed by a person."
+    last_updated: "2026-12-23"
+
+  - id: LAN-RETURN-TO-LOBBY
+    title: Start the next LAN match without anyone reloading a page
+    assigned_role: coder-session
+    session_id: coder-session-20261223-return-to-lobby
+    status: review
+    branch: coder/lan-return-to-lobby
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/232"
+    priority: P1
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: [LAN-ONLINE-BOTS]
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/game/protocol/stateSnapshot.ts, src/game/protocol/stateSnapshot.test.ts, src/game/session/sessionEnvelope.test.ts, src/online.ts, online.html, src/style.css, tests/lan-return-to-lobby.test.ts, tests/lan-soak.test.ts, tests/browser/online-return-to-lobby.spec.ts, tests/browser/online-results.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The result screen offers PELAA UUDESTAAN to everyone and TAKAISIN AULAAN to the room creator, by mouse, keyboard and gamepad
+      - Back in the lobby of the same room, seats, names and fighters stay and the creator can change mode, arena, duration, players and bots before a new READY
+      - Guests see what is being waited for
+      - After LEAVE, a creator leaving or a server restart, the join or create button is enough; no page reload
+      - Snapshots are sent for three-minute online matches
+    out_of_scope: [simulation-changes, host-migration, authentication, real-network-measurement]
+    notes: "Single-machine tests only; no second computer or physical gamepad was tried. Deathmatch zone timing on later matches follows the absolute tick, as it already did on rematch."
+    last_updated: "2026-12-23"
+
+  - id: LAN-REMATCH-STATE-RESET
+    title: A later online match does not inherit the age of the room
+    assigned_role: coder-session
+    session_id: coder-session-20261223-rematch-state-reset
+    status: review
+    branch: coder/lan-rematch-state-reset
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/233"
+    priority: P1
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: [LAN-RETURN-TO-LOBBY]
+    scope: [server/ws/authoritativeWsSession.ts, src/game/simulation/matchTick.ts, src/game/simulation/types.ts, src/game/simulation/step.ts, src/game/simulation/zone.ts, src/game/input/botPolicy.ts, src/game/protocol/stateSnapshot.ts, src/game/presentation/zonePresentation.ts, src/game/presentation/arenaTelegraph.ts, src/game/presentation/OnlineScene.ts, tests/lan-rematch-state-reset.test.ts, tests/lan-results-rejoin.test.ts, docs/M2_SESSION_ENVELOPE_V1.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A rematch and a match after returning to the lobby play out like a fresh match in every mode and arena
+      - A later Deathmatch starts with the whole platform, on the server and on clients
+      - A match that starts at tick 0 keeps its previous bytes
+    out_of_scope: [input-addressing, countdown-changes, balance, real-network-measurement]
+    notes: "Single-machine tests only."
+    last_updated: "2026-12-23"
+
+  - id: LAN-MATCH-START-POLISH
+    title: Bots vary from match to match and the first online match counts down
+    assigned_role: coder-session
+    session_id: coder-session-20261223-match-start-polish
+    status: review
+    branch: coder/lan-match-start-polish
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/234"
+    priority: P2
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: [LAN-REMATCH-STATE-RESET]
+    scope: [.github/AGENT_TASKS.yaml, benchmarks/m14/eightPlayerMeasurement.ts, benchmarks/m14/runEightPlayerMeasurement.ts, benchmarks/webrtc/runWebrtcBenchmark.ts, benchmarks/ws/runWsBenchmark.ts, benchmarks/ws/splitRoles.ts, docs/M2_SESSION_ENVELOPE_V1.md, server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/input/botPolicy.ts, tests/browser/online-mode.spec.ts, tests/browser/online.spec.ts, tests/browser/webrtc.spec.ts, tests/lan-match-start-polish.test.ts, src/game/presentation/countdownStatus.ts, src/game/presentation/OnlineScene.ts, src/game/presentation/StationScene.ts, tests/browser/online-countdown.spec.ts, tests/lan-online-bots.test.ts, tests/lan-rematch-state-reset.test.ts, tests/lan-return-to-lobby.test.ts, tests/m14-rejoin.test.ts, tests/m15-online-wave.test.ts, tests/m7-bot-client.test.ts, tests/m8-eight-player-cap.test.ts, tests/webrtc-prototype.test.ts, tests/ws-full-length-benchmark.test.ts, tests/ws-integration.test.ts, tests/ws-prototype.test.ts, tests/ws-split-roles.test.ts]
+    acceptance:
+      - Each match of a room plays differently with the same inputs, and the same room history repeats
+      - The first match of a room keeps the historical bot seed; local play is unchanged
+      - A room's first match and a match after the lobby open with the same 3 s countdown as a rematch
+      - The online view shows the local START 3, 2, 1 on every match
+    out_of_scope: [bot-difficulty, local-bot-seed, real-network-measurement]
+    notes: "Single-machine tests only. Benchmarks opt out of the countdown to keep their pinned references."
+    last_updated: "2026-12-23"
+
   - id: ART-PILOT-PIXEL
     title: Pixel art pilot - PNG sheet pipeline, P1 fighter and layered Turenki station
     assigned_role: coder-session

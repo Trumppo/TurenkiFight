@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTDOWN_TICKS, MATCH_TICKS, MOVES, createState, step } from '../simulation/step';
+import { matchDurationTicks } from '../simulation/modes';
 import { neutralPlayerInput } from './inputFrame';
 import { parseGameEvent } from './gameEvent';
 import { stateSnapshotFingerprint } from './fingerprint';
@@ -88,7 +89,8 @@ describe('M2 StateSnapshot v1', () => {
     for (const state of [
       { ...base, remainingTicks: 0 },
       { ...createState(['P1', 'P2'], 'countdown'), remainingTicks: 0 },
-      { ...base, remainingTicks: MATCH_TICKS + 1 },
+      // One past the longest duration a room can choose.
+      { ...base, remainingTicks: matchDurationTicks(3) + 1 },
       { ...createState(['P1', 'P2'], 'countdown'), countdownTicks: COUNTDOWN_TICKS + 1 },
       { ...base, tick: MAX_SNAPSHOT_TICK + 1 },
       { ...base, tick: Number.MAX_SAFE_INTEGER },
@@ -203,6 +205,7 @@ describe('M2 StateSnapshot v1', () => {
       { ...createState(['P1', 'P2'], 'countdown'), countdownTicks: 1 },
       { ...fighting(), remainingTicks: 1, tick: MAX_SNAPSHOT_TICK - 1 },
       { ...fighting(), remainingTicks: MATCH_TICKS },
+      { ...fighting(), remainingTicks: matchDurationTicks(3) },
       { ...createState(['P1', 'P2'], 'results'), remainingTicks: 0 },
       withFighter(fighting(), { health: 0, koTimer: 1 }),
       withFighter(fighting(), { z: 10, vz: 2.5 }),

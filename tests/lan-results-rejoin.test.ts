@@ -162,8 +162,7 @@ describe('rematch without a missing player', () => {
     expect(room.session.phase).toBe('running');
     expect(room.session.reservationCount).toBe(0);
     // Exactly the state a two-fighter match would start from: no idle dummy.
-    const expected = createState({ ids: ['P1', 'P2'], phase: 'countdown', durationMinutes: 1 });
-    expected.tick = tick;
+    const expected = createState({ ids: ['P1', 'P2'], phase: 'countdown', durationMinutes: 1, startTick: tick });
     expect(room.session.snapshot().state).toEqual(expected);
     // Nobody slips into the running match.
     expect(room.join('during')).toBe('match-started');

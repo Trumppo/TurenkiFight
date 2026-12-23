@@ -67,6 +67,7 @@ describe('M2 WebSocket prototype loopback integration', () => {
     let server: WsServerHandle;
     try {
       server = await startWsServer({
+        openingCountdown: false,
         port: 0,
         host: '127.0.0.1',
         tickMode: 'manual',

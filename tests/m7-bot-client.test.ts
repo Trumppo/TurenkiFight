@@ -22,6 +22,7 @@ import {
 import { createBotSchedule } from '../benchmarks/bot/botInput';
 import { botUsage, manifestArguments, parseBotArgs, runBot } from '../benchmarks/bot/runBot';
 import { defaultRunTimeoutMs, loadWsBenchmarkSchedule } from '../benchmarks/ws/benchmarkSetup';
+import { COUNTDOWN_TICKS } from '../src/game/simulation/step';
 
 /**
  * M7 bot client coverage.
@@ -153,6 +154,8 @@ function skipIfUnbindable(ctx: TestContext, error: unknown): void {
 
 describe('M7 bot client: real match server', () => {
   it('plays three bots plus a fourth client to the tick bound with zero denials', async (ctx: TestContext) => {
+    // Past the opening countdown, so the wander inputs move somebody.
+    const TICKS = COUNTDOWN_TICKS + 180;
     const rejections: unknown[] = [];
     const onUnhandledRejection = (reason: unknown): void => {
       rejections.push(reason);
@@ -222,19 +225,19 @@ describe('M7 bot client: real match server', () => {
           playerIds: [playerId],
           pattern: 'wander',
           seed: 101 + index * 101,
-          ticks: 180,
+          ticks: TICKS,
           timeoutMs: 20000,
           cliArguments: [
             '--url=<redacted>',
             `--players=${playerId}`,
             '--pattern=wander',
-            `--ticks=180`,
+            `--ticks=${TICKS}`,
             `--seed=${101 + index * 101}`,
           ],
         })),
       );
 
-      expect(server.room.tick).toBeGreaterThanOrEqual(180);
+      expect(server.room.tick).toBeGreaterThanOrEqual(TICKS);
       expect(humanSnapshots).toBeGreaterThan(0);
       // The wander inputs really move fighters: the human sees positions change.
       expect(firstPositions).not.toBeNull();
@@ -254,8 +257,8 @@ describe('M7 bot client: real match server', () => {
         seen.add(manifest.provenance.playerIds[0]);
         expect(manifest.provenance.role).toBe('bot-client');
         expect(manifest.provenance.pattern).toBe('wander');
-        expect(manifest.provenance.plannedTicks).toBe(180);
-        expect(manifest.provenance.achievedTicks).toBeGreaterThanOrEqual(180);
+        expect(manifest.provenance.plannedTicks).toBe(TICKS);
+        expect(manifest.provenance.achievedTicks).toBeGreaterThanOrEqual(TICKS);
         expect(manifest.provenance.snapshotHz).toBe(20);
         expect(manifest.provenance.serverTickRate).toBe(60);
         expect(manifest.provenance.nodeVersion).toBe(process.version);
@@ -265,9 +268,9 @@ describe('M7 bot client: real match server', () => {
         expect(manifest.provenance.networkPath).toBe('loopback');
         expect(manifest.result.status).toBe('tick-bound');
 
-        expect(manifest.metrics.inputs.submitted).toBe(180);
+        expect(manifest.metrics.inputs.submitted).toBe(TICKS);
         expect(manifest.metrics.inputs.denied).toBe(0);
-        expect(manifest.metrics.inputs.accepted).toBe(180);
+        expect(manifest.metrics.inputs.accepted).toBe(TICKS);
         expect(manifest.metrics.inputs.lateTicks).toBe(0);
         expect(manifest.metrics.inputs.denials).toEqual({});
         expect(manifest.metrics.disconnects).toEqual({

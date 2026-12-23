@@ -1,6 +1,8 @@
 /**
  * M10 Deathmatch identity: the shrinking safe platform.
  *
+ * Every `tick` taken here is the match tick (`matchTick`), not the raw state tick.
+ *
  * The zone is a pure function of the simulation tick. It has no state, no
  * random source and no snapshot field: every snapshot already carries `tick`,
  * so the local scene and an online client derive exactly the same bounds from
@@ -30,7 +32,7 @@ export type ZoneStage = {
 };
 
 /**
- * The whole shrink schedule, in **global simulation ticks**. `tick` includes
+ * The whole shrink schedule, in **match ticks** (`matchTick`). They include
  * the 180-tick countdown, so stage 1 at tick 1080 is 900 ticks (15 s at 60 Hz)
  * after `MatchStarted`, not 15 s after match creation; stages 1-5 are then 900
  * ticks apart.

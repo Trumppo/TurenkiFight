@@ -4,7 +4,7 @@ import {
   createRejoinToken, OnlineMatchController, type OnlineConnectionState,
 } from './game/networking/onlineMatchController';
 import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
-import { isRejoinToken } from './game/session/sessionEnvelope';
+import { isRejoinToken, type RoomConfiguration } from './game/session/sessionEnvelope';
 import { OnlineScene } from './game/presentation/OnlineScene';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
@@ -62,6 +62,9 @@ const roomMode = document.getElementById('room-mode') as HTMLSelectElement;
 const roomArena = document.getElementById('room-arena') as HTMLSelectElement;
 const roomPlayerCount = document.getElementById('room-player-count') as HTMLSelectElement;
 const roomDuration = document.getElementById('room-duration') as HTMLSelectElement;
+const roomBotCount = document.getElementById('room-bot-count') as HTMLSelectElement;
+const lobbyBots = document.getElementById('online-lobby-bots') as HTMLSelectElement;
+const lobbyBotsRow = document.getElementById('online-lobby-bots-row') as HTMLElement;
 // On the LAN host one computer is one player: the server picks the slot, and
 // only the room choice is asked. An explicit ?server= link keeps every field.
 const autoSlot = hostMeta !== null && !serverParam;
@@ -94,6 +97,19 @@ const resultPodium = document.getElementById('online-result-podium') as HTMLOLis
 const resultRest = document.getElementById('online-result-rest') as HTMLElement;
 const rematchStatus = document.getElementById('online-rematch-status') as HTMLElement;
 const rematchButton = document.getElementById('online-rematch') as HTMLButtonElement;
+const lobbyButton = document.getElementById('online-to-lobby') as HTMLButtonElement;
+const resultNext = document.getElementById('online-result-next') as HTMLElement;
+const lobbyWait = document.getElementById('online-lobby-wait') as HTMLElement;
+const lobbyConfig = document.getElementById('online-lobby-config') as HTMLElement;
+const lobbyMode = document.getElementById('lobby-mode') as HTMLSelectElement;
+const lobbyArena = document.getElementById('lobby-arena') as HTMLSelectElement;
+const lobbyPlayerCount = document.getElementById('lobby-player-count') as HTMLSelectElement;
+const lobbyDuration = document.getElementById('lobby-duration') as HTMLSelectElement;
+for (const [target, source] of [[lobbyMode, roomMode], [lobbyArena, roomArena], [lobbyDuration, roomDuration]] as const) {
+  for (const option of Array.from(source.options)) target.add(new Option(option.text, option.value));
+}
+/** The Back / Select / Share button of a standard pad. */
+const PAD_BACK = 8;
 let rematchWaiting = false;
 let rematchMatchId: number | null = null;
 let rematchRefusal = '';
@@ -157,17 +173,33 @@ controller.setInputReader(() => withGamepads(
   keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)),
   fieldActive() ? [] : gamepads()));
 
-// Start presses the one button the lobby or the result card is waiting for.
-let padStartHeld = false;
-function pollGamepadStart(): void {
-  // Tracked even while a field is active, so leaving it with Start held is not a new press.
-  const held = Array.from(gamepads()).some(pad => pad?.buttons[GAMEPAD_BUTTONS.start]?.pressed);
-  if (held && !padStartHeld && !fieldActive()) {
-    [readyButton, hostStartButton, rematchButton]
-      .find(button => !button.disabled && button.closest('[hidden]') === null)?.click();
-  }
-  padStartHeld = held;
+/** Presses the first of these that the player could click now. */
+function press(...buttons: HTMLButtonElement[]): void {
+  buttons.find(button => !button.disabled && button.closest('[hidden]') === null)?.click();
 }
+
+// Start presses the one button the lobby or the result card is waiting for,
+// Back the way from the result card to the lobby.
+let padStartHeld = false;
+let padBackHeld = false;
+function pollGamepadButtons(): void {
+  // Tracked even while a field is active, so leaving it with Start held is not a new press.
+  const down = (index: number): boolean => Array.from(gamepads()).some(pad => pad?.buttons[index]?.pressed);
+  const start = down(GAMEPAD_BUTTONS.start);
+  const back = down(PAD_BACK);
+  if (start && !padStartHeld && !fieldActive()) press(readyButton, hostStartButton, rematchButton);
+  if (back && !padBackHeld && !fieldActive()) press(lobbyButton);
+  padStartHeld = start;
+  padBackHeld = back;
+}
+
+// The result card from the keyboard. Neither key is a game key, so nobody who is
+// still fighting when the match ends presses them by accident.
+window.addEventListener('keydown', event => {
+  if (event.repeat || resultCard.hidden || typingTarget(event.target)) return;
+  if (event.code === 'Enter' || event.code === 'NumpadEnter') press(rematchButton);
+  else if (event.code === 'Escape') press(lobbyButton);
+});
 
 // A clicked audio control must give the keyboard back: otherwise the game keys
 // are ignored and Space presses the button again. Keyboard focus is left alone.
@@ -225,6 +257,7 @@ applyIdentity();
 
 /** "Name · P1" where a name is alone, "Name (P1)" inside a list. */
 function playerLabel(playerId: string, inList = false): string {
+  if (controller.matchResult?.botPlayerIds?.includes(playerId)) return inList ? `${playerId} (BOT)` : `${playerId} BOT`;
   const name = controller.resultIdentities.get(playerId)?.name;
   if (!name) return playerId;
   return inList ? `${name} (${playerId})` : `${name} · ${playerId}`;
@@ -311,7 +344,8 @@ function hideResultCard(): void {
 /** Displays only server-authored match-end fields. No ranking is reconstructed here. */
 function updateResultCard(): void {
   const status = controller.status;
-  if (status.state === 'closed' || status.state === 'error') {
+  // `joined` again means the host took the room back to the lobby.
+  if (status.state === 'closed' || status.state === 'error' || status.state === 'joined') {
     rematchWaiting = false;
     rematchRefusal = '';
   }
@@ -342,7 +376,12 @@ function updateResultCard(): void {
   fightHud.hidden = true;
   resultCard.classList.toggle('is-waiting', rematchWaiting);
   if (rematchButton.disabled !== rematchWaiting) rematchButton.disabled = rematchWaiting;
-  setText(rematchButton, rematchWaiting ? 'WAITING' : 'REMATCH');
+  setText(rematchButton, rematchWaiting ? 'WAITING' : 'PELAA UUDESTAAN');
+  const creator = controller.lobbyState.hostPlayerId === controller.playerId;
+  if (lobbyButton.hidden !== !creator) lobbyButton.hidden = !creator;
+  setText(resultNext, creator
+    ? 'PELAA UUDESTAAN (Enter / Start) keeps the rules. TAKAISIN AULAAN (Esc / Back) lets you change them.'
+    : 'Press PELAA UUDESTAAN (Enter / Start), or wait: the room creator can take everyone back to the lobby.');
   const hideRematchStatus = !rematchWaiting && !rematchRefusal;
   if (rematchStatus.hidden !== hideRematchStatus) rematchStatus.hidden = hideRematchStatus;
   setText(rematchStatus, rematchWaiting ? 'Waiting for the others to start the rematch.' : rematchRefusal);
@@ -398,6 +437,15 @@ function updateResultCard(): void {
   }
 }
 
+lobbyButton.addEventListener('click', () => {
+  lobbyButton.blur();
+  try {
+    controller.requestLobby();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : String(error));
+  }
+});
+
 rematchButton.addEventListener('click', () => {
   if (rematchWaiting) return;
   rematchRefusal = '';
@@ -410,6 +458,96 @@ rematchButton.addEventListener('click', () => {
     rematchWaiting = false;
     rematchRefusal = `Could not request rematch: ${error instanceof Error ? error.message : String(error)}`;
     updateResultCard();
+  }
+});
+
+/** Options 0..max; rebuilt only when the limit changes, so an open list stays put. */
+function setBotOptions(select: HTMLSelectElement, max: number): void {
+  if (select.options.length === max + 1) return;
+  const chosen = Math.min(Number(select.value) || 0, max);
+  select.replaceChildren(...Array.from({ length: max + 1 }, (_, count) => new Option(String(count))));
+  select.value = String(chosen);
+}
+
+/** What the host last asked for, shown until the server says the same or refuses. */
+let configDraft: RoomConfiguration | null = null;
+let renderedConfig = '';
+
+function serverConfig(): RoomConfiguration {
+  const lobby = controller.lobbyState;
+  return {
+    mode: lobby.mode as RoomConfiguration['mode'],
+    arena: lobby.arena as RoomConfiguration['arena'],
+    playerCount: lobby.requiredPlayerIds.length,
+    durationMinutes: lobby.durationMinutes as RoomConfiguration['durationMinutes'],
+    botCount: lobby.botPlayerIds.length,
+  };
+}
+
+/** Highest seat a human is in: the room cannot be made smaller than that. */
+function highestHumanSeat(): number {
+  const lobby = controller.lobbyState;
+  return Math.max(0, ...lobby.playerIds.filter(id => !lobby.botPlayerIds.includes(id))
+    .map(id => lobby.requiredPlayerIds.indexOf(id) + 1));
+}
+
+function renderRoomConfig(): void {
+  const server = serverConfig();
+  const asked = configDraft;
+  if (asked && (controller.status.detail || (Object.keys(server) as Array<keyof RoomConfiguration>)
+    .every(key => asked[key] === server[key]))) {
+    configDraft = null;
+  }
+  const shown = configDraft ?? server;
+  const lobby = controller.lobbyState;
+  const humans = lobby.playerIds.length - lobby.botPlayerIds.length;
+  const smallest = Math.max(2, highestHumanSeat(), humans + (shown.mode === 'wave' ? 1 : 0));
+  const key = JSON.stringify([shown, smallest, humans, controller.status.detail ?? '']);
+  if (key === renderedConfig) return;
+  renderedConfig = key;
+  lobbyPlayerCount.replaceChildren(...Array.from({ length: 9 - smallest },
+    (_, index) => new Option(String(smallest + index))));
+  lobbyMode.value = shown.mode;
+  lobbyArena.value = shown.arena;
+  lobbyPlayerCount.value = String(shown.playerCount);
+  lobbyDuration.value = String(shown.durationMinutes);
+  // As many as there are seats without a human; wave keeps one for the enemies.
+  setBotOptions(lobbyBots, Math.max(shown.botCount ?? 0, shown.playerCount - humans - (shown.mode === 'wave' ? 1 : 0)));
+  lobbyBots.value = String(shown.botCount ?? 0);
+}
+
+function changeRoom(): void {
+  const lobby = controller.lobbyState;
+  const humans = lobby.playerIds.length - lobby.botPlayerIds.length;
+  const mode = lobbyMode.value as RoomConfiguration['mode'];
+  const playerCount = Number(lobbyPlayerCount.value);
+  // Bots give way, so a smaller room or wave is not refused for their sake.
+  const botCount = Math.max(0, Math.min(Number(lobbyBots.value), playerCount - humans - (mode === 'wave' ? 1 : 0)));
+  configDraft = {
+    mode,
+    arena: lobbyArena.value as RoomConfiguration['arena'],
+    playerCount,
+    durationMinutes: Number(lobbyDuration.value) as RoomConfiguration['durationMinutes'],
+    botCount,
+  };
+  try {
+    const { botCount: _, ...rest } = configDraft;
+    controller.requestRoomConfig(botCount ? configDraft : rest);
+  } catch (error) {
+    configDraft = null;
+    showError(error instanceof Error ? error.message : String(error));
+  }
+}
+for (const control of [lobbyMode, lobbyArena, lobbyPlayerCount, lobbyDuration]) {
+  control.addEventListener('change', changeRoom);
+}
+
+lobbyBots.addEventListener('change', () => {
+  if (configDraft) configDraft = { ...configDraft, botCount: Number(lobbyBots.value) };
+  try {
+    controller.requestBotCount(Number(lobbyBots.value));
+  } catch (error) {
+    showError(error instanceof Error ? error.message : String(error));
   }
 });
 
@@ -463,8 +601,9 @@ function updatePanel(): void {
     const isHost = lobby.hostPlayerId === controller.playerId;
     const readySet = new Set(lobby.readyPlayerIds);
     const connectedSet = new Set(lobby.playerIds);
+    const botSet = new Set(lobby.botPlayerIds);
     const hostCanStart = lobby.mode === 'wave'
-      ? lobby.playerIds.length > 0 && lobby.playerIds.length < lobby.requiredPlayerIds.length &&
+      ? lobby.playerIds.length > botSet.size && lobby.playerIds.length < lobby.requiredPlayerIds.length &&
         lobby.playerIds.every(playerId => readySet.has(playerId))
       : lobby.requiredPlayerIds.every(playerId => connectedSet.has(playerId) && readySet.has(playerId));
     const rosterRows = lobby.requiredPlayerIds.map(playerId => {
@@ -475,9 +614,10 @@ function updatePanel(): void {
       const name = identity?.name ? `${identity.name} · ` : '';
       const look = identity?.look ?? (isLookId(playerId) ? playerId : null);
       const fighter = connectedSet.has(playerId) && look ? ` · ${LOOK_NAMES[look]}` : '';
-      return `${name}${playerId}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
+      return `${name}${playerId}${botSet.has(playerId) ? ' BOT' : ''}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
     });
-    setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY`);
+    setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY` +
+      (botSet.size ? ` · ${botSet.size} BOT${botSet.size === 1 ? '' : 'S'}` : ''));
     // Rebuilt only on change; names are inserted as text, never as markup.
     const rosterKey = JSON.stringify(rosterRows);
     if (rosterKey !== renderedRosterKey) {
@@ -490,6 +630,15 @@ function updatePanel(): void {
     }
     readyButton.disabled = info.state !== 'joined' || !connectedSet.has(controller.playerId) || readySet.has(controller.playerId);
     readyButton.textContent = readySet.has(controller.playerId) ? 'READY ✓' : 'READY';
+    lobbyBotsRow.hidden = !isHost;
+    lobbyConfig.hidden = !isHost;
+    if (isHost) renderRoomConfig();
+    const waiting = lobby.playerIds.length - readySet.size;
+    setText(lobbyWait, !readySet.has(controller.playerId) ? 'Your turn: press READY (Start on a gamepad).'
+      : waiting > 0 ? `Waiting for ${waiting} player${waiting === 1 ? '' : 's'} to press READY.`
+        : !hostCanStart ? (isHost ? 'Seats are open: wait for players, add bots or lower Players.'
+          : 'Waiting for more players to join.')
+          : isHost ? 'Everyone is ready: press HOST START.' : 'Waiting for the room creator to press HOST START.');
     hostStartButton.hidden = !isHost;
     hostStartButton.disabled = !isHost || !hostCanStart;
   }
@@ -539,6 +688,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
         arena: roomArena.value as 'station' | 'mesku' | 'kkauppa',
         playerCount,
         durationMinutes: Number(roomDuration.value) as 1 | 2 | 3,
+        ...(Number(roomBotCount.value) ? { botCount: Number(roomBotCount.value) } : {}),
       } } : {}),
     });
     setup.hidden = true;
@@ -553,10 +703,17 @@ form.addEventListener('submit', event => {
 });
 function syncRoomAction(): void {
   const creating = roomAction.value === 'create';
-  for (const control of [roomMode, roomArena, roomPlayerCount, roomDuration]) control.disabled = !creating;
+  for (const control of [roomMode, roomArena, roomPlayerCount, roomBotCount, roomDuration]) control.disabled = !creating;
   document.getElementById('online-connect')!.textContent = creating ? 'Create room' : 'Join room';
 }
 roomAction.addEventListener('change', syncRoomAction);
+/** One seat is the creator's, and in wave one more is an enemy's. */
+function syncBotLimit(): void {
+  setBotOptions(roomBotCount, Math.max(0, Number(roomPlayerCount.value) - (roomMode.value === 'wave' ? 2 : 1)));
+}
+roomPlayerCount.addEventListener('change', syncBotLimit);
+roomMode.addEventListener('change', syncBotLimit);
+syncBotLimit();
 playerSelect.addEventListener('change', () => updateKeyHint(playerSelect.value));
 if (autoSlot) updateKeyHint('');
 
@@ -582,7 +739,7 @@ leaveButton?.addEventListener('click', leaveMatch);
 
 const onlineScene = new OnlineScene(controller, () => {
   updatePanel();
-  pollGamepadStart();
+  pollGamepadButtons();
 }, arenaSelection);
 const game = new Phaser.Game({
   type: Phaser.AUTO,

@@ -205,6 +205,7 @@ describe('M2 full-length WebSocket benchmark correctness', () => {
     let server: WsServerHandle;
     try {
       server = await startWsServer({
+        openingCountdown: false,
         port: 0,
         host: '127.0.0.1',
         tickMode: 'manual',

@@ -104,6 +104,8 @@ async function openMatch(
     await expect.poll(() => bridgeState(page), { timeout: 10_000 }).toBe('running');
     await expect.poll(() => snapshotCount(page), { timeout: 10_000 }).toBeGreaterThan(0);
   }
+  // Time limits in the tests start once the opening countdown is over.
+  await expect.poll(async () => (await readSnapshot(p1))?.phase, { timeout: 10_000 }).toBe('fighting');
   return { p1, p2 };
 }
 

@@ -29,6 +29,48 @@ Compatibility (version stays 1, the field is optional):
 - A slot freed in the lobby is forgotten. From match start on, identities stay for the fighters, results and rematch. A rejoining client sends its own choice again, so another person taking a held slot replaces the previous name. A slot taken on the results screen drops the previous name after the joiner has received the result.
 - Compatibility: the protocol stays version 1 because no existing message changed. `identities` is sent only once someone has a non-default identity, so other rooms keep the previous message stream. An older client ignores the unknown kind and reports a non-fatal protocol detail. A newer client on an older server gets a non-fatal `unknown-kind` error and plays with default names. The LAN host serves client and server from one build.
 
+**Addition (LAN-ONLINE-BOTS): bots in online rooms.**
+
+- The initial host join's `roomConfig` may end with `"botCount":n`, `1 <= n < playerCount` (wave: `n <= playerCount - 2`, else `room-config-refused`). It is left out when there are no bots, so such rooms keep the previous bytes; `"botCount":0` is non-canonical.
+- Client: `{"version":1,"kind":"bots-request","sequence":n,"botCount":k}`, `0 <= k <= 7` (`roomId` optional). Host only (`host-only`), in the lobby only (`not-in-lobby`), at most one bot per seat without a human, one fewer in wave (`invalid-bot-count`). It does not clear READY.
+- Server: `lobby-state` and the `match-end` result may carry `"botPlayerIds"`, only when there are bots. In `lobby-state` they are also listed in `playerIds` and `readyPlayerIds`; the result marks the ranked fighters the server played.
+
+Behaviour decisions:
+
+- Bots are not connections. They take the highest seats that no human claims or holds, up to the requested number, so `playerCount` is the number of fighters, humans and bots together (at most 8).
+- A late guest gets a seat without a bot first. When there is none, the guest replaces a bot, in the lobby or on the results screen; the bot returns when a seat frees.
+- A seat held for a dropped player is never given to a bot, also not by a rematch. A player who leaves mid-match leaves an idle fighter as before; no bot takes it over before the next match.
+- Bots are always ready, have no name or chosen costume (they wear the seat's own) and survive rematches.
+- Wave: room bots fight on the humans' side. Unclaimed seats without a bot are the enemies, and at least one is always kept.
+- The server alone drives bots with the deterministic `botInput` policy and a fixed seed; client input for a bot seat is `unauthorized-player`.
+- `serve:match --start=auto` counts bots as taken seats, so a room created with a full set of bots starts at once. The LAN host starts on HOST START.
+- Compatibility: the protocol stays version 1 and all fields are optional. A server older than this rejects `botCount` and `bots-request`; an older client rejects `lobby-state` and `match-end` that list bots. The LAN host serves client and server from one build; reload a page left open across an update.
+
+**Addition (LAN-RETURN-TO-LOBBY): back to the lobby after a match.**
+
+- Client: `{"version":1,"kind":"lobby-request","sequence":n}` (`roomId` optional). Host only (`host-only`), on the results screen of a rematch-enabled session (`not-in-results`, `rematch-disabled`).
+- Server: `{"version":1,"kind":"lobby-return"}` to everyone, followed by `roster` and `lobby-state`. Clients drop the finished match's snapshots and result. The next `match-start` carries the next `matchId`, and its `startTick` carries on from the previous match, so input ticks never go backwards.
+- Client: `{"version":1,"kind":"room-config-request","sequence":n,"roomConfig":{...}}`, the same object as in the initial join. Host only, in the lobby only (`not-in-lobby`). It is refused (`invalid-room-config`) if a human or a held seat would fall outside `playerCount`, or if humans, bots and (in wave) one enemy do not fit. A change clears every READY; an unchanged configuration does nothing.
+
+Behaviour decisions:
+
+- Seats, names and costumes stay. Nobody is ready.
+- A seat held for a dropped player stays held in the lobby until they return with their rejoin token or the 30 s window ends. A free-for-all cannot start over it. A wave match or a rematch may, and then releases it.
+- With `serve:match --start=auto` a room that has returned to its lobby waits for HOST START, so it can be changed.
+- Compatibility: version stays 1. A server older than this rejects both requests (`unknown-kind`); an older client ignores `lobby-return` as unknown and cannot follow the room. The LAN host serves client and server from one build.
+
+**Addition (LAN-REMATCH-STATE-RESET): a later match starts from a clean slate.**
+
+- The tick keeps counting across matches, so the snapshot state of a later match carries `startTick`, the tick that match was created at. It is omitted when 0, so a room's first match (started from its first lobby) and local play keep their previous bytes. A value above `tick` or below 0 is rejected.
+- Everything a match schedules counts from there (`tick - startTick`): the Deathmatch zone, arena hazards, item spawns, bot decisions and the matching client presentation.
+- Compatibility: version stays 1. A client older than this rejects the snapshots of a later match (unknown field). The LAN host serves client and server from one build; a page left open over a server update has to be reloaded once.
+
+**Addition (LAN-MATCH-START-POLISH):**
+
+- A room's first match, and a match after the lobby, now open in phase `countdown` (180 ticks), as rematches already did. `match-start.startTick` is the first countdown tick; input during the countdown moves nobody. No message changes.
+- Bots are seeded per match from the fixed base seed and the room's `matchId`, so each match of a room plays differently and the same history repeats. Match 1 keeps the base seed. Local play is unchanged.
+- The session option `openingCountdown: false` is for benchmarks and transport tests whose tick references start in `fighting`. No server command exposes it.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.

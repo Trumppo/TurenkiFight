@@ -53,6 +53,8 @@ function captureRoom(options: WsSessionOptions = {}): {
   const phases: WsSessionPhase[] = [];
   const room = new AuthoritativeWsSession({
     roomId: ROOM,
+    // Tick-level assertions from the first tick; the opening countdown has its own test.
+    openingCountdown: false,
     ...options,
     onOutgoing: (target, message) => messages.push({ target, message }),
     onPhaseChange: phase => phases.push(phase),
@@ -540,7 +542,8 @@ describe('M14 rejoin over real sockets', () => {
     const p1 = await joinPlayer(url, 'P1');
     expect(server.room.playerCount).toBe(2);
     expect(server.start()).toEqual({ started: true });
-    await waitFor('match running', () => server.room.phase === 'running' && server.room.tick >= 2);
+    // Nobody moves before the opening countdown is over.
+    await waitFor('match fighting', () => server.room.snapshot().state.phase === 'fighting', 15_000);
 
     // P1 control works before the drop.
     const p1Before = server.room.snapshot().state.fighters[0].x;
@@ -659,7 +662,8 @@ describe('M14 rejoin over real sockets', () => {
     const p2 = await joinPlayer(url, 'P2');
     const p1 = await joinPlayer(url, 'P1');
     expect(server.start()).toEqual({ started: true });
-    await waitFor('match running', () => server.room.phase === 'running' && server.room.tick >= 2);
+    // Nobody moves before the opening countdown is over.
+    await waitFor('match fighting', () => server.room.snapshot().state.phase === 'fighting', 15_000);
 
     p1.close();
     await waitFor('P1 reservation', () => server.room.reservationCount === 1);

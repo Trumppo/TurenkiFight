@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import type { GameState, Fighter, ModeId } from '../simulation/types';
+import { matchTick } from '../simulation/matchTick';
+import { countdownStatus } from './countdownStatus';
 import { TICK_RATE, WAVE_RULES } from '../simulation/step';
 import type { OnlineMatchController } from '../networking/onlineMatchController';
 import { publicAssetUrl } from './visualAssets';
@@ -164,13 +166,13 @@ export class OnlineScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const now = this.controller.now();
     const state = this.controller.renderState(now);
-    this.arenaTelegraph?.update(state?.tick ?? 0, state?.phase === 'fighting', state?.arena);
+    this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena);
     const lobby = this.controller.lobbyState;
     const hasAuthoritativeLobby = lobby.requiredPlayerIds.length > 0;
     const authoritativeArena = state !== null ? state.arena ?? 'station'
       : hasAuthoritativeLobby ? lobby.arena : this.activeArenaId;
     if (state !== null || hasAuthoritativeLobby) this.setArenaBackdrop(authoritativeArena);
-    this.stationEvent?.update(state?.tick ?? 0, state?.phase === 'fighting' && authoritativeArena === 'station');
+    this.stationEvent?.update(state ? matchTick(state) : 0, state?.phase === 'fighting' && authoritativeArena === 'station');
     // A missing snapshot ends the observed match; the next one starts fresh.
     if (state) this.audioBridge?.observe(state);
     else this.audioBridge?.reset();
@@ -255,8 +257,8 @@ export class OnlineScene extends Phaser.Scene {
   /** Development harness hook for rendering a supplied authoritative snapshot without stepping it. */
   debugRenderSnapshot(state: GameState | null): void {
     if (state) this.setArenaBackdrop(state.arena ?? 'station');
-    this.arenaTelegraph?.update(state?.tick ?? 0, state?.phase === 'fighting', state?.arena);
-    this.stationEvent?.update(state?.tick ?? 0, state?.phase === 'fighting' && (state?.arena ?? 'station') === 'station');
+    this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena);
+    this.stationEvent?.update(state ? matchTick(state) : 0, state?.phase === 'fighting' && (state?.arena ?? 'station') === 'station');
     this.drawZone(state);
     this.itemPresentation?.draw(state);
     this.renderHud(state);
@@ -341,11 +343,11 @@ export class OnlineScene extends Phaser.Scene {
           }
           const previousPosition = this.previous.get(fighter.id);
           if (this.lastHazardFeedbackTick !== state.tick && previousPosition && !hazardDamagePreemptedByKnockout(state, fighter) && observedHazardDamage(
-            this.lastPresentedTick, state.tick, state.arena, state.phase === 'fighting',
+            this.lastPresentedTick, matchTick(state), state.arena, state.phase === 'fighting',
             lastHealth, fighter.health, previousPosition.y, fighter.y,
           )) {
             this.lastHazardFeedbackTick = state.tick;
-            this.arenaTelegraph?.notifyDamage(state.tick);
+            this.arenaTelegraph?.notifyDamage(matchTick(state));
             if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(70, 0.002, true);
           }
         }
@@ -370,7 +372,7 @@ export class OnlineScene extends Phaser.Scene {
         marker.face.setPosition(markerPosition.x, markerPosition.y);
         marker.label.setPosition(markerPosition.x, markerPosition.y);
         const nameTag = this.nameTags.get(fighter.id)!;
-        const name = identity?.name ?? '';
+        const name = this.controller.botPlayerIds.includes(fighter.id) ? 'BOT' : identity?.name ?? '';
         if (nameTag.text !== name) nameTag.setText(name);
         // Above the slot tag, kept inside the arena at its edges.
         const half = nameTag.width / 2;
@@ -383,9 +385,9 @@ export class OnlineScene extends Phaser.Scene {
       }
     }
     if (state) {
-      this.lastPresentedTick = state.tick;
-      this.stationLayers?.update(state.tick, reducedMotion);
-      this.arenaTelegraph?.update(state.tick, state.phase === 'fighting', state.arena);
+      this.lastPresentedTick = matchTick(state);
+      this.stationLayers?.update(matchTick(state), reducedMotion);
+      this.arenaTelegraph?.update(matchTick(state), state.phase === 'fighting', state.arena);
     }
     this.observeImpacts(state, reducedMotion);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
@@ -520,6 +522,8 @@ export class OnlineScene extends Phaser.Scene {
       nodes.root.hidden = !slots.includes(id);
       const local = id === localId;
       nodes.root.classList.toggle('is-local', local);
+      const bot = this.controller.botPlayerIds.includes(id);
+      nodes.root.classList.toggle('is-bot', bot);
       // Slot first, so a shortened name never hides which player the card is.
       const alias = this.controller.identities.get(id)?.name ?? '';
       nodes.root.classList.toggle('has-alias', alias !== '');
@@ -574,14 +578,22 @@ export class OnlineScene extends Phaser.Scene {
       setCardText(nodes.health, healthText, healthShort ?? healthText);
       if (alias) label = `${alias}, ${label}`;
       if (enemy) label = `${label}, enemy`;
+      if (bot) label = `${label}, bot`;
       if (local) label = `${label}, you`;
       const accessibleLabel = outsideZone ? `${label}, outside the safe zone` : label;
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);
     }
     const status = this.controller.status;
-    const text = status.detail ? `${status.message} · ${status.detail}` : status.message;
+    let text = status.detail ? `${status.message} · ${status.detail}` : status.message;
+    let label = text;
+    // The opening countdown, worded as in local play, short on a low desktop window.
+    if (modeState?.phase === 'countdown') {
+      const countdown = countdownStatus(modeState, modeState.mode && MODE_NAMES[modeState.mode]);
+      label = countdown.full;
+      text = window.innerWidth >= 601 && window.innerHeight <= 540 ? countdown.short : countdown.full;
+    }
     if (hud.status.textContent !== text) hud.status.textContent = text;
-    if (hud.status.getAttribute('aria-label') !== text) hud.status.setAttribute('aria-label', text);
-    if (hud.status.title !== text) hud.status.title = text;
+    if (hud.status.getAttribute('aria-label') !== label) hud.status.setAttribute('aria-label', label);
+    if (hud.status.title !== label) hud.status.title = label;
   }
 }

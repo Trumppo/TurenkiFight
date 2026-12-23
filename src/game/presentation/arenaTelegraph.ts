@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { arenaRules, hazardPhaseAt, hazardWarningStart, isHazardDamageTick, isInsideHazardBand } from '../simulation/arenas';
 import { TICK_RATE } from '../simulation/step';
 import { isInsideZone, isZoneDamageTick } from '../simulation/zone';
+import { matchTick } from '../simulation/matchTick';
 import type { ArenaId, Fighter, GameState } from '../simulation/types';
 import type { HazardPhase } from '../simulation/arenas';
 import type { AudioCue } from './audio/cueBridge';
@@ -34,7 +35,7 @@ export class ArenaTelegraphPresentation {
     }).setOrigin(0, 0).setScrollFactor(0).setDepth(10_001).setVisible(false);
   }
 
-  /** Global simulation tick; an omitted arena is the station and has no band. */
+  /** Tick of the current match; an omitted arena is the station and has no band. */
   update(tick: number, fighting: boolean, arena?: ArenaId): void {
     const hazard = arenaRules(arena).hazard;
     const reducedMotion = typeof window !== 'undefined' &&
@@ -174,5 +175,5 @@ export function observedHazardDamage(
 export function hazardDamagePreemptedByKnockout(state: GameState, fighter: Fighter): boolean {
   if (state.events.some(event => event.type === 'Knockout' && event.target === fighter.id)) return true;
   return state.mode === 'deathmatch' && fighter.health === 0 && fighter.koTimer > 0 &&
-    isZoneDamageTick(state.tick) && !isInsideZone(fighter.x, state.tick);
+    isZoneDamageTick(matchTick(state)) && !isInsideZone(fighter.x, matchTick(state));
 }

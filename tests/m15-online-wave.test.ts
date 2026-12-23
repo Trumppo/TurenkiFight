@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, type TestContext } from 'vitest';
 import { botInput } from '../src/game/input/botPolicy';
 import { stateSnapshotFingerprint } from '../src/game/protocol/fingerprint';
 import { encodeClientEnvelope } from '../src/game/session/sessionEnvelope';
+import { COUNTDOWN_TICKS } from '../src/game/simulation/step';
 import type { PlayerInput, Team } from '../src/game/simulation/types';
 import {
   AuthoritativeWsSession,
@@ -195,7 +196,7 @@ describe('M15 wave team split and enemy authority', () => {
     joinHumans(room, ['P1', 'P2']);
     expect(room.beginMatch()).toBe(true);
     const before = room.snapshot().state.fighters.find(fighter => fighter.id === 'E1');
-    for (let tick = 0; tick < 60; tick++) room.stepOnce();
+    for (let tick = 0; tick < COUNTDOWN_TICKS + 60; tick++) room.stepOnce();
     const after = room.snapshot().state.fighters.find(fighter => fighter.id === 'E1');
     expect(after?.x).not.toBe(before?.x);
   });
@@ -219,7 +220,7 @@ describe('M15 wave team split and enemy authority', () => {
         }));
         expect(denial).toMatchObject({ accepted: false, code: 'unauthorized-player' });
       }
-      for (let tick = 0; tick < 240; tick++) room.stepOnce();
+      for (let tick = 0; tick < COUNTDOWN_TICKS + 240; tick++) room.stepOnce();
       return stateSnapshotFingerprint(room.snapshot());
     };
     expect(run(true)).toBe(run(false));

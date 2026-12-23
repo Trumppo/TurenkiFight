@@ -29,6 +29,7 @@ import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { arenaBackdropTextureKey, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
+import { countdownStatus } from './countdownStatus';
 import { ObjectPresentation } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
@@ -1382,9 +1383,9 @@ export class StationScene extends Phaser.Scene {
       }
     }
     else if (this.state.phase === 'countdown') {
-      const countdown = `START ${Math.ceil(this.state.countdownTicks / TICK_RATE)}`;
-      fullStatusText = this.state.mode ? `${countdown} · ${MODE_NAMES[this.state.mode].toUpperCase()}` : countdown;
-      statusText = compactDesktopHud ? countdown : fullStatusText;
+      const countdown = countdownStatus(this.state, this.state.mode && MODE_NAMES[this.state.mode]);
+      fullStatusText = countdown.full;
+      statusText = compactDesktopHud ? countdown.short : countdown.full;
     }
     else {
       const fightStatus = this.state.fighters.filter(f => f.koTimer > 0).map(f => `${f.id} KO`).join(' · ') || 'FIGHT';

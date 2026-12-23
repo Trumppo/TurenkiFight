@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { isInsideZone, nextZoneShrinkTick, zoneRangeAt, zoneStageAt } from '../simulation/zone';
 import type { GameState } from '../simulation/types';
+import { matchTick } from '../simulation/matchTick';
 import { VIEWPORT } from './viewport';
 
 /** Two and a half seconds at 60 Hz; presentation warning only. */
@@ -21,7 +22,7 @@ export type ZonePresentation = {
 export function zonePresentation(state: GameState | null, reducedMotion = false): ZonePresentation {
   const active = !!state && state.mode === 'deathmatch' &&
     (state.phase === 'countdown' || state.phase === 'fighting');
-  const tick = state?.tick ?? 0;
+  const tick = state ? matchTick(state) : 0;
   const range = zoneRangeAt(tick);
   const next = nextZoneShrinkTick(tick);
   const ticksUntilShrink = next === null ? null : next - tick;

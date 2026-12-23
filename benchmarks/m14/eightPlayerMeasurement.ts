@@ -466,6 +466,7 @@ export async function runManualSession(input: {
       snapshotHz,
       maxLead: M14_MAX_LEAD_TICKS,
       maxTicks: ticks,
+      openingCountdown: false,
       startDelayMs: M14_START_DELAY_MS,
       firstTickDelayMs: 0,
       tickMode: 'manual',
