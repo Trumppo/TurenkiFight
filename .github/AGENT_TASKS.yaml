@@ -2277,9 +2277,10 @@ tasks:
   - id: LAN-INPUT-BURST
     title: Keep the room open when a client resumes after a stall
     assigned_role: gameplay-session
-    status: in_progress
+    status: review
     session_id: ses_d5d2d5cbeffemxBdwtxrR61f2u
     branch: coder/lan-input-burst
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/223"
     priority: P0
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: [LAN-JOIN-ADDRESS-ONLY]
