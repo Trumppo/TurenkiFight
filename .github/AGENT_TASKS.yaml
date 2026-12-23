@@ -2650,3 +2650,23 @@ tasks:
     out_of_scope: [simulation-changes, bot-difficulty, new-bot-behaviour, authentication, real-network-measurement]
     notes: "Single-machine tests only; bot play was not assessed by a person."
     last_updated: "2026-12-23"
+
+  - id: LAN-RETURN-TO-LOBBY
+    title: Start the next LAN match without anyone reloading a page
+    assigned_role: coder-session
+    session_id: coder-session-20261223-return-to-lobby
+    status: in_progress
+    branch: coder/lan-return-to-lobby
+    priority: P1
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: [LAN-ONLINE-BOTS]
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/game/protocol/stateSnapshot.ts, src/game/protocol/stateSnapshot.test.ts, src/online.ts, online.html, src/style.css, tests/lan-return-to-lobby.test.ts, tests/lan-soak.test.ts, tests/browser/online-return-to-lobby.spec.ts, tests/browser/online-results.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The result screen offers PELAA UUDESTAAN to everyone and TAKAISIN AULAAN to the room creator, by mouse, keyboard and gamepad
+      - Back in the lobby of the same room, seats, names and fighters stay and the creator can change mode, arena, duration, players and bots before a new READY
+      - Guests see what is being waited for
+      - After LEAVE, a creator leaving or a server restart, the join or create button is enough; no page reload
+      - Snapshots are sent for three-minute online matches
+    out_of_scope: [simulation-changes, host-migration, authentication, real-network-measurement]
+    notes: "Single-machine tests only; no second computer or physical gamepad was tried. Deathmatch zone timing on later matches follows the absolute tick, as it already did on rematch."
+    last_updated: "2026-12-23"

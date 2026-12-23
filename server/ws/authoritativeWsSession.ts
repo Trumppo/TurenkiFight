@@ -65,6 +65,12 @@ import { computeMatchResult } from './matchResult';
  * including a rematch, and driven by the deterministic `botInput` policy. In
  * wave mode room bots are the humans' allies and one seat always stays enemy.
  *
+ * Back to the lobby (LAN-RETURN-TO-LOBBY): on the results screen of a rematch
+ * enabled session the host may return the room to its lobby. Seats, names and
+ * costumes stay, nobody is ready, and the host may change the rules there. The
+ * tick keeps counting and the next match gets the next match id. A seat held
+ * for a dropped player stays held in the lobby until they return or it expires.
+ *
  * Rejoin is not host migration and not authentication: the server stays
  * authoritative, and the rejoin token only ties a held seat to the browser that
  * had it. It travels unencrypted unless the server uses TLS.
@@ -174,6 +180,8 @@ export class AuthoritativeWsSession {
   private readonly gateway: SessionEnvelopeGateway;
   private readonly roomId: string;
   private readonly roomCode: string | null;
+  /** Every seat the server has; a room may use fewer. */
+  private readonly seatIds: readonly string[];
   private playerIds: readonly string[];
   private playerIdSet: ReadonlySet<string>;
   private mode: ModeId;
@@ -205,6 +213,8 @@ export class AuthoritativeWsSession {
   private waveTeams: Readonly<Record<string, Team>> | null = null;
   /** Bots the room asked for; fewer are seated when humans take the room. */
   private botCount = 0;
+  /** Set once the host has taken the room back to the lobby after a match. */
+  private lobbyAgain = false;
   /** Seats the server plays in the current or last match. */
   private matchBots: readonly string[] = [];
   private phaseValue: WsSessionPhase = 'lobby';
@@ -247,6 +257,7 @@ export class AuthoritativeWsSession {
 
     this.roomId = roomId;
     this.roomCode = roomCode;
+    this.seatIds = [...playerIds];
     this.playerIds = [...playerIds];
     this.playerIdSet = new Set(playerIds);
     this.mode = mode;
@@ -302,6 +313,8 @@ export class AuthoritativeWsSession {
   get matchIdValue(): number { return this.matchId; }
   /** Whether this session accepts `rematch` in `results`. */
   get rematchAllowed(): boolean { return this.allowRematch; }
+  /** Whether this room has been back in its lobby after a match. */
+  get returnedToLobby(): boolean { return this.lobbyAgain; }
   /** Configured rejoin window in milliseconds; `0` disables reservations. */
   get rejoinWindowMsValue(): number { return this.rejoinWindowMs; }
   /** Connections whose slots are currently held open for a rejoin. */
@@ -487,7 +500,7 @@ export class AuthoritativeWsSession {
         this.showResults(connectionId, slots);
         return result;
       }
-      if (rejoin !== null) {
+      if (rejoin !== null && this.phaseValue === 'running') {
         // Fresh snapshot stream: the rejoining peer gets the current authority
         // immediately and then joins the ordinary broadcast cadence. No
         // duplicate fighter or roster entry exists because the same slots were
@@ -536,6 +549,48 @@ export class AuthoritativeWsSession {
       }
       this.botCount = result.envelope.botCount;
       this.refreshLobby();
+      return result;
+    }
+
+    if (result.envelope.kind === 'lobby-request') {
+      if (connectionId !== this.host) {
+        return this.denyRoom(connectionId, 'host-only', 'Only the room host can return the room to the lobby', header);
+      }
+      if (!this.allowRematch) {
+        return this.denyRoom(connectionId, 'rematch-disabled',
+          'This session serves one match; restart the server to play again', header);
+      }
+      if (this.phaseValue !== 'results' || this.runComplete) {
+        return this.denyRoom(connectionId, 'not-in-results', 'The lobby opens again only after a finished match', header);
+      }
+      this.returnToLobby();
+      return result;
+    }
+
+    if (result.envelope.kind === 'room-config-request') {
+      if (connectionId !== this.host) {
+        return this.denyRoom(connectionId, 'host-only', 'Only the room host can change the room', header);
+      }
+      if (this.phaseValue !== 'lobby' && this.phaseValue !== 'starting') {
+        return this.denyRoom(connectionId, 'not-in-lobby', 'The room can be changed only in the lobby', header);
+      }
+      const config = result.envelope.roomConfig;
+      const seats = this.seatIds.slice(0, config.playerCount);
+      const taken = [...this.claimedPlayerIds(), ...this.reservedPlayerIds];
+      const needed = taken.length + (config.botCount ?? 0) + (config.mode === 'wave' ? 1 : 0);
+      if (config.playerCount > this.seatIds.length || needed > config.playerCount ||
+          taken.some(playerId => !seats.includes(playerId))) {
+        return this.denyRoom(connectionId, 'invalid-room-config',
+          'The players already in the room and the bots do not fit those seats', header);
+      }
+      if (config.mode !== this.mode || config.arena !== this.arena ||
+          config.durationMinutes !== this.durationMinutes || config.playerCount !== this.playerIds.length ||
+          (config.botCount ?? 0) !== this.botCount) {
+        // Everyone agreed to a different match.
+        this.readys.clear();
+        this.applyRoomConfiguration(config);
+        this.refreshLobby();
+      }
       return result;
     }
 
@@ -612,6 +667,10 @@ export class AuthoritativeWsSession {
       if (this.mode === 'wave') this.setPhase('lobby');
       return false;
     }
+    // Only a wave match can start over a held seat, which then turns enemy.
+    this.releaseReservations();
+    this.eventLog.length = 0;
+    if (this.lobbyAgain) this.matchId += 1;
     if (this.mode === 'wave') {
       const teams = this.waveTeamAssignment();
       if (teams === null) {
@@ -629,6 +688,8 @@ export class AuthoritativeWsSession {
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     }
+    // Inputs are addressed to ticks, so a later match carries on from the last.
+    this.state.tick = this.gateway.nextTick;
     this.setPhase('running');
     this.emitMatchStart();
     return true;
@@ -663,8 +724,7 @@ export class AuthoritativeWsSession {
     // Chosen while held seats are still held, so no bot takes one.
     this.matchBots = this.plannedBots();
     // A seat still held for someone absent is freed: the match starts without them.
-    for (const connectionId of this.reservations.keys()) this.gateway.releaseReserved(connectionId);
-    this.reservations.clear();
+    this.releaseReservations();
     const claimed = this.claimedPlayerIds();
     for (const playerId of this.identities.keys()) {
       if (!claimed.includes(playerId)) this.identities.delete(playerId);
@@ -687,6 +747,27 @@ export class AuthoritativeWsSession {
     this.emitMatchStart();
     // Clients ignore roster changes on the results screen, so repeat it here.
     this.emitRoster();
+  }
+
+  /** The results screen is left for the lobby of the same room. */
+  private returnToLobby(): void {
+    this.lobbyAgain = true;
+    this.rematchInProgress = false;
+    this.gateway.discardPendingInputs();
+    this.matchBots = [];
+    this.waveTeams = null;
+    this.lastMatchEnd = null;
+    this.readys.clear();
+    this.state = this.createLobbyState();
+    this.state.tick = this.gateway.nextTick;
+    this.setPhase('lobby');
+    this.emit(null, { version: 1, kind: 'lobby-return' });
+    this.refreshLobby();
+  }
+
+  private releaseReservations(): void {
+    for (const connectionId of this.reservations.keys()) this.gateway.releaseReserved(connectionId);
+    this.reservations.clear();
   }
 
   /**
@@ -826,8 +907,8 @@ export class AuthoritativeWsSession {
 
   /** Every seat is taken by a human (held seats included) or a bot. */
   private rosterFull(): boolean {
-    return this.gateway.playerCount > 0 &&
-      this.gateway.playerCount + this.plannedBots().length === this.playerIds.length;
+    const humans = this.claimedPlayerIds().length;
+    return humans > 0 && humans + this.plannedBots().length === this.playerIds.length;
   }
 
   /**
@@ -855,7 +936,10 @@ export class AuthoritativeWsSession {
       this.reservations.delete(connectionId);
       released.push(...this.gateway.releaseReserved(connectionId));
     }
-    if (released.length > 0) this.emitRoster();
+    if (released.length > 0) {
+      if (this.phaseValue === 'lobby' || this.phaseValue === 'starting') this.refreshLobby();
+      else this.emitRoster();
+    }
     return released;
   }
 
@@ -893,7 +977,8 @@ export class AuthoritativeWsSession {
   private chooseSlot(roomConfig: RoomConfiguration | undefined, rejoinToken: string | undefined):
     | { playerIds: readonly string[]; rejoin: RejoinReservation | null }
     | { code: string; message: string } {
-    if (this.phaseValue === 'running' || this.resultsOpen()) {
+    // A seat can be held while a match runs, on its results and back in the lobby.
+    if (this.phaseValue !== 'results' || this.resultsOpen()) {
       const reservation = [...this.reservations.values()]
         .find(held => rejoinToken !== undefined && held.rejoinToken === rejoinToken);
       if (reservation) return { playerIds: reservation.playerIds, rejoin: reservation };
@@ -931,7 +1016,7 @@ export class AuthoritativeWsSession {
     playerIds: readonly string[],
     rejoinToken: string | undefined,
   ): RejoinReservation | null {
-    if (this.rejoinWindowMs === 0 || (this.phaseValue !== 'running' && !this.resultsOpen())) return null;
+    if (this.rejoinWindowMs === 0 || (this.phaseValue === 'results' && !this.resultsOpen())) return null;
     const claim = [...playerIds].sort();
     for (const reservation of this.reservations.values()) {
       const reserved = [...reservation.playerIds].sort();
@@ -1080,7 +1165,7 @@ export class AuthoritativeWsSession {
   private applyRoomConfiguration(config: RoomConfiguration): void {
     if (!ARENA_RULE_IDS.includes(config.arena)) throw new Error('Unsupported room arena');
     matchDurationTicks(config.durationMinutes);
-    this.playerIds = this.playerIds.slice(0, config.playerCount);
+    this.playerIds = this.seatIds.slice(0, config.playerCount);
     this.playerIdSet = new Set(this.playerIds);
     this.mode = config.mode;
     this.arena = config.arena;

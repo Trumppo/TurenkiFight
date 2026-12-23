@@ -1,5 +1,6 @@
 import type { ArenaId, Fighter, GameEvent, GameState, ModeId, Move, ObjectKind, ObjectState, Phase, SimObject, Team, WaveState } from '../simulation/types';
-import { ARENA_BOUNDS, COUNTDOWN_TICKS, KO_HIT_STOP_TICKS, MATCH_TICKS, MOVES, WAVE_RULES } from '../simulation/step';
+import { ARENA_BOUNDS, COUNTDOWN_TICKS, KO_HIT_STOP_TICKS, MOVES, WAVE_RULES } from '../simulation/step';
+import { MATCH_DURATION_MINUTES, matchDurationTicks } from '../simulation/modes';
 import { ARENA_RULES, type ArenaRuleId } from '../simulation/arenas';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
 import { MAX_PLAYERS } from './players';
@@ -272,6 +273,9 @@ function parseObject(value: unknown, roster: ReadonlySet<string>, tick: number):
   };
 }
 
+/** A room may choose a longer match than the default. */
+const LONGEST_MATCH_TICKS = matchDurationTicks(Math.max(...MATCH_DURATION_MINUTES));
+
 /**
  * Timers are bounded by the simulation constants that seed them. A `fighting`
  * state must leave at least one remaining tick, and a `countdown` state must
@@ -280,7 +284,7 @@ function parseObject(value: unknown, roster: ReadonlySet<string>, tick: number):
 function timersValid(state: Record<string, unknown>): boolean {
   const phase = state.phase as Phase;
   if (!nonnegative(state.countdownTicks) || state.countdownTicks > COUNTDOWN_TICKS) return false;
-  if (!nonnegative(state.remainingTicks) || state.remainingTicks > MATCH_TICKS) return false;
+  if (!nonnegative(state.remainingTicks) || state.remainingTicks > LONGEST_MATCH_TICKS) return false;
   return (phase !== 'fighting' && phase !== 'countdown') || state.remainingTicks >= 1;
 }
 

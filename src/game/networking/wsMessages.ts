@@ -37,6 +37,7 @@ export const WS_SERVER_MESSAGE_KINDS = [
   'match-end',
   'run-complete',
   'session-closed',
+  'lobby-return',
 ] as const;
 export type WsServerMessageKind = (typeof WS_SERVER_MESSAGE_KINDS)[number];
 
@@ -90,7 +91,9 @@ export type WsServerMessage =
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'pong'; sequence: number }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'match-end'; tick: number; result?: WsMatchResult }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'run-complete'; tick: number; reason: 'bounded' }
-  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'session-closed'; reason: SessionClosedReason };
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'session-closed'; reason: SessionClosedReason }
+  /** The finished match is over for everyone: the room is in its lobby again. */
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'lobby-return' };
 
 export type WsServerDecodeOptions = {
   /**
@@ -363,6 +366,9 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         throw new Error('Malformed server message');
       }
       return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'session-closed', reason: value.reason };
+    case 'lobby-return':
+      if (!keys(value, ['version', 'kind'])) throw new Error('Malformed server message');
+      return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'lobby-return' };
     default:
       throw new Error('Unknown server message kind');
   }

@@ -432,6 +432,22 @@ export class OnlineMatchController {
         this.stopTimers();
         this.setStatus('ended', `Server ended its bounded run at tick ${tick}.`);
       },
+      onLobbyReturn: () => {
+        if (attempt !== this.attemptToken || !this.joined || this.disconnecting) return;
+        this.terminal = false;
+        this.running = false;
+        this.stopInputTimer();
+        this.snapshots = [];
+        this.snapshotCountValue = 0;
+        this.lastSnapshotAt = null;
+        this.matchStartedAt = null;
+        this.matchResultValue = null;
+        this.rematchRefusedCodeValue = null;
+        this.lastDetail = undefined;
+        this.setStatus('joined', 'Back in the room lobby.');
+        // A finished match stopped the pings.
+        if (this.pingTimer === null) this.startPingTimer();
+      },
       onSessionClosed: reason => {
         // A host who leaves from the results screen still ends this session.
         const afterMatch = this.statusValue.state === 'ended' && reason === 'host-lost';
@@ -569,6 +585,20 @@ export class OnlineMatchController {
   requestReady(): number {
     if (this.session === null) throw new Error('No open session to ready up');
     return this.session.client.ready();
+  }
+
+  requestLobby(): number {
+    if (this.session === null) throw new Error('No open session to return to a lobby in');
+    this.lastDetail = undefined;
+    return this.session.client.returnToLobby();
+  }
+
+  requestRoomConfig(config: RoomConfiguration): number {
+    if (this.session === null) throw new Error('No open session to change a room in');
+    // An earlier refusal must not be read as the answer to this request.
+    this.lastDetail = undefined;
+    this.emitStatus();
+    return this.session.client.configureRoom(config);
   }
 
   requestBotCount(botCount: number): number {
