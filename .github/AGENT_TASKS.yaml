@@ -2566,6 +2566,26 @@ tasks:
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/226"
     last_updated: "2026-12-23"
 
+  - id: LAN-RESULTS-REJOIN
+    title: Let a free slot be taken on the results screen and keep the rematch possible
+    assigned_role: coder-session
+    session_id: ses_d5c8c5133ffeqp5dtHCcMLC2pB
+    status: review
+    branch: coder/lan-results-rejoin
+    priority: P1
+    specification: docs/M9_ONLINE_RESULTS.md
+    depends_on: [LAN-SOAK]
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/matchServer.ts, src/game/networking/onlineMatchController.ts, src/game/networking/wsSessionClient.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/online.ts, tests/lan-results-rejoin.test.ts, tests/lan-join.test.ts, tests/lan-soak.test.ts, tests/browser/online-results.spec.ts, README.md, docs/M9_ONLINE_RESULTS.md, docs/M2_SESSION_ENVELOPE_V1.md, docs/M14_ONLINE_SECURITY.md, docs/GATE_F_HOSTING_GUIDE.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - With rematch enabled a returning player or a newcomer can take a free slot on the results screen and sees the same result
+      - A seat held for a dropped player goes only to the browser with its rejoin token until it expires
+      - Only the room host can start a rematch while a player of the last match is missing; their slot gets no free-for-all fighter (wave - a bot enemy) and stays free for later
+      - Room-code enforcement and simulation are unchanged; the only schema change is the optional join rejoinToken, never logged or echoed
+      - The LAN soak gets back into the room after a leave at results, a leave mid-match and a drop past the end
+    out_of_scope: [simulation-changes, new-message-types, authentication, joining-a-running-match, host-migration]
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/228"
+    last_updated: "2026-12-23"
+
   - id: LAN-ONLINE-PARITY
     title: Close the small gaps between online and local play
     assigned_role: coder-session

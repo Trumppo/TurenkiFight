@@ -167,3 +167,10 @@ introduce authentication or host migration.
 Honest limitations: the room code plus player id is the whole identity. There is no account, token or cryptographic
 proof, so any peer that knows both values can reclaim a reserved slot. This slice adds no bandwidth, RTT, jitter or
 server-cost number; every network figure remains `NOT_MEASURED` and the two-machine measurement stays owner-blocked.
+
+## Amendment 2026-12-23: rejoin token (`LAN-RESULTS-REJOIN`)
+
+The room code and player id rule of the rejoin window above let anyone who joined by address take a dropped player's
+seat. A held seat now goes only to the browser holding the `rejoinToken` it joined with
+([session envelope](M2_SESSION_ENVELOPE_V1.md)). The player-id rule remains only for a seat whose client sent no token.
+This is still not authentication.

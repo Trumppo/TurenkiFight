@@ -55,11 +55,11 @@ npm run serve:match -- --host=127.0.0.1 --port=8787 --players=4 --snapshot-hz=20
 | `--players` | `4` | Claimable slots `P1`..`PN`, 1-8. |
 | `--snapshot-hz` | `20` | Snapshot rate: 10, 20 or 30. Ticks stay at 60 Hz. |
 | `--start` | `auto` | `auto` starts when every slot is claimed; `manual` waits for an explicit `start` line on stdin. |
-| `--rematch` | off | Allow an accepted `rematch` to start another match in the same process with the same roster. Without it, a rematch request is refused and the one-shot lifecycle stands. |
+| `--rematch` | off | Allow an accepted `rematch` to start another match in the same process, and let players join a free slot on the results screen. If a player is missing, only the host can start the rematch, without them. Without the flag, a rematch request is refused and the one-shot lifecycle stands. |
 
 The command prints exactly one machine-readable ready line on stdout (for example `{"kind":"match-server-ready","url":"ws://127.0.0.1:8787",...}`) and human-readable status on stderr. Type `start` to request an explicit start (the roster must still be full) and `quit` to stop. Ctrl+C/SIGINT and SIGTERM stop the 60 Hz loop and close every socket.
 
-A connection beyond the configured cap is closed before registration with close code `1008`. A non-host disconnect during a match reserves the slot for 30 seconds for same-code/same-slot rejoin; if the host disconnects, the session closes (`host-lost`) rather than migrating authority.
+A connection beyond the configured cap is closed before registration with close code `1008`. A non-host disconnect during a match reserves the slot for 30 seconds for the same browser (a stored random token) with the same room code; if the host disconnects, the session closes (`host-lost`) rather than migrating authority.
 
 **Security and latency:** without `--cert`/`--key`, `ws://` is unencrypted and should be limited to a trusted LAN/VPN, never exposed to the open internet. TLS/WSS uses operator-managed certificates; room codes and rate limits do not authenticate users. The online client at `/online.html` renders snapshots by interpolation, shows RTT, and shows the authoritative result plus an optional rematch control. There is no client prediction, and no real-link performance is claimed.
 

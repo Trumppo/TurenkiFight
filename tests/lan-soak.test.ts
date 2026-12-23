@@ -324,14 +324,24 @@ class Evening {
     await this.checkSnapshots();
     const [first, ...others] = this.seated();
     const result = first!.controller.matchResult;
-    expect(result?.ranking).toHaveLength(this.roomConfig.playerCount);
+    // A free-for-all started without someone has no fighter for their slot.
+    expect(result?.ranking).toHaveLength(this.roomConfig.mode === 'wave'
+      ? this.roomConfig.playerCount : this.room.snapshot().state.fighters.length);
+    expect(this.room.snapshot().state.fighters.length).toBeGreaterThanOrEqual(this.seated().length);
     for (const client of others) expect(client.controller.matchResult).toEqual(result);
     this.matches += 1;
   }
 
-  async rematch(): Promise<void> {
+  /** Takes a free slot on the results screen and gets the same result card. */
+  async joinResults(client: Client): Promise<void> {
+    await this.join(client);
+    await this.until(`${client.name} to see the results`, () => client.controller.connectionState === 'ended');
+    expect(client.controller.matchResult, this.describe()).toEqual(this.host().controller.matchResult);
+  }
+
+  async rematch(by: Client = this.guest()): Promise<void> {
     const before = this.room.matchIdValue;
-    this.guest().controller.requestRematch();
+    by.controller.requestRematch();
     await this.until('the rematch', () => this.room.matchIdValue === before + 1 &&
       this.seated().every(client => client.controller.connectionState === 'running' &&
         client.controller.matchStart?.matchId === before + 1 && client.controller.matchResult === null));
@@ -381,13 +391,20 @@ class Evening {
         await this.startMatch();
         await this.playTicks(5 * TICK_RATE);
         const guest = this.guest();
+        const second = this.seated().find(client => client !== guest && client !== this.host())!;
         const slot = guest.controller.playerId;
+        const secondSlot = second.controller.playerId;
         await this.drop(guest);
-        expect(this.room.reservationCount).toBe(1);
+        await this.drop(second);
+        expect(this.room.reservationCount).toBe(2);
         await this.playTicks(3 * TICK_RATE);
+        // Back in the other order, and each still gets their own fighter.
+        await this.join(second);
         await this.join(guest);
-        await this.until('the rejoin', () => guest.controller.connectionState === 'running');
+        await this.until('the rejoin', () => guest.controller.connectionState === 'running' &&
+          second.controller.connectionState === 'running');
         expect(guest.controller.playerId).toBe(slot);
+        expect(second.controller.playerId).toBe(secondSlot);
         expect(this.room.reservationCount).toBe(0);
         this.calm = false;
         await this.finishMatch();
@@ -407,7 +424,9 @@ class Evening {
         expect(guest.controller.status.message).toContain('match-started');
         this.calm = false;
         await this.finishMatch();
-        await this.refusedRematch();
+        await this.joinResults(guest);
+        await this.rematch();
+        await this.finishMatch();
         return;
       }
 
@@ -430,10 +449,14 @@ class Evening {
         await this.startMatch();
         await this.finishMatch();
         const guest = this.guest();
+        const slot = guest.controller.playerId;
         await this.leave(guest);
-        await this.join(guest);
-        expect(guest.controller.status.message).toContain('match-complete');
         await this.refusedRematch();
+        // Back in their own slot, and the rematch goes ahead.
+        await this.joinResults(guest);
+        expect(guest.controller.playerId).toBe(slot);
+        await this.rematch();
+        await this.finishMatch();
         const others = this.seated().filter(client => client !== this.host());
         await this.leave(this.host());
         await this.hostRoomClosed(others);
@@ -451,6 +474,12 @@ class Evening {
         // The held seat expires; the room must not stay half occupied.
         await this.until('the reservation to expire', () => this.room.reservationCount === 0);
         await this.refusedRematch();
+        // They never come back: the host carries on, and they join a match later.
+        await this.rematch(this.host());
+        await this.finishMatch();
+        await this.joinResults(guest);
+        await this.rematch();
+        await this.finishMatch();
         return;
       }
 

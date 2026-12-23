@@ -1,5 +1,5 @@
 import type { StateSnapshot } from '../protocol/stateSnapshot';
-import { isRoomCode, normalizeRoomCode, type RoomConfiguration } from '../session/sessionEnvelope';
+import { isRejoinToken, isRoomCode, normalizeRoomCode, type RoomConfiguration } from '../session/sessionEnvelope';
 import { cleanDisplayName, isLookId, type LookId, type PlayerIdentity } from '../session/playerIdentity';
 import { TICK_RATE } from '../simulation/step';
 import type { GameState, PlayerInput } from '../simulation/types';
@@ -78,7 +78,14 @@ export type OnlineMatchOptions = {
   readonly pingIntervalMs?: number;
   readonly connectTimeoutMs?: number;
   readonly onStatus?: (status: OnlineStatus) => void;
+  /** The token this browser stored earlier; a new one is made otherwise. */
+  readonly rejoinToken?: string;
 };
+
+/** 128 random bits. `getRandomValues` also works on a plain-http LAN page. */
+export function createRejoinToken(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
 
 export type OnlineJoinOptions = {
   readonly url: string;
@@ -154,6 +161,7 @@ export class OnlineMatchController {
   private readonly clock: () => number;
   private readonly pingIntervalMs: number;
   private readonly connectTimeoutMs: number;
+  private readonly rejoinToken: string;
 
   private session: BrowserSession | null = null;
   private inputReader: (() => PlayerInput) | null = null;
@@ -174,6 +182,7 @@ export class OnlineMatchController {
   private lastDetail: string | undefined;
   private identityChoice: { name: string; look?: LookId } | null = null;
   private identityMap: ReadonlyMap<string, PlayerIdentity> = new Map();
+  private resultIdentityMap: ReadonlyMap<string, PlayerIdentity> = new Map();
 
   private matchStartValue: MatchStartInfo | null = null;
   private matchStartedAt: number | null = null;
@@ -196,6 +205,7 @@ export class OnlineMatchController {
   constructor(options: OnlineMatchOptions = {}) {
     this.onStatus = options.onStatus ?? (() => undefined);
     this.socketFactory = options.socketFactory;
+    this.rejoinToken = isRejoinToken(options.rejoinToken) ? options.rejoinToken : createRejoinToken();
     this.clock = options.now ?? (() => performance.now());
     this.pingIntervalMs = options.pingIntervalMs ?? ONLINE_PING_INTERVAL_MS;
     this.connectTimeoutMs = options.connectTimeoutMs ?? ONLINE_CONNECT_TIMEOUT_MS;
@@ -221,6 +231,8 @@ export class OnlineMatchController {
   get rematchRefusedCode(): string | null { return this.rematchRefusedCodeValue; }
   /** Server-authored names and costumes by slot; a missing slot wears its default. */
   get identities(): ReadonlyMap<string, PlayerIdentity> { return this.identityMap; }
+  /** Names as the last match ended; its slots may have changed hands since. */
+  get resultIdentities(): ReadonlyMap<string, PlayerIdentity> { return this.resultIdentityMap; }
 
   /** This player's own choice, sent now if seated and again after every join. */
   setIdentity(choice: { name: string; look?: LookId }): void {
@@ -397,6 +409,7 @@ export class OnlineMatchController {
       onMatchEnd: (tick, result) => {
         if (attempt !== this.attemptToken || this.terminal) return;
         this.matchResultValue = result ?? null;
+        this.resultIdentityMap = this.identityMap;
         this.rematchRefusedCodeValue = null;
         this.terminal = true;
         this.running = false;
@@ -479,8 +492,11 @@ export class OnlineMatchController {
         });
         this.session = session;
         // The adapter queues this until the WebSocket handshake completes.
-        if (requestedPlayerId === undefined) session.client.joinAnySlot(roomCode, options.roomConfig);
-        else session.client.join([requestedPlayerId], roomCode, options.roomConfig);
+        if (requestedPlayerId === undefined) {
+          session.client.joinAnySlot(roomCode, options.roomConfig, this.rejoinToken);
+        } else {
+          session.client.join([requestedPlayerId], roomCode, options.roomConfig, this.rejoinToken);
+        }
       } catch (error) {
         this.fail(`Could not open the connection: ${error instanceof Error ? error.message : String(error)}`);
       }

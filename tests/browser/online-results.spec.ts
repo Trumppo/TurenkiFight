@@ -212,7 +212,8 @@ test('rematch refusal explains the missing roster and keeps the result card', as
     await expect.poll(() => server.room.connectionCount).toBe(1);
     await p1.getByRole('button', { name: 'REMATCH' }).click();
     await expect(p1.locator('#online-rematch-status')).toHaveText(
-      'Rematch refused: everyone must still be connected.', { timeout: 10_000 });
+      'Rematch refused: a player is missing. Only the host can start without them, with at least two players.',
+      { timeout: 10_000 });
     await expect(p1.locator('#online-result')).toBeVisible();
     await expect(p1.locator('#online-rematch')).toBeEnabled();
     await expect(p1.locator('#online-result-winner')).toHaveText('P1');
@@ -327,6 +328,34 @@ test('accepted rematch clears the old result and returns to countdown before a s
     });
     expect(secondResult?.winner).toBeNull();
     expect(secondResult?.reason).toBe('time');
+  } finally {
+    await closeAll(page, peers, server, context);
+  }
+});
+
+test('a browser that joins on the results screen sees the result and can start the rematch', async ({ browser }) => {
+  test.setTimeout(45_000);
+  const server = await startMatchServer({ host: '127.0.0.1', port: 0, playerIds: ['P1', 'P2'], snapshotHz: 20,
+    startDelayMs: 50, firstTickDelayMs: 50, allowRematch: true });
+  const context = await browser.newContext();
+  let page: Page | null = null;
+  const peers: NodeSession[] = [];
+  try {
+    peers.push(await joinNodePlayer(server, 'P1'), await joinNodePlayer(server, 'P2'));
+    await expect.poll(() => server.room.phase).toBe('running');
+    finishAtTime(server, [2, 1]);
+    await expect.poll(() => server.room.phase).toBe('results');
+    peers[1]!.close();
+    await peers[1]!.closed;
+    await expect.poll(() => server.room.connectionCount).toBe(1);
+
+    page = await context.newPage();
+    await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P2`);
+    await expect(page.locator('#online-result')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#online-result-winner')).toHaveText('P1');
+    await page.getByRole('button', { name: 'REMATCH' }).click();
+    await expect(page.locator('#online-result')).toBeHidden({ timeout: 10_000 });
+    expect(server.room.matchIdValue).toBe(2);
   } finally {
     await closeAll(page, peers, server, context);
   }
