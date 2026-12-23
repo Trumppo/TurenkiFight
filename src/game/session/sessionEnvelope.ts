@@ -14,6 +14,8 @@ export type RoomConfiguration = {
   arena: ArenaRuleId;
   playerCount: number;
   durationMinutes: MatchDurationMinutes;
+  /** Seats the server plays itself, out of `playerCount`. Omitted when there are none. */
+  botCount?: number;
 };
 
 /**
@@ -30,6 +32,7 @@ export const SESSION_ENVELOPE_VERSION = 1 as const;
 /** Client-authored envelopes understood by the transport-neutral boundary. */
 export const CLIENT_SESSION_ENVELOPE_KINDS = [
   'join-request', 'leave-request', 'input', 'ping', 'rematch', 'ready-request', 'start-request', 'identity-request',
+  'bots-request',
 ] as const;
 export type ClientSessionEnvelopeKind = (typeof CLIENT_SESSION_ENVELOPE_KINDS)[number];
 
@@ -186,7 +189,17 @@ export type IdentityRequestEnvelope = {
   look: LookId;
 };
 
+/** Host-only lobby request for the number of bots the room should have. */
+export type BotsRequestEnvelope = {
+  version: typeof SESSION_ENVELOPE_VERSION;
+  kind: 'bots-request';
+  sequence: number;
+  roomId?: string;
+  botCount: number;
+};
+
 export type ClientSessionEnvelope =
+  | BotsRequestEnvelope
   | IdentityRequestEnvelope
   | JoinRequestEnvelope
   | LeaveRequestEnvelope
@@ -216,6 +229,7 @@ export type ClientEnvelopeHeader = {
   playerId?: string;
   name?: string;
   look?: LookId;
+  botCount?: number;
 };
 
 export const isSessionIdentifier = (value: unknown): value is string =>
@@ -262,6 +276,10 @@ function readTargetTick(value: unknown): number {
   return value as number;
 }
 
+/** At least one of the seats is always a human's. */
+const isBotCount = (value: unknown, seats: number): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) < seats;
+
 /** Strict envelope-object parser; performs no canonical-byte comparison. */
 function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
   if (!isRecord(value)) throw new SessionEnvelopeError('invalid-envelope', 'Session envelope must be an object');
@@ -286,6 +304,8 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     allowed.add('playerId');
     allowed.add('name');
     allowed.add('look');
+  } else if (kind === 'bots-request') {
+    allowed.add('botCount');
   }
   if (Object.keys(value).some(key => !allowed.has(key))) throw new SessionEnvelopeError('unknown-field', 'Unknown envelope field');
 
@@ -321,11 +341,12 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     let roomConfig: RoomConfiguration | undefined;
     if (own(value, 'roomConfig')) {
       const raw = value.roomConfig;
-      if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes'].includes(key)) ||
+      if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount'].includes(key)) ||
           !MODE_IDS.includes(raw.mode as (typeof MODE_IDS)[number]) ||
           !ARENA_RULE_IDS.includes(raw.arena as ArenaRuleId) ||
           !Number.isSafeInteger(raw.playerCount) || (raw.playerCount as number) < MIN_PLAYERS + 1 || (raw.playerCount as number) > MAX_PLAYERS ||
-          !MATCH_DURATION_MINUTES.includes(raw.durationMinutes as MatchDurationMinutes)) {
+          !MATCH_DURATION_MINUTES.includes(raw.durationMinutes as MatchDurationMinutes) ||
+          (own(raw, 'botCount') && !isBotCount(raw.botCount, raw.playerCount as number))) {
         throw new SessionEnvelopeError('invalid-envelope', 'Invalid room configuration');
       }
       roomConfig = {
@@ -333,6 +354,8 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
         arena: raw.arena as ArenaRuleId,
         playerCount: raw.playerCount as number,
         durationMinutes: raw.durationMinutes as MatchDurationMinutes,
+        // Zero is left out, so a room without bots keeps its historical bytes.
+        ...(raw.botCount ? { botCount: raw.botCount as number } : {}),
       };
     }
     let rejoinToken: string | undefined;
@@ -359,6 +382,10 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
       throw new SessionEnvelopeError('invalid-envelope', 'Invalid player identity');
     }
     return { version: SESSION_ENVELOPE_VERSION, kind, sequence, ...(roomId === undefined ? {} : { roomId }), playerId, name, look };
+  }
+  if (kind === 'bots-request') {
+    if (!isBotCount(value.botCount, MAX_PLAYERS)) throw new SessionEnvelopeError('invalid-envelope', 'Invalid bot count');
+    return { version: SESSION_ENVELOPE_VERSION, kind, sequence, ...(roomId === undefined ? {} : { roomId }), botCount: value.botCount };
   }
   if (kind === 'ready-request') {
     let playerIds: string[] | undefined;
@@ -419,6 +446,15 @@ function completeEnvelope(header: ClientEnvelopeHeader): ClientSessionEnvelope {
       playerId: header.playerId as string,
       name: header.name as string,
       look: header.look as LookId,
+    };
+  }
+  if (header.kind === 'bots-request') {
+    return {
+      version: SESSION_ENVELOPE_VERSION,
+      kind: 'bots-request',
+      sequence: header.sequence,
+      ...(header.roomId === undefined ? {} : { roomId: header.roomId }),
+      botCount: header.botCount as number,
     };
   }
   if (header.kind === 'ready-request') {

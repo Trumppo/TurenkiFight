@@ -115,6 +115,8 @@ export type OnlineLobbyState = {
   readonly mode: string;
   readonly arena: string;
   readonly durationMinutes: number;
+  /** Seats the server plays itself; also listed in `playerIds`. */
+  readonly botPlayerIds: readonly string[];
 };
 
 const ROOM_ID = 'match';
@@ -168,7 +170,7 @@ export class OnlineMatchController {
   private playerIdValue = '';
   private roomCodeValue = '';
   private urlValue = '';
-  private lobbyStateValue: OnlineLobbyState = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2 };
+  private lobbyStateValue: OnlineLobbyState = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [] };
 
   private statusValue: OnlineStatus = { state: 'idle', message: 'Not connected.' };
   private snapshots: TimedSnapshot[] = [];
@@ -216,6 +218,12 @@ export class OnlineMatchController {
   get playerId(): string { return this.playerIdValue; }
   get roomCode(): string { return this.roomCodeValue; }
   get lobbyState(): OnlineLobbyState { return this.lobbyStateValue; }
+  /** Bots of the match being shown: after it ends, as the server ranked them. */
+  get botPlayerIds(): readonly string[] {
+    return this.matchResultValue !== null
+      ? this.matchResultValue.botPlayerIds ?? []
+      : this.lobbyStateValue.botPlayerIds;
+  }
   get url(): string { return this.urlValue; }
   get snapshotCount(): number { return this.snapshotCountValue; }
   get latestTick(): number {
@@ -342,6 +350,7 @@ export class OnlineMatchController {
           mode: state.mode,
           arena: state.arena,
           durationMinutes: state.durationMinutes,
+          botPlayerIds: [...state.botPlayerIds],
         };
         this.emitStatus();
       },
@@ -562,6 +571,11 @@ export class OnlineMatchController {
     return this.session.client.ready();
   }
 
+  requestBotCount(botCount: number): number {
+    if (this.session === null) throw new Error('No open session to change bots in');
+    return this.session.client.setBots(botCount);
+  }
+
   requestHostStart(): number {
     if (this.session === null) throw new Error('No open session to start');
     return this.session.client.startMatch();
@@ -604,7 +618,7 @@ export class OnlineMatchController {
     this.matchStartedAt = null;
     this.matchResultValue = null;
     this.identityMap = new Map();
-    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2 };
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [] };
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
     this.roomCodeValue = '';
@@ -745,7 +759,7 @@ export class OnlineMatchController {
     this.disconnecting = false;
     this.roomCodeValue = '';
     this.identityMap = new Map();
-    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2 };
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [] };
   }
 
   /** Drops a finished socket so this page can connect again without a reload. */

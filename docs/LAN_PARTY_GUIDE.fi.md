@@ -18,10 +18,12 @@ Liikenne on salaamatonta eikä käyttäjiä tunnisteta: käytä vain luotettua v
 Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai Firefox).
 
 1. Avaa isännän antama osoite, paina jotain näppäintä ja valitse **ONLINE**.
-2. Yksi (huoneen luoja) valitsee **CREATE ROOM**, asettaa **Players**-kohtaan koneiden määrän (2–8), valitsee pelimuodon, areenan ja keston ja painaa **Create room**. Wave-muodossa aseta määrä pelaajia suuremmaksi: tyhjät paikat ovat vihollisia.
+2. Yksi (huoneen luoja) valitsee **CREATE ROOM**, asettaa **Players**-kohtaan taistelijoiden määrän (2-8, ihmiset ja botit yhteensä) ja **Bots**-kohtaan bottien määrän, valitsee pelimuodon, areenan ja keston ja painaa **Create room**. Ilman botteja Players on koneiden määrä.
 3. Kun huone on luotu, muut valitsevat **JOIN ROOM** ja painavat **Join room**.
 4. Kirjoita nimi (enintään 12 merkkiä) ja valitse hahmo. Muutos poistaa READY-tilan.
 5. Kaikki painavat **READY**, huoneen luoja **HOST START**.
+
+**Botit** (merkitty **BOT**) ovat palvelimen pelaamia ja aina valmiita, joten yksikin ihminen voi pelata. Luoja voi muuttaa niiden määrää aulassa. Myöhässä tuleva saa vapaan paikan tai, jos sellaista ei ole, botin paikan; botti palaa, kun paikka vapautuu. Wave-muodossa botit ovat liittolaisia, ja paikat, joilla ei ole ihmistä eikä bottia, ovat vihollisia (vähintään yksi): aseta Players suuremmaksi kuin ihmiset ja botit yhteensä.
 
 | Toiminto | Näppäimistö (kaikilla samat) | Peliohjain (Xbox / PlayStation) |
 | --- | --- | --- |

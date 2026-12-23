@@ -62,6 +62,9 @@ const roomMode = document.getElementById('room-mode') as HTMLSelectElement;
 const roomArena = document.getElementById('room-arena') as HTMLSelectElement;
 const roomPlayerCount = document.getElementById('room-player-count') as HTMLSelectElement;
 const roomDuration = document.getElementById('room-duration') as HTMLSelectElement;
+const roomBotCount = document.getElementById('room-bot-count') as HTMLSelectElement;
+const lobbyBots = document.getElementById('online-lobby-bots') as HTMLSelectElement;
+const lobbyBotsRow = document.getElementById('online-lobby-bots-row') as HTMLElement;
 // On the LAN host one computer is one player: the server picks the slot, and
 // only the room choice is asked. An explicit ?server= link keeps every field.
 const autoSlot = hostMeta !== null && !serverParam;
@@ -225,6 +228,7 @@ applyIdentity();
 
 /** "Name · P1" where a name is alone, "Name (P1)" inside a list. */
 function playerLabel(playerId: string, inList = false): string {
+  if (controller.matchResult?.botPlayerIds?.includes(playerId)) return inList ? `${playerId} (BOT)` : `${playerId} BOT`;
   const name = controller.resultIdentities.get(playerId)?.name;
   if (!name) return playerId;
   return inList ? `${name} (${playerId})` : `${name} · ${playerId}`;
@@ -413,6 +417,22 @@ rematchButton.addEventListener('click', () => {
   }
 });
 
+/** Options 0..max; rebuilt only when the limit changes, so an open list stays put. */
+function setBotOptions(select: HTMLSelectElement, max: number): void {
+  if (select.options.length === max + 1) return;
+  const chosen = Math.min(Number(select.value) || 0, max);
+  select.replaceChildren(...Array.from({ length: max + 1 }, (_, count) => new Option(String(count))));
+  select.value = String(chosen);
+}
+
+lobbyBots.addEventListener('change', () => {
+  try {
+    controller.requestBotCount(Number(lobbyBots.value));
+  } catch (error) {
+    showError(error instanceof Error ? error.message : String(error));
+  }
+});
+
 readyButton.addEventListener('click', () => {
   try {
     controller.requestReady();
@@ -463,8 +483,9 @@ function updatePanel(): void {
     const isHost = lobby.hostPlayerId === controller.playerId;
     const readySet = new Set(lobby.readyPlayerIds);
     const connectedSet = new Set(lobby.playerIds);
+    const botSet = new Set(lobby.botPlayerIds);
     const hostCanStart = lobby.mode === 'wave'
-      ? lobby.playerIds.length > 0 && lobby.playerIds.length < lobby.requiredPlayerIds.length &&
+      ? lobby.playerIds.length > botSet.size && lobby.playerIds.length < lobby.requiredPlayerIds.length &&
         lobby.playerIds.every(playerId => readySet.has(playerId))
       : lobby.requiredPlayerIds.every(playerId => connectedSet.has(playerId) && readySet.has(playerId));
     const rosterRows = lobby.requiredPlayerIds.map(playerId => {
@@ -475,9 +496,10 @@ function updatePanel(): void {
       const name = identity?.name ? `${identity.name} · ` : '';
       const look = identity?.look ?? (isLookId(playerId) ? playerId : null);
       const fighter = connectedSet.has(playerId) && look ? ` · ${LOOK_NAMES[look]}` : '';
-      return `${name}${playerId}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
+      return `${name}${playerId}${botSet.has(playerId) ? ' BOT' : ''}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
     });
-    setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY`);
+    setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY` +
+      (botSet.size ? ` · ${botSet.size} BOT${botSet.size === 1 ? '' : 'S'}` : ''));
     // Rebuilt only on change; names are inserted as text, never as markup.
     const rosterKey = JSON.stringify(rosterRows);
     if (rosterKey !== renderedRosterKey) {
@@ -490,6 +512,12 @@ function updatePanel(): void {
     }
     readyButton.disabled = info.state !== 'joined' || !connectedSet.has(controller.playerId) || readySet.has(controller.playerId);
     readyButton.textContent = readySet.has(controller.playerId) ? 'READY ✓' : 'READY';
+    lobbyBotsRow.hidden = !isHost;
+    // As many as there are seats without a human; wave keeps one for the enemies.
+    const botSeats = lobby.requiredPlayerIds.length - (lobby.playerIds.length - botSet.size) -
+      (lobby.mode === 'wave' ? 1 : 0);
+    setBotOptions(lobbyBots, Math.max(botSet.size, botSeats));
+    if (lobbyBots.value !== String(botSet.size) && document.activeElement !== lobbyBots) lobbyBots.value = String(botSet.size);
     hostStartButton.hidden = !isHost;
     hostStartButton.disabled = !isHost || !hostCanStart;
   }
@@ -539,6 +567,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
         arena: roomArena.value as 'station' | 'mesku' | 'kkauppa',
         playerCount,
         durationMinutes: Number(roomDuration.value) as 1 | 2 | 3,
+        ...(Number(roomBotCount.value) ? { botCount: Number(roomBotCount.value) } : {}),
       } } : {}),
     });
     setup.hidden = true;
@@ -553,10 +582,17 @@ form.addEventListener('submit', event => {
 });
 function syncRoomAction(): void {
   const creating = roomAction.value === 'create';
-  for (const control of [roomMode, roomArena, roomPlayerCount, roomDuration]) control.disabled = !creating;
+  for (const control of [roomMode, roomArena, roomPlayerCount, roomBotCount, roomDuration]) control.disabled = !creating;
   document.getElementById('online-connect')!.textContent = creating ? 'Create room' : 'Join room';
 }
 roomAction.addEventListener('change', syncRoomAction);
+/** One seat is the creator's, and in wave one more is an enemy's. */
+function syncBotLimit(): void {
+  setBotOptions(roomBotCount, Math.max(0, Number(roomPlayerCount.value) - (roomMode.value === 'wave' ? 2 : 1)));
+}
+roomPlayerCount.addEventListener('change', syncBotLimit);
+roomMode.addEventListener('change', syncBotLimit);
+syncBotLimit();
 playerSelect.addEventListener('change', () => updateKeyHint(playerSelect.value));
 if (autoSlot) updateKeyHint('');
 

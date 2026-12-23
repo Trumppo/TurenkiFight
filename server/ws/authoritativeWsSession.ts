@@ -57,6 +57,14 @@ import { computeMatchResult } from './matchResult';
  *   client that sent no token can reattach only by naming its player id;
  * - `maxTicks` is a benchmark-only bound that stops the run explicitly.
  *
+ * Room bots (LAN-ONLINE-BOTS): the room creator asks for a number of bots, and
+ * the host may change it in the lobby. Bots are not connections: they are the
+ * highest seats that no human claims or holds, up to that number, so a late
+ * human takes a free seat first and otherwise a bot's seat, and the bot returns
+ * when a seat frees. They are always ready. The set is frozen for each match,
+ * including a rematch, and driven by the deterministic `botInput` policy. In
+ * wave mode room bots are the humans' allies and one seat always stays enemy.
+ *
  * Rejoin is not host migration and not authentication: the server stays
  * authoritative, and the rejoin token only ties a held seat to the browser that
  * had it. It travels unencrypted unless the server uses TLS.
@@ -71,7 +79,7 @@ export const DEFAULT_REJOIN_WINDOW_MS = 30_000;
 /** Upper bound so a misconfiguration cannot pin a slot indefinitely. */
 export const MAX_REJOIN_WINDOW_MS = 10 * 60_000;
 /**
- * Fixed seed for the deterministic enemy bots in a wave match. The same roster,
+ * Fixed seed for the deterministic bots, both wave enemies and room bots. The same roster,
  * seed and accepted human inputs therefore produce the same wave outcomes.
  */
 export const DEFAULT_WAVE_BOT_SEED = 20261107;
@@ -195,6 +203,10 @@ export class AuthoritativeWsSession {
   private state: GameState;
   /** Team split frozen when a wave match starts; null for every other mode. */
   private waveTeams: Readonly<Record<string, Team>> | null = null;
+  /** Bots the room asked for; fewer are seated when humans take the room. */
+  private botCount = 0;
+  /** Seats the server plays in the current or last match. */
+  private matchBots: readonly string[] = [];
   private phaseValue: WsSessionPhase = 'lobby';
   private host: string | null = null;
   private runComplete = false;
@@ -369,7 +381,9 @@ export class AuthoritativeWsSession {
       // slots are only classified as enemies when the match starts. Every
       // other mode keeps the historical freeze at `starting`.
       const waveStarting = this.mode === 'wave' && this.phaseValue === 'starting';
-      if (this.phaseValue !== 'lobby' && !waveStarting && !this.resultsOpen()) {
+      // A full lobby with bots still has seats that a human may take over.
+      const botSeat = this.phaseValue === 'starting' && this.plannedBots().length > 0;
+      if (this.phaseValue !== 'lobby' && !waveStarting && !botSeat && !this.resultsOpen()) {
         return this.denyRoom(
           connectionId,
           this.phaseValue === 'results' ? 'match-complete' : 'match-started',
@@ -438,7 +452,9 @@ export class AuthoritativeWsSession {
       const selectedRoster = this.playerIds.slice(0, header.roomConfig.playerCount);
       if (this.host !== null || this.phaseValue !== 'lobby' || this.gateway.playerCount !== 0 ||
           slots.some(id => !this.playerIdSet.has(id) || !selectedRoster.includes(id)) ||
-          header.roomConfig.playerCount < slots.length || header.roomConfig.playerCount > this.playerIds.length) {
+          header.roomConfig.playerCount < slots.length || header.roomConfig.playerCount > this.playerIds.length ||
+          (header.roomConfig.botCount ?? 0) > header.roomConfig.playerCount - slots.length -
+            (header.roomConfig.mode === 'wave' ? 1 : 0)) {
         return this.denyRoom(connectionId, 'room-config-refused', 'A room already exists (choose JOIN ROOM), or the room does not fit the server capacity', header);
       }
     }
@@ -507,6 +523,22 @@ export class AuthoritativeWsSession {
       return result;
     }
 
+    if (result.envelope.kind === 'bots-request') {
+      if (connectionId !== this.host) {
+        return this.denyRoom(connectionId, 'host-only', 'Only the room host can change the number of bots', header);
+      }
+      if (this.phaseValue !== 'lobby' && this.phaseValue !== 'starting') {
+        return this.denyRoom(connectionId, 'not-in-lobby', 'Bots can be changed only in the lobby', header);
+      }
+      const seats = this.playerIds.length - this.claimedPlayerIds().length - (this.mode === 'wave' ? 1 : 0);
+      if (result.envelope.botCount > seats) {
+        return this.denyRoom(connectionId, 'invalid-bot-count', 'Not that many free seats for bots', header);
+      }
+      this.botCount = result.envelope.botCount;
+      this.refreshLobby();
+      return result;
+    }
+
     if (header?.kind === 'start-request') {
       if (connectionId !== this.host) {
         return this.denyRoom(connectionId, 'host-only', 'Only the room host can start the match', header);
@@ -517,7 +549,8 @@ export class AuthoritativeWsSession {
       if (this.phaseValue !== 'starting') {
         return this.denyRoom(connectionId, 'roster-incomplete', 'The room is not ready to start', header);
       }
-      const claimed = this.mode === 'wave' ? this.claimedPlayerIds() : [...this.playerIds];
+      // Bots are always ready, so only the humans are waited for.
+      const claimed = this.claimedPlayerIds();
       const ready = new Set(this.readyPlayerIds());
       if (claimed.length === 0 || claimed.some(playerId => !ready.has(playerId))) {
         return this.denyRoom(connectionId, 'not-all-ready', 'Every joined player must be ready before the host starts', header);
@@ -538,14 +571,7 @@ export class AuthoritativeWsSession {
         // the documented lifecycle outcome for this prototype.
         this.close('host-lost');
       } else {
-        // An incomplete frozen roster cannot start; return to lobby rather than
-        // leaving the session stuck in `starting`. Wave stays startable while
-        // at least one human and one unclaimed enemy slot remain.
-        if (this.phaseValue === 'starting' && !this.canAutoStart()) {
-          this.setPhase('lobby');
-        }
-        this.emitRoster();
-        if (this.phaseValue === 'lobby' && this.canAutoStart()) this.setPhase('starting');
+        this.refreshLobby();
       }
       return result;
     }
@@ -579,6 +605,7 @@ export class AuthoritativeWsSession {
   beginMatch(): boolean {
     if (this.phaseValue !== 'starting') return false;
     const refusal = this.matchStartRefusal();
+    if (refusal === null) this.matchBots = this.plannedBots();
     if (refusal !== null) {
       // A wave start that became impossible (for example every slot became a
       // human) returns to the lobby instead of hanging in `starting`.
@@ -616,10 +643,10 @@ export class AuthoritativeWsSession {
     if (this.mode === 'wave') {
       const humans = this.claimedPlayerIds().length;
       if (humans === 0) return 'wave-needs-humans';
-      if (humans >= this.playerIds.length) return 'wave-needs-enemies';
+      if (humans + this.plannedBots().length >= this.playerIds.length) return 'wave-needs-enemies';
       return null;
     }
-    return this.gateway.playerCount === this.playerIds.length ? null : 'roster-incomplete';
+    return this.rosterFull() ? null : 'roster-incomplete';
   }
 
   /**
@@ -633,6 +660,8 @@ export class AuthoritativeWsSession {
     this.matchId += 1;
     this.eventLog.length = 0;
     this.gateway.discardPendingInputs();
+    // Chosen while held seats are still held, so no bot takes one.
+    this.matchBots = this.plannedBots();
     // A seat still held for someone absent is freed: the match starts without them.
     for (const connectionId of this.reservations.keys()) this.gateway.releaseReserved(connectionId);
     this.reservations.clear();
@@ -640,11 +669,12 @@ export class AuthoritativeWsSession {
     for (const playerId of this.identities.keys()) {
       if (!claimed.includes(playerId)) this.identities.delete(playerId);
     }
+    const playing = this.playerIds.filter(id => claimed.includes(id) || this.matchBots.includes(id));
     if (this.mode === 'wave') this.waveTeams = this.waveTeamAssignment();
     const teams = this.mode === 'wave' ? this.waveTeams : null;
     this.state = createState({
       // Wave keeps every slot, so a vacated one turns into a bot enemy.
-      ids: this.mode === 'wave' ? [...this.playerIds] : claimed,
+      ids: this.mode === 'wave' ? [...this.playerIds] : playing,
       phase: 'countdown',
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
@@ -722,7 +752,10 @@ export class AuthoritativeWsSession {
         version: 1,
         kind: 'match-end',
         tick: this.state.tick,
-        result: computeMatchResult(this.state, this.eventLog),
+        result: {
+          ...computeMatchResult(this.state, this.eventLog),
+          ...(this.matchBots.length === 0 ? {} : { botPlayerIds: [...this.matchBots] }),
+        },
       };
       this.emit(null, this.lastMatchEnd);
     }
@@ -776,15 +809,37 @@ export class AuthoritativeWsSession {
     }
     const revoked = this.gateway.disconnect(connectionId);
     this.ownership.delete(connectionId);
-    // An incomplete frozen roster cannot start; return to lobby rather than
-    // leaving the session stuck in `starting`. Wave stays startable while at
-    // least one human and one unclaimed enemy slot remain.
-    if (this.phaseValue === 'starting' && !this.canAutoStart()) {
-      this.setPhase('lobby');
-    }
-    if (this.phaseValue !== 'closed') this.emitRoster();
-    if (this.phaseValue === 'lobby' && this.canAutoStart()) this.setPhase('starting');
+    if (this.phaseValue !== 'closed') this.refreshLobby();
     return revoked;
+  }
+
+  /**
+   * After seats or bots changed. A roster that can no longer start returns to
+   * the lobby rather than staying stuck in `starting`, and one that now can
+   * moves on.
+   */
+  private refreshLobby(): void {
+    if (this.phaseValue === 'starting' && !this.canAutoStart()) this.setPhase('lobby');
+    this.emitRoster();
+    if (this.phaseValue === 'lobby' && this.canAutoStart()) this.setPhase('starting');
+  }
+
+  /** Every seat is taken by a human (held seats included) or a bot. */
+  private rosterFull(): boolean {
+    return this.gateway.playerCount > 0 &&
+      this.gateway.playerCount + this.plannedBots().length === this.playerIds.length;
+  }
+
+  /**
+   * Bot seats for the next match: the highest seats no human claims or holds,
+   * so guests, who get the lowest, meet a bot only when nothing else is free.
+   */
+  private plannedBots(): string[] {
+    const taken = new Set([...this.claimedPlayerIds(), ...this.reservedPlayerIds]);
+    const free = this.playerIds.filter(playerId => !taken.has(playerId));
+    // A wave match keeps one seat for the enemies.
+    const count = Math.max(0, Math.min(this.botCount, free.length - (this.mode === 'wave' ? 1 : 0)));
+    return free.slice(free.length - count);
   }
 
   /**
@@ -905,9 +960,9 @@ export class AuthoritativeWsSession {
   private canAutoStart(): boolean {
     if (this.mode === 'wave') {
       const humans = this.claimedPlayerIds().length;
-      return humans >= 1 && humans < this.playerIds.length;
+      return humans >= 1 && humans + this.plannedBots().length < this.playerIds.length;
     }
-    return this.gateway.playerCount === this.playerIds.length;
+    return this.rosterFull();
   }
 
   /**
@@ -920,7 +975,7 @@ export class AuthoritativeWsSession {
     let players = 0;
     let enemies = 0;
     for (const playerId of this.playerIds) {
-      if (humans.has(playerId)) {
+      if (humans.has(playerId) || this.matchBots.includes(playerId)) {
         teams[playerId] = 'players';
         players += 1;
       } else {
@@ -939,10 +994,11 @@ export class AuthoritativeWsSession {
   private rematchRefusal(connectionId: string): string | null {
     const claimed = new Set(this.claimedPlayerIds());
     const missing = this.state.fighters.some(fighter =>
-      (this.mode !== 'wave' || fighter.team === 'players') && !claimed.has(fighter.id));
+      (this.mode !== 'wave' || fighter.team === 'players') && !this.matchBots.includes(fighter.id) &&
+      !claimed.has(fighter.id));
     if (!missing) return null;
     if (connectionId !== this.host) return 'A player is missing; only the host can start without them';
-    if (this.mode !== 'wave' && claimed.size < 2) return 'A rematch needs at least two players';
+    if (this.mode !== 'wave' && claimed.size + this.plannedBots().length < 2) return 'A rematch needs at least two players';
     return null;
   }
 
@@ -953,12 +1009,13 @@ export class AuthoritativeWsSession {
    * can never steer an enemy.
    */
   private tickInputs(humanInputs: readonly PlayerInput[]): PlayerInput[] {
-    const teams = this.waveTeams;
-    if (this.mode !== 'wave' || teams === null) return [...humanInputs];
-    const enemyIds = this.playerIds.filter(playerId => teams[playerId] === 'enemies');
+    const teams = this.mode === 'wave' ? this.waveTeams : null;
+    const driven = new Set(this.playerIds.filter(playerId =>
+      this.matchBots.includes(playerId) || teams?.[playerId] === 'enemies'));
+    if (driven.size === 0) return [...humanInputs];
     return [
-      ...humanInputs.filter(input => teams[input.playerId] !== 'enemies'),
-      ...enemyIds.map(playerId => botInput(this.state, playerId, DEFAULT_WAVE_BOT_SEED)),
+      ...humanInputs.filter(input => !driven.has(input.playerId)),
+      ...[...driven].map(playerId => botInput(this.state, playerId, DEFAULT_WAVE_BOT_SEED)),
     ];
   }
 
@@ -973,13 +1030,16 @@ export class AuthoritativeWsSession {
     for (const reservation of this.reservations.values()) {
       for (const playerId of reservation.playerIds) owned.add(playerId);
     }
-    const playerIds = this.playerIds.filter(playerId => owned.has(playerId));
+    // While a match runs its bots are fixed; otherwise these are the next one's.
+    const bots = this.phaseValue === 'running' ? [...this.matchBots] : this.plannedBots();
+    const playerIds = this.playerIds.filter(playerId => owned.has(playerId) || bots.includes(playerId));
     this.emit(null, {
       version: 1,
       kind: 'roster',
       playerIds,
     });
-    const readyPlayerIds = this.readyPlayerIds();
+    const readyPlayerIds = this.playerIds.filter(playerId =>
+      bots.includes(playerId) || this.readyPlayerIds().includes(playerId));
     const hostPlayerId = this.host === null ? null : this.ownership.get(this.host)?.[0] ?? null;
     this.emit(null, {
       version: 1,
@@ -991,6 +1051,7 @@ export class AuthoritativeWsSession {
       mode: this.mode,
       durationMinutes: this.durationMinutes,
       arena: this.arena,
+      ...(bots.length === 0 ? {} : { botPlayerIds: bots }),
     });
     this.emitIdentities(owned);
   }
@@ -1024,6 +1085,7 @@ export class AuthoritativeWsSession {
     this.mode = config.mode;
     this.arena = config.arena;
     this.durationMinutes = config.durationMinutes;
+    this.botCount = config.botCount ?? 0;
     this.state = this.createLobbyState();
   }
 

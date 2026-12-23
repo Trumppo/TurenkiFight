@@ -29,6 +29,23 @@ Compatibility (version stays 1, the field is optional):
 - A slot freed in the lobby is forgotten. From match start on, identities stay for the fighters, results and rematch. A rejoining client sends its own choice again, so another person taking a held slot replaces the previous name. A slot taken on the results screen drops the previous name after the joiner has received the result.
 - Compatibility: the protocol stays version 1 because no existing message changed. `identities` is sent only once someone has a non-default identity, so other rooms keep the previous message stream. An older client ignores the unknown kind and reports a non-fatal protocol detail. A newer client on an older server gets a non-fatal `unknown-kind` error and plays with default names. The LAN host serves client and server from one build.
 
+**Addition (LAN-ONLINE-BOTS): bots in online rooms.**
+
+- The initial host join's `roomConfig` may end with `"botCount":n`, `1 <= n < playerCount` (wave: `n <= playerCount - 2`, else `room-config-refused`). It is left out when there are no bots, so such rooms keep the previous bytes; `"botCount":0` is non-canonical.
+- Client: `{"version":1,"kind":"bots-request","sequence":n,"botCount":k}`, `0 <= k <= 7` (`roomId` optional). Host only (`host-only`), in the lobby only (`not-in-lobby`), at most one bot per seat without a human, one fewer in wave (`invalid-bot-count`). It does not clear READY.
+- Server: `lobby-state` and the `match-end` result may carry `"botPlayerIds"`, only when there are bots. In `lobby-state` they are also listed in `playerIds` and `readyPlayerIds`; the result marks the ranked fighters the server played.
+
+Behaviour decisions:
+
+- Bots are not connections. They take the highest seats that no human claims or holds, up to the requested number, so `playerCount` is the number of fighters, humans and bots together (at most 8).
+- A late guest gets a seat without a bot first. When there is none, the guest replaces a bot, in the lobby or on the results screen; the bot returns when a seat frees.
+- A seat held for a dropped player is never given to a bot, also not by a rematch. A player who leaves mid-match leaves an idle fighter as before; no bot takes it over before the next match.
+- Bots are always ready, have no name or chosen costume (they wear the seat's own) and survive rematches.
+- Wave: room bots fight on the humans' side. Unclaimed seats without a bot are the enemies, and at least one is always kept.
+- The server alone drives bots with the deterministic `botInput` policy and a fixed seed; client input for a bot seat is `unauthorized-player`.
+- `serve:match --start=auto` counts bots as taken seats, so a room created with a full set of bots starts at once. The LAN host starts on HOST START.
+- Compatibility: the protocol stays version 1 and all fields are optional. A server older than this rejects `botCount` and `bots-request`; an older client rejects `lobby-state` and `match-end` that list bots. The LAN host serves client and server from one build; reload a page left open across an update.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.

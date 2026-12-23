@@ -2629,3 +2629,24 @@ tasks:
     notes: "Merge after LAN-RESULTS-REJOIN (PR 228): the guide describes its behaviour. No second computer, firewall prompt or physical gamepad was tried."
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/229"
     last_updated: "2026-12-23"
+
+  - id: LAN-ONLINE-BOTS
+    title: Bots in online and LAN rooms
+    assigned_role: coder-session
+    session_id: coder-session-20261223-online-bots
+    status: review
+    branch: coder/lan-online-bots
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/231"
+    priority: P1
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: []
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/session/sessionEnvelope.ts, src/game/session/sessionEnvelopeGateway.ts, src/game/networking/wsMessages.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, src/online.ts, online.html, src/style.css, src/game/presentation/OnlineScene.ts, tests/lan-online-bots.test.ts, tests/lan-soak.test.ts, tests/browser/online-bots.spec.ts, docs/M2_SESSION_ENVELOPE_V1.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The room creator chooses the number of bots and the host can change it in the lobby; humans plus bots never exceed eight and one human can play
+      - Bots run on the server with the deterministic local bot policy, are always ready and are marked BOT in lobby, HUD and results
+      - Bots work in all modes (wave - allies, with at least one enemy seat) and survive rematches
+      - Guests get seats without a bot first, a late human can replace a bot, and a seat held for a returning player is never a bot's
+      - Rooms without bots keep the previous messages; no simulation change
+    out_of_scope: [simulation-changes, bot-difficulty, new-bot-behaviour, authentication, real-network-measurement]
+    notes: "Single-machine tests only; bot play was not assessed by a person."
+    last_updated: "2026-12-23"

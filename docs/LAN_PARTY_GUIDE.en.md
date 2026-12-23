@@ -18,10 +18,12 @@ Traffic is unencrypted and nobody is authenticated: use a network you trust and 
 One player per computer, on the same network, with a current browser (Chrome, Edge or Firefox).
 
 1. Open the host's address, press any key and choose **ONLINE**.
-2. One player (the room creator) chooses **CREATE ROOM**, sets **Players** to the number of computers (2–8), picks mode, arena and duration and presses **Create room**. In Wave, set it higher than the number of players: empty slots are the enemies.
+2. One player (the room creator) chooses **CREATE ROOM**, sets **Players** to the number of fighters (2-8, humans and bots together) and **Bots** to the number of bots, picks mode, arena and duration and presses **Create room**. Without bots, Players is the number of computers.
 3. Once the room exists, the others choose **JOIN ROOM** and press **Join room**.
 4. Type a name (up to 12 characters) and pick a fighter. A change clears your READY.
 5. Everyone presses **READY**; the room creator presses **HOST START**.
+
+**Bots** (marked **BOT**) are played by the server and always ready, so even one person can play. The creator can change their number in the lobby. A late player gets a free seat or, if there is none, a bot's seat; the bot comes back when a seat frees. In Wave the bots are your allies and the seats with neither a human nor a bot are the enemies (at least one): set Players higher than humans and bots together.
 
 | Action | Keyboard (same for everyone) | Gamepad (Xbox / PlayStation) |
 | --- | --- | --- |
