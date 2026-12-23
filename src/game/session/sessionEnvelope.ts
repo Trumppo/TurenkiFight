@@ -63,6 +63,14 @@ export const isRoomCode = (value: unknown): value is string =>
   typeof value === 'string' && ROOM_CODE_PATTERN.test(value);
 /** Canonical form used on the wire, in the ready line and in the join form. */
 export const normalizeRoomCode = (value: string): string => value.trim().toUpperCase();
+
+/**
+ * Random secret one browser keeps to get its own seat back after a drop. It is
+ * sent only in a join request and is never repeated to anyone or logged.
+ */
+export const REJOIN_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+export const isRejoinToken = (value: unknown): value is string =>
+  typeof value === 'string' && REJOIN_TOKEN_PATTERN.test(value);
 const utf8 = new TextEncoder();
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
 const own = (value: Record<string, unknown>, key: string) => Object.prototype.hasOwnProperty.call(value, key);
@@ -106,6 +114,8 @@ export type JoinRequestEnvelope = {
   autoSlot?: true;
   /** Present only on the initial host join that creates a room. */
   roomConfig?: RoomConfiguration;
+  /** Binds the granted slot to this browser; see {@link REJOIN_TOKEN_PATTERN}. */
+  rejoinToken?: string;
 };
 
 export type LeaveRequestEnvelope = {
@@ -202,6 +212,7 @@ export type ClientEnvelopeHeader = {
   autoSlot?: true;
   frame?: unknown;
   roomConfig?: RoomConfiguration;
+  rejoinToken?: string;
   playerId?: string;
   name?: string;
   look?: LookId;
@@ -268,6 +279,7 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
     allowed.add('roomCode');
     allowed.add('roomConfig');
     allowed.add('autoSlot');
+    allowed.add('rejoinToken');
   } else if (kind === 'ready-request') {
     allowed.add('playerIds');
   } else if (kind === 'identity-request') {
@@ -323,6 +335,11 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
         durationMinutes: raw.durationMinutes as MatchDurationMinutes,
       };
     }
+    let rejoinToken: string | undefined;
+    if (own(value, 'rejoinToken')) {
+      if (!isRejoinToken(value.rejoinToken)) throw new SessionEnvelopeError('invalid-envelope', 'Invalid rejoin token');
+      rejoinToken = value.rejoinToken;
+    }
     return {
       version: SESSION_ENVELOPE_VERSION,
       kind,
@@ -332,6 +349,7 @@ function parseEnvelopeValue(value: unknown): ClientEnvelopeHeader {
       playerIds,
       ...(autoSlot ? { autoSlot: true as const } : {}),
       ...(roomConfig === undefined ? {} : { roomConfig }),
+      ...(rejoinToken === undefined ? {} : { rejoinToken }),
     };
   }
   if (kind === 'identity-request') {
@@ -389,6 +407,7 @@ function completeEnvelope(header: ClientEnvelopeHeader): ClientSessionEnvelope {
       playerIds: [...(header.playerIds as string[])].sort(),
       ...(header.autoSlot ? { autoSlot: true as const } : {}),
       ...(header.roomConfig === undefined ? {} : { roomConfig: header.roomConfig }),
+      ...(header.rejoinToken === undefined ? {} : { rejoinToken: header.rejoinToken }),
     };
   }
   if (header.kind === 'identity-request') {

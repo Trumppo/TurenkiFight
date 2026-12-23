@@ -31,7 +31,7 @@ function harness(options: WsSessionOptions = {}) {
       { version: 1, sequence, ...envelope } as unknown as ClientSessionEnvelope));
   };
   /** Connects, asks for any slot and returns the granted slot or the error code. */
-  const join = (id: string, roomConfig?: RoomConfiguration, roomCode?: string): string => {
+  const join = (id: string, roomConfig?: RoomConfiguration, roomCode?: string, rejoinToken?: string): string => {
     session.addConnection(id);
     send(id, {
       kind: 'join-request',
@@ -39,6 +39,7 @@ function harness(options: WsSessionOptions = {}) {
       playerIds: [],
       autoSlot: true,
       ...(roomConfig === undefined ? {} : { roomConfig }),
+      ...(rejoinToken === undefined ? {} : { rejoinToken }),
     });
     for (const { target, message } of [...messages].reverse()) {
       if (target !== id) continue;
@@ -101,13 +102,15 @@ describe('automatic slot assignment', () => {
 
   it('returns a dropped player to the held slot and nobody else into a running match', () => {
     const room = harness({ rejoinWindowMs: 30_000 });
+    const mine = 'guest-browser-token-0001';
     room.join('host', ROOM);
-    room.join('guest');
+    room.join('guest', undefined, undefined, mine);
     room.startMatch('host', 'guest');
     expect(room.session.phase).toBe('running');
     expect(room.join('stranger')).toBe('match-started');
     room.session.disconnect('guest');
-    expect(room.join('returning')).toBe('P2');
+    expect(room.join('other')).toBe('match-started');
+    expect(room.join('returning', undefined, undefined, mine)).toBe('P2');
     expect(room.session.reservationCount).toBe(0);
     room.session.disconnect('returning');
     room.advance(30_001);

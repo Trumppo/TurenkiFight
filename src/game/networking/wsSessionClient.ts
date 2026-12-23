@@ -97,16 +97,17 @@ export class SessionClientCore {
    * code-less servers and their tests stay valid; when the server enforces a
    * code, omitting it is denied before a slot is allocated.
    */
-  join(playerIds: readonly string[], roomCode?: string, roomConfig?: RoomConfiguration): number {
+  join(playerIds: readonly string[], roomCode?: string, roomConfig?: RoomConfiguration,
+      rejoinToken?: string): number {
     if (!Array.isArray(playerIds) || playerIds.length < 1 || playerIds.length > MAX_PLAYERS_PER_FRAME) {
       throw new Error(`Join requires 1..${MAX_PLAYERS_PER_FRAME} player slots`);
     }
-    return this.sendJoin(playerIds, false, roomCode, roomConfig);
+    return this.sendJoin(playerIds, false, roomCode, roomConfig, rejoinToken);
   }
 
   /** Joins whichever single slot the server picks; `join-result` names it. */
-  joinAnySlot(roomCode?: string, roomConfig?: RoomConfiguration): number {
-    return this.sendJoin([], true, roomCode, roomConfig);
+  joinAnySlot(roomCode?: string, roomConfig?: RoomConfiguration, rejoinToken?: string): number {
+    return this.sendJoin([], true, roomCode, roomConfig, rejoinToken);
   }
 
   private sendJoin(
@@ -114,6 +115,7 @@ export class SessionClientCore {
     autoSlot: boolean,
     roomCode?: string,
     roomConfig?: RoomConfiguration,
+    rejoinToken?: string,
   ): number {
     if (this.state === 'closed') throw new Error('Session is closed');
     let code: string | undefined;
@@ -130,6 +132,7 @@ export class SessionClientCore {
       playerIds: [...playerIds],
       ...(autoSlot ? { autoSlot: true as const } : {}),
       ...(roomConfig === undefined ? {} : { roomConfig }),
+      ...(rejoinToken === undefined ? {} : { rejoinToken }),
     });
   }
 

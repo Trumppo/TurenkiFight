@@ -47,7 +47,7 @@ With `serve:lan` one process serves both the built client and the authoritative 
    `--players` is the server capacity; the browser host chooses the actual room size from two up to that capacity. Use `--players=8` to expose every supported room size. Add `--mode=score-brawl|last-man-standing|deathmatch|wave` for the server's legacy default; a browser-created room can choose its own mode, arena and 1/2/3-minute duration. Use `--start=manual` for browser lobby READY/host-start (the default auto mode starts as soon as the configured roster is full). The host presses **HOST START** after all joined participants show READY.
 4. Copy the `match-server-ready` JSON line from stdout. It includes the listening URL and generated `roomCode`. Share the reachable server address, room code and one unique slot (P1…P4 in this example) with each player.
 5. The host opens `/online.html`, enters the server URL and room code, selects **CREATE ROOM**, chooses mode, arena, player count (not above server capacity), and duration, then connects using an included slot (normally P1). Other players select **JOIN ROOM** and an unclaimed slot. In manual mode everyone chooses **READY**; the first player to join is the room host and can press **HOST START** when all configured slots are ready. The server rejects start attempts from other players.
-6. At results, use **Rematch** (requires `--rematch` and the complete roster to be present) or **Leave**. `quit` or Ctrl+C stops the server.
+6. At results, use **Rematch** (requires `--rematch`) or **Leave**. A player who left or dropped can join again on the results screen, or a newcomer can take the free slot. If nobody does, only the room host can start the rematch, without them. `quit` or Ctrl+C stops the server.
 
 For eight players, set `--players=8` and select eight in the browser room form. On a trusted network, use the host's LAN/VPN address, not `127.0.0.1` from another device. Open only the selected TCP port in the host firewall, and scope the rule to the private LAN/VPN where possible.
 
@@ -72,7 +72,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 
 - `wss` encrypts traffic but does not authenticate players. The room code is an admission secret, not an identity or anti-cheat mechanism; share it only with the intended group.
 - Defaults: one room per process, up to eight player slots, a small connection margin for reconnects, 5120-byte messages, 240 messages per 1000 ms, five consecutive invalid-message failures, and a 30-second non-host rejoin window. These are policy limits, not performance measurements.
-- With `serve:match`, rejoin requires the same room code and player slot; a page served by `serve:lan` asks for neither and gets a held slot back. Do not treat either as account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
+- A held seat goes only to the browser that had it (a random token in its local storage), also after a reload of the dropped page. Another computer or a cleared browser gets a free slot, or waits until the seat expires. `serve:match` also requires the room code. This is not account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
 - No capacity guarantee is made for LAN or internet. Gate E's two-machine RTT, jitter, loss and bandwidth values remain `NOT_MEASURED`; loopback and single-machine tests are not network evidence.
 - The online client uses authoritative snapshots and has no prediction. Input responsiveness depends on the actual link and snapshot interval.
 
@@ -85,8 +85,8 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 | Slot rejected | Ensure each client uses a different configured player slot and the server `--players` count includes it. |
 | HTTPS page reports mixed content | Use a `wss://` server URL with a valid certificate; browsers block insecure WebSocket from secure pages. |
 | A player drops after the screen or network froze for a few seconds | Known limitation: the queued input then arrives at once and exceeds the message limit. Join again within 30 seconds; if the host dropped, create a new room. |
-| Rejoin fails | Rejoin within 30 seconds using the same room code and slot. The host cannot rejoin as host. |
-| Rematch refused | Start the host with `--rematch` and ensure the required roster is connected again. |
+| Rejoin fails | Rejoin within 30 seconds from the same browser, with the same room code if one is asked. The host cannot rejoin as host. |
+| Rematch refused | Start the host with `--rematch`. If a player is missing, let them (or someone else) join on the results screen, or let the host start without them; a free-for-all needs at least two players. |
 
 For verified local checks, see the browser and server tests in the repository. Automated loopback tests validate the code path but do not certify the operator's DNS, firewall, certificate, router or internet path.
 

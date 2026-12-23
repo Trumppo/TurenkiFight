@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import './style.css';
-import { OnlineMatchController, type OnlineConnectionState } from './game/networking/onlineMatchController';
+import {
+  createRejoinToken, OnlineMatchController, type OnlineConnectionState,
+} from './game/networking/onlineMatchController';
 import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
+import { isRejoinToken } from './game/session/sessionEnvelope';
 import { OnlineScene } from './game/presentation/OnlineScene';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
@@ -122,7 +125,22 @@ window.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', () => pressed.clear());
 
+/** Kept across reloads, so a dropped player gets their own seat back. */
+function storedRejoinToken(): string | undefined {
+  try {
+    const key = 'turenkifight.online.rejoin';
+    const stored = window.localStorage.getItem(key);
+    if (isRejoinToken(stored)) return stored;
+    const created = createRejoinToken();
+    window.localStorage.setItem(key, created);
+    return created;
+  } catch {
+    return undefined; // Storage is optional; the token then lasts as long as the page.
+  }
+}
+
 const controller = new OnlineMatchController({
+  rejoinToken: storedRejoinToken(),
   onStatus: () => updatePanel(),
 });
 const gamepads = (): ReadonlyArray<Gamepad | null> => navigator.getGamepads?.() ?? [];
@@ -207,7 +225,7 @@ applyIdentity();
 
 /** "Name · P1" where a name is alone, "Name (P1)" inside a list. */
 function playerLabel(playerId: string, inList = false): string {
-  const name = controller.identities.get(playerId)?.name;
+  const name = controller.resultIdentities.get(playerId)?.name;
   if (!name) return playerId;
   return inList ? `${name} (${playerId})` : `${name} · ${playerId}`;
 }
@@ -265,7 +283,7 @@ function resultReasonLabel(reason: string): string {
 function rematchRefusalText(code: string): string {
   switch (code) {
     case 'rematch-disabled': return 'Rematch is disabled on this server.';
-    case 'roster-incomplete': return 'Rematch refused: everyone must still be connected.';
+    case 'roster-incomplete': return 'Rematch refused: a player is missing. Only the host can start without them, with at least two players.';
     case 'not-in-results': return 'Rematch is only available after a finished match.';
     default: return `Rematch refused (${code}).`;
   }
@@ -330,7 +348,7 @@ function updateResultCard(): void {
   setText(rematchStatus, rematchWaiting ? 'Waiting for the others to start the rematch.' : rematchRefusal);
 
   const mode = controller.latestState()?.mode ?? 'score-brawl';
-  const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal, identities: [...controller.identities] });
+  const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal, identities: [...controller.resultIdentities] });
   if (renderedResultKey === cardKey) return;
   renderedResultKey = cardKey;
   clearResultRows();
