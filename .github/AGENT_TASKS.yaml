@@ -2503,7 +2503,7 @@ tasks:
     title: Show every configured player in the online match HUD
     assigned_role: coder-session
     session_id: ses_d5d2d541affekAPgxkccbl6By4
-    status: in_progress
+    status: review
     branch: graphics/lan-online-hud-8
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2515,3 +2515,5 @@ tasks:
       - With eight cards the toolbar and cards stay inside the arena scoreboard band; the conditional zone and station-event rows are excluded from that measurement
       - Presentation only; no server, networking, protocol or simulation change
     out_of_scope: [server, networking, protocol, simulation-changes, online-look-selection]
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/224"
+    last_updated: "2026-12-23"
