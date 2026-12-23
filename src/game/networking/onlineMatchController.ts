@@ -172,6 +172,7 @@ export class OnlineMatchController {
   private inputTimer: ReturnType<typeof setInterval> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: OnlineMatchOptions = {}) {
     this.onStatus = options.onStatus ?? (() => undefined);
@@ -410,19 +411,34 @@ export class OnlineMatchController {
       },
     };
 
-    try {
-      const session = openBrowserSession({
-        url: this.urlValue,
-        roomId: ROOM_ID,
-        handlers,
-        ...(this.socketFactory === undefined ? {} : { socketFactory: this.socketFactory }),
-      });
-      this.session = session;
-      // The adapter queues this until the WebSocket handshake completes.
-      session.client.join([this.playerIdValue], roomCode, options.roomConfig);
-    } catch (error) {
-      this.fail(`Could not open the connection: ${error instanceof Error ? error.message : String(error)}`);
-    }
+    const open = (): void => {
+      try {
+        const session = openBrowserSession({
+          url: this.urlValue,
+          roomId: ROOM_ID,
+          handlers,
+          ...(this.socketFactory === undefined ? {} : { socketFactory: this.socketFactory }),
+        });
+        this.session = session;
+        // The adapter queues this until the WebSocket handshake completes.
+        session.client.join([this.playerIdValue], roomCode, options.roomConfig);
+      } catch (error) {
+        this.fail(`Could not open the connection: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+    open();
+    if (this.terminal) return;
+
+    // One retry, halfway to the same deadline, and only while the handshake is
+    // still unanswered: nothing was sent, so no join can happen twice.
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      const stale = this.session;
+      if (this.terminal || stale === null || stale.opened()) return;
+      stale.abandon();
+      this.setStatus('connecting', `No connection to ${this.urlValue} yet; trying once more.`);
+      open();
+    }, this.connectTimeoutMs / 2);
   }
 
   /** Last two snapshots, interpolated at `now`; null until the first snapshot. */
@@ -688,6 +704,8 @@ export class OnlineMatchController {
   private clearConnectTimer(): void {
     if (this.connectTimer !== null) clearTimeout(this.connectTimer);
     this.connectTimer = null;
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
 
   private stopTimers(): void {

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { expect, test, type Page } from '@playwright/test';
 import { startLanHost } from '../../server/lan/lanHost';
 import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
@@ -14,6 +15,12 @@ import type { MatchServerHandle } from '../../server/ws/matchServer';
 
 let output: string;
 let server: MatchServerHandle;
+// Printed when the test fails. A page stuck in `connecting` is explained by
+// whether its connection reached the server, and whether the server, which
+// shares this process, was able to run at all.
+const serverLog: string[] = [];
+const serverLoop = monitorEventLoopDelay({ resolution: 20 });
+const note = (line: string): void => { serverLog.push(`${new Date().toISOString()} ${line}`); };
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -21,7 +28,22 @@ test.beforeAll(async () => {
   execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', output, '--emptyOutDir'], {
     stdio: 'pipe',
   });
-  server = await startLanHost(output, { host: '127.0.0.1', port: 0, roomCode: 'ABCDE' });
+  server = await startLanHost(output, { host: '127.0.0.1', port: 0, roomCode: 'ABCDE', log: note });
+});
+
+test.beforeEach(() => {
+  serverLog.length = 0;
+  serverLoop.reset();
+  serverLoop.enable();
+});
+
+test.afterEach(async ({ browserName: _ }, testInfo) => {
+  serverLoop.disable();
+  if (testInfo.status === testInfo.expectedStatus) return;
+  note(`longest server event loop delay during the test: ${Math.round(serverLoop.max / 1e6)} ms`);
+  const body = serverLog.join('\n');
+  console.log(body);
+  await testInfo.attach('server-log', { body, contentType: 'text/plain' });
 });
 
 test.afterAll(async () => {
@@ -78,6 +100,7 @@ test('LAN host serves the built game and two browsers create, join, ready and st
     // The host leaving frees the server for a new room without a restart.
     await host.click('#online-leave');
     await expect(status(guest)).toHaveAttribute('data-state', 'closed', LINK);
+    note('test: host creates the next room');
     await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
     await expect(host.locator('#online-lobby-summary')).toContainText('1/2 JOINED', LINK);
