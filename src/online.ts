@@ -126,16 +126,25 @@ const controller = new OnlineMatchController({
   onStatus: () => updatePanel(),
 });
 const gamepads = (): ReadonlyArray<Gamepad | null> => navigator.getGamepads?.() ?? [];
+
+/** While a form field is in use the pads do nothing. A hidden field is not in use. */
+function fieldActive(): boolean {
+  const element = document.activeElement;
+  return element instanceof HTMLElement && element.closest('[hidden]') === null &&
+    (element.matches('input, textarea, select') || element.isContentEditable);
+}
+
 controller.setInputReader(() => withGamepads(
   // Alone at a keyboard, every slot uses the P1 keys.
   keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)),
-  gamepads()));
+  fieldActive() ? [] : gamepads()));
 
 // Start presses the one button the lobby or the result card is waiting for.
 let padStartHeld = false;
 function pollGamepadStart(): void {
+  // Tracked even while a field is active, so leaving it with Start held is not a new press.
   const held = Array.from(gamepads()).some(pad => pad?.buttons[GAMEPAD_BUTTONS.start]?.pressed);
-  if (held && !padStartHeld) {
+  if (held && !padStartHeld && !fieldActive()) {
     [readyButton, hostStartButton, rematchButton]
       .find(button => !button.disabled && button.closest('[hidden]') === null)?.click();
   }

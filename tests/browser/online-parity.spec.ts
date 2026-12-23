@@ -5,7 +5,7 @@ import { openNodeSession } from '../../server/ws/nodeWsClient';
 /**
  * What the local game has and online must too: a gamepad plays the match, combat
  * is audible, a clicked audio control does not swallow the game keys, a win is
- * celebrated and wave enemies are marked.
+ * celebrated and wave enemies are marked. A form field in use silences the pad.
  */
 
 type Bridge = {
@@ -119,6 +119,68 @@ test('gamepad Start readies up and starts the room', async ({ page, context }) =
   await expect(page.locator('#online-host-start')).toBeEnabled();
   await pressStart();
   await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+});
+
+test('a gamepad moves and attacks nothing while a form field is active', async ({ page, context }) => {
+  server = await start('auto');
+  const other = await context.newPage();
+  await addPad(page);
+  const query = `?server=${encodeURIComponent(server.url!)}&player=`;
+  await page.goto(`/online.html${query}P1`);
+  await expect.poll(() => bridge(page, 'state')).toBe('joined');
+  await other.goto(`/online.html${query}P2`);
+  await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+  await page.bringToFront();
+
+  const fighter = () => server.room.snapshot().state.fighters.find(item => item.id === 'P1')!;
+  const startX = fighter().x;
+  await stick(page, 1);
+  await expect.poll(() => fighter().x).toBeGreaterThan(startX + 5);
+
+  // The stick stays held: entering the field must let go of it.
+  await page.locator('#audio-volume').focus();
+  await page.waitForTimeout(300);
+  const stoppedX = fighter().x;
+  await button(page, 2, true);
+  await page.waitForTimeout(300);
+  expect(fighter().x).toBe(stoppedX);
+  expect(fighter().attackMove).toBeNull();
+  expect(fighter().previousButtons).toEqual([]);
+  await button(page, 2, false);
+
+  await page.locator('#audio-volume').blur();
+  await expect.poll(() => fighter().x).toBeGreaterThan(stoppedX + 5);
+  await stick(page, 0);
+});
+
+test('gamepad Start does nothing from a form field, nor when a held Start leaves it', async ({ page, context }) => {
+  server = await start('manual');
+  const other = await context.newPage();
+  await addPad(page);
+  await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P1`);
+  await expect(page.locator('#online-ready')).toBeEnabled();
+  await other.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P2`);
+  await expect.poll(() => bridge(other, 'state')).toBe('joined');
+  await page.bringToFront();
+  const hold = async (pressed: boolean): Promise<void> => {
+    await button(page, 9, pressed);
+    // A few frames, so the page has polled the change.
+    await page.waitForTimeout(150);
+  };
+
+  for (const field of ['#identity-name', '#identity-look']) {
+    await page.locator(field).focus();
+    await hold(true);
+    await expect(page.locator('#online-ready')).toBeEnabled();
+    await page.locator(field).blur();
+    await page.waitForTimeout(150);
+    await expect(page.locator('#online-ready')).toBeEnabled();
+    await hold(false);
+  }
+
+  // A new press outside the fields works again.
+  await hold(true);
+  await expect(page.locator('#online-ready')).toBeDisabled();
 });
 
 test('a finished match plays the victory fanfare once', async ({ page }) => {
