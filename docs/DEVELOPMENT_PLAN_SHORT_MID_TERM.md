@@ -1,11 +1,25 @@
 # TurenkiFight: short- and medium-term development plan
 
-**Updated:** 2026-12-16
+**Updated:** 2026-12-23
 **Status:** Planning document; it does not itself approve new product scope or accept a milestone.
 
 ## Direction and current baseline
 
-The immediate goal is to have the owner playtest the merged title/menu, and then continue the identity/READY slices in dependency order. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI, and the owner chose not to use the VM unless there is a concrete need for remote multiplayer/performance testing. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
+The immediate goal is the owner playtest of the entry screen (#211) and the local roster (#212). Online identity follows that playtest. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
+
+## Where we are (2026-12-23)
+
+| Step | State |
+| --- | --- |
+| S1 title/menu | Merged (#199), then replaced by the LOCAL / ONLINE station entry (#211) |
+| S2 owner playtest | **Next** |
+| S3 retro-only | In `main`; PR #196 closed |
+| M1 local identity and READY | Merged (#212); no independent review recorded; owner playtest pending |
+| M2 online identity contract | Not started |
+| M3 online identity UI | Not started, depends on M2 |
+| M4 Gate G acceptance | Owner decision, pending |
+
+The sections below keep the original scope and acceptance criteria. Where they describe the November menu or a not-yet-merged step, the table above is current.
 
 ### Decisions and status (not interchangeable)
 
@@ -14,6 +28,19 @@ The immediate goal is to have the owner playtest the merged title/menu, and then
 - **Designer proposals, not separately approved:** local P1 host rule and automatic READY for bot slots. Keep these visibly marked as proposals until confirmed.
 - **Implemented code:** tracked by merged PRs and the live task queue, not by this plan. Gate G remains pending owner playtest and acceptance.
 - **Network architecture:** do not change or claim a benchmark-based selection in this plan. Existing network documents contain conflicting status statements; reconcile them before any future transport comparison or decision.
+
+## LAN play first (owner direction 2026-12-23)
+
+Goal: a static HTML client backed by one small server application, playable locally or over a LAN. This section takes priority over the order below. The owner asked for development to continue without per-step approval or owner testing; designer recommendations apply unless a decision is truly blocking. Gate acceptance is still not claimed.
+
+Owner choices: one player per computer in LAN play; joiners need only the host address (no room code on the trusted LAN); merge after green CI and independent Tester review.
+
+Transport stays the authoritative WebSocket server ([ADR 0001](adr/0001-network-topology.md)). A browser page cannot listen for connections, so a browser-only variant would need WebRTC plus signaling; that is not planned unless the owner reopens the ADR.
+
+1. `LAN-HOST-ONE-COMMAND`: one command serves the built client and the match server on one port and prints the LAN address.
+2. `LAN-JOIN-ADDRESS-ONLY`: open the address, create or join; no server URL or room code to type, free slot picked automatically.
+3. Online names and fighter choice (M2, M3 below).
+4. Local fighter art in online matches.
 
 ## Short term — finish onboarding and playtest
 
