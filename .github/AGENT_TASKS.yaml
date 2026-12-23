@@ -2582,4 +2582,5 @@ tasks:
       - Room-code enforcement, message schema and simulation are unchanged
       - The LAN soak gets back into the room after a leave at results, a leave mid-match and a drop past the end
     out_of_scope: [simulation-changes, protocol-messages, joining-a-running-match, host-migration]
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/228"
     last_updated: "2026-12-23"
