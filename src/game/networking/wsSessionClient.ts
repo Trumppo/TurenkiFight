@@ -31,7 +31,7 @@ export type SessionClientHandlers = {
   onWelcome?: (info: { connectionId: string; roomId: string }) => void;
   onJoinResult?: (info: { accepted: boolean; playerIds: readonly string[]; code?: string }) => void;
   onRoster?: (playerIds: readonly string[]) => void;
-  onLobbyState?: (state: { requiredPlayerIds: readonly string[]; playerIds: readonly string[]; readyPlayerIds: readonly string[]; hostPlayerId: string | null; mode: string; arena: string; durationMinutes: number }) => void;
+  onLobbyState?: (state: { requiredPlayerIds: readonly string[]; playerIds: readonly string[]; readyPlayerIds: readonly string[]; hostPlayerId: string | null; mode: string; arena: string; durationMinutes: number; botPlayerIds: readonly string[] }) => void;
   /** Complete replacement of every non-default name and costume. */
   onIdentities?: (players: readonly WsPlayerIdentity[]) => void;
   onMatchStart?: (info: {
@@ -160,6 +160,12 @@ export class SessionClientCore {
     return this.send({ version: 1, kind: 'start-request', sequence: this.nextSequence() });
   }
 
+  /** Host only: the number of bots the room should have. */
+  setBots(botCount: number): number {
+    if (this.state !== 'joined') throw new Error('Changing bots requires an accepted join');
+    return this.send({ version: 1, kind: 'bots-request', sequence: this.nextSequence(), botCount });
+  }
+
   /** Asks the server to show this owned slot under a name and costume. */
   identify(playerId: string, name: string, look: LookId): number {
     if (this.state !== 'joined') throw new Error('Identity requires an accepted join');
@@ -220,6 +226,7 @@ export class SessionClientCore {
           mode: message.mode,
           arena: message.arena,
           durationMinutes: message.durationMinutes,
+          botPlayerIds: [...message.botPlayerIds ?? []],
         });
         return;
       case 'identities':

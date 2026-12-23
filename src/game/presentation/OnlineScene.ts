@@ -361,7 +361,7 @@ export class OnlineScene extends Phaser.Scene {
         marker.face.setPosition(markerPosition.x, markerPosition.y);
         marker.label.setPosition(markerPosition.x, markerPosition.y);
         const nameTag = this.nameTags.get(fighter.id)!;
-        const name = identity?.name ?? '';
+        const name = this.controller.botPlayerIds.includes(fighter.id) ? 'BOT' : identity?.name ?? '';
         if (nameTag.text !== name) nameTag.setText(name);
         // Above the slot tag, kept inside the arena at its edges.
         const half = nameTag.width / 2;
@@ -509,6 +509,8 @@ export class OnlineScene extends Phaser.Scene {
       nodes.root.hidden = !slots.includes(id);
       const local = id === localId;
       nodes.root.classList.toggle('is-local', local);
+      const bot = this.controller.botPlayerIds.includes(id);
+      nodes.root.classList.toggle('is-bot', bot);
       // Slot first, so a shortened name never hides which player the card is.
       const alias = this.controller.identities.get(id)?.name ?? '';
       nodes.root.classList.toggle('has-alias', alias !== '');
@@ -563,6 +565,7 @@ export class OnlineScene extends Phaser.Scene {
       setCardText(nodes.health, healthText, healthShort ?? healthText);
       if (alias) label = `${alias}, ${label}`;
       if (enemy) label = `${label}, enemy`;
+      if (bot) label = `${label}, bot`;
       if (local) label = `${label}, you`;
       const accessibleLabel = outsideZone ? `${label}, outside the safe zone` : label;
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);

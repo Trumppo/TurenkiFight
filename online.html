@@ -55,6 +55,10 @@
             <option value="2">2</option><option value="3">3</option><option value="4" selected>4</option>
             <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
           </select>
+          <label for="room-bot-count">Bots</label>
+          <select id="room-bot-count" name="botCount" title="Seats played by the server, out of Players">
+            <option value="0">0</option>
+          </select>
           <label for="room-duration">Duration</label>
           <select id="room-duration" name="durationMinutes">
             <option value="1">1 minute</option><option value="2" selected>2 minutes</option><option value="3">3 minutes</option>
@@ -95,6 +99,8 @@
         <h2>ROOM LOBBY</h2>
         <p id="online-lobby-summary" role="status" aria-live="polite">Waiting for the room state…</p>
         <p id="online-lobby-roster"></p>
+        <p id="online-lobby-bots-row" hidden><label for="online-lobby-bots">Bots</label>
+          <select id="online-lobby-bots"></select></p>
         <button id="online-ready" type="button" disabled>READY</button>
         <button id="online-host-start" type="button" hidden disabled>HOST START</button>
       </section>
