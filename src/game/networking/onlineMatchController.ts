@@ -429,7 +429,9 @@ export class OnlineMatchController {
         this.emitStatus();
       },
       onTransportClosed: () => {
-        if (attempt !== this.attemptToken || this.disconnecting || this.terminal ||
+        // A finished match keeps its link for a rematch, so losing it counts.
+        if (attempt !== this.attemptToken || this.disconnecting ||
+            (this.terminal && this.statusValue.state !== 'ended') ||
             this.statusValue.state === 'error' || this.statusValue.state === 'closed') return;
         this.stopTimers();
         this.running = false;
@@ -590,7 +592,7 @@ export class OnlineMatchController {
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
     this.roomCodeValue = '';
-    if (hadSession && this.statusValue.state !== 'error' && this.statusValue.state !== 'ended') {
+    if (hadSession && this.statusValue.state !== 'error') {
       this.setStatus('closed', 'Disconnected from the match server.');
     }
   }

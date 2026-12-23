@@ -71,6 +71,11 @@ export const DEFAULT_MATCH_ROOM_ID = 'match';
  * hand-off without disturbing a running match.
  */
 export const DEFAULT_MATCH_CONNECTION_MARGIN = 2;
+/**
+ * How often each socket is pinged. A vanished peer is dropped after one to two
+ * intervals; a browser answers pings even while its page is busy or hidden.
+ */
+export const DEFAULT_MATCH_HEARTBEAT_MS = 15_000;
 /** Generated codes avoid characters that are easy to confuse when read aloud. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 5;
@@ -170,6 +175,8 @@ export type MatchServerOptions = {
    * it is not authentication and not host migration.
    */
   rejoinWindowMs?: number;
+  /** Ping interval for dropping vanished peers; defaults to 15 s. */
+  heartbeatMs?: number;
   /** Human-readable lifecycle status. Never contains a client's remote address. */
   log?: (line: string) => void;
   /** Called once after the socket binds, with the advertised connection info. */
@@ -630,6 +637,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     startMode,
     allowRematch: options.allowRematch === true,
     rejoinWindowMs,
+    heartbeatMs: options.heartbeatMs ?? DEFAULT_MATCH_HEARTBEAT_MS,
     startDelayMs: options.startDelayMs,
     firstTickDelayMs: options.firstTickDelayMs,
     // Roster plus the documented margin: surplus sockets are closed before
