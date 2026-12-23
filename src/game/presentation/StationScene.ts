@@ -527,9 +527,9 @@ export class StationScene extends Phaser.Scene {
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
     // Clear the cue bridge's seen events and previous frame: the results cue
-    // and the results music duck must not carry over into the fresh lobby.
+    // and the results music level must not carry over into the fresh lobby.
     this.audioBridge?.reset();
-    this.audio?.director.setMusicDucked(false);
+    this.audio?.director.setMusicScene('lobby');
     // Consume whatever is physically held right now, so the reset does not
     // hand a held key to the lobby action it was just used for.
     const down = (key: string): boolean => this.keys?.[key]?.isDown ?? false;
@@ -770,7 +770,8 @@ export class StationScene extends Phaser.Scene {
 
   private observeAudio(state: GameState): void {
     this.audioBridge?.observe(state);
-    this.audio?.director.setMusicDucked(state.phase === 'results');
+    this.audio?.director.setMusicScene(
+      state.phase === 'results' ? 'results' : state.phase === 'lobby' ? 'lobby' : 'fight');
   }
 
   private readInputs(pads: Gamepad[]): PlayerInput[] {

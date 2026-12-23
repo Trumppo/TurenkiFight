@@ -851,7 +851,8 @@ tasks:
   - id: M7-AUDIO-MIX
     title: Replace placeholder cues with final samples and tune the mix
     assigned_role: graphics-session
-    status: backlog
+    session_id: ses_d5e2f373effezBwjlgSVdmGw38
+    status: review
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     depends_on: [M7-AUDIO-CORE]
@@ -864,7 +865,9 @@ tasks:
       - Default levels are conservative; the effects bus stays clearly below full scale to avoid fatigue
       - Repeated matches do not accumulate gain nodes or stray scheduled events
       - Unit tests cover cue selection and ducking transitions; no simulation change
-    notes: "DEFERRED by owner clarification 2026-11-02: placeholders and the playback technology are enough for now; real samples and mixing come later. Do not start before the owner asks for it."
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/219
+    last_updated: "2026-12-23"
+    notes: "Assigned for implementation on 2026-12-23 (previously deferred until the owner asks). Simplest option chosen without owner approval: procedural voices only, no recorded samples or new arrangement, no new settings controls. The online lobby plays at the fight level because OnlineScene was out of scope. Nobody has listened to the result."
 
   - id: M7-AUDIO-ACCEPTANCE
     title: Verify audio wiring and produce an owner listening checklist

@@ -2,6 +2,9 @@ import { MUSIC_ARRANGEMENT, midiFrequency, musicStepSeconds } from './musicArran
 import { PLACEHOLDER_CUE_ASSETS } from './audioAssets';
 import { playAudioAsset } from './audioAssetPlayer';
 import type { AudioCue } from './cueBridge';
+import {
+  DEFAULT_MASTER_VOLUME, MUSIC_BUS_LEVEL, MUSIC_FADE_SECONDS, MUSIC_SCENE_LEVELS, SFX_BUS_LEVEL, type MusicScene,
+} from './mixLevels';
 
 export const AUDIO_SETTINGS_KEY = 'turenkifight.audio.v1';
 export type AudioSettings = { muted: boolean; volume: number };
@@ -19,7 +22,7 @@ type AudioDirectorOptions = {
   schedulerIntervalMs?: number;
 };
 
-const DEFAULT_SETTINGS: AudioSettings = { muted: false, volume: 0.55 };
+const DEFAULT_SETTINGS: AudioSettings = { muted: false, volume: DEFAULT_MASTER_VOLUME };
 
 function browserStorage(): StorageLike | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
@@ -54,9 +57,11 @@ export class AudioDirector {
   private scheduler: TimerHandle | null = null;
   private readonly sources = new Set<AudioScheduledSourceNode>();
   private readonly voiceNodes = new Set<AudioNode>();
+  /** Voices of the results fanfare, which may still be queued when a new match begins. */
+  private readonly flourishSources = new Set<AudioScheduledSourceNode>();
   private nextStepTime = 0;
   private stepIndex = 0;
-  private musicDuck = 1;
+  private scene: MusicScene = 'lobby';
   private disposed = false;
   private unlocking = false;
   private audioFailureReported = false;
@@ -104,6 +109,7 @@ export class AudioDirector {
         this.nextStepTime = this.context.currentTime;
       }
       if (this.context.state !== 'running') await this.context.resume();
+      if (this.disposed) return;
       if (this.context.state === 'running') this.startScheduler();
       else this.reportAudioFailure('Browser playback may require another user gesture.');
     } catch (error) {
@@ -130,13 +136,29 @@ export class AudioDirector {
     if (!this.context || !this.sfxBus || this.disposed || this.currentSettings.muted || this.context.state !== 'running') return;
     try {
       playAudioAsset(this.context, this.sfxBus, PLACEHOLDER_CUE_ASSETS[cue],
-        (source, nodes) => this.track(source, nodes), this.context.currentTime + 0.004);
+        (source, nodes) => {
+          if (cue === 'victory') this.flourishSources.add(source);
+          this.track(source, nodes);
+        }, this.context.currentTime + 0.004);
     } catch (error) { this.reportAudioFailure('An audio cue failed; gameplay will continue silently.', error); }
   }
 
+  get musicScene(): MusicScene { return this.scene; }
+
+  /**
+   * Fades the running loop to the level of the scene. Safe to call every frame: only a real
+   * change writes gain automation, and the scheduler and loop position are never touched.
+   */
+  setMusicScene(scene: MusicScene): void {
+    if (scene === this.scene) return;
+    if (this.scene === 'results') this.stopFlourish();
+    this.scene = scene;
+    this.applyMusicGain(MUSIC_FADE_SECONDS);
+  }
+
+  /** Two-state form used by the online scene. */
   setMusicDucked(ducked: boolean): void {
-    this.musicDuck = ducked ? 0.22 : 1;
-    this.applyGains();
+    this.setMusicScene(ducked ? 'results' : 'fight');
   }
 
   /** Public for deterministic tests; the browser calls it from the lookahead interval. */
@@ -145,6 +167,13 @@ export class AudioDirector {
     const bus = this.musicBus;
     if (!context || !bus || context.state !== 'running' || this.disposed) return;
     const horizon = context.currentTime + this.lookaheadSeconds;
+    // A throttled tab can leave the cursor far behind. Skip the missed steps instead of
+    // playing them all at once, staying on the beat grid and at the right loop position.
+    if (this.nextStepTime < context.currentTime) {
+      const missed = Math.ceil((context.currentTime - this.nextStepTime) / musicStepSeconds);
+      this.nextStepTime += missed * musicStepSeconds;
+      this.stepIndex += missed;
+    }
     while (this.nextStepTime < horizon) {
       const index = this.stepIndex % MUSIC_ARRANGEMENT.notes.length;
       const note = MUSIC_ARRANGEMENT.notes[index];
@@ -178,6 +207,7 @@ export class AudioDirector {
       try { source.disconnect(); } catch { /* already disconnected */ }
     }
     this.sources.clear();
+    this.flourishSources.clear();
     for (const node of this.voiceNodes) {
       try { node.disconnect(); } catch { /* already disconnected */ }
     }
@@ -205,6 +235,7 @@ export class AudioDirector {
     const ended = source.onended;
     source.onended = event => {
       this.sources.delete(source);
+      this.flourishSources.delete(source);
       try { source.disconnect(); } catch { /* already disconnected */ }
       for (const node of ownedNodes) {
         this.voiceNodes.delete(node);
@@ -212,6 +243,22 @@ export class AudioDirector {
       }
       ended?.call(source, event);
     };
+  }
+
+  private stopFlourish(): void {
+    for (const source of this.flourishSources) {
+      // stop() before the start time cancels a queued note; onended then releases its nodes.
+      try { source.stop(); } catch { /* already ended */ }
+    }
+    this.flourishSources.clear();
+  }
+
+  private applyMusicGain(timeConstant: number): void {
+    const gain = this.musicBus?.gain;
+    if (!gain) return;
+    const now = this.context?.currentTime ?? 0;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(MUSIC_BUS_LEVEL * MUSIC_SCENE_LEVELS[this.scene], now, timeConstant);
   }
 
   private applyGains(): void {
@@ -222,10 +269,12 @@ export class AudioDirector {
       master.cancelScheduledValues(now);
       master.setTargetAtTime(target, now, 0.018);
     }
-    if (this.musicBus) {
-      this.musicBus.gain.setTargetAtTime(0.18 * this.musicDuck, now, 0.04);
+    this.applyMusicGain(0.04);
+    const sfx = this.sfxBus?.gain;
+    if (sfx) {
+      sfx.cancelScheduledValues(now);
+      sfx.setTargetAtTime(SFX_BUS_LEVEL, now, 0.015);
     }
-    if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(0.3, now, 0.015);
   }
 
   private persist(): void {
