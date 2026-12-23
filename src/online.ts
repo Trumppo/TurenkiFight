@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import './style.css';
-import { OnlineMatchController, type OnlineConnectionState } from './game/networking/onlineMatchController';
+import {
+  createRejoinToken, OnlineMatchController, type OnlineConnectionState,
+} from './game/networking/onlineMatchController';
 import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
+import { isRejoinToken } from './game/session/sessionEnvelope';
 import { OnlineScene } from './game/presentation/OnlineScene';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
@@ -121,7 +124,22 @@ window.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', () => pressed.clear());
 
+/** Kept across reloads, so a dropped player gets their own seat back. */
+function storedRejoinToken(): string | undefined {
+  try {
+    const key = 'turenkifight.online.rejoin';
+    const stored = window.localStorage.getItem(key);
+    if (isRejoinToken(stored)) return stored;
+    const created = createRejoinToken();
+    window.localStorage.setItem(key, created);
+    return created;
+  } catch {
+    return undefined; // Storage is optional; the token then lasts as long as the page.
+  }
+}
+
 const controller = new OnlineMatchController({
+  rejoinToken: storedRejoinToken(),
   onStatus: () => updatePanel(),
 });
 controller.setInputReader(() =>

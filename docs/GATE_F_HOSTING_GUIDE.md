@@ -70,7 +70,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 
 - `wss` encrypts traffic but does not authenticate players. The room code is an admission secret, not an identity or anti-cheat mechanism; share it only with the intended group.
 - Defaults: one room per process, up to eight player slots, a small connection margin for reconnects, 5120-byte messages, 240 messages per 1000 ms, five consecutive invalid-message failures, and a 30-second non-host rejoin window. These are policy limits, not performance measurements.
-- With `serve:match`, rejoin requires the same room code and player slot; a page served by `serve:lan` asks for neither and gets a held slot back. Do not treat either as account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
+- A held seat goes only to the browser that had it (a random token in its local storage), also after a reload of the dropped page. Another computer or a cleared browser gets a free slot, or waits until the seat expires. `serve:match` also requires the room code. This is not account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
 - No capacity guarantee is made for LAN or internet. Gate E's two-machine RTT, jitter, loss and bandwidth values remain `NOT_MEASURED`; loopback and single-machine tests are not network evidence.
 - The online client uses authoritative snapshots and has no prediction. Input responsiveness depends on the actual link and snapshot interval.
 
@@ -83,7 +83,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 | Slot rejected | Ensure each client uses a different configured player slot and the server `--players` count includes it. |
 | HTTPS page reports mixed content | Use a `wss://` server URL with a valid certificate; browsers block insecure WebSocket from secure pages. |
 | A player drops after the screen or network froze for a few seconds | Known limitation: the queued input then arrives at once and exceeds the message limit. Join again within 30 seconds; if the host dropped, create a new room. |
-| Rejoin fails | Rejoin within 30 seconds using the same room code and slot. The host cannot rejoin as host. |
+| Rejoin fails | Rejoin within 30 seconds from the same browser, with the same room code if one is asked. The host cannot rejoin as host. |
 | Rematch refused | Start the host with `--rematch`. If a player is missing, let them (or someone else) join on the results screen, or let the host start without them; a free-for-all needs at least two players. |
 
 For verified local checks, see the browser and server tests in the repository. Automated loopback tests validate the code path but do not certify the operator's DNS, firewall, certificate, router or internet path.

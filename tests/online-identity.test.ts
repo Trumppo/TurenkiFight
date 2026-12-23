@@ -31,9 +31,11 @@ function harness(options: WsSessionOptions = {}) {
     return session.handleMessage(id, encodeClientEnvelope(
       { version: 1, sequence, ...envelope } as unknown as ClientSessionEnvelope));
   };
-  const join = (id: string, roomConfig?: RoomConfiguration) => {
+  const join = (id: string, roomConfig?: RoomConfiguration, extra: Record<string, unknown> = {}) => {
     session.addConnection(id);
-    send(id, { kind: 'join-request', playerIds: [], autoSlot: true, ...(roomConfig ? { roomConfig } : {}) });
+    send(id, {
+      kind: 'join-request', playerIds: [], autoSlot: true, ...(roomConfig ? { roomConfig } : {}), ...extra,
+    });
   };
   const identify = (id: string, playerId: string, name: string, look: LookId = playerId as LookId) =>
     send(id, { kind: 'identity-request', playerId, name, look });
@@ -139,14 +141,17 @@ describe('authoritative identity', () => {
   });
 
   it('keeps identity over a mid-match rejoin, results and rematch', () => {
-    const room = seated({ rejoinWindowMs: 30_000, allowRematch: true });
+    const mine = { rejoinToken: 'guest-browser-token-0001' };
+    const room = harness({ rejoinWindowMs: 30_000, allowRematch: true });
+    room.join('host', ROOM);
+    room.join('guest', undefined, mine);
     room.identify('guest', 'P2', 'Liisa', 'P7');
     room.send('host', { kind: 'ready-request' });
     room.send('guest', { kind: 'ready-request' });
     room.send('host', { kind: 'start-request' });
     const kept = [{ playerId: 'P2', name: 'Liisa', look: 'P7' }];
     room.session.disconnect('guest');
-    room.join('back');
+    room.join('back', undefined, mine);
     expect(room.players()).toEqual(kept);
     while (room.session.phase === 'running') room.session.stepOnce();
     room.send('host', { kind: 'rematch' });
@@ -163,7 +168,7 @@ describe('authoritative identity', () => {
     other.send('guest', { kind: 'ready-request' });
     other.send('host', { kind: 'start-request' });
     other.session.disconnect('guest');
-    other.join('stranger');
+    other.join('stranger', undefined, { playerIds: ['P2'], autoSlot: undefined });
     other.identify('stranger', 'P2', '');
     expect(other.players()).toEqual([]);
   });

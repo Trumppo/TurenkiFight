@@ -51,17 +51,18 @@ import { computeMatchResult } from './matchResult';
  *   never migrating host authority;
  * - a non-host disconnect during `running` keeps that player's slot reserved
  *   for the configured rejoin window (the operator-facing WebSocket transport
- *   defaults to {@link DEFAULT_REJOIN_WINDOW_MS}); a new connection with the
- *   same room code and player id may reattach, and an expired reservation
- *   releases the slot without stopping the match;
+ *   defaults to {@link DEFAULT_REJOIN_WINDOW_MS}); only a new connection with
+ *   the same room code and the dropped player's rejoin token may reattach, and
+ *   an expired reservation releases the slot without stopping the match. A
+ *   client that sent no token can reattach only by naming its player id;
  * - `maxTicks` is a benchmark-only bound that stops the run explicitly.
  *
  * Rejoin is not host migration and not authentication: the server stays
- * authoritative and any peer that knows the room code and player id can
- * reclaim a reserved slot.
+ * authoritative, and the rejoin token only ties a held seat to the browser that
+ * had it. It travels unencrypted unless the server uses TLS.
  *
- * No client prediction, rollback, reconnect token, authentication or
- * production security is implemented here.
+ * No client prediction, rollback, authentication or production security is
+ * implemented here.
  */
 export type WsSessionPhase = 'lobby' | 'starting' | 'running' | 'results' | 'closed';
 
@@ -88,6 +89,8 @@ type RejoinReservation = {
   /** Trusted connection that dropped; its sequence domain is already revoked. */
   readonly connectionId: string;
   readonly playerIds: readonly string[];
+  /** Only this token may reattach; absent for a client that sent none. */
+  readonly rejoinToken: string | undefined;
   /** Monotonic clock value at which the slot is released. */
   readonly expiresAt: number;
 };
@@ -182,6 +185,8 @@ export class AuthoritativeWsSession {
   private readonly connections = new Set<string>();
   private readonly ownership = new Map<string, string[]>();
   private readonly reservations = new Map<string, RejoinReservation>();
+  /** Secret per joined connection. Never emitted, logged or exposed. */
+  private readonly rejoinTokens = new Map<string, string>();
   private readonly readys = new Set<string>(); // ready connections for room contract (Gate D)
   /** Presentation only, by slot; never read by the simulation or the result. */
   private readonly identities = new Map<string, PlayerIdentity>();
@@ -350,12 +355,12 @@ export class AuthoritativeWsSession {
     if (header?.kind === 'join-request') {
       // An already joined connection is left for the gateway to deny.
       if (header.autoSlot && !this.ownership.has(connectionId)) {
-        const choice = this.chooseSlot(header.roomConfig);
+        const choice = this.chooseSlot(header.roomConfig, header.rejoinToken);
         if ('code' in choice) return this.denyRoom(connectionId, choice.code, choice.message, header);
         ({ rejoin } = choice);
         claim = assigned = choice.playerIds;
       } else {
-        rejoin = this.rejoinReservationFor(claim);
+        rejoin = this.rejoinReservationFor(claim, header.rejoinToken);
       }
     }
 
@@ -383,7 +388,7 @@ export class AuthoritativeWsSession {
       }
       // A rematch could never start with no slot left for the wave enemies.
       if (this.resultsOpen() && this.mode === 'wave' &&
-          this.claimedPlayerIds().length + claim.length >= this.playerIds.length) {
+          this.claimedPlayerIds().length + this.reservedPlayerIds.length + claim.length >= this.playerIds.length) {
         return this.denyRoom(connectionId, 'room-full', 'Every player slot in this room is taken', header);
       }
     }
@@ -458,6 +463,7 @@ export class AuthoritativeWsSession {
         this.reservations.delete(rejoin.connectionId);
       }
       this.ownership.set(connectionId, slots);
+      if (header.rejoinToken !== undefined) this.rejoinTokens.set(connectionId, header.rejoinToken);
       if (this.host === null) this.host = connectionId;
       this.emit(connectionId, { version: 1, kind: 'join-result', accepted: true, playerIds: slots });
       this.emitRoster();
@@ -524,6 +530,7 @@ export class AuthoritativeWsSession {
     }
 
     if (header?.kind === 'leave-request') {
+      this.rejoinTokens.delete(connectionId);
       this.ownership.delete(connectionId);
       this.readys.delete(connectionId);
       if (connectionId === this.host) {
@@ -743,6 +750,8 @@ export class AuthoritativeWsSession {
     this.expireReservations();
     if (!this.connections.delete(connectionId)) return [];
     this.readys.delete(connectionId);
+    const rejoinToken = this.rejoinTokens.get(connectionId);
+    this.rejoinTokens.delete(connectionId);
     if (connectionId === this.host) {
       const revoked = this.gateway.disconnect(connectionId);
       this.ownership.delete(connectionId);
@@ -757,6 +766,7 @@ export class AuthoritativeWsSession {
         this.reservations.set(connectionId, {
           connectionId,
           playerIds: reserved,
+          rejoinToken,
           expiresAt: this.clock() + this.rejoinWindowMs,
         });
         // The roster is unchanged: the player is still claimed, just idle.
@@ -800,6 +810,7 @@ export class AuthoritativeWsSession {
     for (const connectionId of [...this.connections]) this.gateway.disconnect(connectionId);
     for (const connectionId of [...this.reservations.keys()]) this.gateway.releaseReserved(connectionId);
     this.reservations.clear();
+    this.rejoinTokens.clear();
     this.connections.clear();
     this.ownership.clear();
     this.phaseValue = 'closed';
@@ -820,15 +831,16 @@ export class AuthoritativeWsSession {
   }
 
   /**
-   * Slot choice for an `autoSlot` join: the first free slot in the lobby or on
-   * the results screen. A slot held for a dropped player goes first, so they can
-   * come back without naming it; during a match it is the only one offered.
+   * Slot choice for an `autoSlot` join. The holder of a token gets the seat
+   * kept for it. Anyone else gets a free slot in the lobby or on the results
+   * screen, never a held one, and nothing while a match is running.
    */
-  private chooseSlot(roomConfig: RoomConfiguration | undefined):
+  private chooseSlot(roomConfig: RoomConfiguration | undefined, rejoinToken: string | undefined):
     | { playerIds: readonly string[]; rejoin: RejoinReservation | null }
     | { code: string; message: string } {
     if (this.phaseValue === 'running' || this.resultsOpen()) {
-      const reservation = this.reservations.values().next().value;
+      const reservation = [...this.reservations.values()]
+        .find(held => rejoinToken !== undefined && held.rejoinToken === rejoinToken);
       if (reservation) return { playerIds: reservation.playerIds, rejoin: reservation };
     }
     if (this.phaseValue === 'running') {
@@ -843,10 +855,13 @@ export class AuthoritativeWsSession {
     }
     const roster = roomConfig === undefined ? this.playerIds : this.playerIds.slice(0, roomConfig.playerCount);
     const claimed = new Set(this.claimedPlayerIds());
-    const free = roster.filter(playerId => !claimed.has(playerId));
+    const held = new Set(this.reservedPlayerIds);
+    const free = roster.filter(playerId => !claimed.has(playerId) && !held.has(playerId));
     // A wave match cannot start without at least one slot left for the enemies.
     if (free.length === 0 || (roomConfig === undefined && this.mode === 'wave' && free.length === 1)) {
-      return { code: 'room-full', message: 'Every player slot in this room is taken' };
+      return { code: 'room-full', message: held.size > 0
+        ? 'Every free slot is taken and a seat is held for a dropped player; try again shortly'
+        : 'Every player slot in this room is taken' };
     }
     return { playerIds: [free[0] as string], rejoin: null };
   }
@@ -854,15 +869,19 @@ export class AuthoritativeWsSession {
   /**
    * The reservation a join claim may reattach, or null when this is an ordinary
    * join. Rejoin is allowed only while the match is running or its results are
-   * open, and only for the complete reserved slot set; the claim itself is never
-   * trusted as identity.
+   * open, only for the complete reserved slot set, and only with the token the
+   * seat was held for, if it had one.
    */
-  private rejoinReservationFor(playerIds: readonly string[]): RejoinReservation | null {
+  private rejoinReservationFor(
+    playerIds: readonly string[],
+    rejoinToken: string | undefined,
+  ): RejoinReservation | null {
     if (this.rejoinWindowMs === 0 || (this.phaseValue !== 'running' && !this.resultsOpen())) return null;
     const claim = [...playerIds].sort();
     for (const reservation of this.reservations.values()) {
       const reserved = [...reservation.playerIds].sort();
       if (reserved.length !== claim.length) continue;
+      if (reservation.rejoinToken !== undefined && reservation.rejoinToken !== rejoinToken) continue;
       if (reserved.every((playerId, index) => playerId === claim[index])) return reservation;
     }
     return null;

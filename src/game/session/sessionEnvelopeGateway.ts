@@ -308,7 +308,8 @@ export class SessionEnvelopeGateway {
         return denied('room-code-mismatch', 'Join room code does not match this server');
       }
     }
-    const { autoSlot, ...request } = envelope;
+    // The token stays with the session; observers of accepted joins never see it.
+    const { autoSlot, rejoinToken: _secret, ...request } = envelope;
     const playerIds = autoSlot ? [...(assignedPlayerIds ?? [])] : envelope.playerIds;
     if (playerIds.length === 0) return denied('session-full', 'No free player slot');
     if (rejoinPlayerIds !== undefined) {

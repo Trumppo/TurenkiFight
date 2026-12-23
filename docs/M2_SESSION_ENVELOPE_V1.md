@@ -8,7 +8,18 @@
 3. **Late input:** **rejected**; the tick consumes neutral input for missing players. No retroactive application.
 4. **Reconnect:** a reconnect is a **fresh join** with new authorization. No implicit ownership recovery and no reconnect token in v1.
 
-**Addition (LAN-JOIN-ADDRESS-ONLY):** a `join-request` may carry `"playerIds":[],"autoSlot":true`. The authoritative session chooses one free slot (during a running match, only a slot held for a dropped player) and names it in `join-result`. Room-code checks apply unchanged.
+**Addition (LAN-JOIN-ADDRESS-ONLY):** a `join-request` may carry `"playerIds":[],"autoSlot":true`. The authoritative session chooses one free slot (during a running match, only the seat held for that browser's `rejoinToken`) and names it in `join-result`. Room-code checks apply unchanged.
+
+**Addition (LAN-RESULTS-REJOIN):** a `join-request` may carry `"rejoinToken"` (16-64 characters of `A-Za-z0-9_-`, last in canonical order). The browser client makes 128 random bits, keeps them in `localStorage` and sends them with every join. The session binds the token to the granted slot:
+
+- A seat held after a mid-match drop goes only to a join with the same token, by `autoSlot` or by naming the slot. Others get a free slot, or a refusal (`match-started`, or `room-full` on the results screen) until the seat expires and becomes free.
+- The token is never sent back, shown to other players or logged. It is not authentication, and without TLS it travels unencrypted. The room code is required as before.
+- Two tabs of one browser share the token, so if both drop they may get each other's slot.
+
+Compatibility (version stays 1, the field is optional):
+
+- A client that sends no token still joins and plays. Its held seat can be reclaimed only by naming the slot, as before; `autoSlot` never gives it out.
+- A server older than this rejects a join that has the field (`unknown-field`), so update the server and the client together. `serve:lan` serves its own pages; reload any page left open across an update.
 **Addition (GATE-G-ONLINE-IDENTITY-CONTRACT, 2026-12-23): names and fighter choice.** Presentation metadata only: it is not part of simulation state, snapshots, events, results, replay fingerprints or hashes.
 
 - Client: `{"version":1,"kind":"identity-request","sequence":n,"playerId":"P2","name":"Liisa","look":"P7"}` (`roomId` optional as elsewhere). `playerId` is an assertion; the gateway rejects a slot the connection does not own (`unauthorized-player`). `look` is one of the eight costumes `P1`-`P8`. A `name` that is not a string, is longer than 64 UTF-16 units, or any other malformed field rejects the message (`invalid-envelope`).

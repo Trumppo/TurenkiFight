@@ -391,13 +391,20 @@ class Evening {
         await this.startMatch();
         await this.playTicks(5 * TICK_RATE);
         const guest = this.guest();
+        const second = this.seated().find(client => client !== guest && client !== this.host())!;
         const slot = guest.controller.playerId;
+        const secondSlot = second.controller.playerId;
         await this.drop(guest);
-        expect(this.room.reservationCount).toBe(1);
+        await this.drop(second);
+        expect(this.room.reservationCount).toBe(2);
         await this.playTicks(3 * TICK_RATE);
+        // Back in the other order, and each still gets their own fighter.
+        await this.join(second);
         await this.join(guest);
-        await this.until('the rejoin', () => guest.controller.connectionState === 'running');
+        await this.until('the rejoin', () => guest.controller.connectionState === 'running' &&
+          second.controller.connectionState === 'running');
         expect(guest.controller.playerId).toBe(slot);
+        expect(second.controller.playerId).toBe(secondSlot);
         expect(this.room.reservationCount).toBe(0);
         this.calm = false;
         await this.finishMatch();

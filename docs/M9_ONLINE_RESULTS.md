@@ -79,10 +79,11 @@ Gameplay ships first; the UI builds on the message contract it lands.
 The LAN soak showed a dead end: when someone left or dropped and was not back before the match ended, every rematch
 was refused and they could not get back in until the host left and created a new room. With rematch enabled:
 
-- A join on the results screen takes a free slot. A slot still held for a dropped player is offered first; a wave
-  room keeps at least one slot for the enemies. The room code is required as always.
+- A join on the results screen takes a free slot. A seat still held for a dropped player goes only to that player's
+  browser (rejoin token); others wait until it expires. A wave room keeps at least one slot for the enemies. The room
+  code is required as always.
 - The joiner receives the finished match's `match-start`, snapshot and `match-end`, so it shows the same result card.
-  No message type or field changes.
+  No new message type.
 - Anyone can start a rematch while every player of the last match is still connected.
 - **Without a missing player (chosen rule):** the room host's REMATCH starts the match without them. Guests are
   refused (`roster-incomplete`). A free-for-all match has fighters for the connected players only (at least two), so
