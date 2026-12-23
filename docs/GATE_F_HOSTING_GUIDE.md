@@ -2,6 +2,24 @@
 
 This guide covers the current single-room authoritative server. It is intended for a technically comfortable host, but avoids requiring game-source changes. The host starts the match process and shares its URL, room code and assigned player slots. There are no accounts, matchmaking, room discovery, persistence, host migration or admission authentication.
 
+## Quick LAN play (one command)
+
+On a Windows PC with [Node.js](https://nodejs.org/) 22 or newer and this repository:
+
+- double-click `host-lan.cmd`, or
+- run `npm ci` once and then `npm run serve:lan`.
+
+The command builds the client and serves the page and the match server on **one port** (default 8787). It prints the address to open on every computer, for example `http://192.168.1.20:8787/`, plus a room code. A PC with virtual or VPN adapters also lists those addresses; use the first one unless it does not work.
+
+1. On each computer open the address and choose **ONLINE**. One player per computer.
+2. The host player chooses **CREATE ROOM**, the room options, the room code and slot P1, then connects. The server field is already filled in.
+3. Others choose **JOIN ROOM**, type the room code, pick a free slot and connect.
+4. Everyone presses **READY**; the room creator presses **HOST START**. **REMATCH** works at the results screen.
+
+When the room creator leaves, the room closes and the server immediately opens an empty one; the other players reload the page and join again. Type `quit` or press Ctrl+C to stop. Options go after `--`, for example `npm run serve:lan -- --port=9000` or `host-lan.cmd --port=9000`; `--help` lists them. `--cert`/`--key` work as with `serve:match`.
+
+The first run usually triggers a Windows Defender Firewall prompt for Node.js: allow it on **private** networks only. Traffic is plain `http://` and `ws://` without authentication, so use this only on a network you trust and do not forward the port on the router.
+
 ## Choose a network path
 
 | Use | Web page | Match server | Guidance |
@@ -10,9 +28,9 @@ This guide covers the current single-room authoritative server. It is intended f
 | VPN between players | Page over HTTP or HTTPS | VPN-reachable `ws://` or `wss://` | Preferred for a small remote group; permit only VPN peers. |
 | Public internet | Public HTTPS page | Public `wss://` endpoint with a valid certificate | Use a DNS name and a publicly trusted TLS certificate. Do not expose plain `ws://`. Understand that a room code is not authentication. |
 
-The static client and authoritative match server are separate processes. GitHub Pages hosts only static assets; it does not run the match server. The server is one room per process.
+With `serve:lan` one process serves both the built client and the authoritative match server. With `serve:match` they are separate processes. GitHub Pages hosts only static assets; it does not run the match server. A server process holds one room at a time.
 
-## LAN/VPN setup
+## LAN/VPN setup with separate processes
 
 1. Install Node.js and check out the repository on the host. From the repository root, run `npm ci`.
 2. Start the browser page with `npm run dev -- --host 0.0.0.0` (development) or build it with `npm run build` and serve `dist/` on the LAN/VPN. Share the page address with players.
@@ -50,7 +68,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 
 - `wss` encrypts traffic but does not authenticate players. The room code is an admission secret, not an identity or anti-cheat mechanism; share it only with the intended group.
 - Defaults: one room per process, up to eight player slots, a small connection margin for reconnects, 5120-byte messages, 240 messages per 1000 ms, five consecutive invalid-message failures, and a 30-second non-host rejoin window. These are policy limits, not performance measurements.
-- Rejoin requires the same room code and player slot; do not treat it as account-grade identity. Host disconnect ends the room; there is no host migration.
+- Rejoin requires the same room code and player slot; do not treat it as account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
 - No capacity guarantee is made for LAN or internet. Gate E's two-machine RTT, jitter, loss and bandwidth values remain `NOT_MEASURED`; loopback and single-machine tests are not network evidence.
 - The online client uses authoritative snapshots and has no prediction. Input responsiveness depends on the actual link and snapshot interval.
 

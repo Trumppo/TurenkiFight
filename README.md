@@ -36,6 +36,10 @@ Retro pixel art is the only supported visual style. `VITE_FIGHTER_CANVAS=expande
 
 Open the local URL printed by Vite. To check changes, run `npm test`, `npm run build`, and `npm run test:browser` (Playwright browsers may need installation via `npx playwright install chromium`). GitHub Pages publishes the static browser client; it is not a multiplayer server.
 
+## LAN play with one command
+
+Double-click `host-lan.cmd` (Windows) or run `npm ci && npm run serve:lan`. It builds the client, serves it together with the match server on port 8787 and prints the address the other computers open. See [Quick LAN play](docs/GATE_F_HOSTING_GUIDE.md#quick-lan-play-one-command).
+
 ## Serve a real authoritative match
 
 `npm run serve:match` hosts one real match over WebSocket for up to eight players. It reuses the authoritative session and envelope gateway; it is not the benchmark fixture runner and writes no manifest. Add `--mode=score-brawl|last-man-standing|deathmatch|wave` to choose the mode. In `wave`, connected humans are players and every unclaimed slot becomes a deterministic bot enemy; the match needs at least one human and one unclaimed slot. For user-facing LAN/VPN or TLS/WSS internet hosting steps, see the [Gate F hosting guide](docs/GATE_F_HOSTING_GUIDE.md).

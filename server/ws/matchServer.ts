@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { RequestListener } from 'node:http';
 import { randomInt } from 'node:crypto';
 import { createSecureContext } from 'node:tls';
 import { TICK_RATE } from '../../src/game/simulation/step';
@@ -24,7 +25,12 @@ import {
   MAX_CLIENT_MESSAGES_PER_WINDOW,
   MAX_CLIENT_VALIDATION_FAILURES,
 } from './clientMessageLimits';
-import { startWsServer, type WsServerEnvelopeEvent, type WsServerEvent } from './wsServer';
+import {
+  startWsServer,
+  type WsServerEnvelopeEvent,
+  type WsServerEvent,
+  type WsServerHandle,
+} from './wsServer';
 
 /**
  * Real-match server mode for the architecture-A WebSocket prototype.
@@ -141,6 +147,10 @@ export type MatchServerOptions = {
   connectionMargin?: number;
   /** PEM material; both values together switch the listener to HTTPS/WSS. */
   tls?: MatchTlsMaterial;
+  /** Serves ordinary HTTP(S) requests on the match port; see `startWsServer`. */
+  httpHandler?: RequestListener;
+  /** Open a fresh lobby after the room host leaves; see `startWsServer`. */
+  recycleClosedRoom?: boolean;
   /** Match rules chosen at creation; unknown ids are rejected, never defaulted. */
   mode?: ModeId;
   snapshotHz?: SnapshotHz;
@@ -557,7 +567,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
   const onReady = options.onReady ?? null;
   if (onReady !== null && typeof onReady !== 'function') throw new Error('Invalid ready sink');
 
-  let room: AuthoritativeWsSession | null = null;
+  let server: WsServerHandle | null = null;
   let closed = false;
   // A denial flood from one broken client must not flood the operator console.
   const loggedDenials = new Set<string>();
@@ -572,11 +582,11 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     }
     if (event.kind === 'join-request') {
       log(`connection ${event.connectionId} joined ${event.playerIds.join(', ')}; ` +
-        `${room?.playerCount ?? 0}/${playerIds.length} slots claimed`);
+        `${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed`);
       return;
     }
     if (event.kind === 'leave-request') {
-      log(`connection ${event.connectionId} left; ${room?.playerCount ?? 0}/${playerIds.length} slots claimed`);
+      log(`connection ${event.connectionId} left; ${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed`);
     }
     // Accepted inputs and pings are deliberately not logged: they are routine.
   };
@@ -590,7 +600,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
         log(`connection ${event.connectionId} closed` +
           `${event.closeCode === undefined ? '' : ` by policy (${event.closeCode}: ${event.reason ?? ''})`}` +
           ` (${event.connections}/${maxConnections} sockets, ` +
-          `${room?.playerCount ?? 0}/${playerIds.length} slots claimed)`);
+          `${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed)`);
         return;
       case 'connection-rejected':
         log(event.reason === 'connection-limit'
@@ -600,15 +610,20 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
       case 'phase':
         log(phaseMessage(event.phase, startMode, mode));
         return;
+      case 'room-recycled':
+        log('the room host left; a new room can be created now');
+        return;
     }
   };
 
-  const server = await startWsServer({
+  server = await startWsServer({
     host,
     port,
     roomId: DEFAULT_MATCH_ROOM_ID,
     ...(roomCode === null ? {} : { roomCode }),
     ...(tls === null ? {} : { tls }),
+    ...(options.httpHandler === undefined ? {} : { httpHandler: options.httpHandler }),
+    recycleClosedRoom: options.recycleClosedRoom === true,
     playerIds,
     mode,
     snapshotHz,
@@ -626,12 +641,12 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     onClientEnvelope: noteEnvelope,
     onServerEvent: noteServerEvent,
   });
-  room = server.room;
+  const listener = server;
 
   const ready: MatchReadyInfo = {
-    url: matchConnectUrl(host, server.port, tls !== null),
-    host: server.host,
-    port: server.port,
+    url: matchConnectUrl(host, listener.port, tls !== null),
+    host: listener.host,
+    port: listener.port,
     roomId: DEFAULT_MATCH_ROOM_ID,
     roomCode,
     maxConnections,
@@ -653,23 +668,23 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     port: ready.port,
     url: ready.url,
     ready,
-    room: server.room,
+    get room() { return listener.room; },
     start: () => {
-      if (closed || server.room.phase === 'closed') return { started: false, reason: 'closed' };
-      if (server.room.phase === 'running' || server.room.phase === 'results') {
+      if (closed || listener.room.phase === 'closed') return { started: false, reason: 'closed' };
+      if (listener.room.phase === 'running' || listener.room.phase === 'results') {
         return { started: false, reason: 'already-started' };
       }
       // The session owns the eligibility rule: a free-for-all match needs the
       // full roster, a wave match needs one human and one unclaimed enemy slot.
-      const refusal = server.room.matchStartRefusal();
+      const refusal = listener.room.matchStartRefusal();
       if (refusal !== null) return { started: false, reason: refusal };
-      return server.room.beginMatch() ? { started: true } : { started: false, reason: 'not-startable' };
+      return listener.room.beginMatch() ? { started: true } : { started: false, reason: 'not-startable' };
     },
     close: async () => {
       if (closed) return;
       closed = true;
-      await server.close();
-      await settleDisconnect(server.room);
+      await listener.close();
+      await settleDisconnect(listener.room);
       loggedDenials.clear();
     },
   };
