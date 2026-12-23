@@ -671,6 +671,8 @@ export class AuthoritativeWsSession {
     this.releaseReservations();
     this.eventLog.length = 0;
     if (this.lobbyAgain) this.matchId += 1;
+    // Inputs are addressed to ticks, so a later match carries on from the last.
+    const startTick = this.gateway.nextTick;
     if (this.mode === 'wave') {
       const teams = this.waveTeamAssignment();
       if (teams === null) {
@@ -679,17 +681,15 @@ export class AuthoritativeWsSession {
       }
       this.waveTeams = teams;
       this.state = createState({
-        ids: [...this.playerIds], phase: 'fighting', mode: 'wave', teams,
+        ids: [...this.playerIds], phase: 'fighting', mode: 'wave', teams, startTick,
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     } else {
       this.state = createState({
-        ids: [...this.playerIds], phase: 'fighting', mode: this.mode,
+        ids: [...this.playerIds], phase: 'fighting', mode: this.mode, startTick,
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     }
-    // Inputs are addressed to ticks, so a later match carries on from the last.
-    this.state.tick = this.gateway.nextTick;
     this.setPhase('running');
     this.emitMatchStart();
     return true;
@@ -740,8 +740,8 @@ export class AuthoritativeWsSession {
       ...(teams === null ? {} : { teams }),
       ...(this.arena === 'station' ? {} : { arena: this.arena }),
       durationMinutes: this.durationMinutes,
+      startTick,
     });
-    this.state.tick = startTick;
     this.rematchInProgress = true;
     this.setPhase('running');
     this.emitMatchStart();

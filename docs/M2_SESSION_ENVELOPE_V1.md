@@ -59,6 +59,12 @@ Behaviour decisions:
 - With `serve:match --start=auto` a room that has returned to its lobby waits for HOST START, so it can be changed.
 - Compatibility: version stays 1. A server older than this rejects both requests (`unknown-kind`); an older client ignores `lobby-return` as unknown and cannot follow the room. The LAN host serves client and server from one build.
 
+**Addition (LAN-REMATCH-STATE-RESET): a later match starts from a clean slate.**
+
+- The tick keeps counting across matches, so the snapshot state of a later match carries `startTick`, the tick that match was created at. It is omitted when 0, so a room's first match (started from its first lobby) and local play keep their previous bytes. A value above `tick` or below 0 is rejected.
+- Everything a match schedules counts from there (`tick - startTick`): the Deathmatch zone, arena hazards, item spawns, bot decisions and the matching client presentation.
+- Compatibility: version stays 1. A client older than this rejects the snapshots of a later match (unknown field). The LAN host serves client and server from one build; a page left open over a server update has to be reloaded once.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.

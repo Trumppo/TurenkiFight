@@ -2671,3 +2671,21 @@ tasks:
     out_of_scope: [simulation-changes, host-migration, authentication, real-network-measurement]
     notes: "Single-machine tests only; no second computer or physical gamepad was tried. Deathmatch zone timing on later matches follows the absolute tick, as it already did on rematch."
     last_updated: "2026-12-23"
+
+  - id: LAN-REMATCH-STATE-RESET
+    title: A later online match does not inherit the age of the room
+    assigned_role: coder-session
+    session_id: coder-session-20261223-rematch-state-reset
+    status: in_progress
+    branch: coder/lan-rematch-state-reset
+    priority: P1
+    specification: docs/M2_SESSION_ENVELOPE_V1.md
+    depends_on: [LAN-RETURN-TO-LOBBY]
+    scope: [server/ws/authoritativeWsSession.ts, src/game/simulation/matchTick.ts, src/game/simulation/types.ts, src/game/simulation/step.ts, src/game/simulation/zone.ts, src/game/input/botPolicy.ts, src/game/protocol/stateSnapshot.ts, src/game/presentation/zonePresentation.ts, src/game/presentation/arenaTelegraph.ts, src/game/presentation/OnlineScene.ts, tests/lan-rematch-state-reset.test.ts, tests/lan-results-rejoin.test.ts, docs/M2_SESSION_ENVELOPE_V1.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A rematch and a match after returning to the lobby play out like a fresh match in every mode and arena
+      - A later Deathmatch starts with the whole platform, on the server and on clients
+      - A match that starts at tick 0 keeps its previous bytes
+    out_of_scope: [input-addressing, countdown-changes, balance, real-network-measurement]
+    notes: "Single-machine tests only."
+    last_updated: "2026-12-23"
