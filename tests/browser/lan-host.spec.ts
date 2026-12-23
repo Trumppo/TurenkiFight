@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { startLanHost } from '../../server/lan/lanHost';
+import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
 
 /**
@@ -28,6 +29,14 @@ test.afterAll(async () => {
   if (output) await rm(output, { recursive: true, force: true });
 });
 
+// Loading and booting the game depends on how busy the machine is and is not
+// what this test is about. The form is used as soon as it works, so joining
+// while Phaser is still booting stays covered.
+const PAGE_LOAD = { timeout: 30_000 };
+// A server round trip gets the client's own deadline: after it an unanswered
+// join turns into `error`, so waiting this long cannot hide a lost message.
+const LINK = { timeout: ONLINE_CONNECT_TIMEOUT_MS };
+
 const status = (page: Page) => page.locator('#online-status');
 const snapshots = async (page: Page): Promise<number> =>
   Number(/SNAP (\d+)/.exec(await page.locator('#online-metrics').innerText())?.[1] ?? 0);
@@ -38,7 +47,7 @@ async function connectTo(page: Page, action: 'CREATE ROOM' | 'JOIN ROOM', slot: 
   await page.getByRole('button', { name: 'ONLINE' }).click();
   await page.getByRole('link', { name: action }).click();
   // The server field already points at the host that served the page.
-  await expect(page.locator('#server-url')).toHaveValue(`ws://127.0.0.1:${server.port}`);
+  await expect(page.locator('#server-url')).toHaveValue(`ws://127.0.0.1:${server.port}`, PAGE_LOAD);
   await page.fill('#room-code', 'ABCDE');
   await page.selectOption('#player-slot', slot);
   if (action === 'CREATE ROOM') await page.selectOption('#room-player-count', '2');
@@ -53,25 +62,25 @@ test('LAN host serves the built game and two browsers create, join, ready and st
   for (const page of [host, guest]) page.on('pageerror', error => errors.push(error.message));
   try {
     await connectTo(host, 'CREATE ROOM', 'P1');
-    await expect(status(host)).toHaveAttribute('data-state', 'joined');
+    await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
     await connectTo(guest, 'JOIN ROOM', 'P2');
-    await expect(status(guest)).toHaveAttribute('data-state', 'joined');
+    await expect(status(guest)).toHaveAttribute('data-state', 'joined', LINK);
 
     await host.click('#online-ready');
     await guest.click('#online-ready');
     await host.click('#online-host-start');
     for (const page of [host, guest]) {
-      await expect(status(page)).toHaveAttribute('data-state', 'running');
-      await expect.poll(() => snapshots(page)).toBeGreaterThan(10);
+      await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
+      await expect.poll(() => snapshots(page), LINK).toBeGreaterThan(10);
       await expect(page.locator('#game canvas')).toBeVisible();
     }
 
     // The host leaving frees the server for a new room without a restart.
     await host.click('#online-leave');
-    await expect(status(guest)).toHaveAttribute('data-state', 'closed');
+    await expect(status(guest)).toHaveAttribute('data-state', 'closed', LINK);
     await host.click('#online-connect');
-    await expect(status(host)).toHaveAttribute('data-state', 'joined');
-    await expect(host.locator('#online-lobby-summary')).toContainText('1/2 JOINED');
+    await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
+    await expect(host.locator('#online-lobby-summary')).toContainText('1/2 JOINED', LINK);
     expect(errors).toEqual([]);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
