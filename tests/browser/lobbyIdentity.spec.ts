@@ -61,6 +61,7 @@ test('identical inputs give identical states and events whatever the alias and f
     return target.evaluate(() => {
       const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
       // Start and play synchronously so no real animation frame can interleave.
+      scene.audio = undefined; // Thousands of cues at one instant only stall the audio thread.
       (document.getElementById('start-match') as HTMLButtonElement).click();
       let hash = 0x811c9dc5;
       let hashedTick = -1;
@@ -99,6 +100,7 @@ test('identical inputs give identical states and events whatever the alias and f
 
   const plain = await run(page, false);
   const second = await context.newPage();
+  await page.close(); // Keep the finished game from competing for the CPU.
   const custom = await run(second, true);
   // The presentation really differs between the runs.
   expect(plain.name).toBe('P1');
