@@ -2593,7 +2593,7 @@ tasks:
     title: One-page LAN party guide and a host that works from a fresh clone (stage G5)
     assigned_role: coder-session
     session_id: ses_d5c6dda9cffe6DBdcFlY9LjtKZ
-    status: in_progress
+    status: review
     branch: coder/lan-party-guide
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2606,3 +2606,6 @@ tasks:
       - Gamepad Start on the result card is covered by a browser test
       - No server session, networking, protocol or simulation change
     out_of_scope: [server-session, networking, protocol, simulation-changes, real-network-measurement]
+    notes: "Merge after LAN-RESULTS-REJOIN (PR 228): the guide describes its behaviour. No second computer, firewall prompt or physical gamepad was tried."
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/229"
+    last_updated: "2026-12-23"
