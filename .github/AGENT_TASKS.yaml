@@ -2242,6 +2242,7 @@ tasks:
     status: review
     session_id: ses_d5e436d52ffesp9n0fdbkog4QB
     branch: coder/lan-host-one-command
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/217"
     priority: P0
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
