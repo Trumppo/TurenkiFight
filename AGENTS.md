@@ -16,6 +16,8 @@ Designer first reads the current repository and task specification, then creates
 
 Connect the configured provider account in the OpenCode UI with `/connect`, then verify the exact models with `/models` (or `opencode models` where supported) before running a task. Model availability, account entitlements and regional routing are runtime facts; this repository does not contain credentials or override privacy settings. A failed local model lookup must be reported rather than silently replaced with a different provider.
 
+**Owner preference (2026-12-23): route implementation work, including UI and presentation code, to the `coder` agent first.** Independent review stays with `tester`.
+
 ## Work packages and PR batching
 
 Read `.github/AGENT_TASKS.yaml` before claiming work. Prefer a coherent work package of approximately 2–5 related tasks, one feature branch, multiple commits and **one PR when the package is independently reviewable**. Keep existing task IDs and acceptance checks; never bundle unrelated work merely to meet a count. Run focused local tests during development and required CI at PR time. Fix review/CI findings on the same PR. Do not create standalone PRs for routine task-state updates when they can accompany the implementation. Preserve `Task: <primary-task-id>` in PR descriptions until multi-task tracking is supported. PR titles must start `DESIGNER:`, `LOGIC:`, `GRAPHICS:` or `TESTER:`. Agents may merge without per-PR owner approval only after all required checks and reviews pass; never bypass branch protections. Merge is not milestone/product acceptance.
