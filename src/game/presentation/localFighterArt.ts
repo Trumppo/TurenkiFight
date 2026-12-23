@@ -1,11 +1,47 @@
 import type Phaser from 'phaser';
+import type { Fighter } from '../simulation/types';
+import { fighterMarkerOffset } from './fighterMarker';
 import { FRAMES_PER_POSE, POSES, type FighterPose } from './fighterSprites';
+import { VIEWPORT } from './viewport';
 
 // Art is authored facing right. (44,112) is the world foot anchor.
 // Slot ownership and combat reach never depend on these display dimensions.
 export const LOCAL_FIGHTER_SCALE = 0.5;
 export const localFighterKey = (id: string, pose: FighterPose, frame: number) =>
   `local-fighter-${id}-${pose}-${frame % FRAMES_PER_POSE}`;
+
+/** KO and hit tints shared by local and online matches. `hitActive` must be false under reduced motion. */
+export function applyLocalFighterTint(
+  sprite: Phaser.GameObjects.Image, fighter: Fighter, hitActive: boolean, tick: number,
+): void {
+  if (fighter.eliminated) {
+    // Multiply tint darkens a KO without hiding its outline, gear or uniform.
+    sprite.setTint(0x8995a0).setAlpha(0.92);
+  } else if (hitActive) {
+    // Keep one strong retro hit-pop frame in each six-tick cycle, then show the
+    // character's pixels on the remaining flash frames so the silhouette persists.
+    if (tick % 6 === 0) sprite.setTintFill(0xffe3a0).setAlpha(1);
+    else sprite.setTint(0xffe3a0).setAlpha(1);
+  } else {
+    sprite.clearTint();
+    sprite.setAlpha(1);
+  }
+}
+
+/** Slot tag anchor: follows the fallen head on KO, otherwise fans out above the fighter. */
+export function localFighterMarkerPosition(fighter: Fighter): { x: number; y: number } {
+  const x = Math.round(fighter.x), y = Math.round(fighter.y) - Math.round(fighter.z);
+  if (fighter.eliminated || fighter.koTimer > 0) {
+    const koHeadOffset = [15, 15, 15, 15, 21, 22, 18, 19][Number(fighter.id.slice(1)) - 1] ?? 19;
+    return { x: x + 10 * (fighter.facing < 0 ? -1 : 1), y: y - koHeadOffset - 2 };
+  }
+  const offset = fighterMarkerOffset(fighter.id);
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  return {
+    x: clamp(x + offset.x, 14, VIEWPORT.logicalWidth - 14),
+    y: clamp(y + offset.y, 12, VIEWPORT.logicalHeight - 12),
+  };
+}
 
 type Costume = readonly [string, string, string, string, string, string, number];
 // jacket, lit fabric, trousers, signature trim, skin, hair, shoulder width

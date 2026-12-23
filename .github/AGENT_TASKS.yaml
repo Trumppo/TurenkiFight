@@ -2479,3 +2479,22 @@ tasks:
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/207"
     notes: "Documentation-only PR #207 merged 2026-11-14 as 1d5f3e393c3a01cf4b357a81d846f2525b5d12fd after all required checks passed. This records the plan, not approval of the proposed implementation schedule or Gate G acceptance."
     last_updated: "2026-11-14"
+
+  - id: LAN-ONLINE-FIGHTER-ART
+    title: Draw the dedicated local fighter art in online matches
+    assigned_role: graphics-session
+    session_id: ses_d5e2f373fffes5eHv1O9gLmO5x
+    status: review
+    branch: graphics/lan-online-fighter-art
+    priority: P1
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src/game/presentation/OnlineScene.ts, src/game/presentation/StationScene.ts, src/game/presentation/localFighterArt.ts, tests/browser/onlineFighterArt.spec.ts, tests/browser/online-mode.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Online matches draw the same eight fighter textures, scale, KO and hit tints and slot tags as local matches
+      - Drawing is driven only by authoritative snapshot state
+      - No simulation, protocol or server change
+    out_of_scope: [online-look-selection, online-hud-p5-p8, simulation-changes, protocol, server]
+    notes: "Online fighter choice is not synchronised yet, so the authoritative slot ID P1-P8 selects the costume. online.html still has HUD cards for P1-P4 only."
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/218"
+    last_updated: "2026-12-23"

@@ -3,7 +3,9 @@ import { createState, step, standings, TICK_RATE, WAVE_RULES } from '../simulati
 import type { ArenaId, EndReason, GameEvent, GameState, ModeId, PlayerInput, Fighter, Team } from '../simulation/types';
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT, cameraScale } from './viewport';
-import { createLocalFighterArt, localFighterKey, LOCAL_FIGHTER_SCALE } from './localFighterArt';
+import {
+  applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
+} from './localFighterArt';
 import { type FighterPose } from './fighterSprites';
 import { createRetroP1Textures } from './retroPrototype';
 import { createRetroP2Textures } from './retroP2';
@@ -18,7 +20,7 @@ import { botInput } from '../input/botPolicy';
 import { rankMatch } from '../simulation/ranking';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
-import { createFighterMarker, fighterMarkerDiagnostics, fighterMarkerOffset, type FighterMarker } from './fighterMarker';
+import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { arenaBackdropTextureKey, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
@@ -873,36 +875,13 @@ export class StationScene extends Phaser.Scene {
       this.shadows.get(f.id)!.setPosition(x, y).setDepth(y - 0.2).setVisible(f.koTimer === 0);
       const sprite = this.fighterSprites.get(f.id)!;
       sprite.setTexture(localFighterKey(this.characterFor(f.id), pose, frame)).setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
-      // Keep one strong retro hit-pop frame in each six-tick cycle, then show the
-      // character's pixels on the remaining flash frames so the silhouette persists.
-      if (f.eliminated) {
-        // Multiply tint darkens a KO without hiding its outline, gear or uniform.
-        sprite.setTint(0x8995a0).setAlpha(0.92);
-      } else if (!reducedMotion && (this.hitFlash.get(f.id) ?? 0) > this.state.tick) {
-        if (this.state.tick % 6 === 0) sprite.setTintFill(0xffe3a0).setAlpha(1);
-        else sprite.setTint(0xffe3a0).setAlpha(1);
-      } else {
-        sprite.clearTint();
-        sprite.setAlpha(1);
-      }
+      applyLocalFighterTint(sprite, f, !reducedMotion && (this.hitFlash.get(f.id) ?? 0) > this.state.tick, this.state.tick);
       // Keep the slot tag visible in every pose, including KO and respawn.
       // Per-ID offsets fan the tags out when several fighters crowd together.
-      const down = f.eliminated || f.koTimer > 0;
-      let markerX: number;
-      let markerY: number;
-      if (down) {
-        const playerNumber = Number(f.id.slice(1));
-        const koHeadOffset = [15, 15, 15, 15, 21, 22, 18, 19][playerNumber - 1] ?? 19;
-        markerX = x + 10 * (f.facing < 0 ? -1 : 1);
-        markerY = y - Math.round(f.z) - koHeadOffset - 2;
-      } else {
-        const markerOffset = fighterMarkerOffset(f.id);
-        markerX = Phaser.Math.Clamp(x + markerOffset.x, 14, VIEWPORT.logicalWidth - 14);
-        markerY = Phaser.Math.Clamp(y - Math.round(f.z) + markerOffset.y, 12, VIEWPORT.logicalHeight - 12);
-      }
+      const markerPosition = localFighterMarkerPosition(f);
       const marker = this.fighterMarkers.get(f.id)!;
-      marker.face.setPosition(markerX, markerY);
-      marker.label.setPosition(markerX, markerY);
+      marker.face.setPosition(markerPosition.x, markerPosition.y);
+      marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
     this.lastDrawTick = this.state.tick;
