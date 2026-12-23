@@ -2717,6 +2717,7 @@ tasks:
     session_id: coder-session-20261223-art-pilot-pixel
     status: review
     branch: graphics/art-pilot-pixel
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/235"
     priority: P1
     specification: docs/art/README.md
     depends_on: []
