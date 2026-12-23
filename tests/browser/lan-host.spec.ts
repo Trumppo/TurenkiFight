@@ -10,7 +10,8 @@ import type { MatchServerHandle } from '../../server/ws/matchServer';
 
 /**
  * Production build served by the LAN host: one port, no Vite dev server, no
- * test hooks. Only what a player can see and click is used.
+ * test hooks. Players only open the address and click; the test reads fighter
+ * positions from the authoritative server, not from the page.
  */
 
 let output: string;
@@ -28,7 +29,7 @@ test.beforeAll(async () => {
   execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', output, '--emptyOutDir'], {
     stdio: 'pipe',
   });
-  server = await startLanHost(output, { host: '127.0.0.1', port: 0, roomCode: 'ABCDE', log: note });
+  server = await startLanHost(output, { host: '127.0.0.1', port: 0, log: note });
 });
 
 test.beforeEach(() => {
@@ -62,31 +63,39 @@ const LINK = { timeout: ONLINE_CONNECT_TIMEOUT_MS };
 const status = (page: Page) => page.locator('#online-status');
 const snapshots = async (page: Page): Promise<number> =>
   Number(/SNAP (\d+)/.exec(await page.locator('#online-metrics').innerText())?.[1] ?? 0);
+const fighterX = (id: string): number =>
+  server.room.snapshot().state.fighters.find(fighter => fighter.id === id)!.x;
 
-async function connectTo(page: Page, action: 'CREATE ROOM' | 'JOIN ROOM', slot: string): Promise<void> {
-  const origin = `http://127.0.0.1:${server.port}`;
-  await page.goto(`${origin}/`);
+async function openRoomForm(page: Page, action: 'CREATE ROOM' | 'JOIN ROOM'): Promise<void> {
+  await page.goto(`http://127.0.0.1:${server.port}/`);
   await page.getByRole('button', { name: 'ONLINE' }).click();
   await page.getByRole('link', { name: action }).click();
-  // The server field already points at the host that served the page.
-  await expect(page.locator('#server-url')).toHaveValue(`ws://127.0.0.1:${server.port}`, PAGE_LOAD);
-  await page.fill('#room-code', 'ABCDE');
-  await page.selectOption('#player-slot', slot);
-  if (action === 'CREATE ROOM') await page.selectOption('#room-player-count', '2');
-  await page.click('#online-connect');
+  await expect(page.locator('#online-setup')).toBeVisible();
+  // Nothing to type and no slot to pick.
+  for (const field of ['#server-url', '#room-code', '#player-slot']) {
+    await expect(page.locator(field)).toBeHidden(PAGE_LOAD);
+  }
 }
 
-test('LAN host serves the built game and two browsers create, join, ready and start', async ({ browser }) => {
-  test.setTimeout(90_000);
+test('two browsers join by address alone, play, rematch and move to a new room without reloading', async ({ browser }) => {
+  // One real one-minute match has to finish before the rematch.
+  test.setTimeout(180_000);
   const contexts = [await browser.newContext(), await browser.newContext()];
   const [host, guest] = await Promise.all(contexts.map(context => context.newPage())) as [Page, Page];
   const errors: string[] = [];
   for (const page of [host, guest]) page.on('pageerror', error => errors.push(error.message));
   try {
-    await connectTo(host, 'CREATE ROOM', 'P1');
+    await openRoomForm(host, 'CREATE ROOM');
+    await host.selectOption('#room-player-count', '2');
+    await host.selectOption('#room-duration', '1');
+    await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
-    await connectTo(guest, 'JOIN ROOM', 'P2');
+    await openRoomForm(guest, 'JOIN ROOM');
+    await guest.click('#online-connect');
     await expect(status(guest)).toHaveAttribute('data-state', 'joined', LINK);
+    await expect(host.locator('#online-keys')).toContainText('You are P1', LINK);
+    await expect(guest.locator('#online-keys')).toContainText('You are P2', LINK);
+    await expect(guest.locator('#online-lobby-roster')).toContainText('P2 (YOU) WAITING', LINK);
 
     await host.click('#online-ready');
     await guest.click('#online-ready');
@@ -94,16 +103,34 @@ test('LAN host serves the built game and two browsers create, join, ready and st
     for (const page of [host, guest]) {
       await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
       await expect.poll(() => snapshots(page), LINK).toBeGreaterThan(10);
-      await expect(page.locator('#game canvas')).toBeVisible();
     }
 
-    // The host leaving frees the server for a new room without a restart.
+    // The second computer plays with the same WASD keys although it is P2.
+    const before = fighterX('P2');
+    await guest.keyboard.down('a');
+    await expect.poll(() => fighterX('P2'), LINK).toBeLessThan(before - 20);
+    await guest.keyboard.up('a');
+
+    // The match itself lasts a minute.
+    for (const page of [host, guest]) {
+      await expect(status(page)).toHaveAttribute('data-state', 'ended', { timeout: 90_000 });
+    }
+    await guest.click('#online-rematch');
+    await host.click('#online-rematch');
+    for (const page of [host, guest]) await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
+
     await host.click('#online-leave');
     await expect(status(guest)).toHaveAttribute('data-state', 'closed', LINK);
+    await expect(guest.locator('#online-setup')).toBeVisible();
+    // Too early: the guest is told so and does not silently become the host.
+    await guest.click('#online-connect');
+    await expect(status(guest)).toContainText('no-room-yet', LINK);
     note('test: host creates the next room');
     await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
-    await expect(host.locator('#online-lobby-summary')).toContainText('1/2 JOINED', LINK);
+    await guest.click('#online-connect');
+    await expect(status(guest)).toHaveAttribute('data-state', 'joined', LINK);
+    await expect(host.locator('#online-lobby-summary')).toContainText('2/2 JOINED', LINK);
     expect(errors).toEqual([]);
   } finally {
     await Promise.all(contexts.map(context => context.close()));

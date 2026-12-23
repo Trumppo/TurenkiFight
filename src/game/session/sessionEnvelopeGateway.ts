@@ -64,6 +64,8 @@ export type SessionEnvelopeResult = SessionEnvelopeAccepted | SessionEnvelopeDen
  */
 export type SessionEnvelopeHandleOptions = {
   readonly rejoinPlayerIds?: readonly string[];
+  /** Slots the session chose for an `autoSlot` join. */
+  readonly assignedPlayerIds?: readonly string[];
 };
 
 export type SessionEnvelopeGatewayOptions = {
@@ -230,7 +232,7 @@ export class SessionEnvelopeGateway {
     }
 
     if (header.kind === 'join-request') {
-      return this.handleJoin(connectionId, message, header, options.rejoinPlayerIds);
+      return this.handleJoin(connectionId, message, header, options);
     }
     if (!this.ingress.hasConnection(connectionId)) return denied('not-joined', 'Connection has no authorized slots');
 
@@ -282,7 +284,7 @@ export class SessionEnvelopeGateway {
     connectionId: string,
     message: string | Uint8Array,
     header: ClientEnvelopeHeader,
-    rejoinPlayerIds?: readonly string[],
+    { rejoinPlayerIds, assignedPlayerIds }: SessionEnvelopeHandleOptions,
   ): SessionEnvelopeResult {
     if (this.ingress.hasConnection(connectionId)) return denied('already-joined', 'Connection already joined');
     const sequenceDenial = this.checkSequence(connectionId, header.sequence);
@@ -298,22 +300,26 @@ export class SessionEnvelopeGateway {
         return denied('room-code-mismatch', 'Join room code does not match this server');
       }
     }
+    const { autoSlot, ...request } = envelope;
+    const playerIds = autoSlot ? [...(assignedPlayerIds ?? [])] : envelope.playerIds;
+    if (playerIds.length === 0) return denied('session-full', 'No free player slot');
     if (rejoinPlayerIds !== undefined) {
-      const claimed = [...envelope.playerIds].sort();
+      const claimed = [...playerIds].sort();
       const reserved = [...rejoinPlayerIds].sort();
       if (claimed.length !== reserved.length || claimed.some((id, index) => id !== reserved[index])) {
         return denied('reservation-mismatch', 'Join does not match the complete reserved slot set');
       }
       // Reattaching transfers the reservation; it never allocates a second slot.
-      this.ingress.reclaim(connectionId, envelope.playerIds);
+      this.ingress.reclaim(connectionId, playerIds);
       // The new connection starts a fresh sequence domain even if its trusted
       // connection ID was somehow reused; the old counter is never resurrected.
       this.sequences.delete(connectionId);
     } else {
-      this.ingress.joinMany(connectionId, envelope.playerIds);
+      this.ingress.joinMany(connectionId, playerIds);
     }
     this.sequences.set(connectionId, header.sequence);
-    return accepted(envelope);
+    // Observers and the session see the slots that were actually granted.
+    return accepted({ ...request, playerIds });
   }
 
   private handleInput(

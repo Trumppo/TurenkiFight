@@ -97,6 +97,20 @@ export class SessionClientCore {
     if (!Array.isArray(playerIds) || playerIds.length < 1 || playerIds.length > MAX_PLAYERS_PER_FRAME) {
       throw new Error(`Join requires 1..${MAX_PLAYERS_PER_FRAME} player slots`);
     }
+    return this.sendJoin(playerIds, false, roomCode, roomConfig);
+  }
+
+  /** Joins whichever single slot the server picks; `join-result` names it. */
+  joinAnySlot(roomCode?: string, roomConfig?: RoomConfiguration): number {
+    return this.sendJoin([], true, roomCode, roomConfig);
+  }
+
+  private sendJoin(
+    playerIds: readonly string[],
+    autoSlot: boolean,
+    roomCode?: string,
+    roomConfig?: RoomConfiguration,
+  ): number {
     if (this.state === 'closed') throw new Error('Session is closed');
     let code: string | undefined;
     if (roomCode !== undefined && roomCode.trim().length > 0) {
@@ -110,6 +124,7 @@ export class SessionClientCore {
       sequence: this.nextSequence(),
       ...(code === undefined ? {} : { roomCode: code }),
       playerIds: [...playerIds],
+      ...(autoSlot ? { autoSlot: true as const } : {}),
       ...(roomConfig === undefined ? {} : { roomConfig }),
     });
   }

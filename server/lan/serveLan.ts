@@ -2,7 +2,6 @@ import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {
   formatMatchReadyLine,
-  generateRoomCode,
   loadTlsFiles,
   type MatchServerHandle,
 } from '../ws/matchServer';
@@ -42,7 +41,7 @@ async function main(argv: readonly string[]): Promise<void> {
       mode: options.mode,
       snapshotHz: options.snapshotHz,
       startMode: options.startMode,
-      roomCode: options.roomCode ?? generateRoomCode(),
+      ...(options.roomCode === null ? {} : { roomCode: options.roomCode }),
       ...(tls === null ? {} : { tls }),
       log: status,
     });

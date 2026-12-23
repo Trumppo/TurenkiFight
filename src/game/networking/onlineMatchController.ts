@@ -71,7 +71,8 @@ export type OnlineMatchOptions = {
 
 export type OnlineJoinOptions = {
   readonly url: string;
-  readonly playerId: string;
+  /** Omit to let the server pick a free slot. */
+  readonly playerId?: string;
   /**
    * Server admission code. Optional so a code-less server still works; when
    * present it is normalized to uppercase and sent with the join.
@@ -130,7 +131,7 @@ function validateJoin(options: OnlineJoinOptions): URL {
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('Server URL must not contain credentials, a query or a fragment');
   }
-  if (!PLAYER_ID.test(options.playerId)) {
+  if (options.playerId !== undefined && !PLAYER_ID.test(options.playerId)) {
     throw new Error('Player slot must be a short identifier such as P1');
   }
   return parsed;
@@ -227,10 +228,11 @@ export class OnlineMatchController {
     const parsed = validateJoin(options);
     const roomCode = validateRoomCode(options.roomCode);
     this.reset();
-    this.playerIdValue = options.playerId;
+    const requestedPlayerId = options.playerId;
+    this.playerIdValue = requestedPlayerId ?? '';
     this.roomCodeValue = roomCode ?? '';
     this.urlValue = parsed.href.replace(/\/$/, '');
-    this.setStatus('connecting', `Connecting to ${this.urlValue} as ${this.playerIdValue}…`);
+    this.setStatus('connecting', `Connecting to ${this.urlValue} as ${this.playerIdValue || 'a free slot'}…`);
 
     // Every handler belongs to one connection attempt. A late event from a
     // closed or superseded socket must not overwrite the current status.
@@ -246,7 +248,7 @@ export class OnlineMatchController {
     const handlers: SessionClientHandlers = {
       onWelcome: info => {
         if (attempt !== this.attemptToken || this.terminal) return;
-        this.setStatus('connecting', `Connected to room ${info.roomId}; joining ${this.playerIdValue}…`);
+        this.setStatus('connecting', `Connected to room ${info.roomId}; joining ${this.playerIdValue || 'a free slot'}…`);
       },
       onJoinResult: result => {
         if (attempt !== this.attemptToken || this.terminal) return;
@@ -255,11 +257,14 @@ export class OnlineMatchController {
             'The server may be full, or the match may already have started.');
           return;
         }
-        if (result.playerIds.length !== 1 || result.playerIds[0] !== this.playerIdValue) {
+        const [granted, ...extra] = result.playerIds;
+        if (granted === undefined || extra.length > 0 ||
+            (requestedPlayerId !== undefined && granted !== requestedPlayerId)) {
           this.fail(`Server granted [${result.playerIds.join(', ')}] but this page requested ` +
-            `[${this.playerIdValue}].`);
+            `[${requestedPlayerId ?? 'one free slot'}].`);
           return;
         }
+        this.playerIdValue = granted;
         this.joined = true;
         this.clearConnectTimer();
         this.setStatus('joined', `Joined ${this.playerIdValue}. Waiting for every configured slot…`);
@@ -360,12 +365,16 @@ export class OnlineMatchController {
         this.setStatus('ended', `Server ended its bounded run at tick ${tick}.`);
       },
       onSessionClosed: reason => {
-        if (attempt !== this.attemptToken || this.terminal) return;
+        // A host who leaves from the results screen still ends this session.
+        const afterMatch = this.statusValue.state === 'ended' && reason === 'host-lost';
+        if (attempt !== this.attemptToken || (this.terminal && !afterMatch)) return;
         this.terminal = true;
         this.running = false;
+        this.joined = false;
         this.stopTimers();
+        this.releaseSession();
         this.setStatus('closed', reason === 'host-lost'
-          ? 'Session closed: the host disconnected.'
+          ? 'Session closed: the host disconnected. Create or join a new room.'
           : 'Session closed: the match is complete.');
       },
       onProtocolError: message => {
@@ -385,6 +394,7 @@ export class OnlineMatchController {
           return;
         }
         this.terminal = true;
+        this.releaseSession();
         this.setStatus('closed', 'Connection closed by the server or the network.');
       },
       onTransportError: message => {
@@ -421,7 +431,8 @@ export class OnlineMatchController {
         });
         this.session = session;
         // The adapter queues this until the WebSocket handshake completes.
-        session.client.join([this.playerIdValue], roomCode, options.roomConfig);
+        if (requestedPlayerId === undefined) session.client.joinAnySlot(roomCode, options.roomConfig);
+        else session.client.join([requestedPlayerId], roomCode, options.roomConfig);
       } catch (error) {
         this.fail(`Could not open the connection: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -644,6 +655,18 @@ export class OnlineMatchController {
     this.terminal = false;
     this.disconnecting = false;
     this.roomCodeValue = '';
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2 };
+  }
+
+  /** Drops a finished socket so this page can connect again without a reload. */
+  private releaseSession(): void {
+    const session = this.session;
+    this.session = null;
+    try {
+      session?.close(1000, 'session closed');
+    } catch {
+      // Already closed.
+    }
   }
 
   private fail(message: string): void {

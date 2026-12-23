@@ -7,6 +7,8 @@
 2. **Duplicate input for one tick:** **first valid frame wins**; later duplicates for the same player/tick are rejected without mutating accepted input.
 3. **Late input:** **rejected**; the tick consumes neutral input for missing players. No retroactive application.
 4. **Reconnect:** a reconnect is a **fresh join** with new authorization. No implicit ownership recovery and no reconnect token in v1.
+
+**Addition (LAN-JOIN-ADDRESS-ONLY):** a `join-request` may carry `"playerIds":[],"autoSlot":true`. The authoritative session chooses one free slot (during a running match, only a slot held for a dropped player) and names it in `join-result`. Room-code checks apply unchanged.
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.
