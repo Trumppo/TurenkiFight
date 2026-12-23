@@ -2701,11 +2701,12 @@ tasks:
     priority: P2
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: [LAN-REMATCH-STATE-RESET]
-    scope: [.github/AGENT_TASKS.yaml, benchmarks/m14/eightPlayerMeasurement.ts, benchmarks/m14/runEightPlayerMeasurement.ts, benchmarks/webrtc/runWebrtcBenchmark.ts, benchmarks/ws/runWsBenchmark.ts, benchmarks/ws/splitRoles.ts, docs/M2_SESSION_ENVELOPE_V1.md, server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/input/botPolicy.ts, tests/browser/online-mode.spec.ts, tests/browser/online.spec.ts, tests/browser/webrtc.spec.ts, tests/lan-match-start-polish.test.ts, tests/lan-online-bots.test.ts, tests/lan-rematch-state-reset.test.ts, tests/lan-return-to-lobby.test.ts, tests/m14-rejoin.test.ts, tests/m15-online-wave.test.ts, tests/m7-bot-client.test.ts, tests/m8-eight-player-cap.test.ts, tests/webrtc-prototype.test.ts, tests/ws-full-length-benchmark.test.ts, tests/ws-integration.test.ts, tests/ws-prototype.test.ts, tests/ws-split-roles.test.ts]
+    scope: [.github/AGENT_TASKS.yaml, benchmarks/m14/eightPlayerMeasurement.ts, benchmarks/m14/runEightPlayerMeasurement.ts, benchmarks/webrtc/runWebrtcBenchmark.ts, benchmarks/ws/runWsBenchmark.ts, benchmarks/ws/splitRoles.ts, docs/M2_SESSION_ENVELOPE_V1.md, server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, src/game/input/botPolicy.ts, tests/browser/online-mode.spec.ts, tests/browser/online.spec.ts, tests/browser/webrtc.spec.ts, tests/lan-match-start-polish.test.ts, src/game/presentation/countdownStatus.ts, src/game/presentation/OnlineScene.ts, src/game/presentation/StationScene.ts, tests/browser/online-countdown.spec.ts, tests/lan-online-bots.test.ts, tests/lan-rematch-state-reset.test.ts, tests/lan-return-to-lobby.test.ts, tests/m14-rejoin.test.ts, tests/m15-online-wave.test.ts, tests/m7-bot-client.test.ts, tests/m8-eight-player-cap.test.ts, tests/webrtc-prototype.test.ts, tests/ws-full-length-benchmark.test.ts, tests/ws-integration.test.ts, tests/ws-prototype.test.ts, tests/ws-split-roles.test.ts]
     acceptance:
       - Each match of a room plays differently with the same inputs, and the same room history repeats
       - The first match of a room keeps the historical bot seed; local play is unchanged
       - A room's first match and a match after the lobby open with the same 3 s countdown as a rematch
-    out_of_scope: [countdown-presentation, bot-difficulty, local-bot-seed, real-network-measurement]
+      - The online view shows the local START 3, 2, 1 on every match
+    out_of_scope: [bot-difficulty, local-bot-seed, real-network-measurement]
     notes: "Single-machine tests only. Benchmarks opt out of the countdown to keep their pinned references."
     last_updated: "2026-12-23"

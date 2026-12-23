@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { GameState, Fighter, ModeId } from '../simulation/types';
 import { matchTick } from '../simulation/matchTick';
+import { countdownStatus } from './countdownStatus';
 import { TICK_RATE, WAVE_RULES } from '../simulation/step';
 import type { OnlineMatchController } from '../networking/onlineMatchController';
 import { publicAssetUrl } from './visualAssets';
@@ -572,9 +573,16 @@ export class OnlineScene extends Phaser.Scene {
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);
     }
     const status = this.controller.status;
-    const text = status.detail ? `${status.message} · ${status.detail}` : status.message;
+    let text = status.detail ? `${status.message} · ${status.detail}` : status.message;
+    let label = text;
+    // The opening countdown, worded as in local play, short on a low desktop window.
+    if (modeState?.phase === 'countdown') {
+      const countdown = countdownStatus(modeState, modeState.mode && MODE_NAMES[modeState.mode]);
+      label = countdown.full;
+      text = window.innerWidth >= 601 && window.innerHeight <= 540 ? countdown.short : countdown.full;
+    }
     if (hud.status.textContent !== text) hud.status.textContent = text;
-    if (hud.status.getAttribute('aria-label') !== text) hud.status.setAttribute('aria-label', text);
-    if (hud.status.title !== text) hud.status.title = text;
+    if (hud.status.getAttribute('aria-label') !== label) hud.status.setAttribute('aria-label', label);
+    if (hud.status.title !== label) hud.status.title = label;
   }
 }
