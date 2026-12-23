@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "soak:lan": "vitest run tests/lan-soak.test.ts --mode soak",
     "serve:match": "vite-node server/ws/serveMatch.ts",
     "serve:lan": "npm run build && vite-node server/lan/serveLan.ts",
     "bot": "vite-node benchmarks/bot/cli.ts",

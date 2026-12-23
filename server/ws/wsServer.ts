@@ -125,6 +125,12 @@ export type WsServerConfig = {
    * Defaults to `DEFAULT_REJOIN_WINDOW_MS`; `0` restores immediate revocation.
    */
   rejoinWindowMs?: number;
+  /**
+   * WebSocket ping interval. A socket silent for a whole interval is dropped
+   * like any other lost connection, so a machine that vanished without closing
+   * cannot hold its seat. Undefined sends no pings.
+   */
+  heartbeatMs?: number;
   /** Delay after the roster fills before the match enters `running`. */
   startDelayMs?: number;
   /** Delay after `match-start` before the first authoritative tick. */
@@ -252,6 +258,10 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   if (!nonnegativeInteger(rejoinWindowMs) || rejoinWindowMs > MAX_REJOIN_WINDOW_MS) {
     throw new Error('Invalid rejoin window');
   }
+  const heartbeatMs = config.heartbeatMs ?? null;
+  if (heartbeatMs !== null && (!nonnegativeInteger(heartbeatMs) || heartbeatMs < 1)) {
+    throw new Error('Invalid heartbeat interval');
+  }
   const onClientEnvelope = config.onClientEnvelope ?? null;
   if (onClientEnvelope !== null && typeof onClientEnvelope !== 'function') {
     throw new Error('Invalid envelope observer');
@@ -294,6 +304,9 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   let startTimer: ReturnType<typeof setTimeout> | null = null;
   let tickTimer: ReturnType<typeof setTimeout> | null = null;
   let rejoinTimer: ReturnType<typeof setTimeout> | null = null;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  /** Sockets that have not been heard from since the last ping. */
+  const silent = new WeakSet<WebSocket>();
   let closed = false;
   let nextTickAt = 0;
 
@@ -538,7 +551,29 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     process.stderr.write(`ws prototype: server error: ${error.message}\n`);
   });
 
+  if (heartbeatMs !== null) {
+    heartbeatTimer = setInterval(() => {
+      for (const socket of sockets.values()) {
+        if (silent.has(socket)) {
+          // Its `close` handler releases or reserves the seat.
+          socket.terminate();
+        } else if (socket.readyState === WebSocket.OPEN) {
+          silent.add(socket);
+          socket.ping();
+        }
+      }
+    }, heartbeatMs);
+  }
+
   wss.on('connection', socket => {
+    // Attached first: a rejected peer's malformed frame must not be unhandled.
+    socket.on('error', () => {
+      try {
+        socket.terminate();
+      } catch {
+        // Already closed.
+      }
+    });
     if (closed) {
       notifyServerEvent({ kind: 'connection-rejected', reason: 'server-closed' });
       socket.close(1001, 'server closed');
@@ -564,7 +599,9 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       return;
     }
     notifyServerEvent({ kind: 'connection-opened', connectionId, connections: sockets.size });
+    socket.on('pong', () => silent.delete(socket));
     socket.on('message', (data: RawData) => {
+      silent.delete(socket);
       const guard = guards.get(connectionId);
       const bytes = rawBytes(data);
       if (guard) {
@@ -594,13 +631,6 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       scheduleRejoinExpiry();
       notifyServerEvent({ kind: 'connection-closed', connectionId, connections: sockets.size });
     });
-    socket.on('error', () => {
-      try {
-        socket.terminate();
-      } catch {
-        // Already closed.
-      }
-    });
   });
 
   const address = wss.address();
@@ -615,6 +645,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       if (closed) return;
       closed = true;
       clearTimers();
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
       // Wait for the graceful close handshake so every socket's `close` handler
       // runs `room.disconnect`. Clearing the map first would strand the room in
       // its last phase even though no connection remains.
