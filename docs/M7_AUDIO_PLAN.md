@@ -54,6 +54,19 @@ Real samples, sound design and mixing come later. Consequences:
 - `M7-AUDIO-MIX` (real samples and balance) and `M7-AUDIO-ACCEPTANCE` (owner listening) stay in the
   backlog until the owner asks for them.
 
+## 2c. M7-AUDIO-MIX, 2026-12-23: procedural mix
+
+The task was assigned for implementation without per-step owner approval, so the simplest option that
+needs no assets or new dependencies was chosen. Nothing here has been listened to.
+
+- **Voices stay synthesized.** No recorded samples were added. Punch, kick, jump, landing and KO now
+  differ in length, attack, decay, pitch movement and noise colour.
+- **One loop, three levels.** The chiptune is the same in lobby, fight and results; its bus fades to
+  1.0, 0.65 or 0.22 of the music level. No new arrangement was composed.
+- **Levels** live in `src/game/presentation/audio/mixLevels.ts`. No new settings controls: mute and
+  master volume are unchanged.
+- **Online client:** it still reports only fight and results, so its lobby plays at the fight level.
+
 ## 3. Acceptance criteria
 
 1. Music starts after the first user gesture and loops without gaps or clicks; it stops or ducks when
