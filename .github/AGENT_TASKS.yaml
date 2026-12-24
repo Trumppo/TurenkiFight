@@ -3100,8 +3100,9 @@ tasks:
     title: Give the eight fighters the approved balanced, fast, heavy and reach types (stage N2)
     assigned_role: coder-session
     session_id: ses_d57f80bf8ffexrzNQ94TwyJPcE
-    status: in_progress
+    status: review
     branch: logic/fighter-archetypes-n2
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/256"
     priority: P2
     specification: docs/FIGHTER_ARCHETYPES.md
     depends_on: [LIVELY-BOTS]
