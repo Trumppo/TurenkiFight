@@ -384,7 +384,8 @@ describe('snapshots, controls, bots and presentation', () => {
         state = step(state, [input]);
         if (fighter(state, 'P1').grabFrames) { threw++; break; }
       }
-      const struck = patch(patch(scene(), 'P1', { x: 70 }), 'P2', { x: 96, attackMove: 'kick', attackFrames: 29, attackCooldown: 29 });
+      // Five ticks into the wind-up: past every bot's reaction time, not yet active.
+      const struck = patch(patch(scene(), 'P1', { x: 70 }), 'P2', { x: 96, attackMove: 'kick', attackFrames: 24, attackCooldown: 24 });
       if (isGuarding(fighter(step(struck, [botInput(struck, 'P1', seed)]), 'P1'))) guarded++;
     }
     expect(threw).toBeGreaterThan(10);
@@ -433,7 +434,7 @@ describe('snapshots, controls, bots and presentation', () => {
       bridge.observe(state);
       state = step(state, []);
     }
-    expect(cues).toContain('hit');
+    expect(cues).toContain('heavy-hit');
     expect(cues).not.toContain('jump');
   });
 });

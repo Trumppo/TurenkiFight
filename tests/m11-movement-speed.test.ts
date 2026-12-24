@@ -79,10 +79,11 @@ describe('M11 movement speed (+20 %)', () => {
     };
     const botMove = botInput(state, 'P2', 0x5eed);
     expect(botMove.moveX).toBe(1);
-    expect(botMove.moveY).toBe(0);
+    // A bot may come in at an angle; a diagonal is normalised like a human's.
+    const scale = botMove.moveY ? Math.SQRT1_2 : 1;
     const next = step(state, [neutral('P1'), botMove]);
     const moved = next.fighters.find(fighter => fighter.id === 'P2')!;
-    expect(moved.x - state.fighters.find(fighter => fighter.id === 'P2')!.x).toBeCloseTo(FIGHTER_SPEED, 12);
+    expect(moved.x - state.fighters.find(fighter => fighter.id === 'P2')!.x).toBeCloseTo(FIGHTER_SPEED * scale, 12);
   });
 
   it('is deterministic: the same inputs produce the same final state twice', () => {

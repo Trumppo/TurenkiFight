@@ -1,13 +1,16 @@
 import type { GameEvent, GameState } from '../../simulation/types';
 import { itemTransitions, rememberItems } from '../itemTransitions';
+import { fighterCues } from './combatCues';
 import { snapshotTransitions } from '../snapshotTransitions';
 
 export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'join' |
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
-  'item-pickup' | 'item-throw' | 'item-break' | 'item-expire' | 'racket-hit' | 'shop-bell' | 'station-train';
+  'item-pickup' | 'item-throw' | 'item-break' | 'item-expire' | 'racket-hit' | 'shop-bell' | 'station-train' |
+  'heavy-hit' | 'grab' | 'body-throw' | 'body-land' | 'knockdown' | 'guard' | 'block' | 'defeat';
 
+/** By weight. A thrown item or a throw is heavy; an unknown move sounds like a punch. */
 const hitCue = (move: GameEvent['move'] | null): AudioCue =>
-  move === 'swing' ? 'racket-hit' : move === 'kick' || move === 'jumpkick' ? 'kick' : 'hit';
+  move === 'swing' ? 'racket-hit' : move === 'jumpkick' || move === 'throw' ? 'heavy-hit' : move === 'kick' ? 'kick' : 'hit';
 /** What a thrown item of each kind sounds like when it lands or hits. */
 const BREAK_CUES = { bottle: 'item-break', racket: 'racket-hit' } as const;
 
@@ -68,14 +71,9 @@ export class CueBridge {
         if (item.type === 'break') this.emit(BREAK_CUES[item.kind]);
         else this.emit(`item-${item.type}`);
       }
-      const oldFighters = new Map(previous.fighters.map(fighter => [fighter.id, fighter]));
-      for (const fighter of state.fighters) {
-        const old = oldFighters.get(fighter.id);
-        if (!old) this.emit('join');
-        // A body being lifted leaves the floor without jumping.
-        else if (old.z <= 0 && fighter.z > 0 && !fighter.carriedBy && !fighter.thrownBy) this.emit('jump');
-        else if (old.z > 0 && fighter.z <= 0) this.emit('land');
-      }
+      const known = new Set(previous.fighters.map(fighter => fighter.id));
+      for (const fighter of state.fighters) if (!known.has(fighter.id)) this.emit('join');
+      for (const cue of fighterCues(previous, state)) this.emit(cue);
       if (previous.remainingTicks > 600 && state.remainingTicks <= 600 && state.remainingTicks > 0) this.emit('time-warning');
       if (previous.phase === 'results' && state.phase !== 'results') this.emit('confirm');
     } else if (this.sparseEvents && !delivered && state.phase === 'fighting') {

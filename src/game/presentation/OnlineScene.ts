@@ -15,6 +15,7 @@ import { createFighterSheets, FighterArt, preloadFighterSheets, sheetKoAnchor } 
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
+import { resultCue } from './audio/resultCue';
 import { snapshotTransitions } from './snapshotTransitions';
 import { ARENA_MANIFESTS, arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
@@ -191,7 +192,7 @@ export class OnlineScene extends Phaser.Scene {
       this.fanfareResult = result;
       // As locally: a winner or a shared first place is celebrated.
       if (result.winner !== null || result.ranking.filter(entry => entry.rank === 1).length > 1) {
-        this.playAudioCue('victory');
+        this.playAudioCue(resultCue(state.mode, result.reason));
       }
     }
     this.combatFeedback.advance(delta);

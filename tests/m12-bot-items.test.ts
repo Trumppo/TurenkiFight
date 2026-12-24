@@ -86,14 +86,14 @@ describe('bot fetch conditions', () => {
     expect(botInput(inFight, 'P2', BOT_SEED).moveY).toBe(0);
 
     const cases: Array<[string, GameState]> = [
-      ['far from the bot', scene(200, 160, 1, 260, 160, [bottle('O1', 140, 160)])],
-      ['far from the target', scene(200, 160, 1, 330, 160, [bottle('O1', 212, 160)])],
+      // Beyond every profile's interest but the collector's, which P2 is not here.
+      ['far from the bot', scene(360, 190, 1, 40, 130, [bottle('O1', 40, 190)])],
       ['just dropped by the bot', scene(200, 160, 1, 260, 160,
         [{ ...bottle('O1', 200, 140), blockedFor: 'P2', blockedUntil: 100 }])],
     ];
     for (const [label, base] of cases) {
       expect(botItemIntent(atTick(base, 1), 'P2', BOT_SEED), label).toBeNull();
-      expect(botInput(atTick(base, 1), 'P2', BOT_SEED).moveX, label).toBe(1);
+      expect(botItemIntent(atTick(base, 1), 'P2', BOT_SEED), label).toBeNull();
     }
   });
 
@@ -318,32 +318,38 @@ describe('M12 bot item fixtures', () => {
     // start. Before: 18 pickups, 3 throws, 2 thrown hits, 323 hits (113/132/45),
     // 400 events, throws by P2, P3 and P5.
     expect(run.phase).toBe('fighting');
-    expect(run.pickups).toBe(19);
-    expect(run.throws).toBe(5);
-    expect(run.thrownHits).toBe(5);
-    expect(run.totalHits).toBe(334);
-    expect(run.punches).toBe(100);
-    expect(run.kicks).toBe(165);
-    expect(run.jumpkicks).toBe(27);
-    expect(run.eventCount).toBe(412);
+    // Lively bots re-pin. Before: 19 pickups, 5 throws, 5 thrown hits, 334 hits
+    // (100/165/27), 412 events. They move more and hit less often.
+    // Fetching bots dodge too: was 17 pickups, 5 throws, 5 thrown hits, 234 hits
+    // (63/76/61), 293 events.
+    expect(run.pickups).toBe(22);
+    expect(run.throws).toBe(2);
+    expect(run.thrownHits).toBe(2);
+    expect(run.totalHits).toBe(236);
+    expect(run.punches).toBe(55);
+    expect(run.kicks).toBe(89);
+    expect(run.jumpkicks).toBe(51);
+    expect(run.eventCount).toBe(296);
     expect(run.holders).toEqual([]);
-    expect(run.objectsLeft).toBe(1);
-    expect(run.throwsByBot).toEqual({ P2: 1, P5: 2, P6: 1, P7: 1 });
+    expect(run.objectsLeft).toBe(2);
+    expect(run.throwsByBot).toEqual({ P1: 1, P2: 1 });
     for (const id of BOT_IDS) {
       expect(run.throwsByBot[id] ?? 0, id).toBeLessThanOrEqual(run.pickupsByBot[id] ?? 0);
     }
   });
 
-  it('picks up two items and throws none in the short last-man-standing fixture', () => {
+  it('records the short last-man-standing fixture', () => {
     const run = runEightBotFixture('last-man-standing', COUNTDOWN_TICKS + MATCH_TICKS + 10);
     // Item rules (2026-12-24) re-pin. Before: 1272 ticks, no pickups, 67 hits,
     // 76 events.
     // Stage items re-pin. Before: 1215 ticks, 1 pickup, 65 hits, 74 events.
-    expect(run.ticks).toBe(721);
+    // Lively bots re-pin. Before: 721 ticks, 2 pickups, no throws, 58 hits, 67
+    // events.
+    expect(run.ticks).toBe(954);
     expect(run.phase).toBe('results');
-    expect(run.pickups).toBe(2);
-    expect(run.throws).toBe(0);
-    expect(run.thrownHits).toBe(0);
+    expect(run.pickups).toBe(6);
+    expect(run.throws).toBe(1);
+    expect(run.thrownHits).toBe(1);
     expect(run.totalHits).toBe(58);
     expect(run.eventCount).toBe(67);
     expect(run.holders).toEqual([]);

@@ -58,7 +58,8 @@ class Context {
   finishAll(): void { for (const source of [...this.oscillators, ...this.noises]) source.onended?.(new Event('ended')); }
 }
 
-const COMBAT: readonly AudioCue[] = ['hit', 'kick', 'jump', 'land', 'ko', 'racket-hit', 'item-break'];
+const COMBAT: readonly AudioCue[] = ['hit', 'kick', 'jump', 'land', 'ko', 'racket-hit', 'item-break',
+  'heavy-hit', 'body-land', 'block'];
 
 function shapeOf(cue: AudioCue): VoiceShape {
   const asset = PLACEHOLDER_CUE_ASSETS[cue];

@@ -171,3 +171,15 @@ test('local music level follows lobby and fight without restarting the loop', as
   await page.locator('#all-bots-match').click();
   await expect.poll(musicScene).toBe('fight');
 });
+
+test('the development sound board plays every cue without audio errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error' || /TurenkiFight audio/.test(message.text())) errors.push(message.text()); });
+  await page.goto('/sounds.html');
+  await expect(page.locator('#audio-mute')).toBeVisible();
+  const buttons = page.locator('#sounds button[data-sound]');
+  await expect(page.locator('[data-sound="body-land"]')).toBeVisible();
+  for (let index = 0; index < await buttons.count(); index++) await buttons.nth(index).click();
+  expect(errors).toEqual([]);
+});
