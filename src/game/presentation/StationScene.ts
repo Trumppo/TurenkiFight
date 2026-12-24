@@ -6,6 +6,8 @@ import { VIEWPORT, cameraScale } from './viewport';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
+import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
+import { preloadStationLayers, StationLayers } from './stationLayers';
 import { LOOK_NAMES } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
 import { createRetroP1Textures } from './retroPrototype';
@@ -103,6 +105,8 @@ export class StationScene extends Phaser.Scene {
   private fighterSprites = new Map<string, Phaser.GameObjects.Image>();
   private shadows = new Map<string, Phaser.GameObjects.Ellipse>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
+  private readonly fighterArt = new FighterArt(this);
+  private stationLayers?: StationLayers;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
   private stationEvent?: StationEventPresentation;
@@ -189,6 +193,8 @@ export class StationScene extends Phaser.Scene {
     const key = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
     const path = this.arenaSelection.backdropPath;
     this.load.svg(key, publicAssetUrl(import.meta.env.BASE_URL, path), { width: 640, height: 360 });
+    preloadFighterSheets(this);
+    if (this.arenaSelection.manifest.id === 'station') preloadStationLayers(this);
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
       if (file.key !== key) return;
       const message = `Could not load ${this.arenaSelection.manifest.displayName} arena art: ${path}`;
@@ -210,11 +216,16 @@ export class StationScene extends Phaser.Scene {
     createRetroExtraTextures(this);
     createRetroP5P8Textures(this);
     createLocalFighterArt(this);
+    createFighterSheets(this);
     const textureKey = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
     const backgroundDepth = this.arenaSelection.layers.find(layer => layer.id === 'architecture')?.depth ?? -100;
     if (this.textures.exists(textureKey)) {
-      this.add.image(0, 0, textureKey).setOrigin(0, 0)
+      const backdrop = this.add.image(0, 0, textureKey).setOrigin(0, 0)
         .setDisplaySize(VIEWPORT.logicalWidth, VIEWPORT.logicalHeight).setDepth(backgroundDepth);
+      if (this.arenaSelection.manifest.id === 'station') {
+        this.stationLayers = new StationLayers(this);
+        backdrop.setVisible(!this.stationLayers.present);
+      }
     } else {
       this.add.text(12, 42, `ARENA ART ERROR\n${this.arenaSelection.manifest.displayName}\n${this.arenaSelection.backdropPath}`, {
         color: '#fff1b7', backgroundColor: '#172536', fontFamily: 'monospace', fontSize: '14px', padding: { x: 8, y: 6 },
@@ -845,6 +856,7 @@ export class StationScene extends Phaser.Scene {
       marker?.label.destroy();
       this.fighterMarkers.delete(id);
       this.koMarkers.delete(id);
+      this.fighterArt.forget(id);
       this.previous.delete(id);
       this.hitFlash.delete(id);
     }
@@ -869,21 +881,23 @@ export class StationScene extends Phaser.Scene {
         }
       }
       const pose = this.pose(f, prev);
-      const frame = Math.floor(this.state.tick / (pose === 'idle' ? 15 : 6)) % 4;
       const x = Math.round(f.x), y = Math.round(f.y);
       this.shadows.get(f.id)!.setPosition(x, y).setDepth(y - 0.2).setVisible(f.koTimer === 0);
       const sprite = this.fighterSprites.get(f.id)!;
-      sprite.setTexture(localFighterKey(this.characterFor(f.id), pose, frame)).setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
+      const look = this.characterFor(f.id);
+      this.fighterArt.apply(sprite, f, look, pose, this.state.tick, !!prev && (f.x - prev.x) * f.facing < 0);
+      sprite.setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
       applyLocalFighterTint(sprite, f, !reducedMotion && (this.hitFlash.get(f.id) ?? 0) > this.state.tick, this.state.tick);
       // Keep the slot tag visible in every pose, including KO and respawn.
       // Per-ID offsets fan the tags out when several fighters crowd together.
-      const markerPosition = localFighterMarkerPosition(f);
+      const markerPosition = localFighterMarkerPosition(f, f.id, sheetKoAnchor(this, look));
       const marker = this.fighterMarkers.get(f.id)!;
       marker.face.setPosition(markerPosition.x, markerPosition.y);
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
     this.lastDrawTick = this.state.tick;
+    this.stationLayers?.update(this.state.tick, reducedMotion);
     this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);
     this.itemPresentation?.draw(this.state);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
@@ -1237,7 +1251,7 @@ export class StationScene extends Phaser.Scene {
       nodes.root.classList.toggle('is-lobby-slot', this.state.phase === 'lobby');
       nodes.root.hidden = !slotActive || (this.state.phase !== 'lobby' && !fighter);
       if (nodes.preview.dataset.costume !== characterId) {
-        nodes.preview.src = this.textures.getBase64(localFighterKey(characterId, 'idle', 0));
+        nodes.preview.src = this.textures.getBase64(fighterPortraitKey(this, characterId));
         nodes.preview.dataset.costume = characterId;
       }
       nodes.preview.hidden = this.state.phase !== 'lobby';

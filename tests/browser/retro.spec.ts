@@ -87,7 +87,8 @@ test('station and P1 prototype render with stable legacy sprite API', async ({ p
   expect(result.p1).toEqual([p1Width, p1Height]);
   expect(result.p2).toEqual([32, 48]);
   expect(result.keys).toBe(true);
-  expect(result.origin).toEqual([0.5, 1]);
+  // The drawn P1 comes from its PNG sheet, whose feet sit on row 108 of a 112 px cell.
+  expect(result.origin).toEqual([0.5, 108 / 112]);
   expect(result.p1DistinctFromP2).toBe(true);
   // Deliberately permit 1px facial detail: 320x180 is a stage art grid, not a fighter limit.
   if (!expanded) expect(result.p1Paired).toBe(false);
@@ -270,7 +271,8 @@ test('expanded P1 keeps the same feet anchor and leaves P2 unchanged', async ({ 
   });
   expect(result.p1).toEqual([48, 64]);
   expect(result.p2).toEqual([32, 48]);
-  expect(result.origin).toEqual([0.5, 1]);
+  // The drawn P1 comes from its PNG sheet in this variant too.
+  expect(result.origin).toEqual([0.5, 108 / 112]);
   expect(result.transparentBottom).toBe(true);
 });
 
