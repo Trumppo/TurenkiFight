@@ -283,6 +283,8 @@ test('online hazard follows the snapshot arena and tick; an omitted arena is har
   await page.goto('/online.html?arena=kkauppa');
   await expect(page.locator('.page-header p')).toHaveText('Remote authoritative match · arena: K-kauppa');
   await expect.poll(() => page.evaluate(() => typeof (window as any).__turenkiOnline?.arenaHazardDiagnostics)).toBe('function');
+  // The bridge exists before the scene does: wait until create() has built the telegraph.
+  await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene)).toBe(true);
   const result = await page.evaluate(async () => {
     const moduleUrl = '/src/game/simulation/step.ts';
     const simulation = await import(/* @vite-ignore */ moduleUrl);
@@ -355,10 +357,12 @@ test('the danger band, warning and collapse render at 640x360 and 1280x720', asy
   }
 });
 
-test('supported station and Mesku SVG content matches the line-ending-independent baseline', async () => {
-  // SHA-256 values are computed over UTF-8 text after CRLF-to-LF normalization.
+test('supported station and Mesku backdrop content matches the pinned baseline', async () => {
+  // The station SVG is hashed as UTF-8 text after CRLF-to-LF normalization, the PNG as bytes.
+  // The Mesku pin moved with its redrawn art (task ARENA-KKAUPPA-MESKU).
   expect(await assetSha256('assets/station/turenki-station-retro.svg'))
     .toBe('01fcb21015ce6a8666dd15738927480d85353421bf1db59a37a45d6bba0ed4c5');
-  expect(await assetSha256('assets/mesku/ravintola-mesku-evening.svg'))
-    .toBe('61ec56637ee9c33ebae4543a18e029f3ab148a7c3663a12fbed9d374d74779e5');
+  const mesku = await readFile(resolve(process.cwd(), 'public', 'assets/mesku/backdrop.png'));
+  expect(createHash('sha256').update(mesku).digest('hex'))
+    .toBe('c59bba35adcd60ac85e53b93e211777253863636cd7febab3b714dd7b56199f9');
 });
