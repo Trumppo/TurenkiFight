@@ -13,7 +13,7 @@ import { SessionClientCore } from '../src/game/networking/wsSessionClient';
 import { CueBridge, type AudioCue } from '../src/game/presentation/audio/cueBridge';
 import { botInput } from '../src/game/input/botPolicy';
 import { createState, step } from '../src/game/simulation/step';
-import type { GameEvent, GameState, SimObject } from '../src/game/simulation/types';
+import type { GameEvent, GameState, PlayerInput, SimObject } from '../src/game/simulation/types';
 
 /** Stage N1: a busy port is explained, and no game event is lost between snapshots. */
 
@@ -217,7 +217,7 @@ describe('the online client', () => {
   });
 });
 
-const COMBAT: readonly AudioCue[] = ['hit', 'kick', 'racket-hit', 'ko', 'respawn', 'match-start',
+const COMBAT: readonly AudioCue[] = ['hit', 'kick', 'heavy-hit', 'racket-hit', 'ko', 'respawn', 'match-start',
   'item-pickup', 'item-throw', 'item-break', 'item-expire'];
 
 function botMatch(seed: number): GameState[] {
@@ -252,10 +252,43 @@ describe('online sounds with delivered events', () => {
     const local = heard(states, 1);
     for (const interval of [3, 6]) {
       const online = heard(states, interval);
-      for (const cue of ['hit', 'kick', 'racket-hit', 'ko', 'respawn', 'match-start'] as const) {
+      for (const cue of ['hit', 'kick', 'heavy-hit', 'racket-hit', 'ko', 'respawn', 'match-start'] as const) {
         expect([cue, online[cue]]).toEqual([cue, local[cue]]);
       }
     }
+  });
+
+  it.each([3, 6])('sounds grips, throws and guards once beside delivered events (every %i ticks)', interval => {
+    const fighters = (grip: PlayerInput[], guard: PlayerInput[] = []): GameState[] => {
+      let state = createState(['P1', 'P2'], 'fighting');
+      Object.assign(state.fighters[0]!, { x: 300, y: 150, facing: 1, protection: 0 });
+      Object.assign(state.fighters[1]!, { x: 320, y: 150, facing: -1, protection: 0 });
+      const states = [state];
+      for (let tick = 0; tick < 90; tick++) {
+        state = step(state, tick === 0 ? [...guard, ...(guard.length ? [] : grip)] : tick === 6 && guard.length ? grip : []);
+        states.push(state);
+      }
+      return states;
+    };
+    const press = (playerId: string, extra: Partial<PlayerInput>): PlayerInput =>
+      ({ playerId, moveX: 0, moveY: 0, jump: false, ...extra });
+
+    const cues = (states: GameState[]): AudioCue[] => {
+      const list: AudioCue[] = [];
+      const bridge = new CueBridge(cue => list.push(cue), false, true);
+      let pending: GameEvent[] = [];
+      for (const state of states) {
+        pending.push(...state.events);
+        if (state.tick % interval !== 0) continue;
+        bridge.observe(state, pending);
+        pending = [];
+      }
+      return list;
+    };
+    expect(cues(fighters([press('P1', { punch: true, kick: true })])).sort())
+      .toEqual(['body-land', 'body-throw', 'grab', 'heavy-hit']);
+    expect(cues(fighters([press('P1', { punch: true })], [press('P2', { punch: true, jump: true })])).sort())
+      .toEqual(['block', 'guard']);
   });
 
   const item = (extra: Partial<SimObject>): SimObject =>

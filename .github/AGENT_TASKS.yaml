@@ -3106,7 +3106,7 @@ tasks:
     priority: P2
     specification: docs/M2_SESSION_ENVELOPE_V1.md
     depends_on: []
-    scope: [server, src/game/networking, src/game/presentation/OnlineScene.ts, src/game/presentation/audio/cueBridge.ts, tests, docs/M2_SESSION_ENVELOPE_V1.md, .github/AGENT_TASKS.yaml]
+    scope: [server, src/game/networking, src/game/presentation/OnlineScene.ts, src/game/presentation/audio/cueBridge.ts, src/game/presentation/audio/combatCues.ts, tests, docs/M2_SESSION_ENVELOPE_V1.md, .github/AGENT_TASKS.yaml]
     acceptance:
       - A busy port gives an instruction and exit code 1, without a stack trace
       - Every simulation event reaches an online client exactly once, also between snapshots

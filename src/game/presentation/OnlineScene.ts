@@ -181,7 +181,10 @@ export class OnlineScene extends Phaser.Scene {
     // Null with a server that sends none; effects then follow state changes.
     const events = this.controller.takeEvents();
     // A missing snapshot ends the observed match; the next one starts fresh.
-    if (state) this.audioBridge?.observe(state, events);
+    // Sounds read the snapshot as received: in the drawn state a push is spread
+    // over several frames, and each of them would sound like another block.
+    const received = this.controller.latestState();
+    if (received) this.audioBridge?.observe(received, events);
     else this.audioBridge?.reset();
     // No snapshot means the form or the room lobby, including after LEAVE.
     this.audio?.director.setMusicScene(
