@@ -1,6 +1,6 @@
 # Turengin työväentalo (Turenki Workers' House)
 
-Arena pipeline pilot, task `ART-ARENA-PIPELINE`. Proposal only: not a selectable arena.
+Arena pipeline pilot (`ART-ARENA-PIPELINE`), playable as an arena since `ARENA-TYOVAENTALO`.
 
 | File | What it is |
 | --- | --- |
@@ -31,8 +31,8 @@ Open `layout.tmj` in [Tiled](https://www.mapeditor.org/) (free). Move or add obj
 Then:
 
 ```bash
-node scripts/art/arena/build.mjs docs/visual/references/turenki-tyovaentalo/layout.tmj docs/visual/arena-pipeline/tyovaentalo
-node scripts/art/arena/check.mjs docs/visual/arena-pipeline/tyovaentalo/backdrop.png
+node scripts/art/arena/build.mjs docs/visual/references/turenki-tyovaentalo/layout.tmj public/assets/tyovaentalo
+node scripts/art/arena/check.mjs public/assets/tyovaentalo/backdrop.png
 ```
 
 The layout follows Tiled's JSON format but has not yet been opened in the Tiled application itself

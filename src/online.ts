@@ -685,7 +685,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
       ...(roomCode.length === 0 ? {} : { roomCode }),
       ...(action === 'create' ? { roomConfig: {
         mode: roomMode.value as 'score-brawl' | 'last-man-standing' | 'deathmatch' | 'wave',
-        arena: roomArena.value as 'station' | 'mesku' | 'kkauppa',
+        arena: roomArena.value as RoomConfiguration['arena'],
         playerCount,
         durationMinutes: Number(roomDuration.value) as 1 | 2 | 3,
         ...(Number(roomBotCount.value) ? { botCount: Number(roomBotCount.value) } : {}),

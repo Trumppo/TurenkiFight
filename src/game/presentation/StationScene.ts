@@ -27,7 +27,7 @@ import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
-import { arenaBackdropTextureKey, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
+import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { countdownStatus } from './countdownStatus';
@@ -193,7 +193,7 @@ export class StationScene extends Phaser.Scene {
   preload(): void {
     const key = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
     const path = this.arenaSelection.backdropPath;
-    this.load.svg(key, publicAssetUrl(import.meta.env.BASE_URL, path), { width: 640, height: 360 });
+    loadArenaBackdrop(this.load, key, publicAssetUrl(import.meta.env.BASE_URL, path));
     preloadFighterSheets(this);
     preloadItemSheet(this);
     if (this.arenaSelection.manifest.id === 'station') preloadStationLayers(this);
@@ -707,7 +707,7 @@ export class StationScene extends Phaser.Scene {
   /** Presentation arena choice becomes simulation data only when non-station. */
   private simulationArenaId(): ArenaId | undefined {
     const id = this.arenaSelection.manifest.id;
-    return id === 'mesku' || id === 'kkauppa' ? id : undefined;
+    return id === 'station' ? undefined : id as ArenaId;
   }
 
   private waveTeams(ids: string[]): Record<string, Team> {

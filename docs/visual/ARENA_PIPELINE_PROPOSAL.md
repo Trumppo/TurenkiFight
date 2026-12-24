@@ -86,7 +86,7 @@ against the photo. What it no longer does: invent proportions, window rhythm or 
 | Script | Purpose |
 | --- | --- |
 | `scripts/art/arena/kit.mjs` | Materials: `wall`, `roof`, `trim`, `window`, `door`, `chimney`, `step`, `sign`, `birch`, `grass`, `crack`, `rail`, `base` |
-| `scripts/art/arena/build.mjs` | Layout to layers, `backdrop.png` and `trace-check.svg` |
+| `scripts/art/arena/build.mjs` | Layout to `backdrop.png`; `--debug` adds layer PNGs and `trace-check.svg` |
 | `scripts/art/arena/check.mjs` | Readability limits, exits non-zero on failure |
 
 Sky and clouds are reused from the approved station generator. No new dependencies.
@@ -98,10 +98,12 @@ Sky and clouds are reused from the approved station generator. No new dependenci
    CC BY, or CC BY-SA. Reject NC, ND, "copyright undetermined" and "in copyright".
 2. **Trace** it into `layout.tmj` (in [Tiled](https://www.mapeditor.org/), or by hand in the JSON). Set
    `xMap` and `yMap`: width first, then walls generous and roof compressed so doors suit the fighters.
-3. **Build and compare** `trace-check.svg` with the photo.
+3. **Build** with `--debug` into a scratch directory and compare `trace-check.svg` with the photo, then
+   build without it into `public/assets/<id>/`.
 4. **Check** with `check.mjs`, then look at it in game with eight fighters.
-5. **Polish** (optional) in `overrides.png`, a transparent 640x360 layer the build never overwrites.
-6. **Wire in** (not done by this proposal, see below) and get owner review.
+5. **Polish** (optional) in `overrides.png` next to the layout, a transparent 640x360 layer the build never
+   overwrites.
+6. **Wire in** (see `docs/ARENA_TYOVAENTALO.md` for the first one) and get owner review.
 
 For an agent, steps 1-4 are roughly 5-10 minutes of work per arena from a suitable photo.
 
@@ -165,7 +167,10 @@ Ravintola Mesku). No logos or advertising copied from photos, no recognisable pe
   2026-12-24 that both may be used. No written permission is recorded in this repository.
 * The station photos show a restaurant's advertising banner: do not trace it.
 
-## What wiring in would take (not done)
+## What wiring in takes
+
+Done for the work hall in `ARENA-TYOVAENTALO`, with one PNG per arena instead of layered loading.
+The list as written before that:
 
 * The arena manifest and its test assume 320x180 SVG; generalise it to layered PNG, and turn
   `stationLayers.ts` into a manifest-driven arena layer loader (GRAPHICS).

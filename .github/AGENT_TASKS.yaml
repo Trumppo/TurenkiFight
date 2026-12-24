@@ -2833,3 +2833,23 @@ tasks:
       - Standing empty-handed fighters pick up automatically; punch uses the item and punch+kick throws it
       - An item lasts 15 s from first pickup and blinks faster during the last 3 s without cancelling a committed attack
       - A melee item works as data plus art, causing strong stagger and no automatic knockdown
+
+  - id: ARENA-TYOVAENTALO
+    title: Turengin työväentalo as a fourth playable arena
+    assigned_role: coder-session
+    session_id: coder-session-20261224-art-arena-pipeline
+    status: review
+    branch: graphics/arena-tyovaentalo
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/241"
+    priority: P2
+    specification: docs/ARENA_TYOVAENTALO.md
+    depends_on: [ART-ARENA-PIPELINE]
+    scope: [src/game/simulation/arenas.ts, src/game/simulation/types.ts, src/game/presentation, src/online.ts, index.html, online.html, src/style.css, public/assets/tyovaentalo, scripts/art/arena, scripts/visualMatrix.mjs, tests, docs, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The arena is selectable locally and online and plays with bots in every mode
+      - It has no hazard and no rule of its own
+      - The CC BY-SA 4.0 credit to Vihruli is visible in the game and recorded in LICENSE-ASSETS
+      - Foliage and door proportions are improved over the pilot
+    out_of_scope: [new-hazards, fighter-art, item-art, throw-rules, mesku]
+    notes: "Stacked on PR #238. Do not merge without the owner."
+    last_updated: "2026-12-24"

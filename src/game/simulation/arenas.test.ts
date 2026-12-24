@@ -14,7 +14,7 @@ describe('M15 arena rule table', () => {
     expect(arenaRules(undefined)).toBe(ARENA_RULES.station);
     expect(arenaRules('mesku')).toEqual({ id: 'mesku', hazard: null });
     expect(arenaRules('kkauppa')).toBe(ARENA_RULES.kkauppa);
-    expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa']);
+    expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
     // Runtime junk must not silently fall back to the station.
     expect(() => arenaRules('missing' as never)).toThrow(/Unknown arena id: missing/);
   });
