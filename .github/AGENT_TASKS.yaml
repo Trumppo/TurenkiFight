@@ -2736,9 +2736,9 @@ tasks:
     title: Items and animation I1-I2 - hand anchors, item sheet, item poses, fighter throw and guard art
     assigned_role: coder-session
     session_id: coder-session-20261224-art-items
-    status: in_progress
+    status: review
     branch: graphics/art-items-i1-i2
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/237"
     priority: P1
     specification: docs/art/README.md
     depends_on: [ART-PILOT-PIXEL]
