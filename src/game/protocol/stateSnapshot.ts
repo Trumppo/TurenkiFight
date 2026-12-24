@@ -1,6 +1,7 @@
 import type { ArenaId, Fighter, GameEvent, GameState, ModeId, Move, ObjectKind, ObjectState, Phase, SimObject, Team, WaveState } from '../simulation/types';
 import { ARENA_BOUNDS, COUNTDOWN_TICKS, KNOCKDOWN_TICKS, KO_HIT_STOP_TICKS, MOVES, WAVE_RULES } from '../simulation/step';
 import { MATCH_DURATION_MINUTES, matchDurationTicks } from '../simulation/modes';
+import { BODY_THROW_SPEED_X, BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS, throwPhase } from '../simulation/bodyThrow';
 import { ARENA_RULES, type ArenaRuleId } from '../simulation/arenas';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
 import { MAX_PLAYERS } from './players';
@@ -63,8 +64,10 @@ const phases: Phase[] = ['lobby', 'countdown', 'fighting', 'results'];
 const requiredFighterKeys = ['id', 'x', 'y', 'z', 'vz', 'facing', 'health', 'score', 'koCount', 'hitsReceived',
   'attackCooldown', 'attackFrames', 'attackMove', 'hitTargets', 'hitstun', 'koTimer', 'protection', 'previousButtons'];
 const modeFighterKeys = ['eliminated', 'frags', 'deaths', 'damageDealt'];
-/** Optional fighter fields: `knockback` and `downTicks` are omitted at zero, `team` outside team modes. */
-const optionalFighterKeys = ['knockback', 'downTicks', 'team'];
+/** Fighter counters that are omitted at zero; absent means zero. */
+const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity'];
+/** Optional fighter fields: the counters above, throw links, and `team` outside team modes. */
+const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for the default arena, or outside wave mode for `wave`. */
@@ -163,6 +166,18 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     if (!nonnegative(x.downTicks) || x.downTicks > KNOCKDOWN_TICKS) return null;
     if (x.downTicks > 0 && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null)) return null;
   }
+  // A throw action needs a fighter that is up and not attacking. Its links to
+  // the other fighter are checked against the roster in `bodyLinksValid`.
+  if (has(x, 'throwFrames')) {
+    if (!nonnegative(x.throwFrames) || x.throwFrames > BODY_THROW_TICKS) return null;
+    if (x.throwFrames > 0 && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null || x.downTicks)) return null;
+  }
+  if (has(x, 'grabImmunity') && (!nonnegative(x.grabImmunity) || x.grabImmunity > GRAB_IMMUNITY_TICKS)) return null;
+  if (['throwTarget', 'carriedBy', 'thrownBy'].some(key => has(x, key) && !string(x[key]))) return null;
+  // A body in the hands or in flight is always knocked down.
+  if ((has(x, 'carriedBy') || has(x, 'thrownBy')) && !x.downTicks) return null;
+  if (has(x, 'thrownBy') !== has(x, 'thrownVx') || (has(x, 'carriedBy') && has(x, 'thrownBy'))) return null;
+  if (has(x, 'thrownVx') && (!finite(x.thrownVx) || Math.abs(x.thrownVx as number) !== BODY_THROW_SPEED_X)) return null;
   if (!nonnegative(x.attackCooldown) || x.attackCooldown > MAX_ATTACK_TICKS) return null;
   if (!coherentAttack(x.attackMove, x.attackFrames)) return null;
   if (!strings(x.hitTargets) || x.hitTargets.length > MAX_SNAPSHOT_FIGHTERS || !buttons(x.previousButtons)) return null;
@@ -218,6 +233,11 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     hitstun: x.hitstun as number,
     ...(has(x, 'knockback') && x.knockback !== 0 ? { knockback: x.knockback as number } : {}),
     ...(has(x, 'downTicks') && x.downTicks !== 0 ? { downTicks: x.downTicks as number } : {}),
+    ...(x.throwFrames ? { throwFrames: x.throwFrames as number } : {}),
+    ...(has(x, 'throwTarget') ? { throwTarget: x.throwTarget as string } : {}),
+    ...(has(x, 'carriedBy') ? { carriedBy: x.carriedBy as string } : {}),
+    ...(has(x, 'thrownBy') ? { thrownBy: x.thrownBy as string, thrownVx: x.thrownVx as number } : {}),
+    ...(x.grabImmunity ? { grabImmunity: x.grabImmunity as number } : {}),
     koTimer: x.koTimer as number,
     protection: x.protection as number,
     previousButtons: [...(x.previousButtons as string[])],
@@ -227,6 +247,23 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     ...(has(x, 'damageDealt') ? { damageDealt: x.damageDealt as number } : {}),
     ...(has(x, 'team') ? { team: x.team as Team } : {}),
   };
+}
+
+/**
+ * A pickup or a carry names another fighter, and the carried one names it back;
+ * the two cannot disagree, and a thrower is always a roster member.
+ */
+function bodyLinksValid(fighters: readonly Fighter[]): boolean {
+  const byId = new Map(fighters.map(f => [f.id, f]));
+  return fighters.every(f => {
+    const phase = throwPhase(f);
+    if ((phase === 'pickup' || phase === 'carry') !== (f.throwTarget !== undefined)) return false;
+    if (f.throwTarget !== undefined && (f.throwTarget === f.id || !byId.has(f.throwTarget))) return false;
+    if (phase === 'carry' && byId.get(f.throwTarget!)!.carriedBy !== f.id) return false;
+    const carrier = f.carriedBy === undefined ? undefined : byId.get(f.carriedBy);
+    if (f.carriedBy !== undefined && (!carrier || carrier.throwTarget !== f.id || throwPhase(carrier) !== 'carry')) return false;
+    return f.thrownBy === undefined || (f.thrownBy !== f.id && byId.has(f.thrownBy));
+  });
 }
 
 /**
@@ -355,7 +392,7 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
   // `a.id === t.id` before its hit-target loop and only pushes the opponent it
   // just hit, so a fighter listing itself is unreachable state and is rejected
   // alongside unknown IDs even though the self ID is a roster member.
-  if (roster.size !== fighters.length ||
+  if (roster.size !== fighters.length || !bodyLinksValid(fighters) ||
       fighters.some(f => f.hitTargets.some(id => id === f.id || !roster.has(id))) ||
       !Array.isArray(state.events) || state.events.length > MAX_SNAPSHOT_EVENTS) {
     throw new Error('Malformed simulation state');
@@ -432,7 +469,7 @@ function withoutKey(source: Record<string, unknown>, key: string): Record<string
 /**
  * Canonical wire-form normalisations applied before strict validation:
  * - a zero `startTick` is omitted; absent means the match started at tick 0.
- * - a zero `hitStopTicks`, `knockback` or `downTicks` is omitted; absent means zero, so an
+ * - a zero `hitStopTicks` or fighter counter (`zeroOmittedKeys`) is omitted; absent means zero, so an
  *   idle snapshot keeps its pre-M11 bytes even though the in-memory object may
  *   carry explicit zeros.
  * - an empty `objects` array is omitted; absent means no objects, so a state
@@ -463,8 +500,7 @@ function canonicalEncodeInput(value: unknown): unknown {
       fighters: nextState.fighters.map(fighter => {
         if (!obj(fighter)) return fighter;
         let next = fighter;
-        if (has(next, 'knockback') && next.knockback === 0) next = withoutKey(next, 'knockback');
-        if (has(next, 'downTicks') && next.downTicks === 0) next = withoutKey(next, 'downTicks');
+        for (const key of zeroOmittedKeys) if (has(next, key) && next[key] === 0) next = withoutKey(next, key);
         if ((mode === 'last-man-standing' || mode === 'wave') && next.eliminated === false) {
           next = withoutKey(next, 'eliminated');
         }

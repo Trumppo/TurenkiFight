@@ -3,6 +3,7 @@ import {
   OBJECT_PICKUP_REACH_X,
   OBJECT_PICKUP_REACH_Y,
 } from '../simulation/step';
+import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
 import { matchTick } from '../simulation/matchTick';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/types';
 
@@ -147,6 +148,13 @@ export const BOT_TUNING = {
   throwMaxDistance: 48,
   /** Throw only when the target is roughly on the same depth line. */
   throwDepth: 10,
+  /** A downed opponent this close (Manhattan px) is worth picking up. */
+  grabInterestRadius: 64,
+  /** Ticks per decision about picking bodies up, and the share that says yes. */
+  grabDecisionPeriod: 60,
+  grabChance: 0.6,
+  /** Ticks the body must still have on the floor beyond the pickup itself. */
+  grabTimeMargin: 6,
 } as const;
 
 /**
@@ -247,7 +255,7 @@ function isEvasiveSituation(self: Fighter, target: Fighter): boolean {
  * one melee tick for the jump.
  */
 function jumpReason(state: GameState, self: Fighter, target: Fighter, seed: number): BotJumpReason | null {
-  if (self.z !== 0 || self.attackMove !== null || self.hitstun !== 0) return null;
+  if (self.z !== 0 || self.attackMove !== null || self.hitstun !== 0 || self.throwFrames) return null;
   const tick = matchTick(state);
 
   const dx = target.x - self.x;
@@ -323,7 +331,7 @@ function heldObject(state: GameState, playerId: string): SimObject | undefined {
 /** The bot is able to take an item action this tick. */
 function canAct(self: Fighter): boolean {
   return !self.eliminated && self.koTimer === 0 && self.health > 0 && self.z === 0
-    && self.attackMove === null && self.hitstun === 0;
+    && self.attackMove === null && self.hitstun === 0 && !self.throwFrames;
 }
 
 const manhattan = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
@@ -406,7 +414,7 @@ function inAttackRecovery(self: Fighter): boolean {
 /** A throw needs a grounded, unstunned holder but tolerates attack recovery. */
 function canThrowNow(self: Fighter): boolean {
   return !self.eliminated && self.koTimer === 0 && self.health > 0 && self.z === 0
-    && self.hitstun === 0 && inAttackRecovery(self);
+    && self.hitstun === 0 && !self.throwFrames && inAttackRecovery(self);
 }
 
 /**
@@ -442,6 +450,49 @@ export function botItemIntent(state: GameState, playerId: string, seed: number):
 }
 
 /**
+ * The downed opponent this bot wants to pick up, if any. It leaves the body
+ * alone while a standing opponent is inside punch reach, and only sometimes
+ * bothers at all, so bots do not lift every fallen fighter.
+ */
+function bodyToLift(state: GameState, self: Fighter, target: Fighter | undefined, seed: number): Fighter | undefined {
+  if (!canAct(self) || heldObject(state, self.id)) return undefined;
+  if (target && Math.abs(target.x - self.x) <= MOVES.punch.reach && Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth) {
+    return undefined;
+  }
+  const window = Math.floor(matchTick(state) / BOT_TUNING.grabDecisionPeriod);
+  if (noise(seed, self.id, window, 9) >= BOT_TUNING.grabChance) return undefined;
+  return state.fighters
+    .filter(body => canLift(self, body) && manhattan(body, self) <= BOT_TUNING.grabInterestRadius
+      && body.downTicks! > BODY_PICKUP_TICKS + BOT_TUNING.grabTimeMargin)
+    .sort((a, b) => manhattan(a, self) - manhattan(b, self) || a.id.localeCompare(b.id))[0];
+}
+
+/** Walk up to the body, then press punch and kick together. */
+function liftInput(self: Fighter, body: Fighter): PlayerInput {
+  const input = botNeutralInput(self.id);
+  if (isInGrabReach(self, body)) {
+    // The chord needs fresh presses, so let go of a held button first.
+    if (!self.previousButtons.includes('punch') && !self.previousButtons.includes('kick')) {
+      input.punch = true;
+      input.kick = true;
+    }
+    return input;
+  }
+  const dx = body.x - self.x;
+  const dy = body.y - self.y;
+  if (Math.abs(dx) > BOT_TUNING.minHorizontalDistance) input.moveX = dx > 0 ? 1 : -1;
+  if (Math.abs(dy) > GRAB_REACH_Y / 2) input.moveY = dy > 0 ? 1 : -1;
+  return input;
+}
+
+/** While carrying, turn toward the nearest standing opponent. */
+function aimInput(self: Fighter, target: Fighter | undefined): PlayerInput {
+  const input = botNeutralInput(self.id);
+  if (target && throwPhase(self) === 'carry' && target.x !== self.x) input.moveX = target.x > self.x ? 1 : -1;
+  return input;
+}
+
+/**
  * Seed for the match with this number in one room, so bots do not replay the
  * same match. A pure function of both; match 1 keeps the given seed.
  */
@@ -458,6 +509,9 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   const self = state.fighters.find(fighter => fighter.id === playerId);
   if (!self || self.eliminated || self.koTimer > 0 || self.downTicks) return botNeutralInput(playerId);
   const target = nearestOpponent(state, playerId);
+  if (self.throwFrames) return aimInput(self, target);
+  const body = bodyToLift(state, self, target, seed);
+  if (body) return liftInput(self, body);
   if (!target) return botNeutralInput(playerId);
 
   const dx = target.x - self.x;

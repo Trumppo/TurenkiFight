@@ -44,9 +44,9 @@ const wave = (phase: GameState['phase'] = 'fighting'): GameState =>
  * Pinned fingerprint of the seeded all-bot wave fixture (four fighters, 900
  * ticks, seed 20261106). Captured from the M13 implementation; update only
  * deliberately with the old and new value in the PR notes.
- * Knockdown (2026-12-24): was 3d978e84.
+ * Knockdown (2026-12-24): was 3d978e84. Body throws (same day): was cd422d94.
  */
-const WAVE_MATCH_FINGERPRINT = 'cd422d94';
+const WAVE_MATCH_FINGERPRINT = '961191ba';
 
 const fighter = (state: GameState, id: string): Fighter => {
   const found = state.fighters.find(item => item.id === id);

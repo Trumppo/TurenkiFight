@@ -21,7 +21,7 @@ All three are in `src/game/simulation/step.ts`. There is no roll: a surviving ta
 - A button held through the knockdown does not fire on standing up.
 - Bots send no input while down and go for a standing opponent instead.
 
-Not included: picking up or throwing a downed fighter, standing throw, guard, the new item rules.
+Picking up and throwing a downed fighter is in [BODY_THROW.md](BODY_THROW.md). Not included: standing throw, guard, the new item rules.
 
 ## Snapshot and protocol compatibility
 

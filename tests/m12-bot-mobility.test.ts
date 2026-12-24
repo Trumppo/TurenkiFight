@@ -365,12 +365,14 @@ describe('M12 bot mobility fixtures', () => {
     // Knockdown (2026-12-24) re-pin: while a target lies down, bots walk and hop
     // to the next one, and a jump kick is what knocks down. Before: 17 jumps
     // (2.09), 21 jumpkick hits, seven of eight bots jumping.
+    // Body throws (2026-12-24) re-pin: walking to a body and carrying it takes
+    // ticks from jumping. Before: 28 jumps (3.44), 35 jumpkick hits.
     const run = runEightBotFixture('score-brawl', 3660);
-    expect(run.totalJumps).toBe(28);
-    expect(run.jumpsPerBotMinute).toBeCloseTo(3.44, 1);
+    expect(run.totalJumps).toBe(24);
+    expect(run.jumpsPerBotMinute).toBeCloseTo(2.95, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(35);
-    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+    expect(run.jumpkickHits).toBe(24);
+    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P4', 'P5', 'P7', 'P8']);
     expect(run.airbornePct).toBeLessThan(20);
     // Item actions take some ticks, but all eight bots still jump in this
     // minute. Retune approach/evasive chances after playtest if that feels calm.
