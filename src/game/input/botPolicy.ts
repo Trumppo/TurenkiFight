@@ -15,7 +15,7 @@ import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/t
  * player id and tick, so replaying the same match produces the same inputs.
  *
  * Behaviour is intentionally small: walk toward the nearest opponent that is
- * still in the match, attack when in reach, jump, and use the M12 object layer
+ * still in the match and on their feet, attack when in reach, jump, and use the M12 object layer
  * with the same `grab` action as a human. Items are opportunistic, never a
  * chase:
  *
@@ -188,7 +188,7 @@ function noise(seed: number, playerId: string, tick: number, salt: number): numb
 
 /** A fighter is a valid bot target only while still in the match and upright. */
 function isTargetable(fighter: Fighter): boolean {
-  return !fighter.eliminated && fighter.koTimer === 0;
+  return !fighter.eliminated && fighter.koTimer === 0 && !fighter.downTicks;
 }
 
 /**
@@ -278,7 +278,7 @@ function jumpReason(state: GameState, self: Fighter, target: Fighter, seed: numb
 export function botJumpReason(state: GameState, playerId: string, seed: number): BotJumpReason | null {
   if (state.phase !== 'fighting') return null;
   const self = state.fighters.find(fighter => fighter.id === playerId);
-  if (!self || self.eliminated || self.koTimer > 0) return null;
+  if (!self || self.eliminated || self.koTimer > 0 || self.downTicks) return null;
   const target = nearestOpponent(state, playerId);
   if (!target) return null;
   return jumpReason(state, self, target, seed);
@@ -435,7 +435,7 @@ function itemIntent(state: GameState, self: Fighter, target: Fighter, seed: numb
 export function botItemIntent(state: GameState, playerId: string, seed: number): BotItemIntent | null {
   if (state.phase !== 'fighting') return null;
   const self = state.fighters.find(fighter => fighter.id === playerId);
-  if (!self || self.eliminated || self.koTimer > 0 || self.health <= 0) return null;
+  if (!self || self.eliminated || self.koTimer > 0 || self.health <= 0 || self.downTicks) return null;
   const target = nearestOpponent(state, playerId);
   if (!target) return null;
   return itemIntent(state, self, target, seed);
@@ -456,7 +456,7 @@ export function matchBotSeed(seed: number, matchNumber: number): number {
 export function botInput(state: GameState, playerId: string, seed: number): PlayerInput {
   if (state.phase !== 'fighting') return botNeutralInput(playerId);
   const self = state.fighters.find(fighter => fighter.id === playerId);
-  if (!self || self.eliminated || self.koTimer > 0) return botNeutralInput(playerId);
+  if (!self || self.eliminated || self.koTimer > 0 || self.downTicks) return botNeutralInput(playerId);
   const target = nearestOpponent(state, playerId);
   if (!target) return botNeutralInput(playerId);
 

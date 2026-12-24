@@ -63,6 +63,20 @@ export const KO_HIT_STOP_TICKS = 5;
 export const HITSTUN_TICKS = 8;
 export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3 };
 /**
+ * Knockdown (slice 1 of the approved design, 2026-12-24). A surviving target of
+ * a move marked here falls; there is no roll and no random critical hit.
+ *
+ * - `KNOCKDOWN_TICKS`: time on the ground (1.2 s). It counts only live ticks
+ *   with the fighter on the floor, so hit stop and a fall out of the air do not
+ *   shorten it. A knocked down fighter cannot act and takes no damage from any
+ *   source, then stands up automatically.
+ * - `KNOCKDOWN_PROTECTION_TICKS`: the ordinary respawn-style `protection` given
+ *   on standing up (0.5 s, lost by attacking), so knockdowns cannot be chained.
+ */
+export const KNOCKDOWN_MOVES: Readonly<Record<Move, boolean>> = { punch: false, kick: false, jumpkick: true, throw: true };
+export const KNOCKDOWN_TICKS = 72;
+export const KNOCKDOWN_PROTECTION_TICKS = 30;
+/**
  * M12 object layer. One bottle type, one deterministic spawn table. Nothing
  * here reads wall time or `Math.random`; the tick and the input edge are the
  * only inputs.
@@ -265,6 +279,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     // Canonical in-memory form: a zero remainder is absent, so JSON.stringify
     // and the wire encoder agree and idle snapshots keep their old bytes.
     if (copy.knockback === 0) delete copy.knockback;
+    if (copy.downTicks === 0) delete copy.downTicks;
     return copy;
   });
   const next: GameState = { ...state, tick: state.tick + 1, fighters, events: [],
@@ -303,6 +318,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     target.attackFrames = 0;
     target.hitstun = 0;
     delete target.knockback;
+    delete target.downTicks;
     // Wave enemies leave the current wave instead of respawning. The wave
     // lifecycle revives the active slots when the next wave starts.
     if (wave && target.team === wave.enemyTeam) {
@@ -353,6 +369,13 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       target.hitstun = Math.max(target.hitstun, HITSTUN_TICKS);
       const pending = (target.knockback ?? 0) + KNOCKBACK_PX[move] * facing;
       if (pending === 0) delete target.knockback; else target.knockback = pending;
+      if (KNOCKDOWN_MOVES[move]) {
+        target.downTicks = KNOCKDOWN_TICKS;
+        target.attackMove = null;
+        target.attackFrames = 0;
+        target.attackCooldown = 0;
+        target.vz = Math.min(target.vz, 0);
+      }
       next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
     }
   };
@@ -422,7 +445,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (f.hitstun > 0) { applyKnockback(f); f.hitstun--; }
     if (f.attackFrames > 0) { f.attackFrames--; if (!f.attackFrames) f.attackMove=null; }
     f.attackCooldown = f.attackFrames;
-    if (i && !stunned) {
+    const down = (f.downTicks ?? 0) > 0;
+    if (i && !stunned && !down) {
       const scale = i.moveX && i.moveY ? Math.SQRT1_2 : 1;
       f.x = clampX(f.x + i.moveX * FIGHTER_SPEED * scale);
       f.y = clampY(f.y + i.moveY * FIGHTER_SPEED * scale);
@@ -442,6 +466,13 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     }
     f.z = Math.max(0, f.z+f.vz);
     f.vz = f.z === 0 ? 0 : f.vz-0.35;
+    if (down && f.z === 0) {
+      f.downTicks!--;
+      if (!f.downTicks) {
+        delete f.downTicks;
+        f.protection = KNOCKDOWN_PROTECTION_TICKS;
+      }
+    }
   }
   const hits: { attacker: Fighter; target: Fighter; move: Move }[] = [];
   for (const a of fighters) {
@@ -449,7 +480,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     const m=MOVES[a.attackMove], elapsed=m.startup+m.active+m.recovery-a.attackFrames;
     if (elapsed < m.startup || elapsed >= m.startup+m.active) continue;
     for (const t of fighters) {
-      if (a.id === t.id || t.koTimer || t.eliminated || t.protection || a.hitTargets.includes(t.id)) continue;
+      if (a.id === t.id || t.koTimer || t.eliminated || t.protection || t.downTicks || a.hitTargets.includes(t.id)) continue;
       // A teammate is never a target, so no auto-target and no friendly fire.
       if (sameTeam(a, t)) continue;
       const dx=(t.x-a.x)*a.facing;
@@ -482,7 +513,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
    * stays a pure function of the match tick.
    */
   const canHandleObjects = (fighter: Fighter): boolean =>
-    !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0;
+    !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0 && !fighter.downTicks;
   /** Release held objects whose holder can no longer hold them. */
   const dropInvalidHeld = (): void => {
     for (const object of objects) {
@@ -623,7 +654,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     // to the attacker. The zone cannot revoke a frag credited on this tick.
     const { minX, maxX } = zoneRangeAt(now);
     for (const f of fighters) {
-      if (f.eliminated || f.koTimer > 0) continue;
+      if (f.eliminated || f.koTimer > 0 || f.downTicks) continue;
       if (f.x >= minX && f.x <= maxX) continue;
       f.health = Math.max(0, f.health - ZONE_DAMAGE_HP);
       if (f.health > 0) continue;
@@ -650,7 +681,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   const hazard = arena.hazard;
   if (hazard && isHazardDamageTick(now, hazard)) {
     for (const f of fighters) {
-      if (f.eliminated || f.koTimer > 0 || f.protection > 0) continue;
+      if (f.eliminated || f.koTimer > 0 || f.protection > 0 || f.downTicks) continue;
       if (!isInsideHazardBand(f.y, hazard.band)) continue;
       f.health = Math.max(0, f.health - hazard.damagePerTick);
       if (f.health > 0) continue;

@@ -60,6 +60,29 @@ const wardrobe: readonly Costume[] = [
 ];
 type Pt = [number,number];
 
+// Shared by the drawing and the item anchor, so a held item cannot drift off the hand.
+const bobOf = (pose: FighterPose, f: number) =>
+  pose==='jump'||pose==='jumpkick' ? -[2,5,8,4][f] : pose==='walk'||pose==='depth' ? [0,-2,0,-2][f] : [0,-1,-2,-1][f];
+const leanOf = (pose: FighterPose, f: number) =>
+  pose==='hit' ? [-4,-7,-4,-1][f] : pose==='punch' ? [0,4,7,2][f] : pose==='kick'||pose==='jumpkick' ? -3 : 0;
+/** Front hand relative to the chest. */
+const frontHandOf = (pose: FighterPose, f: number): Pt =>
+  pose==='punch' ? ([[21,4],[28,2],[34,-1],[24,3]] as Pt[])[f] : pose==='hit' ? [25,-3] : [22,4];
+const chestOf = (pose: FighterPose, f: number): Pt => [40+leanOf(pose,f), 43+bobOf(pose,f)];
+
+/**
+ * Where a held item sits in a code-drawn frame: pixel of the 88x112 texture,
+ * item direction and drawing order. A knocked out fighter holds nothing.
+ */
+export function localFighterHand(pose: FighterPose, frame: number):
+  { x: number; y: number; angle: number; front: boolean } | undefined {
+  if (pose === 'ko') return undefined;
+  const f = frame % FRAMES_PER_POSE;
+  const chest = chestOf(pose, f), hand = frontHandOf(pose, f);
+  const angle = pose==='jump'||pose==='hit'||(pose==='punch'&&f===0) ? 0 : 45;
+  return { x: chest[0]+hand[0], y: chest[1]+hand[1], angle, front: true };
+}
+
 export function createLocalFighterArt(scene: Phaser.Scene): void {
   wardrobe.forEach((colors,i) => {
     for (const pose of POSES) for (let frame=0; frame<FRAMES_PER_POSE; frame++) {
@@ -85,9 +108,9 @@ function drawLocalFighter(g: CanvasRenderingContext2D,i:number,colors:Costume,po
   if(pose==='ko'){ // Rotate the complete costume around its hips, then fit the fallen pose inside the cel.
     g.translate(45,99-[3,1,0,0][f]);g.scale(.73,.73);g.rotate(1.48);g.translate(-40,-63);
   }
-  const bob=leap?-[2,5,8,4][f]:walk?[0,-2,0,-2][f]:[0,-1,-2,-1][f];
-  const lean=hit?[-4,-7,-4,-1][f]:punch?[0,4,7,2][f]:kick?-3:0;
-  const hip:Pt=[39,69+bob], chest:Pt=[40+lean,43+bob];
+  const bob=bobOf(pose,f);
+  const lean=leanOf(pose,f);
+  const hip:Pt=[39,69+bob], chest=chestOf(pose,f);
   const leg=(rear:boolean)=>{
     const x=hip[0]+(rear?-6:5);
     let knee:Pt=rear?[30-stride,84+bob]:[52+stride,83+bob];
@@ -103,9 +126,9 @@ function drawLocalFighter(g: CanvasRenderingContext2D,i:number,colors:Costume,po
   g.save();g.translate(chest[0],chest[1]);
   const arm=(rear:boolean)=>{
     const sh:Pt=rear?[-width/2+2,3]:[width/2-2,4];
-    let elbow:Pt=rear?[-17,14]:[17,17], hand:Pt=rear?[-15,0]:[22,4];
-    if(punch&&!rear){elbow=[[15,14],[21,9],[21,3],[16,11]][f] as Pt;hand=[[21,4],[28,2],[34,-1],[24,3]][f] as Pt;}
-    if(hit){elbow=rear?[-19,10]:[20,8];hand=rear?[-23,-1]:[25,-3];}
+    let elbow:Pt=rear?[-17,14]:[17,17], hand:Pt=rear?[-15,0]:frontHandOf(pose,f);
+    if(punch&&!rear)elbow=[[15,14],[21,9],[21,3],[16,11]][f] as Pt;
+    if(hit){elbow=rear?[-19,10]:[20,8];if(rear)hand=[-23,-1];}
     if(walk&&rear){elbow=[-14-stride/2,15];hand=[-12-stride/2,4];}
     line(ink,10,sh,elbow,hand);line(rear?far:coat,7,sh,elbow);line(rear?'#a87868':skin,6,elbow,hand);
     const [x,y]=hand;box(ink,x-4,y-4,9,8);box(i===2?coat:skin,x-3,y-3,7,6);box(i===2?lit:light,x-2,y-3,5,2);

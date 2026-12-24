@@ -20,7 +20,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (idle) 1",
@@ -42,7 +48,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (idle) 2",
@@ -64,7 +76,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 42,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (idle) 3",
@@ -86,7 +104,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (idle) 4",
@@ -108,7 +132,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (idle) 5",
@@ -130,7 +160,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 0",
@@ -152,7 +188,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 110,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 1",
@@ -174,7 +216,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 108,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 2",
@@ -196,7 +244,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 107,
+    "y": 42,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 3",
@@ -218,7 +272,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 108,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 4",
@@ -240,7 +300,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 110,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 5",
@@ -262,7 +328,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 112,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 6",
@@ -284,7 +356,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 113,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (walk) 7",
@@ -306,7 +384,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 112,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jump) 0",
@@ -328,7 +412,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 104,
+    "y": 31,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jump) 1",
@@ -350,7 +440,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 110,
+    "y": 37,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jump) 2",
@@ -372,7 +468,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 110,
+    "y": 35,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (punch) 0",
@@ -394,7 +496,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 113,
+    "y": 44,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (punch) 1",
@@ -416,7 +524,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 83
+   "duration": 83,
+   "hand": {
+    "x": 99,
+    "y": 55,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (punch) 2",
@@ -438,7 +552,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 103,
+    "y": 46,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (punch) 3",
@@ -460,7 +580,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 110,
+    "y": 42,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (kick) 0",
@@ -482,7 +608,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 103,
+    "y": 40,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (kick) 1",
@@ -504,7 +636,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 50
+   "duration": 50,
+   "hand": {
+    "x": 92,
+    "y": 36,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (kick) 2",
@@ -526,7 +664,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 81,
+    "y": 36,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (kick) 3",
@@ -548,7 +692,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 133
+   "duration": 133,
+   "hand": {
+    "x": 96,
+    "y": 38,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (kick) 4",
@@ -570,7 +720,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 133
+   "duration": 133,
+   "hand": {
+    "x": 110,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jumpkick) 0",
@@ -592,7 +748,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 103,
+    "y": 31,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jumpkick) 1",
@@ -614,7 +776,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 117
+   "duration": 117,
+   "hand": {
+    "x": 86,
+    "y": 31,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jumpkick) 2",
@@ -636,7 +804,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 87,
+    "y": 31,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (jumpkick) 3",
@@ -658,7 +832,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 150
+   "duration": 150,
+   "hand": {
+    "x": 104,
+    "y": 34,
+    "angle": 45,
+    "front": true
+   }
   },
   {
    "filename": "p1 (hit) 0",
@@ -680,7 +860,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 97,
+    "y": 35,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (hit) 1",
@@ -702,7 +888,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 67
+   "duration": 67,
+   "hand": {
+    "x": 94,
+    "y": 44,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (hit) 2",
@@ -724,7 +916,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 66
+   "duration": 66,
+   "hand": {
+    "x": 101,
+    "y": 46,
+    "angle": 0,
+    "front": true
+   }
   },
   {
    "filename": "p1 (ko) 0",
@@ -746,7 +944,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 79,
+    "y": 35,
+    "angle": 90,
+    "front": true
+   }
   },
   {
    "filename": "p1 (ko) 1",
@@ -768,7 +972,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 100
+   "duration": 100,
+   "hand": {
+    "x": 70,
+    "y": 57,
+    "angle": 90,
+    "front": true
+   }
   },
   {
    "filename": "p1 (ko) 2",
@@ -790,7 +1000,13 @@
     "w": 160,
     "h": 112
    },
-   "duration": 133
+   "duration": 133,
+   "hand": {
+    "x": 43,
+    "y": 78,
+    "angle": 90,
+    "front": true
+   }
   },
   {
    "filename": "p1 (ko) 3",
@@ -812,7 +1028,1017 @@
     "w": 160,
     "h": 112
    },
-   "duration": 500
+   "duration": 500,
+   "hand": {
+    "x": 89,
+    "y": 90,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (pickup) 0",
+   "frame": {
+    "x": 0,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 60,
+   "hand": {
+    "x": 102,
+    "y": 83,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (pickup) 1",
+   "frame": {
+    "x": 160,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 104,
+    "y": 94,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (pickup) 2",
+   "frame": {
+    "x": 320,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 60,
+   "hand": {
+    "x": 102,
+    "y": 71,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (throw) 0",
+   "frame": {
+    "x": 0,
+    "y": 1008,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 116,
+    "y": 84,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (throw) 1",
+   "frame": {
+    "x": 160,
+    "y": 1008,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 119,
+    "y": 62,
+    "angle": 135,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (throw) 2",
+   "frame": {
+    "x": 320,
+    "y": 1008,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 103,
+    "y": 56,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (swing) 0",
+   "frame": {
+    "x": 0,
+    "y": 1120,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 57,
+    "y": 29,
+    "angle": 315,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (swing) 1",
+   "frame": {
+    "x": 160,
+    "y": 1120,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 110,
+    "y": 25,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (swing) 2",
+   "frame": {
+    "x": 320,
+    "y": 1120,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 90,
+   "hand": {
+    "x": 125,
+    "y": 61,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (swing) 3",
+   "frame": {
+    "x": 480,
+    "y": 1120,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 105,
+    "y": 67,
+    "angle": 135,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (knockdown) 0",
+   "frame": {
+    "x": 0,
+    "y": 1232,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 91,
+    "y": 31,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (knockdown) 1",
+   "frame": {
+    "x": 160,
+    "y": 1232,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 74,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (knockdown) 2",
+   "frame": {
+    "x": 320,
+    "y": 1232,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 80,
+    "y": 73,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (down) 0",
+   "frame": {
+    "x": 0,
+    "y": 1344,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 400,
+   "hand": {
+    "x": 79,
+    "y": 87,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (down) 1",
+   "frame": {
+    "x": 160,
+    "y": 1344,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 400,
+   "hand": {
+    "x": 79,
+    "y": 85,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (getup) 0",
+   "frame": {
+    "x": 0,
+    "y": 1456,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 95,
+    "y": 80,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (getup) 1",
+   "frame": {
+    "x": 160,
+    "y": 1456,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 109,
+    "y": 71,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (getup) 2",
+   "frame": {
+    "x": 320,
+    "y": 1456,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 110,
+    "y": 47,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (grab) 0",
+   "frame": {
+    "x": 0,
+    "y": 1568,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 113,
+    "y": 43,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (grab) 1",
+   "frame": {
+    "x": 160,
+    "y": 1568,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 126,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (grab) 2",
+   "frame": {
+    "x": 320,
+    "y": 1568,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 116,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 113,
+    "y": 50,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (lift) 0",
+   "frame": {
+    "x": 0,
+    "y": 1680,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 119,
+    "y": 88,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 112,
+    "y": 88,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (lift) 1",
+   "frame": {
+    "x": 160,
+    "y": 1680,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 110,
+    "y": 46,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 107,
+    "y": 50,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (lift) 2",
+   "frame": {
+    "x": 320,
+    "y": 1680,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 102,
+    "y": 17,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 85,
+    "y": 18,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (throw-body) 0",
+   "frame": {
+    "x": 0,
+    "y": 1792,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 90,
+   "hand": {
+    "x": 82,
+    "y": 17,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 67,
+    "y": 21,
+    "angle": 350,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (throw-body) 1",
+   "frame": {
+    "x": 160,
+    "y": 1792,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 124,
+    "y": 30,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 112,
+    "y": 25,
+    "angle": 20,
+    "front": false
+   }
+  },
+  {
+   "filename": "p1 (throw-body) 2",
+   "frame": {
+    "x": 320,
+    "y": 1792,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 128,
+    "y": 51,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (throw-body) 3",
+   "frame": {
+    "x": 480,
+    "y": 1792,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 130,
+   "hand": {
+    "x": 108,
+    "y": 49,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (carried) 0",
+   "frame": {
+    "x": 0,
+    "y": 1904,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 79,
+    "y": 100,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 86
+   }
+  },
+  {
+   "filename": "p1 (carried) 1",
+   "frame": {
+    "x": 160,
+    "y": 1904,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 78,
+    "y": 100,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 87
+   }
+  },
+  {
+   "filename": "p1 (thrown) 0",
+   "frame": {
+    "x": 0,
+    "y": 2016,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 67,
+    "y": 38,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 69
+   }
+  },
+  {
+   "filename": "p1 (thrown) 1",
+   "frame": {
+    "x": 160,
+    "y": 2016,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 76,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 72
+   }
+  },
+  {
+   "filename": "p1 (guard) 0",
+   "frame": {
+    "x": 0,
+    "y": 2128,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 104,
+    "y": 34,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p1 (guard) 1",
+   "frame": {
+    "x": 160,
+    "y": 2128,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 102,
+    "y": 36,
+    "angle": 45,
+    "front": true
+   }
   }
  ],
  "meta": {
@@ -822,7 +2048,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 1280,
-   "h": 896
+   "h": 2240
   },
   "scale": "1",
   "frameTags": [
@@ -873,6 +2099,78 @@
     "from": 33,
     "to": 36,
     "direction": "forward"
+   },
+   {
+    "name": "pickup",
+    "from": 37,
+    "to": 39,
+    "direction": "forward"
+   },
+   {
+    "name": "throw",
+    "from": 40,
+    "to": 42,
+    "direction": "forward"
+   },
+   {
+    "name": "swing",
+    "from": 43,
+    "to": 46,
+    "direction": "forward"
+   },
+   {
+    "name": "knockdown",
+    "from": 47,
+    "to": 49,
+    "direction": "forward"
+   },
+   {
+    "name": "down",
+    "from": 50,
+    "to": 51,
+    "direction": "forward"
+   },
+   {
+    "name": "getup",
+    "from": 52,
+    "to": 54,
+    "direction": "forward"
+   },
+   {
+    "name": "grab",
+    "from": 55,
+    "to": 57,
+    "direction": "forward"
+   },
+   {
+    "name": "lift",
+    "from": 58,
+    "to": 60,
+    "direction": "forward"
+   },
+   {
+    "name": "throw-body",
+    "from": 61,
+    "to": 64,
+    "direction": "forward"
+   },
+   {
+    "name": "carried",
+    "from": 65,
+    "to": 66,
+    "direction": "forward"
+   },
+   {
+    "name": "thrown",
+    "from": 67,
+    "to": 68,
+    "direction": "forward"
+   },
+   {
+    "name": "guard",
+    "from": 69,
+    "to": 70,
+    "direction": "forward"
    }
   ],
   "slices": [
@@ -915,6 +2213,21 @@
       "bounds": {
        "x": 46,
        "y": 68,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   },
+   {
+    "name": "down-head",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 43,
+       "y": 93,
        "w": 1,
        "h": 1
       }

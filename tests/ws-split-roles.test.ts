@@ -49,8 +49,11 @@ const COMMIT = 'd'.repeat(40);
 // bottles; no fixture input sets `grab`, so the event stream is unchanged.
 //   previous state 160db4542beeff43e4a44c4ddca9123bfefc9ca7a423b243f6d941b7d8541732
 const FULL_TICKS = 7200;
-const FULL_FINAL_STATE_SHA256 = '4f5a81d3ab8cd87e4baf710305e030840680865d114623ee198435ceaf795aba';
-const FULL_ORDERED_EVENTS_SHA256 = 'b74691a838f7548b132b9b9eb9e8d418efbef005bf8aaae3268e9f15741232b6';
+// Knockdown (2026-12-24): before it the final state and events were
+//   4f5a81d3ab8cd87e4baf710305e030840680865d114623ee198435ceaf795aba
+//   b74691a838f7548b132b9b9eb9e8d418efbef005bf8aaae3268e9f15741232b6
+const FULL_FINAL_STATE_SHA256 = '20fec6d5ece19281e87107a01edcca7cfee827510db8cf2a26daba9fcdb6d15e';
+const FULL_ORDERED_EVENTS_SHA256 = 'da9978ac286c429d8d1b3845075427e105ffba8bafd3b08b9a6d8b699e2ee34d';
 
 type Deferred<T> = {
   promise: Promise<T>;

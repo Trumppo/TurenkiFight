@@ -362,16 +362,19 @@ describe('M12 bot mobility fixtures', () => {
     // 2.45 % airborne. Item detours and grab ticks own some movement/jump
     // ticks, so the rate is slightly below the pre-item mobility pin but still
     // above the original 1.97 baseline and the jumpkick output did not fall.
+    // Knockdown (2026-12-24) re-pin: while a target lies down, bots walk and hop
+    // to the next one, and a jump kick is what knocks down. Before: 17 jumps
+    // (2.09), 21 jumpkick hits, seven of eight bots jumping.
     const run = runEightBotFixture('score-brawl', 3660);
-    expect(run.totalJumps).toBe(17);
-    expect(run.jumpsPerBotMinute).toBeCloseTo(2.09, 1);
+    expect(run.totalJumps).toBe(28);
+    expect(run.jumpsPerBotMinute).toBeCloseTo(3.44, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(21);
-    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P6', 'P7', 'P8']);
+    expect(run.jumpkickHits).toBe(35);
+    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
     expect(run.airbornePct).toBeLessThan(20);
-    // Item actions take some ticks, but seven of eight bots still jump in this
+    // Item actions take some ticks, but all eight bots still jump in this
     // minute. Retune approach/evasive chances after playtest if that feels calm.
-    expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toHaveLength(7);
+    expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toHaveLength(8);
     expect(Math.max(...BOT_IDS.map(id => run.jumpsByBot[id] ?? 0))).toBeGreaterThanOrEqual(3);
   });
 

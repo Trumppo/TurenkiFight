@@ -1,6 +1,11 @@
 # Arena pipeline proposal
 
-Task `ART-ARENA-PIPELINE`, 2026-12-24. **Proposal: nothing here is approved or wired into the game.**
+Task `ART-ARENA-PIPELINE`, 2026-12-24.
+
+**Approved by the owner on 2026-12-24, with the recommendations:** the traced-photo method and the pilot
+look; Turengin työväentalo as a fourth playable arena; the 1952 V. Hermunen shop in place of K-kauppa;
+CC BY-SA 4.0 art with a visible credit. Ravintola Mesku stays as it is. The implementation is separate
+work (`ARENA-TYOVAENTALO`, `ARENA-HERMUNEN`); this document and its pull request wire nothing into the game.
 
 ## Tiivistelmä (omistajalle)
 
@@ -9,7 +14,7 @@ piirretään ääriviivat Tiled-muotoiseen tiedostoon, ja yhteinen materiaalikir
 pikselitaiteeksi. Muodot ja mittasuhteet tulevat kuvasta, ulkoasu on kaikilla kentillä sama, ja
 luettavuus tarkistetaan koneellisesti. Kaikki on ilmaista.
 
-Päätettävää:
+Nämä kysymykset on ratkaistu yllä olevan hyväksynnän mukaisesti:
 
 1. Hyväksytäänkö menetelmä ja pilotin ilme?
 2. Otetaanko työväentalo pelattavaksi kentäksi?

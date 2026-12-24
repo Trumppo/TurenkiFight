@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
+import { handOffset } from './handAnchor';
 import { enterLocalGame } from './titleFlow';
 const style = 'retro';
 const evidenceDirectory = resolve('artifacts/m12-item-ui');
@@ -57,6 +58,11 @@ test('M12 bottles render on the floor, follow a holder, and use snapshot flight 
     state.objects = [{ id: 'O1', kind: 'bottle', x: holder.x, y: holder.y, z: 18, state: 'held', holder: holder.id }];
     scene.drawFighters();
     const held = scene.debugObjects()[0];
+    const at = () => {
+      const sprite = scene.fighterSprites.get(holder.id);
+      return { texture: sprite.texture.key as string, x: sprite.x as number, y: sprite.y as number };
+    };
+    const heldBy = at();
     holder.x += 12;
     holder.y += 4;
     holder.facing = -1;
@@ -64,13 +70,22 @@ test('M12 bottles render on the floor, follow a holder, and use snapshot flight 
     state.objects[0].y = holder.y;
     scene.drawFighters();
     const heldAfterMove = scene.debugObjects()[0];
+    const movedBy = at();
     state.objects = [{ id: 'O1', kind: 'bottle', x: 411, y: 183, z: 37, state: 'airborne', holder: holder.id, vx: 4, vz: 2 }];
     scene.drawFighters();
-    return { held, heldAfterMove, thrown: scene.debugObjects()[0] };
+    return { held, heldBy, heldAfterMove, movedBy, thrown: scene.debugObjects()[0] };
   });
 
-  expect(objectDiagnostics.held).toMatchObject({ state: 'held', visible: true, screenX: 337 });
-  expect(objectDiagnostics.heldAfterMove).toMatchObject({ state: 'held', visible: true, screenX: 319, screenY: 169 });
+  // A held bottle sits on the drawn hand, also after the holder moves and turns.
+  for (const [item, holder, facing] of [
+    [objectDiagnostics.held, objectDiagnostics.heldBy, 1],
+    [objectDiagnostics.heldAfterMove, objectDiagnostics.movedBy, -1],
+  ] as const) {
+    const hand = handOffset(holder.texture, facing);
+    expect(item).toMatchObject({ state: 'held', visible: true });
+    expect(item.screenX).toBeCloseTo(holder.x + hand.x, 5);
+    expect(item.screenY).toBeCloseTo(holder.y + hand.y, 5);
+  }
   expect(objectDiagnostics.thrown).toMatchObject({
     state: 'airborne', x: 411, y: 183, z: 37, visible: true, screenX: 411, screenY: 146,
   });

@@ -7,6 +7,7 @@ import type { OnlineMatchController } from '../networking/onlineMatchController'
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT, cameraScale } from './viewport';
 import { type FighterPose } from './fighterSprites';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
@@ -17,7 +18,7 @@ import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { snapshotTransitions } from './snapshotTransitions';
 import { ARENA_MANIFESTS, arenaBackdropTextureKey, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
-import { ObjectPresentation } from './objectPresentation';
+import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
@@ -109,6 +110,7 @@ export class OnlineScene extends Phaser.Scene {
 
   preload(): void {
     preloadFighterSheets(this);
+    preloadItemSheet(this);
     preloadStationLayers(this);
     const failures = new Map<string, { name: string; path: string }>();
     for (const arenaId of Object.keys(ARENA_MANIFESTS)) {
@@ -136,7 +138,7 @@ export class OnlineScene extends Phaser.Scene {
     this.setArenaBackdrop(this.arenaSelection.manifest.id);
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
-    this.itemPresentation = new ObjectPresentation(this);
+    this.itemPresentation = new ObjectPresentation(this, this.fighterArt);
     this.initDomHud();
     this.audio = createAudioPresentation(audioControlsHost());
     this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), true, true);
@@ -315,6 +317,7 @@ export class OnlineScene extends Phaser.Scene {
 
   private drawFighters(state: GameState | null, _now: number): void {
     if (state) this.combatFeedback.observe(state);
+    this.itemPresentation?.observe(state);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ids = new Set<string>();
     if (state) {
@@ -412,6 +415,7 @@ export class OnlineScene extends Phaser.Scene {
       this.hitUntil.delete(id);
       this.fighterArt.forget(id);
     }
+    this.fighterArt.drawStars(state?.tick ?? 0, reducedMotion);
     this.itemPresentation?.draw(state);
   }
 
@@ -424,6 +428,8 @@ export class OnlineScene extends Phaser.Scene {
   private pose(fighter: Fighter, previous?: { x: number; y: number; z: number }, tick = 0): FighterPose {
     if (fighter.eliminated) return 'ko';
     if (fighter.koTimer) return 'ko';
+    const down = knockdownTag(fighter);
+    if (down) return KNOCKDOWN_FALLBACK_POSE[down];
     if (fighter.protection > 0) return 'respawn';
     if ((this.hitUntil.get(fighter.id) ?? 0) > tick) return 'hit';
     if (fighter.attackMove && fighter.attackMove !== 'throw') return fighter.attackMove;
