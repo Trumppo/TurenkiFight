@@ -852,7 +852,7 @@ tasks:
     title: Replace placeholder cues with final samples and tune the mix
     assigned_role: graphics-session
     session_id: ses_d5e2f373effezBwjlgSVdmGw38
-    status: review
+    status: done
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     depends_on: [M7-AUDIO-CORE]
@@ -1903,7 +1903,7 @@ tasks:
     title: Show each fighter's team on the field in team modes
     assigned_role: coder-session
     session_id: coder-session-20261224-team-field-markers
-    status: review
+    status: done
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/248"
     branch: graphics/team-field-markers
     priority: P1
@@ -2261,7 +2261,7 @@ tasks:
   - id: LAN-HOST-ONE-COMMAND
     title: Serve the client and match server from one command for LAN play
     assigned_role: gameplay-session
-    status: review
+    status: done
     session_id: ses_d5e436d52ffesp9n0fdbkog4QB
     branch: coder/lan-host-one-command
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/217"
@@ -2279,7 +2279,7 @@ tasks:
   - id: LAN-JOIN-ADDRESS-ONLY
     title: Join a LAN room with only the host address
     assigned_role: gameplay-session
-    status: review
+    status: done
     session_id: ses_d5e436d52ffesp9n0fdbkog4QB
     branch: coder/lan-join-address-only
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/222"
@@ -2296,7 +2296,7 @@ tasks:
   - id: LAN-INPUT-BURST
     title: Keep the room open when a client resumes after a stall
     assigned_role: gameplay-session
-    status: review
+    status: done
     session_id: ses_d5d2d5cbeffemxBdwtxrR61f2u
     branch: coder/lan-input-burst
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/223"
@@ -2364,7 +2364,7 @@ tasks:
   - id: GATE-G-LOCAL-IDENTITY-READY
     title: Add local slot display names and READY-before-host-start
     assigned_role: graphics-session
-    status: review
+    status: done
     session_id: github-pr-212
     priority: P0
     specification: docs/GATE_G_ONBOARDING_FLOW.md#gate-g-local-identity-ready
@@ -2387,7 +2387,7 @@ tasks:
   - id: GATE-G-ONLINE-IDENTITY-CONTRACT
     title: Synchronize room-scoped online names and character presentation metadata
     assigned_role: gameplay-session
-    status: review
+    status: done
     session_id: ses_d5cfdad18ffeYS6FO5EWhO2c5y
     branch: coder/lan-online-identity
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/225"
@@ -2411,7 +2411,7 @@ tasks:
   - id: GATE-G-ONLINE-IDENTITY-UI
     title: Expose online slot identity controls and display names
     assigned_role: graphics-session
-    status: review
+    status: done
     session_id: ses_d5cfdad18ffeYS6FO5EWhO2c5y
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/225"
     priority: P0
@@ -2530,7 +2530,7 @@ tasks:
     title: Draw the dedicated local fighter art in online matches
     assigned_role: graphics-session
     session_id: ses_d5e2f373fffes5eHv1O9gLmO5x
-    status: review
+    status: done
     branch: graphics/lan-online-fighter-art
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2549,7 +2549,7 @@ tasks:
     title: Show every configured player in the online match HUD
     assigned_role: coder-session
     session_id: ses_d5d2d541affekAPgxkccbl6By4
-    status: review
+    status: done
     branch: graphics/lan-online-hud-8
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2568,7 +2568,7 @@ tasks:
     title: Soak eight clients against the LAN host for 50 matches (stage G4)
     assigned_role: coder-session
     session_id: ses_d5cc9f6cdffe9RVjhwfP9Vh5JS
-    status: review
+    status: done
     branch: coder/lan-soak
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2589,7 +2589,7 @@ tasks:
     title: Let a free slot be taken on the results screen and keep the rematch possible
     assigned_role: coder-session
     session_id: ses_d5c8c5133ffeqp5dtHCcMLC2pB
-    status: review
+    status: done
     branch: coder/lan-results-rejoin
     priority: P1
     specification: docs/M9_ONLINE_RESULTS.md
@@ -2609,7 +2609,7 @@ tasks:
     title: Close the small gaps between online and local play
     assigned_role: coder-session
     session_id: coder-session-20261223-online-parity
-    status: review
+    status: done
     branch: graphics/lan-online-parity
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2632,7 +2632,7 @@ tasks:
     title: One-page LAN party guide and a host that works from a fresh clone (stage G5)
     assigned_role: coder-session
     session_id: ses_d5c6dda9cffe6DBdcFlY9LjtKZ
-    status: review
+    status: done
     branch: coder/lan-party-guide
     priority: P1
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
@@ -2653,7 +2653,7 @@ tasks:
     title: Bots in online and LAN rooms
     assigned_role: coder-session
     session_id: coder-session-20261223-online-bots
-    status: review
+    status: done
     branch: coder/lan-online-bots
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/231"
     priority: P1
@@ -2674,7 +2674,7 @@ tasks:
     title: Start the next LAN match without anyone reloading a page
     assigned_role: coder-session
     session_id: coder-session-20261223-return-to-lobby
-    status: review
+    status: done
     branch: coder/lan-return-to-lobby
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/232"
     priority: P1
@@ -2695,7 +2695,7 @@ tasks:
     title: A later online match does not inherit the age of the room
     assigned_role: coder-session
     session_id: coder-session-20261223-rematch-state-reset
-    status: review
+    status: done
     branch: coder/lan-rematch-state-reset
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/233"
     priority: P1
@@ -2714,7 +2714,7 @@ tasks:
     title: Bots vary from match to match and the first online match counts down
     assigned_role: coder-session
     session_id: coder-session-20261223-match-start-polish
-    status: review
+    status: done
     branch: coder/lan-match-start-polish
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/234"
     priority: P2
@@ -2734,7 +2734,7 @@ tasks:
     title: Pixel art pilot - PNG sheet pipeline, P1 fighter and layered Turenki station
     assigned_role: coder-session
     session_id: coder-session-20261223-art-pilot-pixel
-    status: review
+    status: done
     branch: graphics/art-pilot-pixel
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/235"
     priority: P1
@@ -2755,7 +2755,7 @@ tasks:
     title: Proposal for a photo-traced arena background pipeline with one pilot
     assigned_role: coder-session
     session_id: coder-session-20261224-art-arena-pipeline
-    status: review
+    status: done
     branch: graphics/art-arena-pipeline
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/238"
     priority: P2
@@ -2776,7 +2776,7 @@ tasks:
     title: Items and animation I1-I2 - hand anchors, item sheet, item poses, fighter throw and guard art
     assigned_role: coder-session
     session_id: coder-session-20261224-art-items
-    status: review
+    status: done
     branch: graphics/art-items-i1-i2
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/237"
     priority: P1
@@ -2798,7 +2798,7 @@ tasks:
     title: Fighters I3 - pixel sheets for P2-P8 with the P1 tags and anchors
     assigned_role: coder-session
     session_id: coder-session-20261224-art-fighters
-    status: review
+    status: done
     branch: graphics/art-fighters-p2-p8
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/245"
     priority: P1
@@ -2820,7 +2820,7 @@ tasks:
     title: Make the eight fighters clearly different from each other
     assigned_role: coder-session
     session_id: coder-session-20261224-art-fighters-distinct
-    status: review
+    status: done
     branch: graphics/art-fighters-distinct
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/247"
     priority: P1
@@ -2862,7 +2862,7 @@ tasks:
     title: Pick up and throw a downed fighter (combat slice 2)
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: review
+    status: done
     branch: logic/fighter-throw
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/240"
     priority: P2
@@ -2878,7 +2878,7 @@ tasks:
     title: Standing throw and guard (combat slice 3)
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: review
+    status: done
     branch: logic/standing-throw-guard
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/244"
     priority: P2
@@ -2894,7 +2894,7 @@ tasks:
     title: Approved item rules, then a melee item (combat slice 4)
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: review
+    status: done
     branch: logic/item-rules-melee
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/246"
     priority: P2
@@ -2910,7 +2910,7 @@ tasks:
     title: Stage items from the start, spawn points per arena, and feedback for expiry and the racket
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: review
+    status: done
     branch: logic/item-stage-and-effects
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/249"
     priority: P2
@@ -2927,7 +2927,7 @@ tasks:
     title: Shard the browser suite in CI and make the known flaky tests deterministic
     assigned_role: coder-session
     session_id: coder-session-20261224-test-infra
-    status: review
+    status: done
     priority: P1
     specification: AGENTS.md
     branch: coder/test-infra-speed
@@ -2945,7 +2945,7 @@ tasks:
     title: Turengin työväentalo as a fourth playable arena
     assigned_role: coder-session
     session_id: coder-session-20261224-art-arena-pipeline
-    status: review
+    status: done
     branch: graphics/arena-tyovaentalo
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/241"
     priority: P2
@@ -2965,7 +2965,7 @@ tasks:
     title: K-kauppa and Ravintola Mesku backdrops redrawn with the arena pipeline
     assigned_role: coder-session
     session_id: coder-session-20261224-art-arena-pipeline
-    status: review
+    status: done
     branch: graphics/arena-kkauppa-mesku
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/242"
     priority: P2
@@ -2978,4 +2978,41 @@ tasks:
       - No simulation or protocol change
     out_of_scope: [hazard-rules, simulation-changes, new-arenas, fighter-art]
     notes: "Stacked on the work hall arena. No free photos exist, so the compositions of the earlier art were redrawn. Do not merge without the owner."
+    last_updated: "2026-12-24"
+
+  - id: PLAN-NEXT-STAGES
+    title: Record the owner's acceptance of the work so far and plan stages N1-N8
+    assigned_role: planning-session
+    session_id: designer-20261224-next-stages
+    status: done
+    branch: designer/next-phases
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/251"
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [docs, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The owner decision is recorded without claiming test evidence
+      - The next stages have a done-when line each
+
+  - id: LIVELY-BOTS
+    title: Livelier bots with personalities, footwork, hops, the whole move set and item seeking
+    assigned_role: coder-session
+    session_id: coder-session-20261224-lively-bots
+    status: review
+    branch: logic/lively-bots
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/250"
+    priority: P2
+    specification: docs/BOT_BEHAVIOUR.md
+    depends_on: [ITEM-STAGE-AND-FEEDBACK]
+    scope: [src/game/input, src/game/presentation/StationScene.ts, src/game/presentation/localBotSeed.ts, tests, docs/BOT_BEHAVIOUR.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Bots move in x and depth, back off, go around, jump and jump attack clearly more than before, measured
+      - Bots use punch, kick, guard, standing throw, body throw, item swing and item throw, and go for items
+      - Five personalities behave measurably differently
+      - No freezing, shaking or stacking; bots land no more hits than before and matches still finish
+      - Deterministic and the same locally, online and after a restored snapshot, in every mode and arena
+      - Each local match draws its own bot seed; ?botSeed= pins it
+    out_of_scope: [simulation-changes, protocol-changes, presentation, difficulty-settings, pathfinding]
+    notes: "Owner feedback 2026-12-24. Do not merge without the owner."
     last_updated: "2026-12-24"

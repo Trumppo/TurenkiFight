@@ -21,6 +21,7 @@ import {
 } from '../input/keyboardMapping';
 import { GAMEPAD_BUTTONS, gamepadPlayerInput } from '../input/gamepadMapping';
 import { botInput } from '../input/botPolicy';
+import { localBotSeed } from './localBotSeed';
 import { rankMatch } from '../simulation/ranking';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
@@ -149,7 +150,8 @@ export class StationScene extends Phaser.Scene {
   private botSlots = new Set<string>();
   /** All-bot matches reset to the normal human P1 lobby, unlike ordinary rematches. */
   private allBotMatch = false;
-  private static readonly BOT_SEED = 0x5eed;
+  /** Seed of the current match's bots (localBotSeed). */
+  private botSeed = 0;
   private lastBotAdd = false;
   private lastBotRemove = false;
   private lastAllBots = false;
@@ -562,6 +564,7 @@ export class StationScene extends Phaser.Scene {
   private startLocalMatch(): void {
     if (this.state.phase === 'lobby' && !this.canStartLocalMatch()) return;
     const ids = this.state.fighters.map(f => f.id);
+    this.botSeed = localBotSeed(window.location.search);
     this.state = createState(ids, 'countdown', {
       mode: this.selectedMode,
       // The costume decides the fighter type for the whole match.
@@ -815,7 +818,7 @@ export class StationScene extends Phaser.Scene {
     }
     for (const id of this.botSlots) {
       if (!this.state.fighters.some(fighter => fighter.id === id)) continue;
-      inputs.push(botInput(this.state, id, StationScene.BOT_SEED));
+      inputs.push(botInput(this.state, id, this.botSeed));
     }
     return inputs;
   }

@@ -170,3 +170,22 @@ Recorded 2026-12-23 at the owner's request. **Not scheduled and not approved for
 - Risks: a direct connection may fail on some LANs; the match ends if the host closes the tab; a background host tab may be throttled and slow everyone; a new transport needs its own tests.
 - Existing basis: the M2 WebRTC prototype. It is not a playable multiplayer mode.
 - Revisit when "nobody installs or runs anything" matters more than the cost above. Choosing it requires a new owner decision and an ADR update.
+
+## Next stages (planned 2026-12-24)
+
+The owner accepted the work so far and asked for development to continue with new steps, phases and features
+([decision](GAME_DESIGN_DECISIONS.md)). This section supersedes the earlier "next" items above. The order and
+contents are designer recommendations; each stage is delivered in small reviewed pull requests.
+
+| Stage | Contents | Done when |
+| --- | --- | --- |
+| N1 LAN robustness | Clear message when the port is busy; game events between snapshots are not lost online | Tests cover both; no stack trace for a busy port |
+| N2 Fighter archetypes | The approved balanced / fast / heavy / reach types for the eight fighters, as data; shown at fighter choice | Deterministic, balance measured in bot matches, no type dominating |
+| N3 Match options | Bot count and difficulty, items on or off, match length, chosen in the local and online lobby | Every option reaches the match and is shown to all players |
+| N4 Arena identity | One telegraphed hazard or event each for the station, the workers' hall and Mesku | Readable warning, bots avoid it, can be switched off |
+| N5 More items | Further melee and throwable items as data plus art | A new item needs one table row and one sheet row |
+| N6 Sound | Own synthesized sounds for throws, guard, hits by weight and results; mix pass | No sample without a recorded licence |
+| N7 Wave mode depth | Enemy types and a boss on the last wave | Three waves stay winnable alone with bots |
+| N8 Online feel | Prediction of the own fighter and tolerance for delayed input | Deterministic authority unchanged; measured on one machine with added delay |
+
+Later, each needing its own design: per-fighter special moves, more arenas, browser-to-browser play.
