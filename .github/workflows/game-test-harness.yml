@@ -19,7 +19,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      # No `--with-deps`: the runner image already has every library Chromium needs,
+      # and the extra fonts it fetched from the Ubuntu mirror once took 16 minutes,
+      # which the job limit then reported as hanging tests.
+      - name: Install Chromium
+        timeout-minutes: 5
+        run: npx playwright install chromium
       - name: Run full game harness
         id: harness
         run: npx playwright test tests/browser/harness.spec.ts

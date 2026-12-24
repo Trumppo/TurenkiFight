@@ -3016,3 +3016,20 @@ tasks:
     out_of_scope: [simulation-changes, protocol-changes, presentation, difficulty-settings, pathfinding]
     notes: "Owner feedback 2026-12-24. Do not merge without the owner."
     last_updated: "2026-12-24"
+
+  - id: CI-HARNESS-STALL
+    title: Stop slow runner downloads and the long harness match from failing CI
+    assigned_role: coder-session
+    session_id: coder-session-20261224-ci-stall
+    status: in_progress
+    priority: P1
+    specification: AGENTS.md
+    branch: coder/ci-harness-stall
+    depends_on: [TEST-INFRA-SPEED]
+    scope: [.github/workflows, playwright.config.ts, tests/browser, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A slow Ubuntu mirror cannot eat the browser job's time limit
+      - A hang is reported with the name of the test
+      - The 120 s harness match stays well inside the default test limit, with no limit raised
+    out_of_scope: [product-code, repository-settings, branch-protection]
+    last_updated: "2026-12-24"
