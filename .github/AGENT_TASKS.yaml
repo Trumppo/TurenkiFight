@@ -2817,10 +2817,11 @@ tasks:
     title: Shard the browser suite in CI and make the known flaky tests deterministic
     assigned_role: coder-session
     session_id: coder-session-20261224-test-infra
-    status: in_progress
+    status: review
     priority: P1
     specification: AGENTS.md
     branch: coder/test-infra-speed
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/243"
     depends_on: []
     scope: [.github/workflows/ci.yml, .github/workflows/retro-visual-qa.yml, tests, AGENTS.md, .github/AGENT_TASKS.yaml]
     acceptance:
