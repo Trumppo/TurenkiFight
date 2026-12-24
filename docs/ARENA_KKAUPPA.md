@@ -1,10 +1,12 @@
 # K-kauppa arena (M15-ARENA-2)
 
 K-kauppa is a presentation-only small Finnish convenience-store interior. Select it locally with `?arena=kkauppa`;
-the station remains the default and Ravintola Mesku remains available with `?arena=mesku`. Original geometric SVG
-art is authored on the 320×180 art grid in the supported retro style. The composition has a high window band,
-back-wall grocery shelves, a drinks fridge, checkout counter and a subdued tiled floor. There are no external art
-assets or imported logos. Phaser keeps the 640×360 logical camera and nearest-neighbor rendering.
+the station remains the default. The backdrop is a 640x360 PNG rendered by the arena pipeline from
+`docs/visual/references/kkauppa/layout.tmj` (see that folder's README): a window band with the evening forest
+outside, the name sign, stocked shelving, a glass-door drinks fridge, a checkout counter and a subdued tiled floor.
+The floor now starts above the back row of fighters. There is no imported photography or logo. K-kauppa is a real
+chain name; the owner stated on 2026-12-24 that it may be used. The owner's own photos would let the art be traced
+from the real shop. Phaser keeps the 640x360 logical camera and nearest-neighbor rendering.
 
 ## Hazard status — telegraph only
 

@@ -90,12 +90,13 @@ const glyph = ch => {
   return (GLYPHS[g] ?? g).split(' ');
 };
 export const textWidth = string => [...string].reduce((w, ch) => w + glyph(ch)[0].length + 1, -1);
-function text(img, string, x, y, colour) {
+function text(img, string, x, y, colour, scale = 1) {
   for (const ch of string) {
     const rows = glyph(ch);
-    rows.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') img.put(x + i, y + j, colour); }));
-    if (ch === 'Ä' || ch === 'Ö') { img.put(x + 1, y - 2, colour); img.put(x + 3, y - 2, colour); }
-    x += rows[0].length + 1;
+    const dot = (i, j) => img.rect(x + i * scale, y + j * scale, scale, scale, colour);
+    rows.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') dot(i, j); }));
+    if (ch === 'Ä' || ch === 'Ö') { dot(1, -2); dot(3, -2); }
+    x += (rows[0].length + 1) * scale;
   }
 }
 
@@ -191,6 +192,109 @@ function birch(img, { x, y, w, h }, { trunk = true, ground = 200 }, rnd) {
   }
 }
 
+// Goods are muted on purpose: stocked shelves must stay behind the fighters.
+const GOODS = ['#8a6a62', '#6f8078', '#8b8263', '#6d7590', '#857386', '#9b9280', '#73836a'];
+
+/** A shelving unit stocked in runs of the same product, like a real shop. */
+function shelves(img, { x, y, w, h }, { rows = 3, bays = 1 }, rnd) {
+  img.rect(x - 3, y - 3, w + 6, h + 3, '#3d414f');
+  img.rect(x, y, w, h, '#54596a');
+  const step = h / rows;
+  for (let row = 0; row < rows; row++) {
+    const top = Math.round(y + row * step), board = Math.round(y + (row + 1) * step) - 4;
+    img.rect(x, top, w, 3, '#474b5b');
+    for (let at = x + 2; at < x + w - 8;) {
+      const colour = shade(GOODS[Math.floor(rnd() * GOODS.length)], 0.92 + rnd() * 0.16);
+      const kind = Math.floor(rnd() * 3), count = 2 + Math.floor(rnd() * 4);
+      const width = [5, 8, 3][kind], tall = Math.min(board - top - 3, [8, 11, 13][kind] + Math.floor(rnd() * 3));
+      for (let n = 0; n < count && at + width < x + w - 1; n++) {
+        if (kind === 2) {
+          img.rect(at, board - tall + 4, width, tall - 4, colour);
+          img.rect(at + 1, board - tall, 1, 4, colour);
+        } else img.rect(at, board - tall, width, tall, colour);
+        img.put(at, board - tall + (kind === 2 ? 4 : 0), '#b9b4b0', 0.6);
+        img.rect(at, board - Math.ceil(tall / 2), width, 2, '#aaa49a', 0.55);
+        at += width + 1;
+      }
+      at += 2 + Math.floor(rnd() * 3);
+    }
+    img.rect(x, board, w, 2, '#9b968c');
+    img.rect(x, board + 2, w, 2, '#6a6764');
+    for (let tag = x + 6; tag < x + w - 8; tag += 17 + Math.floor(rnd() * 9)) img.rect(tag, board + 1, 5, 2, '#c3bba6');
+  }
+  for (let bay = 0; bay <= bays; bay++) img.rect(x - 3 + Math.round(bay * (w + 3) / bays), y - 3, 3, h + 3, '#3d414f');
+}
+
+/** Glass-door drinks fridge with a cool glow. */
+function fridge(img, { x, y, w, h }, { doors = 2, rows = 4 }, rnd) {
+  img.rect(x - 4, y - 14, w + 8, h + 14, '#3b4758');
+  img.rect(x - 4, y - 14, w + 8, 2, '#5d6b7c');
+  img.rect(x + 4, y - 10, w - 8, 6, '#8fa6ac');
+  img.rect(x, y, w, h - 8, '#7f979f');
+  const step = (h - 8) / rows;
+  for (let row = 0; row < rows; row++) {
+    const floor = Math.round(y + (row + 1) * step) - 3;
+    for (let at = x + 4; at < x + w - 6; at += 7) {
+      const colour = GOODS[Math.floor(rnd() * GOODS.length)];
+      img.rect(at, floor - 12, 4, 12, colour);
+      img.rect(at + 1, floor - 16, 2, 4, colour);
+      img.rect(at, floor - 8, 4, 3, '#b9b4a8', 0.7);
+    }
+    img.rect(x, floor, w, 3, '#54656f');
+  }
+  for (let door_ = 0; door_ < doors; door_++) {
+    const left = x + Math.round(door_ * w / doors), width = Math.round(w / doors);
+    img.rect(left, y, 2, h - 8, '#3b4758');
+    img.rect(left + width - 7, y + Math.round(h * 0.35), 2, Math.round(h * 0.22), '#aab4bc');
+    for (let i = 0; i < 26; i++) img.put(left + 8 + i, y + 34 - i, '#c5d6d8', 0.45);
+  }
+  img.rect(x + w - 2, y, 2, h - 8, '#3b4758');
+  for (let at = x; at < x + w; at += 5) img.rect(at, y + h - 6, 2, 4, '#27313f');
+}
+
+/** Shop counter with a till and a screen. */
+function counter(img, { x, y, w, h }) {
+  img.rect(x, y + 6, w, h - 6, '#6f6470');
+  for (let at = x + 10; at < x + w - 6; at += 16) img.rect(at, y + 9, 1, h - 11, '#60566a');
+  img.rect(x - 3, y + 2, w + 6, 4, '#a0978f');
+  img.rect(x - 3, y + 6, w + 6, 1, '#47414f');
+  img.rect(x, y + h - 3, w, 3, '#47414f');
+  const till = x + w - 34;
+  img.rect(till, y - 8, 22, 10, '#39404f'); img.rect(till + 3, y - 20, 16, 11, '#39404f');
+  img.rect(till + 5, y - 18, 12, 7, '#8fa6ac'); img.rect(till + 9, y - 9, 4, 2, '#39404f');
+  for (let i = 0; i < 3; i++) img.rect(x + 12 + i * 8, y - 3 - (i % 2) * 2, 6, 5 + (i % 2) * 2, GOODS[(i * 2) % GOODS.length]);
+}
+
+/** A crate of produce or bottles standing by a wall. */
+function crate(img, { x, y, w, h }, rnd) {
+  for (let i = 0; i < w / 4; i++) img.rect(x + i * 4, y - 3 + Math.floor(rnd() * 3), 4, 4, GOODS[Math.floor(rnd() * GOODS.length)]);
+  img.rect(x, y, w, h, '#7d6a5c');
+  for (let row = y + 3; row < y + h; row += 5) img.rect(x, row, w, 1, '#5f5048');
+  img.rect(x, y, 2, h, '#5f5048'); img.rect(x + w - 2, y, 2, h, '#5f5048');
+}
+
+/** Lamp with a dithered pool of light around it. */
+function lamp(img, [cx, cy], { radius = 16, colour = '#f0cfa0' }) {
+  for (let j = -radius; j <= radius; j++) for (let i = -radius; i <= radius; i++) {
+    const d = Math.hypot(i, j) / radius;
+    if (d < 1 && bayer(cx + i, cy + j) > d) img.put(cx + i, cy + j, colour, 0.28);
+  }
+  img.rect(cx - 4, cy - 6, 9, 2, PALETTE.ink);
+  img.rect(cx - 3, cy - 4, 7, 8, '#e8c99a');
+  img.rect(cx - 3, cy + 4, 7, 2, PALETTE.ink);
+}
+
+/** Striped awning with a scalloped edge. */
+function awning(img, { x, y, w, h }, { colour = '#7b505e' }) {
+  for (let at = 0; at < w; at += 12) {
+    const tone = (at / 12) % 2 ? shade(colour, 1.18) : shade(colour, 1);
+    const width = Math.min(12, w - at);
+    img.rect(x + at, y, width, h, tone);
+    img.poly([[x + at, y + h], [x + at + width, y + h], [x + at + width / 2, y + h + 5]], tone);
+  }
+  img.rect(x - 1, y - 2, w + 2, 2, PALETTE.trim.dark);
+}
+
 /** Draw one traced object. `points` are already in art coordinates. */
 function drawObject(img, kind, points, props, rnd) {
   const box = bounds(points);
@@ -219,13 +323,24 @@ function drawObject(img, kind, points, props, rnd) {
       return;
     case 'sign': {
       const lines = String(props.text).split('|');
-      const width = Math.max(...lines.map(textWidth));
+      const scale = props.scale ?? 1;
+      const width = Math.max(...lines.map(textWidth)) * scale;
       const x = Math.round(points[0][0] - width / 2), y = Math.round(points[0][1]);
-      img.rect(x - 4, y - 4, width + 8, lines.length * 11 + 3, PALETTE.ink);
-      lines.forEach((line, i) => text(img, line, x + Math.round((width - textWidth(line)) / 2), y + i * 11, '#efe2cf'));
+      const pad = 4 * scale;
+      if (props.board) img.rect(x - pad - 2, y - pad - 2, width + pad * 2 + 4, lines.length * 11 * scale + pad + 3 * scale, PALETTE.trim.dark);
+      img.rect(x - pad, y - pad, width + pad * 2, lines.length * 11 * scale + 3 * scale, props.board ?? PALETTE.ink);
+      lines.forEach((line, i) => text(img, line, x + Math.round((width - textWidth(line) * scale) / 2), y + i * 11 * scale,
+        props.colour ?? '#efe2cf', scale));
       return;
     }
     case 'birch': return birch(img, box, props, rnd);
+    case 'fill': img.poly(points, props.colour, props.opacity ?? 1); return;
+    case 'shelves': return shelves(img, box, props, rnd);
+    case 'fridge': return fridge(img, box, props, rnd);
+    case 'counter': return counter(img, box);
+    case 'crate': return crate(img, box, rnd);
+    case 'lamp': return lamp(img, points[0], props);
+    case 'awning': return awning(img, box, props);
     case 'grass':
       fillWith(img, points, (x, y) => PALETTE.grass[rnd() < 0.1 ? 2 : (x + y * 3) % 7 === 0 ? 1 : 0]);
       return;
@@ -261,17 +376,16 @@ export function outline(o) {
   return [[o.x, o.y], [o.x + o.width, o.y], [o.x + o.width, o.y + o.height], [o.x, o.y + o.height]];
 }
 
-function yard(groundTop, seed) {
+function yard(groundTop, seed, tones = PALETTE.yard, verge = true) {
   const img = new Img(W, H);
   const rnd = random(seed);
-  const tones = PALETTE.yard;
   for (let y = groundTop; y < H; y++) {
     const t = (y - groundTop) / (H - groundTop) * (tones.length - 1);
     const i = Math.min(tones.length - 2, Math.floor(t)), mix = Math.max(0, Math.min(1, (t - i - 0.25) * 2));
     for (let x = 0; x < W; x++) img.put(x, y, tones[bayer(x, y) < mix ? i + 1 : i]);
   }
   // Grass verge behind the yard, then sparse grain; nothing high-contrast.
-  for (let x = 0; x < W; x++) {
+  for (let x = 0; verge && x < W; x++) {
     const depth = 7 + Math.floor(rnd() * 3);
     img.rect(x, groundTop, 1, depth, PALETTE.grass[0]);
     img.put(x, groundTop + depth, PALETTE.grass[1]);
@@ -284,10 +398,10 @@ function yard(groundTop, seed) {
   for (const [cx, cy, rx] of [[150, 252, 28], [430, 306, 40], [552, 238, 18]]) {
     for (let y = -4; y <= 4; y++) for (let x = -rx; x <= rx; x++) {
       const d = (x / rx) ** 2 + (y / 4) ** 2;
-      if (d < 1 && bayer(cx + x, cy + y) > d - 0.25) img.put(cx + x, cy + y, '#968da6', 0.4);
+      if (d < 1 && bayer(cx + x, cy + y) > d - 0.25) if (verge) img.put(cx + x, cy + y, '#968da6', 0.4);
     }
   }
-  for (let y = 346; y < H; y++) for (let x = 0; x < W; x++) if (bayer(x, y) < (y - 346) / 14) img.put(x, y, '#585566');
+  for (let y = 346; y < H; y++) for (let x = 0; x < W; x++) if (bayer(x, y) < (y - 346) / 14) img.put(x, y, tones === PALETTE.yard ? '#585566' : tones[tones.length - 1]);
   return img;
 }
 
@@ -316,7 +430,11 @@ export function renderArena(layout, overrides) {
   const toX = axisMap(map.xMap), toY = axisMap(map.yMap);
   const seed = map.seed ?? 1;
   const rnd = random(seed);
-  const layers = { sky: STATION.sky(), clouds: STATION.clouds(), far: forest(seed + 1), ground: yard(map.groundTop ?? 196, seed + 2), building: new Img(W, H), front: new Img(W, H) };
+  // An interior has no sky; its object layers paint the whole room.
+  const outdoors = map.interior ? { sky: new Img(W, H), clouds: new Img(W, H), far: new Img(W, H) }
+    : { sky: STATION.sky(), clouds: STATION.clouds(), far: forest(seed + 1) };
+  const tones = map.yard ? String(map.yard).split(',') : undefined;
+  const layers = { ...outdoors, ground: yard(map.groundTop ?? 196, seed + 2, tones, !map.interior && !map.paved), building: new Img(W, H), front: new Img(W, H) };
   for (const layer of layout.layers.filter(l => l.type === 'objectgroup')) {
     const target = layers[layer.name];
     // Objects in 'ground' paint over the generated yard.

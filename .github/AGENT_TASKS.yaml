@@ -2853,3 +2853,22 @@ tasks:
     out_of_scope: [new-hazards, fighter-art, item-art, throw-rules, mesku]
     notes: "Stacked on PR #238. Do not merge without the owner."
     last_updated: "2026-12-24"
+
+  - id: ARENA-KKAUPPA-MESKU
+    title: K-kauppa and Ravintola Mesku backdrops redrawn with the arena pipeline
+    assigned_role: coder-session
+    session_id: coder-session-20261224-art-arena-pipeline
+    status: review
+    branch: graphics/arena-kkauppa-mesku
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/242"
+    priority: P2
+    specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
+    depends_on: [ARENA-TYOVAENTALO]
+    scope: [src/game/presentation, public/assets/kkauppa, public/assets/mesku, scripts/art/arena, docs/visual, docs/ARENA_KKAUPPA.md, tests, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Both arenas keep their names and ids, and K-kauppa keeps its shelf hazard unchanged
+      - Both use the shared materials, pass the readability limits and have a floor under the back row of fighters
+      - No simulation or protocol change
+    out_of_scope: [hazard-rules, simulation-changes, new-arenas, fighter-art]
+    notes: "Stacked on the work hall arena. No free photos exist, so the compositions of the earlier art were redrawn. Do not merge without the owner."
+    last_updated: "2026-12-24"

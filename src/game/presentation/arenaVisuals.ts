@@ -43,22 +43,22 @@ export const ARENA_MANIFESTS = {
     id: 'mesku',
     displayName: 'Ravintola Mesku',
     logicalSize: { width: 640, height: 360 },
-    artSize: { width: 320, height: 180 },
+    artSize: { width: 640, height: 360 },
     variants: {
-      retro: { backdropPath: 'assets/mesku/ravintola-mesku-evening.svg' },
+      retro: { backdropPath: 'assets/mesku/backdrop.png' },
     },
-    // Original composite art is intentionally kept as one crisp, quiet layer;
-    // the descriptor leaves room for future independent parallax planes.
-    layers: [{ id: 'architecture', assetPath: 'assets/mesku/ravintola-mesku-evening.svg', depth: -100, parallax: 1 }],
+    // Rendered from docs/visual/references/mesku/layout.tmj as one crisp, quiet
+    // layer; the descriptor leaves room for future independent parallax planes.
+    layers: [{ id: 'architecture', assetPath: 'assets/mesku/backdrop.png', depth: -100, parallax: 1 }],
     hudContrast: 'dark',
   },
   kkauppa: {
     id: 'kkauppa',
     displayName: 'K-kauppa',
     logicalSize: { width: 640, height: 360 },
-    artSize: { width: 320, height: 180 },
+    artSize: { width: 640, height: 360 },
     variants: {
-      retro: { backdropPath: 'assets/kkauppa/k-kauppa-retro.svg' },
+      retro: { backdropPath: 'assets/kkauppa/backdrop.png' },
     },
     // The entire shop is a single calm, composite backdrop; its optional
     // shelf-rattle telegraph is a separate presentation-only overlay.

@@ -18,8 +18,8 @@ describe('presentation arena visual manifests', () => {
   it('registers all supported retro arenas and their shipped assets', () => {
     expect(Object.keys(ARENA_MANIFESTS)).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
     expect(resolveArenaVisual('station').backdropPath).toBe('assets/station/turenki-station-retro.svg');
-    expect(resolveArenaVisual('mesku').backdropPath).toBe('assets/mesku/ravintola-mesku-evening.svg');
-    expect(resolveArenaVisual('kkauppa').backdropPath).toBe('assets/kkauppa/k-kauppa-retro.svg');
+    expect(resolveArenaVisual('mesku').backdropPath).toBe('assets/mesku/backdrop.png');
+    expect(resolveArenaVisual('kkauppa').backdropPath).toBe('assets/kkauppa/backdrop.png');
     expect(resolveArenaVisual('tyovaentalo').backdropPath).toBe('assets/tyovaentalo/backdrop.png');
     for (const manifest of Object.values(ARENA_MANIFESTS) as ArenaVisualManifest[]) {
       const paths = [manifest.variants.retro.backdropPath, ...manifest.layers.map(layer => layer.assetPath)];

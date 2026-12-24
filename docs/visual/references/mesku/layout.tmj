@@ -1,0 +1,1205 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 80,
+ "height": 45,
+ "tilewidth": 8,
+ "tileheight": 8,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "xMap",
+   "value": "0:0,640:640",
+   "type": "string"
+  },
+  {
+   "name": "yMap",
+   "value": "0:0,360:360",
+   "type": "string"
+  },
+  {
+   "name": "paved",
+   "value": true,
+   "type": "bool"
+  },
+  {
+   "name": "groundTop",
+   "value": 196,
+   "type": "int"
+  },
+  {
+   "name": "seed",
+   "value": 19,
+   "type": "int"
+  },
+  {
+   "name": "yard",
+   "value": "#6c706a,#666a64,#666a64,#616560,#5a5e5a",
+   "type": "string"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "far",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 1,
+     "name": "birch left",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 76,
+     "height": 100,
+     "x": 4,
+     "y": 84,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 200,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "birch right",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 76,
+     "height": 108,
+     "x": 560,
+     "y": 72,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 200,
+       "type": "int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "building",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 3,
+     "name": "roof",
+     "type": "roof",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 62,
+     "y": 90,
+     "properties": [],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 34,
+       "y": -30
+      },
+      {
+       "x": 482,
+       "y": -30
+      },
+      {
+       "x": 516,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "chimney",
+     "type": "chimney",
+     "rotation": 0,
+     "visible": true,
+     "width": 24,
+     "height": 26,
+     "x": 448,
+     "y": 42,
+     "properties": []
+    },
+    {
+     "id": 5,
+     "name": "front",
+     "type": "wall",
+     "rotation": 0,
+     "visible": true,
+     "width": 488,
+     "height": 114,
+     "x": 76,
+     "y": 90,
+     "properties": [
+      {
+       "name": "tone",
+       "value": "ochre",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "eave",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 504,
+     "height": 6,
+     "x": 68,
+     "y": 88,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#3a394f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "eave light",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 504,
+     "height": 2,
+     "x": 68,
+     "y": 86,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#998d9f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "corner left",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 77,
+     "y": 94,
+     "properties": [
+      {
+       "name": "width",
+       "value": 5,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 110
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "corner right",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 559,
+     "y": 94,
+     "properties": [
+      {
+       "name": "width",
+       "value": 5,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 110
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "restaurant name",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 320,
+     "y": 102,
+     "properties": [
+      {
+       "name": "text",
+       "value": "RAVINTOLA MESKU",
+       "type": "string"
+      },
+      {
+       "name": "scale",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "board",
+       "value": "#2f3a44",
+       "type": "string"
+      },
+      {
+       "name": "colour",
+       "value": "#f0c47c",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 11,
+     "name": "left window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 110,
+     "height": 46,
+     "x": 122,
+     "y": 146,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "right window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 110,
+     "height": 46,
+     "x": 408,
+     "y": 146,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "curtain left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 122,
+     "y": 146,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#7b505e",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 14
+      },
+      {
+       "x": 8,
+       "y": 30
+      },
+      {
+       "x": 0,
+       "y": 34
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "curtain right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 232,
+     "y": 146,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#7b505e",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -26,
+       "y": 0
+      },
+      {
+       "x": -16,
+       "y": 14
+      },
+      {
+       "x": -8,
+       "y": 30
+      },
+      {
+       "x": 0,
+       "y": 34
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "lamp cord",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 2,
+     "height": 10,
+     "x": 176,
+     "y": 146,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#47414f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "lamp shade",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 173,
+     "y": 156,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#5f4a52",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 8,
+       "y": 0
+      },
+      {
+       "x": 14,
+       "y": 7
+      },
+      {
+       "x": -6,
+       "y": 7
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "table",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 42,
+     "height": 3,
+     "x": 156,
+     "y": 180,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "table leg",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 4,
+     "height": 9,
+     "x": 175,
+     "y": 183,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "chair",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 3,
+     "height": 22,
+     "x": 146,
+     "y": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "chair seat",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 9,
+     "height": 3,
+     "x": 146,
+     "y": 181,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "chair",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 3,
+     "height": 22,
+     "x": 205,
+     "y": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "chair seat",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 9,
+     "height": 3,
+     "x": 199,
+     "y": 181,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "curtain left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 408,
+     "y": 146,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#7b505e",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 14
+      },
+      {
+       "x": 8,
+       "y": 30
+      },
+      {
+       "x": 0,
+       "y": 34
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "curtain right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 518,
+     "y": 146,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#7b505e",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -26,
+       "y": 0
+      },
+      {
+       "x": -16,
+       "y": 14
+      },
+      {
+       "x": -8,
+       "y": 30
+      },
+      {
+       "x": 0,
+       "y": 34
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "lamp cord",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 2,
+     "height": 10,
+     "x": 462,
+     "y": 146,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#47414f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "lamp shade",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 459,
+     "y": 156,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#5f4a52",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 8,
+       "y": 0
+      },
+      {
+       "x": 14,
+       "y": 7
+      },
+      {
+       "x": -6,
+       "y": 7
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "table",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 42,
+     "height": 3,
+     "x": 442,
+     "y": 180,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "table leg",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 4,
+     "height": 9,
+     "x": 461,
+     "y": 183,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "chair",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 3,
+     "height": 22,
+     "x": 432,
+     "y": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "chair seat",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 9,
+     "height": 3,
+     "x": 432,
+     "y": 181,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "chair",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 3,
+     "height": 22,
+     "x": 491,
+     "y": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "chair seat",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 9,
+     "height": 3,
+     "x": 485,
+     "y": 181,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d5560",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "open board",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 376,
+     "y": 178,
+     "properties": [
+      {
+       "name": "text",
+       "value": "AVOINNA",
+       "type": "string"
+      },
+      {
+       "name": "board",
+       "value": "#2f3a44",
+       "type": "string"
+      },
+      {
+       "name": "colour",
+       "value": "#e8c99a",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 34,
+     "name": "entrance",
+     "type": "door",
+     "rotation": 0,
+     "visible": true,
+     "width": 44,
+     "height": 55,
+     "x": 298,
+     "y": 148,
+     "properties": []
+    },
+    {
+     "id": 35,
+     "name": "awning",
+     "type": "awning",
+     "rotation": 0,
+     "visible": true,
+     "width": 88,
+     "height": 10,
+     "x": 276,
+     "y": 132,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#7b505e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "left awning",
+     "type": "awning",
+     "rotation": 0,
+     "visible": true,
+     "width": 122,
+     "height": 8,
+     "x": 116,
+     "y": 130,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#5f6f66",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "right awning",
+     "type": "awning",
+     "rotation": 0,
+     "visible": true,
+     "width": 122,
+     "height": 8,
+     "x": 402,
+     "y": 130,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#5f6f66",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 38,
+     "name": "wall lamp left",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 98,
+     "y": 150,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 20,
+       "type": "int"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 39,
+     "name": "wall lamp right",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 542,
+     "y": 150,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 20,
+       "type": "int"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 40,
+     "name": "door lamp left",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 262,
+     "y": 158,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 14,
+       "type": "int"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 41,
+     "name": "door lamp right",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 378,
+     "y": 158,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 14,
+       "type": "int"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 42,
+     "name": "step",
+     "type": "step",
+     "rotation": 0,
+     "visible": true,
+     "width": 60,
+     "height": 6,
+     "x": 290,
+     "y": 202,
+     "properties": []
+    },
+    {
+     "id": 43,
+     "name": "planter left",
+     "type": "crate",
+     "rotation": 0,
+     "visible": true,
+     "width": 24,
+     "height": 12,
+     "x": 92,
+     "y": 192,
+     "properties": []
+    },
+    {
+     "id": 44,
+     "name": "planter right",
+     "type": "crate",
+     "rotation": 0,
+     "visible": true,
+     "width": 24,
+     "height": 12,
+     "x": 524,
+     "y": 192,
+     "properties": []
+    },
+    {
+     "id": 45,
+     "name": "wall foot",
+     "type": "base",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 76,
+     "y": 204,
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 488,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "ground",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 46,
+     "name": "kerb light",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 2,
+     "x": 0,
+     "y": 206,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c3a679",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 47,
+     "name": "kerb shade",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 3,
+     "x": 0,
+     "y": 208,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#464d4e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 48,
+     "name": "seam left",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 268,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 34,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 49,
+     "name": "seam left low",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 314,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 44,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 50,
+     "name": "seam right",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 606,
+     "y": 274,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 34,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 51,
+     "name": "seam right low",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 598,
+     "y": 322,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 42,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "nextlayerid": 4,
+ "nextobjectid": 52
+}
