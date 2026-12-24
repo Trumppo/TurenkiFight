@@ -145,3 +145,4 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - Open: buy a ready-made sound pack or generate our own. The owner has not decided.
 - N6 (#254) added more cues with the same synthesizer approach; it does not close this.
 - Status: recorded feedback and an open question. Nothing is bought or approved.
+- Music (owner, same day): the three-note loop needs livening up. It must have a beat and a brisk melody line.
