@@ -17,3 +17,16 @@ server's existing mode validation list is intentionally unchanged and does not a
 
 The existing 640 × 360 logical canvas and nearest-neighbor pixel scaling are unchanged. The external HUD uses a
 14 px minimum type size, wrapping rather than truncating Wave/lobby text at narrow sizes.
+
+## Team marks on the field
+
+In team modes (a fighter has a `team`) local and online matches draw each side on the field, so it is readable without the HUD or the lobby:
+
+| Side | Colour | Ring under the feet | Numberplate | Letter |
+|---|---|---|---|---|
+| players | light blue | round | rounded | A (ally) |
+| enemies | orange | diamond | pointed ends | E (enemy) |
+
+Knocked down and knocked out fighters keep a wider ring. A carried body keeps only its numberplate, as it has no floor spot. Free-for-all modes draw nothing extra. The code is `src/game/presentation/teamMarker.ts`.
+
+![Local wave match with standing, downed and knocked out fighters](screenshots/team-marks/local-wave.png)

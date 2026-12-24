@@ -25,6 +25,7 @@ import { rankMatch } from '../simulation/ranking';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
+import { TeamFieldMarks } from './teamMarker';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
@@ -112,6 +113,7 @@ export class StationScene extends Phaser.Scene {
   private arenaTelegraph?: ArenaTelegraphPresentation;
   private stationEvent?: StationEventPresentation;
   private fighterMarkers = new Map<string, FighterMarker>();
+  private readonly teamMarks = new TeamFieldMarks(this);
   /** Kept as the existing presentation diagnostic interface; now always visible. */
   private koMarkers = new Map<string, Phaser.GameObjects.Text>();
   private domHud?: {
@@ -858,6 +860,7 @@ export class StationScene extends Phaser.Scene {
       marker?.face.destroy();
       marker?.label.destroy();
       this.fighterMarkers.delete(id);
+      this.teamMarks.forget(id);
       this.koMarkers.delete(id);
       this.fighterArt.forget(id);
       this.previous.delete(id);
@@ -898,6 +901,7 @@ export class StationScene extends Phaser.Scene {
       const marker = this.fighterMarkers.get(f.id)!;
       marker.face.setPosition(markerPosition.x, markerPosition.y);
       marker.label.setPosition(markerPosition.x, markerPosition.y);
+      this.teamMarks.update(f, marker);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
     this.fighterArt.placeCarried(this.state.fighters);
@@ -913,6 +917,11 @@ export class StationScene extends Phaser.Scene {
   /** Read-only item draw diagnostics for browser visual QA. */
   debugObjects(): ReturnType<ObjectPresentation['diagnostics']> {
     return this.itemPresentation?.diagnostics(this.state) ?? [];
+  }
+
+  /** Read-only team mark diagnostics for browser checks; empty outside team modes. */
+  debugTeamMarks(): ReturnType<TeamFieldMarks['diagnostics']> {
+    return this.teamMarks.diagnostics();
   }
 
   /** Read-only player marker diagnostics for semantic visual QA. */
