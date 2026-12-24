@@ -92,8 +92,9 @@ describe('M7 mode-aware snapshots on the wire', () => {
     }
     // Byte-for-byte Score Brawl regression is pinned by stateSnapshot.test.ts
     // against the pre-M7 fixtures; this asserts the server adds nothing.
+    // `objects` is the station's own item, lying there from the countdown on.
     expect(Object.keys(state).sort()).toEqual(
-      ['countdownTicks', 'events', 'fighters', 'phase', 'remainingTicks', 'tick'],
+      ['countdownTicks', 'events', 'fighters', 'objects', 'phase', 'remainingTicks', 'tick'],
     );
   });
 

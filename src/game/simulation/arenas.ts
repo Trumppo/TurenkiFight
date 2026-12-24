@@ -46,12 +46,24 @@ export type ArenaHazard = {
   readonly damageEveryTicks: number;
 };
 
+/** A place on the floor. */
+export type ItemPlace = { readonly x: number; readonly y: number };
+/** An item that lies on the stage when a match begins. */
+export type StageItem = ItemPlace & { readonly kind: ObjectKind };
+
 export type ArenaRules = {
   readonly id: ArenaRuleId;
   /** `null` means the arena has no hazard of its own. */
   readonly hazard: ArenaHazard | null;
   /** Item kinds spawned here, in order and cycled (see `OBJECT_SPAWN_TABLE`). */
   readonly items: readonly ObjectKind[];
+  /** Where timed items appear, in order and cycled. */
+  readonly spawnPoints: readonly ItemPlace[];
+  /**
+   * Items lying here from the start of every match. Keep them out of reach of
+   * the fighter spawn positions, and fewer than the unbroken object cap.
+   */
+  readonly stageItems: readonly StageItem[];
 };
 
 /**
@@ -60,6 +72,13 @@ export type ArenaRules = {
  * silently behaving like the station.
  */
 export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo'];
+
+/** The station's item places. The work hall plays like the station, so it shares them. */
+const STATION_ITEMS = {
+  items: ['bottle', 'racket'],
+  spawnPoints: [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }],
+  stageItems: [{ kind: 'racket', x: 192, y: 166 }],
+} as const satisfies Pick<ArenaRules, 'items' | 'spawnPoints' | 'stageItems'>;
 
 /**
  * First-slice arena table. Only K-kauppa owns a hazard; the other arenas
@@ -71,13 +90,21 @@ export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkau
  * 1 HP every 6 ticks (20 HP for a fighter that never leaves the band).
  */
 export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
-  station: { id: 'station', hazard: null, items: ['bottle', 'racket'] },
-  mesku: { id: 'mesku', hazard: null, items: ['bottle', 'bottle', 'racket'] },
-  // Plays like the station, so it has the station's items.
-  tyovaentalo: { id: 'tyovaentalo', hazard: null, items: ['bottle', 'racket'] },
+  station: { id: 'station', hazard: null, ...STATION_ITEMS },
+  mesku: {
+    id: 'mesku',
+    hazard: null,
+    items: ['bottle', 'bottle', 'racket'],
+    spawnPoints: [{ x: 120, y: 140 }, { x: 264, y: 188 }, { x: 192, y: 138 }],
+    stageItems: [{ kind: 'bottle', x: 128, y: 166 }, { kind: 'bottle', x: 256, y: 166 }],
+  },
+  tyovaentalo: { id: 'tyovaentalo', hazard: null, ...STATION_ITEMS },
   kkauppa: {
     id: 'kkauppa',
     items: ['bottle', 'racket'],
+    // All below the shelf hazard's band.
+    spawnPoints: [{ x: 120, y: 188 }, { x: 264, y: 188 }, { x: 192, y: 196 }],
+    stageItems: [{ kind: 'bottle', x: 192, y: 166 }],
     hazard: {
       periodTicks: 2700,
       warningTicks: 180,
@@ -97,6 +124,8 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
  */
 export function validateArenaRules(rules: ArenaRules): void {
   if (!ARENA_RULE_IDS.includes(rules.id)) throw new Error(`Unknown arena rule id: ${String(rules.id)}`);
+  if (!rules.items.length) throw new Error(`Arena ${rules.id} needs at least one item kind`);
+  if (!rules.spawnPoints.length) throw new Error(`Arena ${rules.id} needs at least one spawn point`);
   const hazard = rules.hazard;
   if (!hazard) return;
   const integer = (value: number, name: string, minimum: number): void => {

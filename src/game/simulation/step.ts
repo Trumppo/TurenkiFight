@@ -107,8 +107,8 @@ export const KNOCKDOWN_PROTECTION_TICKS = 30;
  * - `intervalTicks`: an item spawns on every simulation tick divisible by 600
  *   (10 s at 60 Hz) while the phase is `fighting` and fewer than `maxUnbroken`
  *   objects are unbroken.
- * - `points`: fixed table, used in order and cycled by spawn tick. All points
- *   are inside `ARENA_BOUNDS`.
+ * - Where items appear, and which lie on the stage from the start, is arena
+ *   data.
  * - Throw physics are fixed values, not per-object tuning.
  * - A broken object is removed in the same tick's cleanup pass, so a valid
  *   simulation state never carries `state: 'broken'`; the wire still accepts
@@ -117,11 +117,6 @@ export const KNOCKDOWN_PROTECTION_TICKS = 30;
 export const OBJECT_SPAWN_TABLE = {
   intervalTicks: 600,
   maxUnbroken: 3,
-  points: [
-    { x: 110, y: 190 },
-    { x: 274, y: 138 },
-    { x: 192, y: 176 },
-  ],
 } as const;
 /** Logical height of a held item. */
 export const HELD_OBJECT_Z = 12;
@@ -326,10 +321,16 @@ export function createState(
   const startTick = setup.startTick ?? 0;
   if (!Number.isSafeInteger(startTick) || startTick < 0) throw new Error('Invalid match start tick');
   const timerTicks = setup.durationMinutes === undefined ? rules.timerTicks : matchDurationTicks(setup.durationMinutes);
+  // The stage's own items lie there from the countdown on. Their ground timer
+  // starts with the fight, so they carry no `spawnTick` yet.
+  const stageItems: SimObject[] = phase === 'countdown'
+    ? arenaRules(arena).stageItems.map(({ kind, x, y }, i) => ({ id: `O${i + 1}`, kind, x, y, z: 0, state: 'ground' }))
+    : [];
   return { tick: startTick, ...(startTick ? { startTick } : {}), phase, countdownTicks: COUNTDOWN_TICKS, remainingTicks: timerTicks, events: [],
     ...(mode ? { mode } : {}),
     ...(waveState ? { wave: waveState } : {}),
     ...(arena === undefined ? {} : { arena }),
+    ...(stageItems.length ? { objects: stageItems } : {}),
     fighters };
 }
 export function standings(state: GameState): { id: string; rank: number; score: number }[] {
@@ -480,7 +481,11 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   if (state.phase === 'results' || state.phase === 'lobby') return next;
   if (state.phase === 'countdown') {
     next.countdownTicks = Math.max(0, state.countdownTicks - 1);
-    if (!next.countdownTicks) { next.phase = 'fighting'; event('MatchStarted'); }
+    if (!next.countdownTicks) {
+      next.phase = 'fighting';
+      event('MatchStarted');
+      for (const object of objects) if (object.state === 'ground') object.spawnTick ??= next.tick;
+    }
     return next;
   }
   const byId = new Map(inputs.map(i => [i.playerId, i]));
@@ -699,13 +704,13 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     const holder = object.state === 'held' ? fighters.find(fighter => fighter.id === object.holder) : undefined;
     if (!holder || !isUsingItem(holder)) objects.splice(index, 1);
   }
-  // One item per 600 fighting ticks, at the next point in the fixed table and
+  // One item per 600 fighting ticks, at the arena's next point and
   // of the arena's next kind, while the unbroken cap has room. Both conditions
   // are pure functions of the match tick and the state.
   if (now > 0 && now % OBJECT_SPAWN_TABLE.intervalTicks === 0 &&
       unbrokenCount(objects) < OBJECT_SPAWN_TABLE.maxUnbroken) {
     const spawnIndex = Math.floor(now / OBJECT_SPAWN_TABLE.intervalTicks) - 1;
-    const point = OBJECT_SPAWN_TABLE.points[spawnIndex % OBJECT_SPAWN_TABLE.points.length];
+    const point = arena.spawnPoints[spawnIndex % arena.spawnPoints.length];
     objects.push({ id: nextObjectId(objects), kind: arena.items[spawnIndex % arena.items.length], x: point.x, y: point.y, z: 0,
       state: 'ground', spawnTick: next.tick });
   }
