@@ -2912,7 +2912,7 @@ tasks:
     session_id: coder-session-20261224-knockdown
     status: review
     branch: logic/item-stage-and-effects
-    pull_request: ""
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/249"
     priority: P2
     specification: docs/ITEM_RULES.md
     depends_on: [ITEM-RULES-MELEE]
