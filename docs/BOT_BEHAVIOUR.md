@@ -1,0 +1,74 @@
+# Bot behaviour
+
+Owner feedback (2026-12-24): bots should move far more, use the whole move set, look for items and use them, and may bounce around. This describes the policy that answers it. It replaces the mobility and item descriptions in [BOT_MOBILITY_AND_THROWS.md](BOT_MOBILITY_AND_THROWS.md).
+
+## Rules it keeps
+
+- `botInput(state, playerId, seed)` is a pure function: no wall clock, no `Math.random`, no memory between ticks. Local play, the online server, replays and restored snapshots get the same inputs.
+- Bots use the same buttons as a human. No simulation, protocol or snapshot change.
+- Decisions last for short seeded windows, so bots do not change their mind on every tick.
+
+## Code
+
+| File | Content |
+|---|---|
+| `src/game/input/botProfiles.ts` | every parameter, as data |
+| `src/game/input/botSense.ts` | seeded noise, personality, target choice, dangerous ground |
+| `src/game/input/botMovement.ts` | footwork, crowds, hazard and zone avoidance |
+| `src/game/input/botPolicy.ts` | guard, throws, items, strikes, jumps, dodging |
+
+## What a bot does
+
+- **Footwork:** comes straight in, comes in at an angle through depth, goes around to the other side, or backs off and weaves. Between two opponents it weaves instead of backing into the second one.
+- **Jumps:** jump-ins with a jump kick, approach hops, hops when hurt or cornered, and bouncing near an opponent.
+- **Moves:** punch, kick, jump kick, guard, standing throw, picking up and throwing a downed fighter, swinging and throwing items.
+- **Items:** walks to them, leaves a far one to a fighter standing much closer, and skips those on dangerous ground.
+- **Reactions:** after `reactionTicks` it may guard a strike, or step or hop out of the way of a strike, a thrown item or a thrown body.
+- **Danger:** leaves the K-kauppa shelf band during the warning and stays inside the Deathmatch zone, including the next stage.
+- **Not too good:** it hesitates (`aggression`), misjudges distance (`mistakeChance`) and notices things late.
+
+## Personalities
+
+Dealt by roster order from a start the seed picks, so five neighbouring slots are all different. The seed changes every match: the online server derives it from the match number, the local game draws it (`presentation/localBotSeed.ts`). `?botSeed=N` in the address pins the local seed, for tests and for replaying a reported match; `StationScene.botSeed` holds the one in use.
+
+| Parameter | brawler | dodger | collector | thrower | jumper |
+|---|---|---|---|---|---|
+| tactics press / flank / circle / space | .55/.30/.10/.05 | .15/.25/.30/.30 | .30/.30/.20/.20 | .30/.30/.25/.15 | .30/.25/.35/.10 |
+| aggression | 0.85 | 0.65 | 0.65 | 0.65 | 0.70 |
+| mistakeChance | 0.08 | 0.08 | 0.12 | 0.12 | 0.12 |
+| reactionTicks | 5 | 3 | 5 | 5 | 5 |
+| dodgeChance | 0.15 | 0.60 | 0.25 | 0.20 | 0.25 |
+| guardChance | 0.20 | 0.40 | 0.20 | 0.20 | 0.12 |
+| standingGrabChance | 0.12 | 0.06 | 0.08 | 0.35 | 0.08 |
+| bodyGrabChance / Radius | 0.5 / 64 | 0.35 / 64 | 0.4 / 64 | 0.9 / 110 | 0.4 / 64 |
+| itemRadius / itemChance | 110 / 0.5 | 110 / 0.45 | 400 / 1 | 220 / 0.8 | 110 / 0.5 |
+| itemBeforeFightRadius | 0 | 0 | 120 | 0 | 0 |
+| jumpInChance (per tick in band) | 0.10 | 0.06 | 0.07 | 0.06 | 0.28 |
+| approachJumpChance | 0.40 | 0.30 | 0.40 | 0.30 | 0.85 |
+| evasiveJumpChance | 0.30 | 0.70 | 0.40 | 0.40 | 0.80 |
+| bounceChance | 0.08 | 0.20 | 0.12 | 0.08 | 0.60 |
+
+## Shared parameters (`BOT_TUNING`)
+
+Distances are logical px, times are ticks (60 per second).
+
+| Group | Parameters |
+|---|---|
+| Range and arena | `standoffDistance` 26, `depthTolerance` 6, `attackDepth` 12, `maxAttackDistance` kick reach, `arenaMinX/MaxX` 16/368, `arenaMinY/MaxY` 124/204 |
+| Turning | `minHorizontalDistance` 1, `turnDistance` 8, `turnMargin` 4 |
+| Footwork | `tacticPeriod` 48, `engageDistance` 96, `flankDepth` 24, `flankCloseDistance` 48, `ringRadius` 38, `ringReachSlack` 4, `ringSlack` 14, `ringDepth` 24, `keepDistance` 68, `keepSlack` 10, `wallRoom` 14, `weavePeriod` 24, `wanderPeriod` 60 |
+| Targets and crowds | `targetPeriod` 120, `targetSpread` 48, `crowdX/Y` 20/10, `protectedBackOff` 20 |
+| Strikes | `attackWindow` 10, `mistakeReach` 12 |
+| Jumps | `jumpDecisionPeriod` 40, `jumpInReachFactor` 1.5, `hurtHealthThreshold` 40, `cornerMargin` 32, `dodgeJumpShare` 0.5 |
+| Items | `throwDecisionPeriod` 24, `throwMaxDistance` 48, `throwDepth` 10, `throwStance` 42, `itemGrabRadius` 32, `itemDecisionPeriod` 90, `itemRivalMargin` 24 |
+| Danger | `dodgeRange` 64, `dodgeDepth` 14, `hazardMargin` 6, `zoneMargin` 10, `zoneLookaheadTicks` 120 |
+| Grabs | `grabDecisionPeriod` 60, `grabTimeMargin` 6, `standingGrabApproach` 40, `standingGrabPeriod` 24, `guardedGrabChance` 0.8 |
+
+## Measuring
+
+`tests/botMetrics.ts` counts actions from simulation state over sixteen matches (every mode on every arena). `tests/bot-lively.test.ts` holds the numbers of the previous policy and the bounds the new one has to keep.
+
+## Known limits
+
+- All numbers come from bot-only matches. Whether the bots feel right against people needs a playtest.
+- No path finding: a bot walks straight or around by its tactic.

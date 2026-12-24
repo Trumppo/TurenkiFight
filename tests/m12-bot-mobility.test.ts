@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { COUNTDOWN_TICKS, MATCH_TICKS, MOVES, createState, step } from '../src/game/simulation/step';
-import { BOT_TUNING, botInput, botJumpReason, botNeutralInput, isJumpDecisionTick } from '../src/game/input/botPolicy';
-import type { BotJumpReason } from '../src/game/input/botPolicy';
+import {
+  BOT_PERSONALITIES, BOT_PROFILES, BOT_TUNING, botInput, botJumpReason, botNeutralInput, botPersonality,
+  isJumpDecisionTick,
+} from '../src/game/input/botPolicy';
+import type { BotJumpReason, BotPersonality } from '../src/game/input/botPolicy';
 import type { GameEvent, GameState, ModeId } from '../src/game/simulation/types';
 
 /**
@@ -150,14 +153,17 @@ describe('M12 bot jump conditions', () => {
     const bandReach = MOVES.kick.reach * BOT_TUNING.jumpInReachFactor;
     expect(bandReach).toBe(63);
     // Kick range: the bot would kick, but a jump-in replaces that attack.
-    const inBand = duel(240, 160, 200, 160, -1, 1);
+    // 41 px: just past the distance at which a bot may go for a standing throw.
+    const inBand = duel(241, 160, 200, 160, -1, 1);
     const jumpTick = firstReasonTick(inBand, 'P2', BOT_SEED, 'jump-in');
     expect(jumpTick).toBeGreaterThanOrEqual(0);
     const jumpInput = botInput(atTick(inBand, jumpTick), 'P2', BOT_SEED);
     expect(jumpInput.jump).toBe(true);
     expect(jumpInput.punch || jumpInput.kick || jumpInput.jumpkick).toBe(false);
-    const groundOnly = firstReasonTick(inBand, 'P2', BOT_SEED, null);
-    expect(botInput(atTick(inBand, groundOnly), 'P2', BOT_SEED).kick).toBe(true);
+    // A bot hesitates, so the kick comes on some ground tick, not on every one.
+    const kicks = Array.from({ length: 120 }, (_, tick) => atTick(inBand, tick))
+      .filter(sample => botJumpReason(sample, 'P2', BOT_SEED) === null && botInput(sample, 'P2', BOT_SEED).kick);
+    expect(kicks.length).toBeGreaterThan(0);
   });
 
   it('never calls a jump-in outside the band, at or inside punch reach, behind the bot or outside the depth band', () => {
@@ -318,18 +324,23 @@ describe('M12 bot seeded thresholds', () => {
         ? { ...fighter, health: BOT_TUNING.hurtHealthThreshold }
         : fighter),
     };
-    let approaches = 0;
-    let evasives = 0;
-    const samples = 500;
-    for (let seed = 0; seed < samples; seed++) {
+    // The chances are per personality, so each one is sampled on its own.
+    const drawn = new Map<string, { samples: number; approaches: number; evasives: number }>();
+    for (let seed = 0; seed < 2000; seed++) {
       const tick = decisionTick(seed, 'P2');
-      if (botJumpReason(atTick(far, tick), 'P2', seed) === 'approach') approaches++;
-      if (botJumpReason(atTick(hurtBehind, tick), 'P2', seed) === 'evasive') evasives++;
+      const name = botPersonality(far, 'P2', seed);
+      const tally = drawn.get(name) ?? { samples: 0, approaches: 0, evasives: 0 };
+      tally.samples++;
+      if (botJumpReason(atTick(far, tick), 'P2', seed) === 'approach') tally.approaches++;
+      if (botJumpReason(atTick(hurtBehind, tick), 'P2', seed) === 'evasive') tally.evasives++;
+      drawn.set(name, tally);
     }
-    expect(approaches / samples).toBeGreaterThan(0.52);
-    expect(approaches / samples).toBeLessThan(0.68);
-    expect(evasives / samples).toBeGreaterThan(0.52);
-    expect(evasives / samples).toBeLessThan(0.68);
+    expect(drawn.size).toBe(BOT_PERSONALITIES.length);
+    for (const [name, tally] of drawn) {
+      const profile = BOT_PROFILES[name as BotPersonality];
+      expect(Math.abs(tally.approaches / tally.samples - profile.approachJumpChance), name).toBeLessThan(0.08);
+      expect(Math.abs(tally.evasives / tally.samples - profile.evasiveJumpChance), name).toBeLessThan(0.08);
+    }
   });
 
   it('uses only seeded noise, never a wall clock or Math.random', () => {
@@ -353,12 +364,14 @@ describe('M12 bot mobility fixtures', () => {
     // 1272 ticks, 6 jumps (P1, P2, P6 2, P8 2), 8 jumpkick hits, 4 from a jump-in.
     // Stage items re-pin. Before: 1215 ticks, 4 jumps (P2, P6 2, P8), 7 jumpkick
     // hits, 5 from a jump-in, by P2, P6 and P8.
-    expect(run.ticks).toBe(721);
-    expect(run.jumpsByBot).toEqual({ P1: 1, P2: 1, P3: 1 });
-    expect(run.totalJumps).toBe(3);
-    expect(run.jumpkickHits).toBe(3);
-    expect(run.jumpInJumpkickHits).toBe(3);
-    expect(run.jumpkickAttackers).toEqual(['P2', 'P3']);
+    // Lively bots re-pin (personalities, footwork, hops). Before: 721 ticks,
+    // 3 jumps, 3 jumpkick hits, all from a jump-in, by P2 and P3.
+    expect(run.ticks).toBe(954);
+    expect(run.jumpsByBot).toEqual({ P1: 3, P2: 1, P3: 4, P5: 1, P6: 1, P7: 1, P8: 4 });
+    expect(run.totalJumps).toBe(15);
+    expect(run.jumpkickHits).toBe(16);
+    expect(run.jumpInJumpkickHits).toBe(5);
+    expect(run.jumpkickAttackers).toEqual(['P1', 'P3', 'P5', 'P6', 'P8']);
     expect(run.events.some(event => event.type === 'HitLanded' && event.move === 'jumpkick')).toBe(true);
     expect(run.state.phase).toBe('results');
   });
@@ -386,15 +399,17 @@ describe('M12 bot mobility fixtures', () => {
     // Stage items re-pin. Before: 45 jumpkick hits by all eight, and all eight
     // jumped. Now P5 does not jump in this minute.
     const run = runEightBotFixture('score-brawl', 3660);
-    expect(run.totalJumps).toBe(31);
-    expect(run.jumpsPerBotMinute).toBeCloseTo(3.81, 1);
+    // Lively bots re-pin. Before: 31 jumps (3.81), 27 jumpkick hits.
+    // Fetching bots dodge too (without hopping): was 67 (8.24), 61 jumpkick hits
+    // by all but P7.
+    expect(run.totalJumps).toBe(62);
+    expect(run.jumpsPerBotMinute).toBeCloseTo(7.62, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(27);
-    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P6', 'P7', 'P8']);
+    expect(run.jumpkickHits).toBe(51);
+    expect(run.jumpkickAttackers).toEqual(BOT_IDS);
     expect(run.airbornePct).toBeLessThan(20);
-    // Item actions take some ticks, but seven of the eight bots still jump in
-    // this minute. Retune approach/evasive chances after playtest if that feels calm.
-    expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toEqual(BOT_IDS.filter(id => id !== 'P5'));
+    // All eight hop, the jumpers most.
+    expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toEqual(BOT_IDS);
     expect(Math.max(...BOT_IDS.map(id => run.jumpsByBot[id] ?? 0))).toBeGreaterThanOrEqual(3);
   });
 
@@ -411,8 +426,9 @@ describe('M12 bot mobility fixtures', () => {
       const busiestBot = Math.max(...BOT_IDS.map(id => run.jumpsByBot[id] ?? 0));
       expect(busiestBot).toBeLessThanOrEqual(15);
     }
-    // The short fixture is even quieter: no bot hops more than twice.
-    expect(Math.max(...Object.values(short.jumpsByBot))).toBeLessThanOrEqual(2);
+    // Bouncing is wanted (owner, 2026-12-24), but in 16 s no bot hops more
+    // than five times. It was two before the jumper personality.
+    expect(Math.max(...Object.values(short.jumpsByBot))).toBeLessThanOrEqual(5);
     expect(short.airbornePct).toBeLessThan(10);
   });
 

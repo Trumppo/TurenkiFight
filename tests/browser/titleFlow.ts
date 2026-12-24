@@ -1,8 +1,17 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Select Local on the entry menu, or wait for the canvas on an eager-game page. */
-export async function enterLocalGame(page: Page, path = '/'): Promise<void> {
-  await page.goto(path);
+/** The bot seed of browser tests; a match otherwise draws its own. */
+const TEST_BOT_SEED = 0x5eed;
+
+/**
+ * Select Local on the entry menu, or wait for the canvas on an eager-game page.
+ * Bots play with a pinned seed so that a run can be repeated; a path with its own
+ * `botSeed=` wins, and `botSeed: null` leaves the draw in place.
+ */
+export async function enterLocalGame(page: Page, path = '/', botSeed: number | null = TEST_BOT_SEED): Promise<void> {
+  const pinned = botSeed === null || path.includes('botSeed=') ? path
+    : `${path}${path.includes('?') ? '&' : '?'}botSeed=${botSeed}`;
+  await page.goto(pinned);
   const onboarding = page.locator('#onboarding');
   if (await onboarding.count()) {
     await expect(onboarding).toHaveAttribute('data-screen', 'menu');
