@@ -434,7 +434,7 @@ describe('snapshots, controls, bots and presentation', () => {
       bridge.observe(state);
       state = step(state, []);
     }
-    expect(cues).toContain('hit');
+    expect(cues).toContain('heavy-hit');
     expect(cues).not.toContain('jump');
   });
 });

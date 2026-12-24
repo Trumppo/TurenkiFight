@@ -2,6 +2,7 @@ import { MUSIC_ARRANGEMENT, midiFrequency, musicStepSeconds } from './musicArran
 import { PLACEHOLDER_CUE_ASSETS } from './audioAssets';
 import { playAudioAsset } from './audioAssetPlayer';
 import type { AudioCue } from './cueBridge';
+import { VoiceLimiter } from './voiceLimiter';
 import {
   DEFAULT_MASTER_VOLUME, MUSIC_BUS_LEVEL, MUSIC_FADE_SECONDS, MUSIC_SCENE_LEVELS, SFX_BUS_LEVEL, type MusicScene,
 } from './mixLevels';
@@ -11,6 +12,9 @@ export type AudioSettings = { muted: boolean; volume: number };
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 type TimerHandle = ReturnType<typeof setInterval>;
 type AudioContextLike = AudioContext;
+
+/** The phrases of the results; they follow the end horn and stop with the results. */
+const RESULT_CUES: ReadonlySet<AudioCue> = new Set(['victory', 'defeat']);
 
 type AudioDirectorOptions = {
   contextFactory?: () => AudioContextLike;
@@ -57,8 +61,9 @@ export class AudioDirector {
   private scheduler: TimerHandle | null = null;
   private readonly sources = new Set<AudioScheduledSourceNode>();
   private readonly voiceNodes = new Set<AudioNode>();
-  /** Voices of the results fanfare, which may still be queued when a new match begins. */
+  /** Voices of the results phrase, which may still be queued when a new match begins. */
   private readonly flourishSources = new Set<AudioScheduledSourceNode>();
+  private readonly limiter = new VoiceLimiter();
   private nextStepTime = 0;
   private stepIndex = 0;
   private scene: MusicScene = 'lobby';
@@ -134,12 +139,16 @@ export class AudioDirector {
 
   playCue(cue: AudioCue): void {
     if (!this.context || !this.sfxBus || this.disposed || this.currentSettings.muted || this.context.state !== 'running') return;
+    const now = this.context.currentTime;
+    const flourish = RESULT_CUES.has(cue);
+    const start = flourish ? this.limiter.endOf('match-end', now) : now;
+    if (!this.limiter.admit(cue, now, start)) return;
     try {
       playAudioAsset(this.context, this.sfxBus, PLACEHOLDER_CUE_ASSETS[cue],
         (source, nodes) => {
-          if (cue === 'victory') this.flourishSources.add(source);
+          if (flourish) this.flourishSources.add(source);
           this.track(source, nodes);
-        }, this.context.currentTime + 0.004);
+        }, start + 0.004);
     } catch (error) { this.reportAudioFailure('An audio cue failed; gameplay will continue silently.', error); }
   }
 
@@ -251,6 +260,7 @@ export class AudioDirector {
       try { source.stop(); } catch { /* already ended */ }
     }
     this.flourishSources.clear();
+    this.limiter.release(RESULT_CUES);
   }
 
   private applyMusicGain(timeConstant: number): void {

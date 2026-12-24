@@ -67,6 +67,21 @@ needs no assets or new dependencies was chosen. Nothing here has been listened t
   master volume are unchanged.
 - **Online client:** it still reports only fight and results, so its lobby plays at the fight level.
 
+## 2d. SOUND-N6, 2026-12-24: throws, guard, weight and results
+
+Still synthesized only, no samples. Nothing here has been listened to by the owner.
+
+- **New cues:** heavy hit (jumpkick, thrown item, standing throw), grab, body throw, body landing,
+  knockdown (delayed 90 ms behind the blow), guard, block and a defeat phrase for a wave match that
+  was not cleared. Punch, kick and racket keep their own sounds. A shared first place is still
+  celebrated with the victory phrase.
+- **Source:** guard, throws and falls are read from fighter state (`combatCues.ts`), so local play and
+  online snapshots sound the same. The simulation and protocol are unchanged.
+- **Mix:** movement is quietest and heavy hits and knockouts loudest. `CUE_LIMITS` in `mixLevels.ts`
+  sets how often and how many times each cue may overlap; `VOICE_CAPS` drops movement sounds first
+  when many play. The result phrase starts after the end horn.
+- **Listening:** `npm run dev`, then `/sounds.html`. The page is not part of the production build.
+
 ## 3. Acceptance criteria
 
 1. Music starts after the first user gesture and loops without gaps or clicks; it stops or ducks when

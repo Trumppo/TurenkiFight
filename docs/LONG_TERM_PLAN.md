@@ -1,7 +1,7 @@
 # TurenkiFight long-term plan: chaotic co-op arena brawler
 
-**Status:** Living product roadmap, refreshed 2026-11-11. Owner direction is recorded below; implementation
-claims are tied to the repository and test evidence, while future gates still require owner approval.
+**Status:** Living product roadmap, rewritten 2026-12-24. The vision is the owner's; goals, order and work
+packages are designer recommendations the owner can change at any time.
 
 ## 1. Product vision (owner, 2026-11-06)
 
@@ -19,119 +19,50 @@ Translation into design rules:
 - **Beat-em-up feel.** Punchy hits, fast movement, short rounds, immediate rematch. Camera and presentation support
   that feel; simulation stays deterministic.
 
-## 2. Product target and stepping stones
+## 2. Where the game is (2026-12-24)
 
-The long-term target is an eight-player browser game played over the network, with a strong local path for up to
-four human players and bots filling the remaining slots. The safest route is a sequence of independently testable
-gates:
+Playable locally and over a LAN with up to eight fighters and bots, four modes, four arenas, eight distinct
+pixel-art fighters, knockdown, throws, guard, items with one melee weapon, and one command to host. The owner
+accepted the work so far ([decision](GAME_DESIGN_DECISIONS.md)). Network performance over two machines is
+`NOT_MEASURED`.
 
-| Gate | Interim objective | Exit evidence |
+## 3. Long-term goals
+
+| Goal | Meaning | Reached when |
 | --- | --- | --- |
-| A | Keep the local match loop deterministic and replayable | headless simulation fingerprints and unit tests remain green |
-| B | Make the local lobby honest and configurable | arena, mode and player-count choices produce the exact roster shown in HUD/results |
-| C | Make eight-player local play comfortable | controllers, bots, reset, results and retro presentation are readable and browser-tested |
-| D | Stabilize the online room contract | typed room/join state, mode, player identity, rejoin and failure paths are tested |
-| E | Validate real eight-player network conditions | two-machine RTT, jitter, loss, bandwidth and load measurements are recorded; unknowns stay `NOT_MEASURED` |
-| F | Productize the browser multiplayer loop | secure hosting, clear room flow, reconnect/rematch and tested eight-player sessions |
-| G | Owner playtest and iterate | owner accepts the feel, readability and fun; unresolved limitations stay documented |
+| G1 The LAN party just works | Anyone hosts and joins without help; an evening runs without restarts | No known crash or lost event; playable with added input delay |
+| G2 Fighters play differently | Choosing a fighter is a real choice | Types first, then one special move each, no fighter dominating bot and playtest results |
+| G3 Turenki is recognisable | Each place looks and behaves like itself | Each arena has its own event; at least two further Turenki places |
+| G4 Reasons to play again | More than single matches | Match options, a series or tournament, co-op with enemy types and a boss |
+| G5 Looks and sounds finished | Consistent pixel art and audio | Own sounds for every action, mixed; menus and results match the game's style |
+| G6 Easy to get | Playing takes no setup knowledge | A downloadable package; internet or browser-to-browser play only after its own owner decision |
 
-The current work package is Gate B: `LOBBY-L4-SUMMARY`, closing the local lobby selection chain. It must not change
-the deterministic simulation or the selected network architecture.
+## 4. Work packages
 
-The local browser-to-results path is documented as a numbered flow in
-[`LOBBY_FLOW.md`](LOBBY_FLOW.md). It is the shared vocabulary for completing
-the local lobby gates before online room work.
+Stages N1-N8 are described in [the development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md).
 
-## 3. Where the project is now (2026-11-11)
+| Package | Goal | Contents, in order | Depends on | Owner decision needed |
+| --- | --- | --- | --- | --- |
+| WP1 LAN quality | G1 | N1 robustness, N8 online feel | - | No |
+| WP2 Fighters | G2 | N2 types; special-move design; special moves | N2 before moves | The move list |
+| WP3 Match setup | G4 | N3 options; series of matches with a running score | N2 (same lobby screens) | No |
+| WP4 Places | G3 | N4 arena events; school yard; pedestrian street | - | Own photos improve them |
+| WP5 Items and co-op | G4 | N5 items; N7 enemy types and boss | N5 before N7 | No |
+| WP6 Sound and presentation | G5 | N6 sounds and mix; menus; online results celebration | - | No |
+| WP7 Distribution | G6 | Downloadable package with one-click host; study of internet play | WP1 | Yes, for internet play |
 
-M1, M1.5, M5, M7, M8 and M9 are accepted. The game has three modes, eight players, bots, an ALL BOTS match, a
-results celebration, a shrinking-platform Deathmatch (M10, in progress), an authoritative WebSocket prototype and
-MIT/CC0 licensing. Known gaps: no measured network, no production security, crowded-fight readability, one arena,
-placeholder audio, movement that the owner considers too slow.
+Order of work: WP1, WP2 and WP6 first because they touch different files; then WP3 and WP4; then WP5 and WP7.
 
-## 4. Phase plan
-
-| Phase | Theme | Status (2026-11-07) | Owner gate |
-| --- | --- | --- | --- |
-| **M10** | Deathmatch identity: shrinking platform | ✅ implemented (#156) | awaiting playtest |
-| **M11** | Arcade feel: +20 % movement, hit stop, knockback, camera/audio punch | ✅ implemented (#157, #160, #161) | awaiting playtest |
-| **M12** | Chaos layer: throwable bottles, station ambience, damaging arena hazard | ✅ implemented (#162-#165, #173, #177, #180) | part implemented |
-| **M13** | Co-op wave mode "Asemahalli" | ✅ implemented locally (#166, #169) and online (#179) | awaiting playtest |
-| **M14** | Eight-player online productisation | ✅ TLS, room codes, rate limits, rejoin (#167, #168, #170) and single-machine eight-player numbers (#175); ❌ two-machine measurement owner-blocked | part implemented |
-| **M15** | Content and local comfort | ✅ pad pairing, pause, remapping (#178), K-kauppa and its hazard (#172, #180); ❌ characters not needed; ❌ real audio samples owner-blocked | part implemented |
-
-Each phase ends with an owner playtest. A phase is not accepted because it merged; it is accepted because the owner
-played it and said so.
-
-## 5. M11 - Arcade feel (next)
-
-**Owner-approved part:** movement speed **+20 %**, implemented: the original `1.3` px/tick baseline became
-**`FIGHTER_SPEED = 1.56`** px/tick (**93.6 px/s** at 60 Hz), with diagonal normalisation kept and the arena bounds
-unchanged. Every pinned simulation fingerprint moved and is updated deliberately in the M11 PR.
-
-**Proposed additions, in order of value per risk:**
-
-1. **Hit stop.** 2-3 ticks of frozen animation on a clean hit. Improves feel more than any other single change and
-   is deterministic if implemented as a state counter. Needs careful testing because it changes timing.
-2. **Knockback and hitstun tuning.** Slightly more pushback on kick and jumpkick so hits read at a distance.
-3. **Camera and audio punch.** Short shake on KO, sharper hit cue, without changing simulation.
-4. **Match pacing.** Re-tune round length and frag limit after the speed change; faster movement shortens chases.
-
-**Accept criteria for the speed slice:** identical inputs produce identical results, all pinned fingerprints are
-updated deliberately with old and new values reported, diagonal movement is not faster than axis movement, the
-arena bounds still contain every fighter, bots remain competitive (they share the same speed), and the owner
-confirms the game *feels* faster.
-
-**Risk:** a 20 % speed change invalidates every pinned simulation fingerprint and every balance assumption. That is
-acceptable once, and must be documented, not smuggled in.
-
-## 6. M12 - Chaos layer
-
-- **Throwable objects** (bottle, chair, sign): pickup, hold, throw, break. This is the object system already
-  described in `GAME_DESIGN.md`: data-driven entities with stable ids, deterministic ownership and event ordering,
-  carried in the snapshot and synchronized over the network.
-- **Station events:** the train warning becomes a shared hazard in more modes; platform lights, announcements.
-- **Chaos budget:** every mode gets a small number of telegraphed chaos sources rather than random damage. No
-  unannounced instant deaths.
-
-**Dependency:** needs a snapshot/protocol extension for objects, which is the largest protocol change since ADR
-0002. It needs its own ADR before implementation.
-
-## 7. M13 - Co-op wave mode
-
-A mode where one to four local players (or up to eight online) survive waves of AI brawlers in the station, with
-throwables, a boss wave and a score at the end. This is the closest thing to the stated spiritual ancestors that
-fits the existing fixed-camera arena, and it reuses the bot policy, the mode rules and the results screen.
-
-**Open design questions:** wave composition, whether players share a life pool, how scoring works, whether bots
-can fill player slots.
-
-## 8. M14 - Eight-player online productisation
-
-1. **Two-machine measurement** (owner-run): bandwidth, RTT, jitter, loss, server load, snapshot gaps.
-2. **Security and ops:** `wss`/TLS, room codes, minimal authentication, rate limiting, connection caps.
-3. **Session quality:** rejoin after a drop, rematch (already done), clear host-less flow for a central server.
-4. **Eight-player load:** verify snapshot budgets and readability at eight humans.
-
-Everything here stays `NOT_MEASURED` until the owner runs the measurement; agents must not invent numbers.
-
-## 9. M15 - Content and local comfort
-
-- More arenas from the existing candidates (K-kauppa, yläaste, keskustan kävelykatu), each with its own hazard.
-- More characters beyond P1-P8 if the roster needs it.
-- Local input comfort for four humans: gamepad pairing flow, per-slot remapping, pause.
-- Audio: real samples and mixing once the owner asks.
-
-## 10. What we deliberately do not do
+## 5. What we deliberately do not do
 
 - No side-scrolling camera or scrolling stages: the fixed arena is the identity and keeps netcode simple.
 - No matchmaking service, accounts or progression while the game is a local/LAN product.
 - No physics engine, no rollback netcode. Deterministic fixed-step plus interpolation is enough at this scale.
 - No procedurally generated levels. Turenki locations are hand-made.
 
-## 11. How this plan is kept honest
+## 6. How this plan is kept honest
 
-- Every phase lists what it does **not** include.
+- Every work package lists what it does **not** include.
 - Every claim about performance or networks is either measured and linked, or marked `NOT_MEASURED`.
-- Every phase ends with an owner playtest; merging is not acceptance.
+- Merging is not acceptance; the owner accepts.
 - The plan is updated when the owner's direction changes, not silently reinterpreted.

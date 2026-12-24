@@ -386,7 +386,8 @@ describe('body throw sound', () => {
       state = step(state, []);
     }
     expect(cues).not.toContain('jump');
-    expect(cues.filter(cue => cue === 'land')).toHaveLength(1);
+    expect(cues.filter(cue => cue === 'body-land')).toHaveLength(1);
+    expect(cues).not.toContain('land');
   });
 });
 

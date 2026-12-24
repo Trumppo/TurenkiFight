@@ -1,3 +1,5 @@
+import type { AudioCue } from './cueBridge';
+
 /**
  * One table for every mix level, so the balance can be tuned without touching the director.
  * Levels are linear gain. Voice peaks (audioAssets) feed the effects bus, note levels
@@ -18,3 +20,25 @@ export const MUSIC_SCENE_LEVELS: Readonly<Record<MusicScene, number>> = {
 
 /** Time constant of a music level change, long enough to be heard as a fade and not a cut. */
 export const MUSIC_FADE_SECONDS = 0.25;
+
+/** Who gives way when many effects overlap: movement first, announcements last. */
+export type CuePriority = 'low' | 'normal' | 'high';
+
+/** A cue of a priority starts only while fewer than this many effects are playing. */
+export const VOICE_CAPS: Readonly<Record<CuePriority, number>> = { low: 6, normal: 10, high: 12 };
+
+/** `voices`: how many of one cue may overlap. `gap`: seconds before it may start again. */
+export type CueLimit = { readonly priority: CuePriority; readonly voices: number; readonly gap: number };
+
+const low = (voices: number, gap = 0.05): CueLimit => ({ priority: 'low', voices, gap });
+const normal = (voices: number, gap = 0.035): CueLimit => ({ priority: 'normal', voices, gap });
+const high = (voices: number, gap = 0.05): CueLimit => ({ priority: 'high', voices, gap });
+
+export const CUE_LIMITS: Readonly<Record<AudioCue, CueLimit>> = {
+  jump: low(2), land: low(2), guard: low(2), grab: low(2), join: low(2), 'item-pickup': low(2), 'item-expire': low(1),
+  hit: normal(3), kick: normal(3), 'heavy-hit': normal(2), 'racket-hit': normal(2), block: normal(2),
+  'body-throw': normal(2), 'body-land': normal(2), knockdown: normal(2), respawn: normal(2),
+  'item-throw': normal(2), 'item-break': normal(2), 'shop-bell': normal(1), 'station-train': normal(1),
+  ko: high(2), 'match-start': high(1), 'time-warning': high(1), 'match-end': high(1),
+  victory: high(1), defeat: high(1), confirm: high(1),
+};
