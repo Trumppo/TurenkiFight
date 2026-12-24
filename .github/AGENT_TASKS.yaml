@@ -2803,6 +2803,7 @@ tasks:
     session_id: coder-session-20261224-art-fighters-distinct
     status: review
     branch: graphics/art-fighters-distinct
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/247"
     priority: P1
     specification: docs/art/README.md
     depends_on: [ART-FIGHTERS-P2-P8]
