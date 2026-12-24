@@ -2,10 +2,16 @@
 
 Task `ART-ARENA-PIPELINE`, 2026-12-24.
 
-**Approved by the owner on 2026-12-24, with the recommendations:** the traced-photo method and the pilot
-look; Turengin työväentalo as a fourth playable arena; the 1952 V. Hermunen shop in place of K-kauppa;
-CC BY-SA 4.0 art with a visible credit. Ravintola Mesku stays as it is. The implementation is separate
-work (`ARENA-TYOVAENTALO`, `ARENA-HERMUNEN`); this document and its pull request wire nothing into the game.
+**Approved by the owner on 2026-12-24:** the traced-photo method and the pilot look; Turengin työväentalo
+as a fourth playable arena; CC BY-SA 4.0 art with a visible credit.
+
+**Owner decision later the same day:** K-kauppa and Ravintola Mesku may be used. Both arenas keep their
+names, K-kauppa also its id and shelf hazard; their backgrounds are to be improved with the same materials.
+There are no free photos of either, so that improvement starts from the current compositions, and the
+owner's own photos would update them later.
+
+The implementation is separate work (`ARENA-TYOVAENTALO`, `ARENA-KKAUPPA-MESKU`); this document and its
+pull request wire nothing into the game.
 
 ## Tiivistelmä (omistajalle)
 
@@ -19,7 +25,7 @@ Nämä kysymykset on ratkaistu yllä olevan hyväksynnän mukaisesti:
 1. Hyväksytäänkö menetelmä ja pilotin ilme?
 2. Otetaanko työväentalo pelattavaksi kentäksi?
 3. Käykö CC BY-SA -lisenssi näille kuville (maininta tekijästä pakollinen), vai otatko omat valokuvat?
-4. Vaihdetaanko K-kauppa keksittyyn tai historialliseen kauppaan tavaramerkin takia?
+4. K-kauppa ja Mesku: omistaja on ilmoittanut, että nimiä saa käyttää. Ne säilyvät.
 
 ## Before and after
 
@@ -132,8 +138,8 @@ grass or props, and nothing behind it that could be mistaken for the warning.
 **Scale.** A door of at least 55 px reads well next to the fighters (station 65 px). The pilot's doors
 are about 45-50 px: slightly small.
 
-**Content.** No real company names or logos, no readable advertising, no recognisable people, no
-number plates.
+**Content.** A real company name only with permission the owner has confirmed (today: K-kauppa and
+Ravintola Mesku). No logos or advertising copied from photos, no recognisable people, no number plates.
 
 ## Licences and risks
 
@@ -155,10 +161,8 @@ number plates.
 * **Buildings** may be freely photographed and depicted in Finland
   ([Commons summary](https://commons.wikimedia.org/wiki/Commons:Copyright_rules_by_territory/Finland)).
   That does not extend to artworks such as statues: leave them out or ask. This is not legal advice.
-* **K-kauppa** is Kesko's brand, and the current arena shows the name. Recommendation: rename it to a
-  fictional shop, or base it on the 1952 Hermunen shop (real Turenki, no live chain brand; leave out the
-  period Veikkaus and coffee advertisements and the people).
-* **Ravintola Mesku** is a real business name. Ask the restaurant, or use a fictional name.
+* **K-kauppa and Ravintola Mesku** are real business names (K-kauppa is Kesko's brand). The owner stated on
+  2026-12-24 that both may be used. No written permission is recorded in this repository.
 * The station photos show a restaurant's advertising banner: do not trace it.
 
 ## What wiring in would take (not done)

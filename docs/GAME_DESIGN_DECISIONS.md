@@ -123,7 +123,7 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - Arena backgrounds are made by tracing a freely licensed or own photograph and rendering it with a shared
   material kit (`docs/visual/ARENA_PIPELINE_PROPOSAL.md`).
 - Turengin työväentalo is approved as a fourth playable arena.
-- K-kauppa is replaced by the historical V. Hermunen village shop (1952); the shelf hazard rules stay.
+- K-kauppa and Ravintola Mesku may be used (owner's statement). Both arenas keep their names, and K-kauppa
+  its id and shelf hazard; their backgrounds are improved with the same materials.
 - CC BY-SA and CC BY photo sources are accepted when the credit is visible in the game.
-- Ravintola Mesku is not changed.
 - Status: owner decision recorded. Not an implementation claim.
