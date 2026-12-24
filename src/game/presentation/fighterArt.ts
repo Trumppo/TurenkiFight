@@ -10,8 +10,10 @@ import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
 import type { Fighter } from '../simulation/types';
 import { POSES, type FighterPose } from './fighterSprites';
-import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, type KnockdownTag } from './knockdownPose';
-import { localFighterHand, localFighterKey, LOCAL_FIGHTER_SCALE } from './localFighterArt';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, progressFrame, type KnockdownTag } from './knockdownPose';
+import {
+  isLocalThrowTag, localFighterHand, localFighterKey, localThrowCarry, localThrowKey, LOCAL_FIGHTER_SCALE, LOCAL_THROW_FRAMES,
+} from './localFighterArt';
 import { frameAt, parseSpriteSheet, type SheetAnchor, type SheetFrame, type SpriteSheet } from './spriteSheet';
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT } from './viewport';
@@ -25,8 +27,9 @@ export const SHEET_TAGS = ['idle', 'walk', 'jump', 'punch', 'kick', 'jumpkick', 
 export type SheetTag = (typeof SHEET_TAGS)[number];
 /**
  * Optional tags on top of the required ones. Items use `pickup` and `throw`, a
- * knocked down fighter `knockdown`, `down` and `getup`; the rest are drawn ahead
- * of the approved rules (melee, fighter throws, guard) and nothing triggers them.
+ * knocked down fighter `knockdown`, `down` and `getup`, a body throw `grab`, `lift`,
+ * `throw-body`, `carried` and `thrown`; `swing` and `guard` are drawn ahead of the
+ * approved rules and nothing triggers them.
  */
 export const ACTION_TAGS = [
   'pickup', 'throw', 'swing', 'knockdown', 'down', 'getup', 'grab', 'lift', 'throw-body', 'carried', 'thrown', 'guard',
@@ -35,7 +38,7 @@ export type ActionTag = (typeof ACTION_TAGS)[number];
 /** What a look without a tag shows instead; every chain ends in a required tag. */
 export const TAG_FALLBACK: Readonly<Record<ActionTag, ActionTag | SheetTag>> = {
   pickup: 'idle', throw: 'punch', swing: 'punch', knockdown: 'hit', down: 'ko', getup: 'hit',
-  grab: 'punch', lift: 'idle', 'throw-body': 'throw', carried: 'hit', thrown: 'hit', guard: 'idle',
+  grab: 'punch', lift: 'idle', 'throw-body': 'throw', carried: 'ko', thrown: 'ko', guard: 'idle',
 };
 const isAction = (tag: string): tag is ActionTag => (ACTION_TAGS as readonly string[]).includes(tag);
 
@@ -177,11 +180,31 @@ const STAR_PIXELS = [
 ];
 const STAR_COLOURS: Readonly<Record<string, string>> = { k: '#3a1c2c', w: '#fffaec', y: '#ffd84a' };
 
-/** A downed fighter sees stars; a knocked out one never does. */
-function knockdownFrame(run: readonly SheetFrame[], down: KnockdownTag, fighter: Fighter, tick: number): number {
-  if (down === 'down') return frameAt(run, tick * 1000 / TICK_RATE, true);
-  return Math.max(0, Math.min(run.length - 1, Math.floor(knockdownProgress(fighter) * run.length)));
+/**
+ * Lying, carried and flying bodies loop their own art and hold the last frame of a
+ * stand-in; the rest run once with the state.
+ */
+function knockdownFrame(run: readonly SheetFrame[], down: KnockdownTag, fighter: Fighter, tick: number,
+  own: boolean): number {
+  if (down === 'down' || down === 'carried' || down === 'thrown') {
+    return own ? frameAt(run, tick * 1000 / TICK_RATE, true) : run.length - 1;
+  }
+  return progressFrame(knockdownProgress(fighter), run.length);
 }
+
+/** Feet anchor, held point and flight height of the code-drawn art, in pixels of its 88x112 texture. */
+const CODE_CEL = { w: 88, h: 112 };
+const CODE_GRIP = { x: 45, y: 106 };
+/** A flying body is drawn this far above its feet point, level with where it left the hands. */
+const CODE_FLIGHT_LIFT = 36;
+
+/** Cell anchors used when a sheet has no `carry` or `grip` fields: overhead, and the middle of the back. */
+const lostCarry = (pivot: { x: number; y: number }): SheetAnchor =>
+  ({ x: pivot.x, y: pivot.y - 90, angle: 0, front: false });
+const lostGrip = (pivot: { x: number; y: number }) => ({ x: pivot.x, y: pivot.y - 30 });
+
+/** Where a thrower's hands hold the body, relative to its sprite. */
+type Hold = { sprite: Phaser.GameObjects.Image; dx: number; dy: number; angle: number; front: boolean };
 
 /** Code-drawn fighters have no action art; this is how long their stand-in shows. */
 const STAND_IN_MS = 250;
@@ -206,6 +229,9 @@ export class FighterArt {
   private readonly started = new Map<string, { tag: SheetTag; tick: number }>();
   private readonly actions = new Map<string, { tag: ActionTag; tick: number }>();
   private readonly grips = new Map<string, Grip>();
+  private readonly holds = new Map<string, Hold>();
+  private readonly bodies = new Map<string, Phaser.GameObjects.Image>();
+  private readonly flung = new Map<string, Fighter['facing']>();
   private readonly dizzy = new Map<string, { sprite: Phaser.GameObjects.Image; dx: number; dy: number }>();
   private readonly stars = new Map<string, Phaser.GameObjects.Image[]>();
 
@@ -224,6 +250,36 @@ export class FighterArt {
     return { ...rest, x: grip.sprite.x + dx, y: grip.sprite.y + dy };
   }
 
+  /**
+   * The fighter as drawn: a lifted body faces the way its carrier does and keeps
+   * that through the flight and until it is up, so it never mirrors mid-air or
+   * on landing. The state itself is not changed; use the result for drawing.
+   */
+  oriented(fighter: Fighter, fighters: readonly Fighter[]): Fighter {
+    const carrier = fighter.carriedBy ? fighters.find(f => f.id === fighter.carriedBy) : undefined;
+    let facing = carrier?.facing;
+    if (fighter.thrownBy) facing = (fighter.thrownVx ?? 0) < 0 ? -1 : 1;
+    if (facing) this.flung.set(fighter.id, facing);
+    else if (fighter.downTicks && !fighter.koTimer) facing = this.flung.get(fighter.id);
+    else this.flung.delete(fighter.id);
+    return facing && facing !== fighter.facing ? { ...fighter, facing } : fighter;
+  }
+
+  /**
+   * Moves every carried body into its carrier's hands. Call once all fighters
+   * are placed; it overrides the position and depth the scene gave the body.
+   */
+  placeCarried(fighters: readonly Fighter[]): void {
+    for (const fighter of fighters) {
+      const hold = fighter.carriedBy ? this.holds.get(fighter.carriedBy) : undefined;
+      const body = this.bodies.get(fighter.id);
+      if (!hold || !body) continue;
+      body.setPosition(hold.sprite.x + hold.dx, hold.sprite.y + hold.dy)
+        .setAngle(hold.angle)
+        .setDepth(hold.sprite.depth + (hold.front ? 0.1 : -0.1));
+    }
+  }
+
   /** Sets texture, scale and anchor. The caller still owns position, flip, depth and tint. */
   apply(sprite: Phaser.GameObjects.Image, fighter: Fighter, look: string, pose: FighterPose,
     tick: number, backwards = false): void {
@@ -234,6 +290,9 @@ export class FighterArt {
     // fallback pose of the scene cuts it short. A knockout ends it.
     const down = fighter.eliminated || fighter.koTimer ? undefined : knockdownTag(fighter);
     if (down !== 'down') this.dizzy.delete(fighter.id);
+    this.holds.delete(fighter.id);
+    this.bodies.set(fighter.id, sprite);
+    sprite.setAngle(0);
     const busy = !!down || pose === 'punch' || pose === 'kick' || pose === 'jumpkick' || pose === 'hit' || pose === 'ko';    let action = this.actions.get(fighter.id);
     let elapsed = 0;
     if (action) {
@@ -250,9 +309,24 @@ export class FighterArt {
       ? action.tag : undefined;
 
     if (!loaded || !sheet) {
+      if (down && isLocalThrowTag(down)) {
+        const frame = progressFrame(knockdownProgress(fighter), LOCAL_THROW_FRAMES[down]);
+        sprite.setTexture(localThrowKey(look, down, frame)).setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE);
+        this.grips.delete(fighter.id);
+        const hands = localThrowCarry(down, frame);
+        if (hands) {
+          this.holds.set(fighter.id, {
+            sprite, angle: hands.angle * side, front: false,
+            dx: (hands.x - CODE_CEL.w / 2) * LOCAL_FIGHTER_SCALE * side,
+            dy: (hands.y - CODE_CEL.h) * LOCAL_FIGHTER_SCALE,
+          });
+        }
+        return;
+      }
+      const lying = down === 'down' || down === 'carried' || down === 'thrown';
       const drawn = down ? KNOCKDOWN_FALLBACK_POSE[down] : shown ? baseTagFor(shown) : pose;
       // Lying still on the settled KO frame; the fall and get-up run once.
-      const frame = down === 'down' ? 3
+      const frame = lying ? 3
         : down ? Math.min(3, Math.floor(knockdownProgress(fighter) * 4))
         : shown ? Math.min(3, Math.floor(elapsed / STAND_IN_MS * 4))
         : Math.floor(tick / (pose === 'idle' ? 15 : 6)) % 4;
@@ -261,6 +335,11 @@ export class FighterArt {
       }
       const texture = localFighterKey(look, drawn, frame);
       sprite.setTexture(texture).setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE);
+      if (down === 'carried') {
+        const x = CODE_GRIP.x / CODE_CEL.w;
+        sprite.setOrigin(side < 0 ? 1 - x : x, CODE_GRIP.y / CODE_CEL.h);
+      }
+      if (down === 'thrown') sprite.setOrigin(0.5, 1 + CODE_FLIGHT_LIFT / CODE_CEL.h);
       const hand = localFighterHand(drawn, frame);
       if (!hand) this.grips.delete(fighter.id);
       else {
@@ -280,7 +359,7 @@ export class FighterArt {
       this.started.set(fighter.id, start);
     }
     const run = down ? tagRun(sheet, down) : shown ? tagRun(sheet, shown) : sheet.tags.get(tag)!;
-    const index = down ? knockdownFrame(run, down, fighter, tick) : shown ? frameAt(run, elapsed, false)
+    const index = down ? knockdownFrame(run, down, fighter, tick, !!sheet.tags.get(down)?.length) : shown ? frameAt(run, elapsed, false)
       : sheetFrameIndex(run, tag, fighter, tick, tick - start.tick, backwards);
     const pivot = pivotOf(sheet);
     const x = pivot.x / run[index].w;
@@ -293,10 +372,20 @@ export class FighterArt {
       const offset = head ? { x: head.x - pivot.x, y: head.y - pivot.y } : DEFAULT_DOWN_HEAD;
       this.dizzy.set(fighter.id, { sprite, dx: offset.x * SHEET_SCALE * side, dy: offset.y * SHEET_SCALE });
     }
+    // A carried body hangs from its grip instead of standing on its feet.
+    const held = down === 'carried' ? run[index].grip ?? lostGrip(pivot) : undefined;
+    const originX = held ? held.x / run[index].w : x;
     sprite.setTexture(texture)
       // Phaser mirrors inside the frame, so an off-centre anchor mirrors too.
-      .setOrigin(fighter.facing < 0 ? 1 - x : x, pivot.y / run[index].h)
+      .setOrigin(fighter.facing < 0 ? 1 - originX : originX, (held?.y ?? pivot.y) / run[index].h)
       .setScale(SHEET_SCALE);
+    if (down && down !== 'guard' && isLocalThrowTag(down)) {
+      const carry = run[index].carry ?? lostCarry(pivot);
+      this.holds.set(fighter.id, {
+        sprite, angle: carry.angle * side, front: carry.front,
+        dx: (carry.x - pivot.x) * SHEET_SCALE * side, dy: (carry.y - pivot.y) * SHEET_SCALE,
+      });
+    }
     const hand = run[index].hand ?? lostHand(pivot);
     this.grips.set(fighter.id, {
       sprite, texture, px: hand.x, py: hand.y, angle: hand.angle * side, front: hand.front,
@@ -351,5 +440,8 @@ export class FighterArt {
     this.started.delete(id);
     this.actions.delete(id);
     this.grips.delete(id);
+    this.holds.delete(id);
+    this.bodies.delete(id);
+    this.flung.delete(id);
   }
 }

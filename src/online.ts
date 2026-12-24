@@ -275,16 +275,16 @@ function setDataState(element: HTMLElement, state: string): void {
 
 function layoutText(playerId: string): string {
   if (autoSlot) {
-    const keys = 'WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw';
+    const keys = 'WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard';
     return playerId ? `You are ${playerId} · ${keys}` : keys;
   }
   if (playerId === 'P2') {
-    return 'P2 layout: arrow keys move · K jump · L punch · J kick · U jump kick · I pick up/throw';
+    return 'P2 layout: arrow keys move · K jump · L punch · J kick · U jump kick · I pick up/throw · L+J throw · L+K guard';
   }
   if (/^P[3-8]$/.test(playerId)) {
-    return `${playerId} uses the P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw`;
+    return `${playerId} uses the P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard`;
   }
-  return 'P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw';
+  return 'P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard';
 }
 
 function showError(message: string | null): void {
@@ -685,7 +685,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
       ...(roomCode.length === 0 ? {} : { roomCode }),
       ...(action === 'create' ? { roomConfig: {
         mode: roomMode.value as 'score-brawl' | 'last-man-standing' | 'deathmatch' | 'wave',
-        arena: roomArena.value as 'station' | 'mesku' | 'kkauppa',
+        arena: roomArena.value as RoomConfiguration['arena'],
         playerCount,
         durationMinutes: Number(roomDuration.value) as 1 | 2 | 3,
         ...(Number(roomBotCount.value) ? { botCount: Number(roomBotCount.value) } : {}),

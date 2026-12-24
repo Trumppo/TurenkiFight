@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createState, step } from '../../src/game/simulation/step';
 import type { GameState, PlayerInput } from '../../src/game/simulation/types';
 import { shot } from './canvasShot';
-import { enterLocalGame } from './titleFlow';
+import { enterLocalGame, pauseLocalScene } from './titleFlow';
 
 /**
  * A real knockdown, tick by tick, in both scenes: P1 (PNG sheet) and P2
@@ -132,7 +132,7 @@ test('the local game shows the whole knockdown with stars, unlike a knockout', a
   await enterLocalGame(page);
   await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
   // The supplied states are presented as they are; the scene must not step them.
-  await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').scene.pause());
+  await pauseLocalScene(page);
   await tellStory(page, 'local');
   expect(errors).toEqual([]);
 });

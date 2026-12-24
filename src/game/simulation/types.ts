@@ -40,7 +40,7 @@ export type ModeId = 'score-brawl' | 'last-man-standing' | 'deathmatch' | 'wave'
  * historical states keep their exact canonical shape. `mesku` is part of the
  * closed union even though its arena rules are still hazard-free.
  */
-export type ArenaId = 'mesku' | 'kkauppa';
+export type ArenaId = 'mesku' | 'kkauppa' | 'tyovaentalo';
 export type EndReason = 'elimination' | 'frag-limit' | 'time' | 'waves-cleared';
 /**
  * Co-op wave progress (ADR 0005). `index` counts cleared waves, so the wave
@@ -100,7 +100,7 @@ export type PlayerInput = { playerId: PlayerId; moveX: -1 | 0 | 1; moveY: -1 | 0
  * Deathmatch adds `frags`/`deaths`/`damageDealt`; wave mode adds `team` and
  * uses `eliminated` for enemies knocked out of the current wave.
  */
-export type Fighter = { id: PlayerId; x: number; y: number; z: number; vz: number; facing: Direction; health: number; score: number; koCount: number; hitsReceived: number; attackCooldown: number; attackFrames: number; attackMove: Move | null; hitTargets: string[]; hitstun: number; /** Signed px still to slide from the last hit. Absent means 0 and is omitted from the wire. */ knockback?: number; /** Live ticks left on the ground after a knockdown. Absent means standing and is omitted from the wire. */ downTicks?: number; koTimer: number; protection: number; previousButtons: string[]; eliminated?: boolean; frags?: number; deaths?: number; damageDealt?: number; /** Optional combat side; absent means free-for-all. */ team?: Team };
+export type Fighter = { id: PlayerId; x: number; y: number; z: number; vz: number; facing: Direction; health: number; score: number; koCount: number; hitsReceived: number; attackCooldown: number; attackFrames: number; attackMove: Move | null; hitTargets: string[]; hitstun: number; /** Signed px still to slide from the last hit. Absent means 0 and is omitted from the wire. */ knockback?: number; /** Live ticks left on the ground after a knockdown. Absent means standing and is omitted from the wire. */ downTicks?: number; /** Ticks left of a pickup-and-throw action (see `bodyThrow.ts`). */ throwFrames?: number; /** The body being picked up or carried. */ throwTarget?: PlayerId; carriedBy?: PlayerId; /** Set while flying after a throw, with `thrownVx`. */ thrownBy?: PlayerId; thrownVx?: number; /** Live ticks during which this fighter cannot be picked up or grabbed. */ grabImmunity?: number; /** Ticks left of a guard, its recovery and its cooldown (see `closeCombat.ts`). */ guardFrames?: number; /** Ticks left of a standing throw, with `grabTarget` until the grip closes. */ grabFrames?: number; grabTarget?: PlayerId; koTimer: number; protection: number; previousButtons: string[]; eliminated?: boolean; frags?: number; deaths?: number; damageDealt?: number; /** Optional combat side; absent means free-for-all. */ team?: Team };
 export type GameEvent = { tick: number; type: 'HitLanded' | 'Knockout' | 'Respawned' | 'MatchStarted' | 'MatchEnded'; attacker?: PlayerId; target?: PlayerId; move?: Move; reason?: EndReason; winner?: PlayerId | null };
 /**
  * `hitStopTicks` is the deterministic freeze counter from `step.ts`: a clean

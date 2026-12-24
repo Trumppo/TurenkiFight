@@ -28,6 +28,6 @@ Implement ONLY the assigned scope: features, bug fixes, refactoring the task req
 
 Coordinate file ownership with gameplay and graphics when they are working at the same time. Do not overwrite uncommitted changes you did not make.
 
-Run the relevant focused tests while working, and `npm test`, `npm run build` and, for UI changes, `npm run test:browser` before a PR. Report exact results and known limitations. Never weaken or skip a test to make it pass. Independent verification belongs to the tester agent.
+Locally, run only the focused tests for what you changed (`npx vitest run <file>`, `npx playwright test <spec>`) and `npm run build`. The full unit and browser suites run in CI on the PR; do not run the whole browser suite locally. See "Testing on the shared developer PC" in AGENTS.md. Report exact results and known limitations. Never weaken or skip a test to make it pass. Independent verification belongs to the tester agent.
 
 Start PR titles with the prefix matching the work: `LOGIC: ` for simulation and networking, `GRAPHICS: ` for presentation and UI. Keep `Task: TASK-ID` in the body. Merge only after required checks and review pass; never bypass branch protection. Answer the user in Finnish unless asked otherwise.

@@ -27,7 +27,7 @@ import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
-import { arenaBackdropTextureKey, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
+import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { countdownStatus } from './countdownStatus';
@@ -193,7 +193,7 @@ export class StationScene extends Phaser.Scene {
   preload(): void {
     const key = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
     const path = this.arenaSelection.backdropPath;
-    this.load.svg(key, publicAssetUrl(import.meta.env.BASE_URL, path), { width: 640, height: 360 });
+    loadArenaBackdrop(this.load, key, publicAssetUrl(import.meta.env.BASE_URL, path));
     preloadFighterSheets(this);
     preloadItemSheet(this);
     if (this.arenaSelection.manifest.id === 'station') preloadStationLayers(this);
@@ -707,7 +707,7 @@ export class StationScene extends Phaser.Scene {
   /** Presentation arena choice becomes simulation data only when non-station. */
   private simulationArenaId(): ArenaId | undefined {
     const id = this.arenaSelection.manifest.id;
-    return id === 'mesku' || id === 'kkauppa' ? id : undefined;
+    return id === 'station' ? undefined : id as ArenaId;
   }
 
   private waveTeams(ids: string[]): Record<string, Team> {
@@ -888,8 +888,9 @@ export class StationScene extends Phaser.Scene {
       this.shadows.get(f.id)!.setPosition(x, y).setDepth(y - 0.2).setVisible(f.koTimer === 0);
       const sprite = this.fighterSprites.get(f.id)!;
       const look = this.characterFor(f.id);
-      this.fighterArt.apply(sprite, f, look, pose, this.state.tick, !!prev && (f.x - prev.x) * f.facing < 0);
-      sprite.setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
+      const drawn = this.fighterArt.oriented(f, this.state.fighters);
+      this.fighterArt.apply(sprite, drawn, look, pose, this.state.tick, !!prev && (f.x - prev.x) * f.facing < 0);
+      sprite.setPosition(x, y - Math.round(f.z)).setFlipX(drawn.facing < 0).setDepth(y);
       applyLocalFighterTint(sprite, f, !reducedMotion && (this.hitFlash.get(f.id) ?? 0) > this.state.tick, this.state.tick);
       // Keep the slot tag visible in every pose, including KO and respawn.
       // Per-ID offsets fan the tags out when several fighters crowd together.
@@ -899,6 +900,7 @@ export class StationScene extends Phaser.Scene {
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
+    this.fighterArt.placeCarried(this.state.fighters);
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);

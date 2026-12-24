@@ -18,3 +18,18 @@ export async function enterLocalGame(page: Page, path = '/'): Promise<void> {
   // surface so subsequent synthetic keyboard input reaches the Phaser window.
   await page.locator('#game canvas').focus();
 }
+
+/**
+ * Stops the local scene's own updates so that a test can present states one by one.
+ * The braces matter: Phaser returns the scene plugin from `pause()`, and returning
+ * that from `evaluate` makes Playwright copy the whole game, every texture buffer
+ * included, to the test process (about 90 MB, over a minute on a loaded machine).
+ */
+export async function pauseLocalScene(page: Page): Promise<void> {
+  await page.evaluate(() => { (window as any).__turenkiGame.scene.getScene('StationScene').scene.pause(); });
+}
+
+/** Lets a scene paused by `pauseLocalScene` update again. */
+export async function resumeLocalScene(page: Page): Promise<void> {
+  await page.evaluate(() => { (window as any).__turenkiGame.scene.getScene('StationScene').scene.resume(); });
+}

@@ -71,7 +71,8 @@ export class CueBridge {
       for (const fighter of state.fighters) {
         const old = oldFighters.get(fighter.id);
         if (!old) this.emit('join');
-        else if (old.z <= 0 && fighter.z > 0) this.emit('jump');
+        // A body being lifted leaves the floor without jumping.
+        else if (old.z <= 0 && fighter.z > 0 && !fighter.carriedBy && !fighter.thrownBy) this.emit('jump');
         else if (old.z > 0 && fighter.z <= 0) this.emit('land');
       }
       if (previous.remainingTicks > 600 && state.remainingTicks <= 600 && state.remainingTicks > 0) this.emit('time-warning');

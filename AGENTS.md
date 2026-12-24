@@ -8,6 +8,16 @@ Roles: designer defines requirements and acceptance criteria; gameplay implement
 
 Keep simulation headless and deterministic, separate from Phaser rendering. Keep content and balance configurable. Distinguish approved designs from implemented features. Use scoped branches, coordinate ownership of shared files, run relevant tests, document evidence and open pull requests. **Owner policy (2026-11-13): all project agents may open and merge PRs without per-PR owner approval.** Merge only after required CI/checks pass, required independent review is complete, and no known blocker remains; never bypass branch protection or required checks. A merge does not grant product/design approval or mark a milestone accepted. Do not change protected repository settings or commit credentials. Follow [ADR 0001](docs/adr/0001-network-topology.md) for the current authoritative WebSocket implementation. WebRTC remains an alternative; real-network performance is unmeasured.
 
+## Testing on the shared developer PC
+
+The developer PC has 4 cores and several agents test on it at once.
+
+- Locally, run only focused tests: the specs and unit files your change touches (`npx playwright test <spec>`, `npx vitest run <file>`).
+- The full browser suite runs in CI, split into four shards with `browser-smoke` as the combined result. Do not run the whole of `npm run test:browser` locally; "run it before a PR" elsewhere in these instructions means the CI run on the PR.
+- Give each worktree its own `PLAYWRIGHT_PORT`. Outside CI, Playwright reuses whatever already listens on the port, so the default can test another agent's code.
+- A browser test must wait for observed state, never for a length of time: a loaded machine draws and ticks far slower than 60 Hz. For a real server match use `tests/browser/serverClock.ts` instead of sitting through the countdown or the match.
+- Do not use self-hosted runners.
+
 ## OpenCode multi-agent workflow
 
 `opencode.json` makes `designer` the default primary agent. Designer may invoke only `gameplay`, `graphics`, `tester` and `coder` (a Claude-based implementation agent for scoped coding tasks, also selectable as a primary agent); `subagent_depth: 1` prevents worker-to-worker delegation. In this workspace the project configuration allows agents to edit files, run commands, push branches, open PRs and merge them under the policy above. Force-push and `git reset --hard` remain denied; do not weaken those protections or bypass GitHub branch protection.

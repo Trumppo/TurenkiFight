@@ -342,6 +342,7 @@ function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): ItemF
   let punches = 0;
   let kicks = 0;
   let jumpkicks = 0;
+  let bottleHits = 0;
   const throwsByBot: Record<string, number> = {};
   const pickupsByBot: Record<string, number> = {};
   const grabPressesByBot: Record<string, number> = {};
@@ -378,6 +379,8 @@ function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): ItemF
     for (const event of state.events) {
       if (event.type !== 'HitLanded') continue;
       totalHits++;
+      // A standing throw reports the same move; the grip is still recovering then.
+      if (event.move === 'throw' && !state.fighters.find(f => f.id === event.attacker)?.grabFrames) bottleHits++;
       if (event.move === 'punch') punches++;
       if (event.move === 'kick') kicks++;
       if (event.move === 'jumpkick') jumpkicks++;
@@ -393,7 +396,7 @@ function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): ItemF
     events,
     pickups,
     throws,
-    thrownHits: events.filter(event => event.type === 'HitLanded' && event.move === 'throw').length,
+    thrownHits: bottleHits,
     totalHits,
     punches,
     kicks,
@@ -417,37 +420,43 @@ describe('M12 bot item fixtures', () => {
     // Knockdown (2026-12-24) re-pin: a jump kick or a bottle now puts the target
     // on the ground, where it cannot be hit and drops its bottle. Before: 4
     // pickups, 457 hits (171/261/21), 567 events.
+    // Body throws (2026-12-24) re-pin: bots lift and throw downed fighters.
+    // Before: 405 hits (146/220/35), 504 events, nobody left holding a bottle.
+    // Standing throw and guard (2026-12-24) re-pin. Before: 6 pickups, 4 throws,
+    // 4 bottle hits, 395 hits (156/211/24), 490 events, P7 holding a bottle,
+    // throws by P3 (2), P5 and P7. Standing throws are not counted as bottle
+    // hits.
     expect(run.phase).toBe('fighting');
-    expect(run.pickups).toBe(6);
-    expect(run.throws).toBe(4);
-    expect(run.thrownHits).toBe(4);
-    expect(run.totalHits).toBe(405);
-    expect(run.punches).toBe(146);
-    expect(run.kicks).toBe(220);
-    expect(run.jumpkicks).toBe(35);
-    expect(run.eventCount).toBe(504);
+    expect(run.pickups).toBe(8);
+    expect(run.throws).toBe(3);
+    expect(run.thrownHits).toBe(3);
+    expect(run.totalHits).toBe(325);
+    expect(run.punches).toBe(125);
+    expect(run.kicks).toBe(144);
+    expect(run.jumpkicks).toBe(33);
+    expect(run.eventCount).toBe(397);
     expect(run.holders).toEqual([]);
-    expect(run.objectsLeft).toBe(2);
-    // Neither item action can run every tick: in this match the closest two grab
-    // presses are one pickup period apart (one throw period before knockdown).
-    expect(run.minGrabGap).toBe(BOT_TUNING.itemDecisionPeriod);
-    expect(run.throwsByBot).toEqual({ P3: 2, P5: 1, P7: 1 });
+    expect(run.objectsLeft).toBe(3);
+    // The minimum gap between any two grab presses is the throw cadence; the
+    // pickup cadence is longer, so neither item action can run every tick.
+    expect(run.minGrabGap).toBe(2 * BOT_TUNING.throwDecisionPeriod);
+    expect(run.throwsByBot).toEqual({ P1: 1, P2: 1, P5: 1 });
     for (const id of BOT_IDS) {
       expect(run.throwsByBot[id] ?? 0, id).toBeLessThanOrEqual(run.pickupsByBot[id] ?? 0);
     }
   });
 
-  it('leaves the short last-man-standing fixture unchanged because the bottle spawns too late', () => {
+  it('uses no items in the short last-man-standing fixture: nobody reaches the late bottle', () => {
     const run = runEightBotFixture('last-man-standing', COUNTDOWN_TICKS + MATCH_TICKS + 10);
-    expect(run.ticks).toBe(663);
+    expect(run.ticks).toBe(1272);
     expect(run.phase).toBe('results');
     expect(run.pickups).toBe(0);
     expect(run.throws).toBe(0);
     expect(run.thrownHits).toBe(0);
-    // Baseline before bot items: 63 hits and 72 events. The only bottle spawns
-    // at tick 600 and the match ends at 663 with no bot in pickup reach.
-    expect(run.totalHits).toBe(63);
-    expect(run.eventCount).toBe(72);
+    // Before standing throw and guard: 663 ticks, 63 hits, 72 events. The match
+    // now outlasts the first two bottle spawns, but no bot picks one up.
+    expect(run.totalHits).toBe(67);
+    expect(run.eventCount).toBe(76);
     expect(run.holders).toEqual([]);
   });
 

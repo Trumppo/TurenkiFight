@@ -530,6 +530,11 @@ body.integer-scale-2 .hud-player { min-height: 22px; padding: 1px 6px; }
 }
 
 /* Keyboard reference stays collapsed so the native 640x360 arena still fits. */
+.credits { margin: 8px auto; max-width: 640px; text-align: left; font-size: 14px; }
+.credits summary { cursor: pointer; padding: 5px 8px; color: #f5e9c7; }
+.credits ul { margin: 4px 0; padding: 0 8px 0 24px; }
+.credits a { color: #f1d38b; }
+body.integer-scale-2 .credits { display: none; }
 .controls { margin: 8px auto; max-width: 640px; overflow-x: auto; text-align: left; font-size: 14px; }
 .controls summary { cursor: pointer; padding: 5px 8px; color: #f5e9c7; }
 .controls table { width: 100%; min-width: 560px; border-collapse: collapse; margin-top: 5px; }

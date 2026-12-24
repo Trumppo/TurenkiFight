@@ -97,7 +97,7 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   2. picking up and throwing a downed fighter;
   3. standing throw and guard;
   4. item rules (automatic pickup, punch uses the item, punch+kick throws it, 15 s lifetime blinking for the last 3 s), then a melee item.
-- Slice 1 values are in [KNOCKDOWN.md](KNOCKDOWN.md). They are implementer choices within this design, still open to playtest tuning.
+- Slice 1 values are in [KNOCKDOWN.md](KNOCKDOWN.md), slice 2 in [BODY_THROW.md](BODY_THROW.md), slice 3 in [STANDING_THROW_GUARD.md](STANDING_THROW_GUARD.md). They are implementer choices within this design, still open to playtest tuning.
 - Status: owner approval to implement. Implementation status is tracked in `.github/AGENT_TASKS.yaml`.
 
 ## Owner direction 2026-11-12: start-to-lobby onboarding
@@ -117,3 +117,13 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - The post-start main menu includes LOCAL FIGHT, CREATE ROOM and JOIN ROOM.
 - Status: owner direction for implementation. Gate G remains pending until the
   owner playtests and explicitly accepts or gives follow-up direction.
+
+## Owner decision 2026-12-24: arena art from traced photos
+
+- Arena backgrounds are made by tracing a freely licensed or own photograph and rendering it with a shared
+  material kit (`docs/visual/ARENA_PIPELINE_PROPOSAL.md`).
+- Turengin työväentalo is approved as a fourth playable arena.
+- K-kauppa and Ravintola Mesku may be used (owner's statement). Both arenas keep their names, and K-kauppa
+  its id and shelf hazard; their backgrounds are improved with the same materials.
+- CC BY-SA and CC BY photo sources are accepted when the credit is visible in the game.
+- Status: owner decision recorded. Not an implementation claim.

@@ -17,6 +17,7 @@ export const FIGHTER_MARKER_FLOORS = {
   kkauppaClassic: 0x7d8580,
   kkauppaRetro: 0x727d79,
   meskuRetro: 0x666a64,
+  tyovaentaloRetro: 0x7b7784,
 } as const;
 
 const rgb = (color: number): [number, number, number] => [

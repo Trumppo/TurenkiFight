@@ -8,17 +8,19 @@ describe('presentation arena visual manifests', () => {
     for (const manifest of Object.values(ARENA_MANIFESTS)) {
       expect(() => validateArenaManifest(manifest)).not.toThrow();
       expect(manifest.logicalSize).toEqual({ width: 640, height: 360 });
-      expect(manifest.artSize).toEqual({ width: 320, height: 180 });
-      expect(manifest.variants.retro.backdropPath).toMatch(/\.svg$/);
+      const png = manifest.variants.retro.backdropPath.endsWith('.png');
+      expect(manifest.artSize).toEqual(png ? { width: 640, height: 360 } : { width: 320, height: 180 });
+      expect(manifest.variants.retro.backdropPath).toMatch(/\.(svg|png)$/);
       expect(manifest.hudContrast).toBe('dark');
     }
   });
 
   it('registers all supported retro arenas and their shipped assets', () => {
-    expect(Object.keys(ARENA_MANIFESTS)).toEqual(['station', 'mesku', 'kkauppa']);
+    expect(Object.keys(ARENA_MANIFESTS)).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
     expect(resolveArenaVisual('station').backdropPath).toBe('assets/station/turenki-station-retro.svg');
-    expect(resolveArenaVisual('mesku').backdropPath).toBe('assets/mesku/ravintola-mesku-evening.svg');
-    expect(resolveArenaVisual('kkauppa').backdropPath).toBe('assets/kkauppa/k-kauppa-retro.svg');
+    expect(resolveArenaVisual('mesku').backdropPath).toBe('assets/mesku/backdrop.png');
+    expect(resolveArenaVisual('kkauppa').backdropPath).toBe('assets/kkauppa/backdrop.png');
+    expect(resolveArenaVisual('tyovaentalo').backdropPath).toBe('assets/tyovaentalo/backdrop.png');
     for (const manifest of Object.values(ARENA_MANIFESTS) as ArenaVisualManifest[]) {
       const paths = [manifest.variants.retro.backdropPath, ...manifest.layers.map(layer => layer.assetPath)];
       for (const path of paths) expect(existsSync(resolve(process.cwd(), 'public', path)), path).toBe(true);
@@ -52,7 +54,7 @@ describe('presentation arena visual manifests', () => {
 
   it('fails with an explicit list when an arena ID is unknown', () => {
     expect(() => resolveArenaVisual('missing'))
-      .toThrow('Unknown arena "missing". Available arenas: station, mesku, kkauppa');
+      .toThrow('Unknown arena "missing". Available arenas: station, mesku, kkauppa, tyovaentalo');
   });
 
   it('has no simulation, input, physics or collision dependencies', () => {

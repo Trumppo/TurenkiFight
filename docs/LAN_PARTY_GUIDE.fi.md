@@ -33,6 +33,8 @@ Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai F
 | Potku | G | B / ympyrä |
 | Hyppypotku | H | Y / kolmio |
 | Poimi / heitä | T | LB / L1 |
+| Heitä lähellä edessä oleva vastustaja (vapain käsin); kaatunut nostetaan ja heitetään | F + G yhtä aikaa | X + B / neliö + ympyrä |
+| Torjunta: lyhyt, suojaa joka suunnasta iskuilta ja esineiltä, ei heitoilta | F + välilyönti yhtä aikaa | X + A / neliö + risti |
 | READY, HOST START, PELAA UUDESTAAN | hiirellä (PELAA UUDESTAAN myös Enter) | Start / Options |
 | TAKAISIN AULAAN (huoneen luoja) | hiirellä tai Esc | Back / Share |
 

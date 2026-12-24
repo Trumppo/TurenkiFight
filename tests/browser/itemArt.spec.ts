@@ -3,7 +3,7 @@ import { createState, step } from '../../src/game/simulation/step';
 import type { GameState, PlayerInput } from '../../src/game/simulation/types';
 import { shot } from './canvasShot';
 import { handOffset } from './handAnchor';
-import { enterLocalGame } from './titleFlow';
+import { enterLocalGame, pauseLocalScene, resumeLocalScene } from './titleFlow';
 
 /**
  * The same real-rules bottle story drawn by the local and the online scene:
@@ -110,7 +110,7 @@ test('the local game draws pickup, a bottle in the hand both ways, the throw and
   await enterLocalGame(page);
   await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
   // The supplied states are presented as they are; the scene must not step them.
-  await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').scene.pause());
+  await pauseLocalScene(page);
 
   await tellStory(page, 'local', state => page.evaluate(next => {
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
@@ -119,7 +119,7 @@ test('the local game draws pickup, a bottle in the hand both ways, the throw and
   }, state));
 
   // The shatter plays once and removes itself.
-  await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').scene.resume());
+  await resumeLocalScene(page);
   await expect.poll(() => page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene')
     .children.list.filter((child: any) => child.name === 'item-break').length)).toBe(0);
   expect(errors).toEqual([]);

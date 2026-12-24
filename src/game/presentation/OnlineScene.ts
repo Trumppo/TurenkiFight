@@ -16,7 +16,7 @@ import { preloadStationLayers, StationLayers } from './stationLayers';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { snapshotTransitions } from './snapshotTransitions';
-import { ARENA_MANIFESTS, arenaBackdropTextureKey, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
+import { ARENA_MANIFESTS, arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
@@ -116,7 +116,7 @@ export class OnlineScene extends Phaser.Scene {
     for (const arenaId of Object.keys(ARENA_MANIFESTS)) {
       const selection = resolveArenaVisual(arenaId);
       const key = arenaBackdropTextureKey(arenaId);
-      this.load.svg(key, publicAssetUrl(import.meta.env.BASE_URL, selection.backdropPath), { width: 640, height: 360 });
+      loadArenaBackdrop(this.load, key, publicAssetUrl(import.meta.env.BASE_URL, selection.backdropPath));
       failures.set(key, { name: selection.manifest.displayName, path: selection.backdropPath });
     }
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
@@ -366,10 +366,11 @@ export class OnlineScene extends Phaser.Scene {
         const shadow = this.shadows.get(fighter.id)!;
         shadow.setPosition(x, y).setDepth(y - 0.2).setVisible(fighter.koTimer === 0);
         const sprite = this.fighterSprites.get(fighter.id)!;
-        this.fighterArt.apply(sprite, fighter, look, pose, state.tick,
+        const drawn = this.fighterArt.oriented(fighter, state.fighters);
+        this.fighterArt.apply(sprite, drawn, look, pose, state.tick,
           !!previous && (fighter.x - previous.x) * fighter.facing < 0);
         sprite.setPosition(x, y - Math.round(fighter.z))
-          .setFlipX(fighter.facing < 0)
+          .setFlipX(drawn.facing < 0)
           .setDepth(y);
         const markerPosition = localFighterMarkerPosition(fighter, look, sheetKoAnchor(this, look));
         const marker = this.fighterMarkers.get(fighter.id)!;
@@ -415,6 +416,7 @@ export class OnlineScene extends Phaser.Scene {
       this.hitUntil.delete(id);
       this.fighterArt.forget(id);
     }
+    if (state) this.fighterArt.placeCarried(state.fighters);
     this.fighterArt.drawStars(state?.tick ?? 0, reducedMotion);
     this.itemPresentation?.draw(state);
   }

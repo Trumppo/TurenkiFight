@@ -82,6 +82,7 @@ interface FixtureRun {
 /**
  * Runs one fixed 8-bot match and counts jumps from the simulation's own
  * `z` transitions, so the count cannot drift from what the match actually did.
+ * A thrown or carried body also leaves the floor; that is not a jump.
  */
 function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): FixtureRun {
   let state = createState(BOT_IDS, 'countdown', { mode });
@@ -102,12 +103,14 @@ function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): Fixtu
     }
     state = step(state, inputs);
     for (const fighter of state.fighters) {
-      if ((previousZ[fighter.id] ?? 0) === 0 && fighter.z > 0) {
+      // Only the fighter's own jump counts, never a flight in someone's throw.
+      const jumping = fighter.z > 0 && fighter.carriedBy === undefined && fighter.thrownBy === undefined;
+      if ((previousZ[fighter.id] ?? 0) === 0 && jumping) {
         jumpsByBot[fighter.id] = (jumpsByBot[fighter.id] ?? 0) + 1;
         if (lastJumpTick[fighter.id] !== undefined) gaps.push(state.tick - lastJumpTick[fighter.id]);
         lastJumpTick[fighter.id] = state.tick;
       }
-      if (fighter.z > 0) airborne[fighter.id] = (airborne[fighter.id] ?? 0) + 1;
+      if (jumping) airborne[fighter.id] = (airborne[fighter.id] ?? 0) + 1;
       previousZ[fighter.id] = fighter.z;
     }
     for (const event of state.events) {
@@ -343,12 +346,15 @@ describe('M12 bot mobility fixtures', () => {
     // Measured after the guard. The short LMS match is mostly a punch-range
     // scrum, so its only jump does not land a jump-in-classified hit. The Score
     // Brawl minute below still proves jump-in jumpkicks end to end.
-    expect(run.ticks).toBe(663);
-    expect(run.jumpsByBot).toEqual({ P6: 1 });
-    expect(run.totalJumps).toBe(1);
-    expect(run.jumpkickHits).toBe(2);
-    expect(run.jumpInJumpkickHits).toBe(0);
-    expect(run.jumpkickAttackers).toEqual(['P6']);
+    // Standing throw and guard (2026-12-24) re-pin: guarded strikes and small
+    // throw damage make the match last longer. Before: 663 ticks, one jump by
+    // P6, 2 jumpkick hits, none from a jump-in.
+    expect(run.ticks).toBe(1272);
+    expect(run.jumpsByBot).toEqual({ P1: 1, P2: 1, P6: 2, P8: 2 });
+    expect(run.totalJumps).toBe(6);
+    expect(run.jumpkickHits).toBe(8);
+    expect(run.jumpInJumpkickHits).toBe(4);
+    expect(run.jumpkickAttackers).toEqual(['P2', 'P6', 'P8']);
     expect(run.events.some(event => event.type === 'HitLanded' && event.move === 'jumpkick')).toBe(true);
     expect(run.state.phase).toBe('results');
   });
@@ -365,12 +371,17 @@ describe('M12 bot mobility fixtures', () => {
     // Knockdown (2026-12-24) re-pin: while a target lies down, bots walk and hop
     // to the next one, and a jump kick is what knocks down. Before: 17 jumps
     // (2.09), 21 jumpkick hits, seven of eight bots jumping.
+    // Body throws (2026-12-24) re-pin: walking to a body and carrying it takes
+    // ticks from jumping. Before: 28 jumps (3.44), 35 jumpkick hits.
+    // Standing throw and guard re-pin. Before: 24 jumps (2.95), 24 jumpkick hits,
+    // jumpkicks by P1, P2, P4, P5, P7 and P8. Flights of thrown bodies are no
+    // longer counted as jumps by this fixture.
     const run = runEightBotFixture('score-brawl', 3660);
-    expect(run.totalJumps).toBe(28);
-    expect(run.jumpsPerBotMinute).toBeCloseTo(3.44, 1);
+    expect(run.totalJumps).toBe(25);
+    expect(run.jumpsPerBotMinute).toBeCloseTo(3.07, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(35);
-    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+    expect(run.jumpkickHits).toBe(33);
+    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P4', 'P6', 'P7', 'P8']);
     expect(run.airbornePct).toBeLessThan(20);
     // Item actions take some ticks, but all eight bots still jump in this
     // minute. Retune approach/evasive chances after playtest if that feels calm.

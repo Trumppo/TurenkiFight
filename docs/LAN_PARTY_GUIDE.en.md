@@ -33,6 +33,8 @@ One player per computer, on the same network, with a current browser (Chrome, Ed
 | Kick | G | B / Circle |
 | Jump kick | H | Y / Triangle |
 | Pick up / throw | T | LB / L1 |
+| Throw a close opponent in front (hands free); a downed one is lifted and thrown | F + G together | X + B / Square + Circle |
+| Guard: short, stops strikes and items from every side, not throws | F + Space together | X + A / Square + Cross |
 | READY, HOST START, PELAA UUDESTAAN (play again) | mouse (Enter also plays again) | Start / Options |
 | TAKAISIN AULAAN (back to lobby, room creator) | mouse or Esc | Back / Share |
 

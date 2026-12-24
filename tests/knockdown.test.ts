@@ -235,7 +235,8 @@ describe('knockdown bots', () => {
   it('turns to a standing opponent and never attacks a grounded one', () => {
     let state = createState(['P1', 'P2', 'P3'], 'fighting');
     state = patch(state, 'P1', { x: 100, y: 150, facing: 1 });
-    state = patch(state, 'P2', { x: 120, y: 150, downTicks: 40 });
+    // Grab immune: a body a bot may not pick up is simply left alone.
+    state = patch(state, 'P2', { x: 120, y: 150, downTicks: 40, grabImmunity: 100 });
     state = patch(state, 'P3', { x: 300, y: 150 });
     for (let tick = 0; tick < 120; tick++) {
       expect(botInput({ ...state, tick }, 'P1', 7).moveX).toBe(1);

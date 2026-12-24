@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { startLanHost } from '../../server/lan/lanHost';
 import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
+import type { GameState } from '../../src/game/simulation/types';
+import { endCountdown } from './serverClock';
 
 /**
  * Production build served by the LAN host: one port, no Vite dev server, no
@@ -78,7 +80,7 @@ async function openRoomForm(page: Page, action: 'CREATE ROOM' | 'JOIN ROOM'): Pr
 }
 
 test('two browsers join by address alone, play, rematch and move to a new room without reloading', async ({ browser }) => {
-  // One real one-minute match has to finish before the rematch.
+  // Two pages boot the game, freeze for nine seconds and play a rematch.
   test.setTimeout(180_000);
   const contexts = [await browser.newContext(), await browser.newContext()];
   const [host, guest] = await Promise.all(contexts.map(context => context.newPage())) as [Page, Page];
@@ -104,6 +106,7 @@ test('two browsers join by address alone, play, rematch and move to a new room w
       await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
       await expect.poll(() => snapshots(page), LINK).toBeGreaterThan(10);
     }
+    endCountdown(server);
 
     // The second computer plays with the same WASD keys although it is P2.
     const before = fighterX('P2');
@@ -134,9 +137,17 @@ test('two browsers join by address alone, play, rematch and move to a new room w
     await expect.poll(() => fighterX('P2'), LINK).toBeGreaterThan(rested + 20);
     await guest.keyboard.up('d');
 
-    // The match itself lasts a minute.
+    // The match lasts the chosen minute on the server's clock. A loaded machine
+    // drops ticks, so a real minute has no upper bound: skip to the last five
+    // seconds, and let those run out by themselves however long they take.
+    const room = server.room as unknown as { state: GameState };
+    expect(room.state.remainingTicks).toBeGreaterThan(60);
+    expect(room.state.remainingTicks).toBeLessThan(3600);
+    room.state.remainingTicks = 300;
+    await expect(host.locator('#match-timer')).toHaveText(/^00:0[1-5]$/, { timeout: 0 });
     for (const page of [host, guest]) {
-      await expect(status(page)).toHaveAttribute('data-state', 'ended', { timeout: 90_000 });
+      await expect(status(page)).toHaveAttribute('data-state', 'ended', { timeout: 0 });
+      await expect(page.locator('#match-timer')).toHaveText('00:00');
     }
     await guest.click('#online-rematch');
     await host.click('#online-rematch');
