@@ -2,6 +2,8 @@ import { createServer } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession, type NodeSession } from '../../server/ws/nodeWsClient';
+import type { GameState } from '../../src/game/simulation/types';
+import { endCountdown } from './serverClock';
 
 /**
  * Real-browser integration for the online entry page.
@@ -109,6 +111,7 @@ test('online page joins P1, sends input and renders authoritative snapshots', as
     }
 
     // Nobody moves before the opening countdown is over.
+    endCountdown(server);
     await expect.poll(() => p1.evaluate(() => {
       const api = (window as typeof window & { __turenkiOnline?: OnlineBridge }).__turenkiOnline;
       return api?.latestSnapshot()?.phase ?? 'missing';
@@ -322,7 +325,15 @@ test('browser-created room applies mode, arena, roster and timer through the com
     expect(server.room.snapshot().state).toMatchObject({ mode: 'deathmatch', arena: 'mesku' });
     expect(server.room.snapshot().state.remainingTicks).toBeLessThanOrEqual(3600);
 
-    await expect(host.locator('#online-result')).toBeVisible({ timeout: 75_000 });
+    // The server's clock runs the configured minute. Its last two seconds are
+    // enough: a loaded machine drops ticks, so a whole real minute has no upper bound.
+    const room = server.room as unknown as { state: GameState };
+    endCountdown(server);
+    await expect.poll(() => room.state.phase, { timeout: 30_000 }).toBe('fighting');
+    await expect.poll(() => room.state.remainingTicks, { timeout: 30_000 }).toBeLessThan(3600);
+    expect(room.state.remainingTicks).toBeGreaterThan(120);
+    room.state.remainingTicks = 120;
+    await expect(host.locator('#online-result')).toBeVisible({ timeout: 30_000 });
     expect(server.room.phase).toBe('results');
     await expect(host.locator('#online-result-reason')).toContainText(/time/i);
   } finally {

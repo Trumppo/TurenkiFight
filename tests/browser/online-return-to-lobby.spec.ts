@@ -7,6 +7,7 @@ import { startLanHost } from '../../server/lan/lanHost';
 import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
 import type { GameState } from '../../src/game/simulation/types';
+import { endMatch } from './serverClock';
 
 /** An evening of matches on two computers without ever reloading a page. */
 
@@ -64,15 +65,19 @@ async function pressPad(page: Page, index: number): Promise<void> {
   const set = (down: boolean) => page.evaluate(([i, d]) =>
     (window as unknown as { padButton(index: number, down: boolean): void }).padButton(i as number, d as boolean),
   [index, down] as const);
+  // The page polls the pad once a frame, so wait for frames, not for time.
+  const frames = () => page.evaluate(() => new Promise<void>(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }));
   await set(true);
-  await page.waitForTimeout(150);
+  await frames();
   await set(false);
-  await page.waitForTimeout(150);
+  await frames();
 }
 
 async function finishMatch(...pages: Page[]): Promise<void> {
   for (const page of pages) await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
-  (server.room as unknown as { state: GameState }).state.remainingTicks = 1;
+  endMatch(server);
   for (const page of pages) {
     await expect(status(page)).toHaveAttribute('data-state', 'ended', LINK);
     await expect(page.locator('#online-result')).toBeVisible();

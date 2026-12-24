@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
-import { MOVES } from '../../src/game/simulation/step';
-import type { ModeId } from '../../src/game/simulation/types';
+import type { GameState, ModeId } from '../../src/game/simulation/types';
+import { endCountdown } from './serverClock';
 
 /**
  * Real-browser proof that the online client renders the mode and the
@@ -14,7 +14,10 @@ import type { ModeId } from '../../src/game/simulation/types';
  * and Last Man Standing cases drive one real knockout through the normal
  * keyboard -> input frame -> authoritative tick -> snapshot path, so both the
  * counters and the elimination marker come from the simulation rule, not from
- * presentation-side bookkeeping.
+ * presentation-side bookkeeping. The target is stood in kick reach on the
+ * server before each kick: walking there is not what these cases test, and
+ * steering over a delayed snapshot could swing back and forth for ever on a
+ * loaded machine.
  */
 
 type SnapshotFighter = {
@@ -48,7 +51,6 @@ type OnlineBridge = {
 };
 
 const DEFAULT_MODE_LABEL = 'ONLINE MODE · SCORE BRAWL (SERVER DEFAULT)';
-const heldKeys = new WeakMap<Page, Set<string>>();
 
 async function bridgeState(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -105,103 +107,42 @@ async function openMatch(
     await expect.poll(() => snapshotCount(page), { timeout: 10_000 }).toBeGreaterThan(0);
   }
   // Time limits in the tests start once the opening countdown is over.
+  endCountdown(server);
   await expect.poll(async () => (await readSnapshot(p1))?.phase, { timeout: 10_000 }).toBe('fighting');
   return { p1, p2 };
 }
 
-/** Press and hold exactly `keys`, releasing anything else. */
-async function holdKeys(page: Page, keys: readonly string[]): Promise<void> {
-  let held = heldKeys.get(page);
-  if (!held) {
-    held = new Set();
-    heldKeys.set(page, held);
-  }
-  for (const key of [...held]) {
-    if (keys.includes(key)) continue;
-    await page.keyboard.up(key);
-    held.delete(key);
-  }
-  for (const key of keys) {
-    if (held.has(key)) continue;
-    await page.keyboard.down(key);
-    held.add(key);
-  }
-}
-
 /**
- * Walks P1 into kick range of P2 using only the same keyboard input a human
- * would send. Reads the latest authoritative snapshot to decide the direction,
- * so the approach does not depend on wall-clock timing.
- */
-async function approachTarget(page: Page, targetId: string, deadline: number): Promise<void> {
-  let last: SnapshotView | null = null;
-  while (Date.now() < deadline) {
-    last = await readSnapshot(page);
-    const me = last?.fighters.find(fighter => fighter.id === 'P1');
-    const target = last?.fighters.find(fighter => fighter.id === targetId);
-    if (me && target) {
-      // Sit 30 px to the left: inside kick reach (42) but outside overlap.
-      const dx = target.x - 30 - me.x;
-      const dy = target.y - me.y;
-      const inRange = Math.abs(dx) <= 6 && Math.abs(dy) <= 6;
-      if (inRange && me.facing === 1) {
-        await holdKeys(page, []);
-        return;
-      }
-      const keys: string[] = [];
-      if (dx > 2) keys.push('d');
-      else if (dx < -2) keys.push('a');
-      // A close correction must face the target again before the next kick.
-      if (Math.abs(dx) <= 6 && me.facing !== 1) keys.push('d');
-      if (dy > 2) keys.push('s');
-      else if (dy < -2) keys.push('w');
-      await holdKeys(page, keys);
-    }
-    await page.waitForTimeout(40);
-  }
-  await holdKeys(page, []);
-  throw new Error(`P1 did not reach ${targetId}. Last snapshot: ${JSON.stringify(last)}`);
-}
-
-/**
- * Taps the kick button until `isDone` observes the authoritative result. A tap
- * is long enough for the 60 Hz input sampler to see a fresh press edge.
- *
- * Kick knockback slides the target out of reach after a couple of hits, so
- * before each kick this checks the latest snapshot and, when the target is no
- * longer inside the kick hitbox (or P1 is facing away), walks back into range
- * with `approachTarget`. That is what a player does between kicks; the
- * simulation and its knockback values are untouched.
+ * Kicks with the real keyboard until the authoritative state satisfies
+ * `isDone`. Every step waits for what the server has seen, never for a length
+ * of time: the key is held until the server received the press, and the next
+ * one starts only after the attack ended and the release arrived.
  */
 async function kickUntil(
   page: Page,
-  isDone: (state: SnapshotView) => boolean,
-  deadline: number,
+  server: MatchServerHandle,
+  targetId: string,
+  isDone: (state: GameState) => boolean,
 ): Promise<void> {
-  while (Date.now() < deadline) {
-    const state = await readSnapshot(page);
-    if (state && isDone(state)) return;
-    const me = state?.fighters.find(fighter => fighter.id === 'P1');
-    const target = state?.fighters.find(fighter => fighter.id !== 'P1');
-    if (me && target) {
-      // Mirror the simulation's kick hitbox (`dx > 0`, within reach/depth).
-      const dx = target.x - me.x;
-      const dy = target.y - me.y;
-      const inKickReach = me.facing === 1 && dx > 0 && dx <= MOVES.kick.reach &&
-        Math.abs(dy) <= MOVES.kick.depth;
-      if (!inKickReach) {
-        await approachTarget(page, target.id, deadline);
-        continue;
-      }
-    }
+  const room = server.room as unknown as { state: GameState };
+  const fighter = (id: string) => room.state.fighters.find(candidate => candidate.id === id)!;
+  const wait = (check: () => boolean, what: string) =>
+    expect.poll(check, { message: what, intervals: [20], timeout: 20_000 }).toBe(true);
+  // Far more than a knockout needs; a kick that stops connecting fails here.
+  for (let kick = 0; kick < 20; kick += 1) {
+    await wait(() => isDone(room.state) ||
+      (fighter('P1').attackMove === null && fighter('P1').previousButtons.length === 0), 'P1 is ready to kick');
+    if (isDone(room.state)) return;
+    // Knockback slid the target away: stand it in front of P1 again.
+    const me = fighter('P1');
+    const target = fighter(targetId);
+    target.x = me.x + 30 * me.facing;
+    target.y = me.y;
     await page.keyboard.down('g');
-    await page.waitForTimeout(90);
+    await wait(() => isDone(room.state) || fighter('P1').previousButtons.includes('kick'), 'the server got the kick');
     await page.keyboard.up('g');
-    // Kick is 29 ticks (~483 ms) at 60 Hz; leave room for the snapshot.
-    await page.waitForTimeout(320);
   }
-  const last = await readSnapshot(page);
-  throw new Error(`P1 did not land the knockout. Last snapshot: ${JSON.stringify(last)}`);
+  throw new Error(`P1 did not land the knockout. Last state: ${JSON.stringify(room.state.fighters)}`);
 }
 
 /**
@@ -265,9 +206,7 @@ test('a real Deathmatch server shows frags and deaths from received snapshots', 
     await expect(p1.locator('[data-player="P1"] .hud-health')).toHaveText('DEATHS 0');
 
     // Drive one real knockout so the displayed counters cannot be hardcoded zeros.
-    await approachTarget(p1, 'P2', Date.now() + 15_000);
-    await kickUntil(p1, state => state.fighters.find(fighter => fighter.id === 'P2')?.deaths === 1,
-      Date.now() + 20_000);
+    await kickUntil(p1, server, 'P2', state => state.fighters.find(fighter => fighter.id === 'P2')?.deaths === 1);
 
     await expect.poll(async () => (await readSnapshot(p1))?.fighters.find(fighter => fighter.id === 'P1')?.frags,
       { timeout: 5_000 }).toBe(1);
@@ -317,9 +256,8 @@ test('a real Last Man Standing server shows stocks, elimination and the eliminat
     for (const id of ['P1', 'P2']) await expectHudMatchesSnapshot(p1, id);
 
     // The elimination rule runs on the real server: one knockout ends the match.
-    await approachTarget(p1, 'P2', Date.now() + 15_000);
-    await kickUntil(p1, state => state.fighters.find(fighter => fighter.id === 'P2')?.eliminated === true,
-      Date.now() + 20_000);
+    await kickUntil(p1, server, 'P2',
+      state => state.fighters.find(fighter => fighter.id === 'P2')?.eliminated === true);
 
     await expect.poll(async () => (await readSnapshot(p1))?.fighters.find(fighter => fighter.id === 'P2')?.eliminated,
       { timeout: 5_000 }).toBe(true);

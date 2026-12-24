@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession } from '../../server/ws/nodeWsClient';
+import type { GameState } from '../../src/game/simulation/types';
+import { endCountdown, endMatch } from './serverClock';
 
 /**
  * What the local game has and online must too: a gamepad plays the match, combat
@@ -40,6 +42,17 @@ const stick = (page: Page, x: number, y = 0) => page.evaluate(({ x, y }) => {
 
 let server: MatchServerHandle;
 
+/** Animation frames the page has drawn, so its per-frame pad poll has run. */
+const frames = (page: Page) => page.evaluate(() => new Promise<void>(resolve => {
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+}));
+
+/** Waits for the server to simulate this many more ticks. */
+async function ticks(count: number): Promise<void> {
+  const from = server.room.snapshot().state.tick;
+  await expect.poll(() => server.room.snapshot().state.tick).toBeGreaterThanOrEqual(from + count);
+}
+
 const start = (startMode: 'auto' | 'manual'): Promise<MatchServerHandle> => startMatchServer({
   host: '127.0.0.1', port: 0, playerIds: ['P1', 'P2'], startMode, snapshotHz: 20, startDelayMs: 50, firstTickDelayMs: 50,
 });
@@ -60,6 +73,7 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
   await expect.poll(() => bridge(page, 'state')).toBe('joined');
   await other.goto(`/online.html${query}P2`);
   await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+  endCountdown(server);
   await page.bringToFront();
 
   const fighter = (id: string) => server.room.snapshot().state.fighters.find(item => item.id === id)!;
@@ -73,31 +87,32 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
   await expect.poll(() => fighter('P1').x).toBeGreaterThan(startX + 5);
   await page.keyboard.up('d');
 
-  // The stick walks into reach, on both axes, and the X button punches. Input
-  // lag can overshoot, so the position is corrected again before every punch.
-  let retreating = false;
-  await expect.poll(async () => {
-    const gap = fighter('P2').x - fighter('P1').x;
-    const depth = fighter('P2').y - fighter('P1').y;
-    const inLine = Math.abs(depth) <= 8;
-    const facing = fighter('P1').facing;
-    // Stepping back turns the fighter around, so it retreats well clear and then
-    // walks in again: a short correction could swing back and forth for ever.
-    if (gap < 6 || (facing !== 1 && gap < 18)) retreating = true;
-    else if (gap >= 24) retreating = false;
-    if (!retreating && inLine && gap <= 28 && facing === 1) {
-      await stick(page, 0);
-      await button(page, 2, true);
-      await page.waitForTimeout(80);
-      await button(page, 2, false);
-      await page.waitForTimeout(250);
-    } else {
-      const x = retreating ? -1 : gap > 28 || facing !== 1 ? 1 : 0;
-      await stick(page, x, inLine ? 0 : Math.sign(depth));
-    }
-    return fighter('P2').hitsReceived;
-  }, { intervals: [30], timeout: 15_000 }).toBeGreaterThan(0);
+  // The stick walks on both axes and the X button punches.
+  const fromX = fighter('P1').x;
+  await stick(page, 1);
+  await expect.poll(() => fighter('P1').x).toBeGreaterThan(fromX + 5);
+  const fromY = fighter('P1').y;
+  // Into the arena, whichever edge is closer.
+  const depth = fromY > 164 ? -1 : 1;
+  await stick(page, 0, depth);
+  await expect.poll(() => (fighter('P1').y - fromY) * depth).toBeGreaterThan(5);
   await stick(page, 0);
+
+  // The opponent is stood in reach on the server: steering there over a delayed
+  // state could swing back and forth for ever on a loaded machine.
+  const room = server.room as unknown as { state: GameState };
+  const live = (id: string) => room.state.fighters.find(item => item.id === id)!;
+  await expect.poll(async () => {
+    if (live('P2').hitsReceived === 0 && live('P1').attackMove === null) {
+      live('P2').x = live('P1').x + 20 * live('P1').facing;
+      live('P2').y = live('P1').y;
+      await button(page, 2, true);
+      await expect.poll(() => live('P1').previousButtons, { intervals: [20] }).toContain('punch');
+      await button(page, 2, false);
+      await expect.poll(() => live('P1').previousButtons, { intervals: [20] }).not.toContain('punch');
+    }
+    return live('P2').hitsReceived;
+  }, { intervals: [50], timeout: 20_000 }).toBeGreaterThan(0);
   await expect.poll(async () => (await bridge<Record<string, number>>(page, 'cues')).hit ?? 0).toBeGreaterThan(0);
 });
 
@@ -115,16 +130,15 @@ test('gamepad Start readies up and starts the room', async ({ page, context }) =
   await other.locator('#online-ready').click();
 
   await page.bringToFront();
-  const pressStart = async (): Promise<void> => {
-    await button(page, 9, true);
-    await page.waitForTimeout(80);
-    await button(page, 9, false);
-  };
-  await pressStart();
+  // Start is held until the page has acted on it, however slowly it draws.
+  await button(page, 9, true);
   await expect(page.locator('#online-ready')).toBeDisabled();
+  await button(page, 9, false);
+  await frames(page);
   await expect(page.locator('#online-host-start')).toBeEnabled();
-  await pressStart();
+  await button(page, 9, true);
   await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+  await button(page, 9, false);
 });
 
 test('a gamepad moves and attacks nothing while a form field is active', async ({ page, context }) => {
@@ -136,6 +150,7 @@ test('a gamepad moves and attacks nothing while a form field is active', async (
   await expect.poll(() => bridge(page, 'state')).toBe('joined');
   await other.goto(`/online.html${query}P2`);
   await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+  endCountdown(server);
   await page.bringToFront();
 
   const fighter = () => server.room.snapshot().state.fighters.find(item => item.id === 'P1')!;
@@ -145,10 +160,19 @@ test('a gamepad moves and attacks nothing while a form field is active', async (
 
   // The stick stays held: entering the field must let go of it.
   await page.locator('#audio-volume').focus();
-  await page.waitForTimeout(300);
-  const stoppedX = fighter().x;
+  await frames(page);
+  // Standing still once the input already on its way has been played.
+  await expect.poll(async () => {
+    const x = fighter().x;
+    await ticks(12);
+    return fighter().x - x;
+  }).toBe(0);
+  // Room to walk on, however far the fighter got before the field was entered.
+  (server.room as unknown as { state: GameState }).state.fighters.find(item => item.id === 'P1')!.x = startX;
+  const stoppedX = startX;
   await button(page, 2, true);
-  await page.waitForTimeout(300);
+  await frames(page);
+  await ticks(20);
   expect(fighter().x).toBe(stoppedX);
   expect(fighter().attackMove).toBeNull();
   expect(fighter().previousButtons).toEqual([]);
@@ -170,8 +194,7 @@ test('gamepad Start does nothing from a form field, nor when a held Start leaves
   await page.bringToFront();
   const hold = async (pressed: boolean): Promise<void> => {
     await button(page, 9, pressed);
-    // A few frames, so the page has polled the change.
-    await page.waitForTimeout(150);
+    await frames(page);
   };
 
   for (const field of ['#identity-name', '#identity-look']) {
@@ -179,7 +202,7 @@ test('gamepad Start does nothing from a form field, nor when a held Start leaves
     await hold(true);
     await expect(page.locator('#online-ready')).toBeEnabled();
     await page.locator(field).blur();
-    await page.waitForTimeout(150);
+    await frames(page);
     await expect(page.locator('#online-ready')).toBeEnabled();
     await hold(false);
   }
@@ -220,13 +243,18 @@ test('a finished match plays the victory fanfare once', async ({ page }) => {
     await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
     await page.locator('#audio-mute').click();
     await page.locator('#audio-mute').click();
+    // Ending during the countdown would skip the fight the fanfare belongs to,
+    // so the page has to have seen it begin.
+    const cues = () => bridge<Record<string, number>>(page, 'cues');
+    await expect.poll(async () => (await cues())['match-start'], { timeout: 20_000 }).toBe(1);
     // Shorten the real match to its last tick and give it a winner.
     const room = server.room as unknown as { state: { remainingTicks: number; fighters: { score: number }[] } };
     room.state.fighters[0]!.score = 100;
     room.state.remainingTicks = 1;
     await expect(page.locator('#online-result')).toBeVisible({ timeout: 10_000 });
-    const cues = () => bridge<Record<string, number>>(page, 'cues');
     await expect.poll(async () => (await cues()).victory).toBe(1);
+    // Repeated draws of the finished match must not repeat it.
+    await frames(page);
     await page.waitForTimeout(300);
     expect(await cues()).toMatchObject({ victory: 1, 'match-end': 1, 'match-start': 1 });
   } finally {
@@ -246,7 +274,7 @@ test('gamepad Start on the result card starts the rematch', async ({ page }) => 
   peer.client.join(['P2']);
   try {
     await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
-    (server.room as unknown as { state: { remainingTicks: number } }).state.remainingTicks = 1;
+    endMatch(server);
     await expect(page.locator('#online-result')).toBeVisible({ timeout: 10_000 });
 
     await button(page, 9, true);

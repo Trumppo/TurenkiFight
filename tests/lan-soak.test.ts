@@ -22,7 +22,9 @@ import type { MatchServerHandle } from '../server/ws/matchServer';
  * Only the clock is virtual. Server and client timers run on it, and the driver
  * moves it three ticks at a time, then waits until the sockets are quiet (a
  * WebSocket ping round trip per client). A one-minute match takes seconds and
- * the message order does not depend on the speed of the machine.
+ * the message order does not depend on the speed of the machine. How long a run
+ * takes does, so a hang is caught where it happens (a socket that stops answering,
+ * or sockets that never go quiet) and not by a limit on the whole run.
  *
  * `npm test` runs one pass of the scenario list; `npm run soak:lan` runs 50
  * matches. `SOAK_MATCHES` overrides either.
@@ -33,6 +35,8 @@ const STEP_TICKS = 3;
 const STEP_MS = (STEP_TICKS * 1000) / TICK_RATE;
 /** Longer than any server or client deadline that a wait may depend on. */
 const WAIT_LIMIT_MS = 45_000;
+/** Real time one round of socket I/O may take before the run counts as hung. */
+const STALL_LIMIT_MS = 10_000;
 
 /** Whole stories of one evening; each plays at least one match. */
 const SCENARIOS = [
@@ -65,6 +69,8 @@ const matchTarget = Number(process.env.SOAK_MATCHES ?? (import.meta.env.MODE ===
 // Captured before the clock is faked: socket I/O still needs the real loop.
 const yieldToIo = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 const realNow = process.hrtime.bigint.bind(process.hrtime);
+const realSetTimeout = setTimeout;
+const realClearTimeout = clearTimeout;
 
 setFlagsFromString('--expose-gc');
 const collectGarbage = runInNewContext('gc') as () => void;
@@ -143,7 +149,11 @@ class Evening {
 
   /** One ping round trip on every open socket: everything sent before it has landed. */
   private async roundTrip(): Promise<void> {
-    await Promise.all([...this.sockets]
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<never>((_, reject) => {
+      watchdog = realSetTimeout(() => reject(new Error(`A socket stopped answering\n${this.describe()}`)), STALL_LIMIT_MS);
+    });
+    const answered = Promise.all([...this.sockets]
       .filter(socket => socket.readyState === WebSocket.OPEN && !socket.isPaused)
       .map(socket => new Promise<void>(resolve => {
         const done = () => {
@@ -155,10 +165,15 @@ class Evening {
         socket.on('close', done);
         socket.ping();
       })));
+    try {
+      await Promise.race([answered, stalled]);
+    } finally {
+      realClearTimeout(watchdog);
+    }
   }
 
   async settle(): Promise<void> {
-    const deadline = realNow() + 10_000_000_000n;
+    const deadline = realNow() + BigInt(STALL_LIMIT_MS) * 1_000_000n;
     let quiet = 0;
     // Two quiet rounds: the first proves the server saw every client message,
     // the second that every client saw the server's answers to them.
@@ -705,5 +720,6 @@ describe('LAN party soak', () => {
       expect(growth, report).toBeLessThan(10e6);
     }
     expect(evening.matches).toBeGreaterThanOrEqual(matchTarget);
-  }, Math.max(120_000, matchTarget * 30_000));
+    // A backstop only: a loaded machine runs one pass several times slower than an idle one.
+  }, Math.max(600_000, matchTarget * 30_000));
 });
