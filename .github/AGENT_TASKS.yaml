@@ -2837,6 +2837,24 @@ tasks:
       - An item lasts 15 s from first pickup and blinks faster during the last 3 s without cancelling a committed attack
       - A melee item works as data plus art, causing strong stagger and no automatic knockdown
 
+  - id: TEST-INFRA-SPEED
+    title: Shard the browser suite in CI and make the known flaky tests deterministic
+    assigned_role: coder-session
+    session_id: coder-session-20261224-test-infra
+    status: review
+    priority: P1
+    specification: AGENTS.md
+    branch: coder/test-infra-speed
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/243"
+    depends_on: []
+    scope: [.github/workflows/ci.yml, .github/workflows/retro-visual-qa.yml, tests, AGENTS.md, .opencode/agents/coder.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The browser suite runs in parallel shards and a job named browser-smoke fails if any shard fails
+      - The known load-sensitive tests wait for observed state instead of wall-clock time, with no assertion weakened
+      - AGENTS.md says to run focused tests locally and the full browser suite in CI
+    out_of_scope: [product-code, repository-settings, branch-protection, self-hosted-runners]
+    last_updated: "2026-12-24"
+
   - id: ARENA-TYOVAENTALO
     title: Turengin työväentalo as a fourth playable arena
     assigned_role: coder-session

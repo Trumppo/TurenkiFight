@@ -22,9 +22,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  browser-smoke:
+  browser-shard:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,10 +36,22 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
+          overwrite: true
           path: test-results/
           if-no-files-found: ignore
+
+  # The one check to require: it reports the shards together. `always()` matters,
+  # because a skipped required check counts as passed.
+  browser-smoke:
+    needs: browser-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every browser shard to pass
+        run: test "${{ needs.browser-shard.result }}" = "success"
