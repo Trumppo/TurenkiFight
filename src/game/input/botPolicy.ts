@@ -4,6 +4,9 @@ import {
   OBJECT_PICKUP_REACH_Y,
 } from '../simulation/step';
 import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
+import {
+  canGrabStanding, isGuardRooted,
+} from '../simulation/closeCombat';
 import { matchTick } from '../simulation/matchTick';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/types';
 
@@ -52,9 +55,12 @@ import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/t
  * evaluated every idle tick because the band is transient, and the attack
  * recovery cycle spaces them out.
  *
- * There is one difficulty and no pathfinding, blocking, throwing or combos;
- * the game has no throw move. Tuning constants live here so presentation and
- * simulation stay untouched by bot decisions.
+ * Close combat uses the same chords as a human: now and then the bot guards a
+ * strike winding up at it, throws a standing opponent within arm's length
+ * (usually when that opponent is guarding) and picks up downed bodies.
+ *
+ * There is one difficulty and no pathfinding or combos. Tuning constants live
+ * here so presentation and simulation stay untouched by bot decisions.
  */
 export const BOT_TUNING = {
   /** Stop closing horizontally inside punch reach; this keeps the bot facing the target. */
@@ -155,7 +161,15 @@ export const BOT_TUNING = {
   grabChance: 0.6,
   /** Ticks the body must still have on the floor beyond the pickup itself. */
   grabTimeMargin: 6,
-} as const;
+  /** Share of incoming strikes the bot tries to guard. */
+  guardChance: 0.2,
+  /** A standing opponent this close on x may be walked up to and thrown. */
+  standingGrabApproach: 40,
+  /** Ticks per decision about that, and the shares that say yes. */
+  standingGrabPeriod: 24,
+  standingGrabChance: 0.1,
+  /** A guard only loses to a throw. */
+  guardedGrabChance: 0.8,} as const;
 
 /**
  * Why the bot wants to jump this tick. The reason is part of the public API so
@@ -248,6 +262,11 @@ function isEvasiveSituation(self: Fighter, target: Fighter): boolean {
   return self.health <= BOT_TUNING.hurtHealthThreshold || isCornered(self, target);
 }
 
+/** Rooted by an own throw or guard. */
+function isBusy(self: Fighter): boolean {
+  return !!self.throwFrames || !!self.grabFrames || isGuardRooted(self);
+}
+
 /**
  * The jump conditions shared by `botInput` and the tests. `null` means the bot
  * stays grounded this tick. Attacks are resolved separately: `botInput` skips a
@@ -255,7 +274,7 @@ function isEvasiveSituation(self: Fighter, target: Fighter): boolean {
  * one melee tick for the jump.
  */
 function jumpReason(state: GameState, self: Fighter, target: Fighter, seed: number): BotJumpReason | null {
-  if (self.z !== 0 || self.attackMove !== null || self.hitstun !== 0 || self.throwFrames) return null;
+  if (self.z !== 0 || self.attackMove !== null || self.hitstun !== 0 || isBusy(self)) return null;
   const tick = matchTick(state);
 
   const dx = target.x - self.x;
@@ -331,7 +350,7 @@ function heldObject(state: GameState, playerId: string): SimObject | undefined {
 /** The bot is able to take an item action this tick. */
 function canAct(self: Fighter): boolean {
   return !self.eliminated && self.koTimer === 0 && self.health > 0 && self.z === 0
-    && self.attackMove === null && self.hitstun === 0 && !self.throwFrames;
+    && self.attackMove === null && self.hitstun === 0 && !isBusy(self);
 }
 
 const manhattan = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
@@ -414,7 +433,7 @@ function inAttackRecovery(self: Fighter): boolean {
 /** A throw needs a grounded, unstunned holder but tolerates attack recovery. */
 function canThrowNow(self: Fighter): boolean {
   return !self.eliminated && self.koTimer === 0 && self.health > 0 && self.z === 0
-    && self.hitstun === 0 && !self.throwFrames && inAttackRecovery(self);
+    && self.hitstun === 0 && !isBusy(self) && inAttackRecovery(self);
 }
 
 /**
@@ -467,12 +486,46 @@ function bodyToLift(state: GameState, self: Fighter, target: Fighter | undefined
     .sort((a, b) => manhattan(a, self) - manhattan(b, self) || a.id.localeCompare(b.id))[0];
 }
 
-/** Walk up to the body, then press punch and kick together. */
-function liftInput(self: Fighter, body: Fighter): PlayerInput {
+/** True while none of the buttons is held, so pressing them is a fresh chord. */
+const released = (self: Fighter, ...buttons: string[]): boolean =>
+  buttons.every(button => !self.previousButtons.includes(button));
+
+/**
+ * Punch and jump together against a strike that is still winding up and would
+ * reach the bot. The choice is made once per strike, from the tick it started.
+ */
+function guardInput(state: GameState, self: Fighter, seed: number): PlayerInput | undefined {
+  if (!canAct(self) || self.guardFrames || !released(self, 'punch', 'jump')) return undefined;
+  for (const attacker of state.fighters) {
+    if (attacker.id === self.id || !attacker.attackMove || !isTargetable(attacker)) continue;
+    if (self.team !== undefined && attacker.team === self.team) continue;
+    const move = MOVES[attacker.attackMove];
+    const elapsed = move.startup + move.active + move.recovery - attacker.attackFrames;
+    const dx = (self.x - attacker.x) * attacker.facing;
+    if (elapsed >= move.startup || dx <= 0 || dx > move.reach || Math.abs(self.y - attacker.y) > move.depth) continue;
+    if (noise(seed, self.id, matchTick(state) - elapsed, 10) >= BOT_TUNING.guardChance) continue;
+    return { ...botNeutralInput(self.id), punch: true, jump: true };
+  }
+  return undefined;
+}
+
+/** True when the bot wants to get hold of its standing target now. */
+function wantsStandingGrab(state: GameState, self: Fighter, target: Fighter, seed: number): boolean {
+  if (!canAct(self) || heldObject(state, self.id) || !canGrabStanding(self, target)) return false;
+  if (Math.abs(target.x - self.x) > BOT_TUNING.standingGrabApproach || Math.abs(target.y - self.y) > BOT_TUNING.attackDepth) {
+    return false;
+  }
+  const window = Math.floor(matchTick(state) / BOT_TUNING.standingGrabPeriod);
+  const chance = isGuardRooted(target) ? BOT_TUNING.guardedGrabChance : BOT_TUNING.standingGrabChance;
+  return noise(seed, self.id, window, 11) < chance;
+}
+
+/** Walk up to the body or opponent, then press punch and kick together. */
+function grabInput(self: Fighter, body: Fighter): PlayerInput {
   const input = botNeutralInput(self.id);
   if (isInGrabReach(self, body)) {
     // The chord needs fresh presses, so let go of a held button first.
-    if (!self.previousButtons.includes('punch') && !self.previousButtons.includes('kick')) {
+    if (released(self, 'punch', 'kick')) {
       input.punch = true;
       input.kick = true;
     }
@@ -510,8 +563,12 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   if (!self || self.eliminated || self.koTimer > 0 || self.downTicks) return botNeutralInput(playerId);
   const target = nearestOpponent(state, playerId);
   if (self.throwFrames) return aimInput(self, target);
+  if (isBusy(self)) return botNeutralInput(playerId);
+  const guarded = guardInput(state, self, seed);
+  if (guarded) return guarded;
+  if (target && wantsStandingGrab(state, self, target, seed)) return grabInput(self, target);
   const body = bodyToLift(state, self, target, seed);
-  if (body) return liftInput(self, body);
+  if (body) return grabInput(self, body);
   if (!target) return botNeutralInput(playerId);
 
   const dx = target.x - self.x;

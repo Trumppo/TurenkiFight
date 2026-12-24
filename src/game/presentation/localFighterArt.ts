@@ -86,8 +86,8 @@ export function localFighterHand(pose: FighterPose, frame: number):
   return { x: chest[0]+hand[0], y: chest[1]+hand[1], angle, front: true };
 }
 
-/** The thrower's stages of a body throw; the code-drawn art poses both arms for them. */
-export type LocalThrowTag = 'grab' | 'lift' | 'throw-body';
+/** The thrower's stages and the guard; the code-drawn art poses both arms for them. */
+export type LocalThrowTag = 'grab' | 'lift' | 'throw-body' | 'guard';
 /** Hands and elbows relative to the chest, plus how far the body crouches and leans. */
 type ThrowArms = { bob: number; lean: number; fh: Pt; fe: Pt; rh: Pt; re: Pt; angle: number; holds: boolean };
 const arms = (bob: number, lean: number, fh: Pt, fe: Pt, rh: Pt, re: Pt, holds = false, angle = 0): ThrowArms =>
@@ -111,9 +111,15 @@ const THROW_ARMS: Readonly<Record<LocalThrowTag, readonly ThrowArms[]>> = {
     arms(4, 8, [31, 4], [23, 3], [20, 8], [-2, 12]),
     arms(2, 3, [24, 8], [18, 14], [-10, 8], [-16, 14]),
   ],
+  // Forearms up in front of the face, then braced.
+  guard: [
+    arms(3, -2, [15, -10], [21, 8], [8, -2], [-4, 16]),
+    arms(5, -3, [16, -16], [22, 4], [11, -8], [0, 14]),
+  ],
 };
 export const LOCAL_THROW_FRAMES: Readonly<Record<LocalThrowTag, number>> = {
   grab: THROW_ARMS.grab.length, lift: THROW_ARMS.lift.length, 'throw-body': THROW_ARMS['throw-body'].length,
+  guard: THROW_ARMS.guard.length,
 };
 export const isLocalThrowTag = (tag: string): tag is LocalThrowTag => tag in THROW_ARMS;
 export const localThrowKey = (id: string, tag: LocalThrowTag, frame: number) => `local-fighter-${id}-${tag}-${frame}`;

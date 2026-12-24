@@ -369,7 +369,7 @@ export class FighterArt {
       // Phaser mirrors inside the frame, so an off-centre anchor mirrors too.
       .setOrigin(fighter.facing < 0 ? 1 - originX : originX, (held?.y ?? pivot.y) / run[index].h)
       .setScale(SHEET_SCALE);
-    if (down && isLocalThrowTag(down)) {
+    if (down && down !== 'guard' && isLocalThrowTag(down)) {
       const carry = run[index].carry ?? lostCarry(pivot);
       this.holds.set(fighter.id, {
         sprite, angle: carry.angle * side, front: carry.front,

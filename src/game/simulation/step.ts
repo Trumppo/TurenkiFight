@@ -7,6 +7,11 @@ import {
   BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS, THROW_CHORD_TICKS, advanceThrows, cancelThrow, isBodyInHands,
   liftTarget, sameTeam, throwPhase,
 } from './bodyThrow';
+import {
+  GUARD_CHORD_TICKS, GUARD_PUSHBACK_PX, GUARD_TICKS, STANDING_THROW_DAMAGE, STANDING_THROW_POINTS,
+  STANDING_THROW_RELEASE_Z, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS, STANDING_THROW_VZ,
+  advanceStandingThrows, breakGuard, isGuardRooted, isGuarding, standingTarget,
+} from './closeCombat';
 export { MATCH_TICKS } from './modes';
 export { MODE_RULES, aliveCount, compareTieBreak, modeMetric, modeRules, modeWinner, WAVE_RULES, MATCH_DURATION_MINUTES, matchDurationTicks } from './modes';
 export type { ArenaId, EndReason, ModeId, ModeRules, RespawnPolicy, Team, TieBreakCriterion, WaveRules, WaveState } from './types';
@@ -38,6 +43,9 @@ export const COUNTDOWN_TICKS = 180;
  * `Math.SQRT1_2` so they are not faster than axis movement.
  */
 export const FIGHTER_SPEED = 1.56;
+/** Vertical speed a jump starts with, and what gravity takes off it per tick. */
+export const JUMP_VZ = 5.2;
+export const FIGHTER_GRAVITY = 0.35;
 /** Derived for tests and documentation; never tune the literal above separately. */
 export const FIGHTER_SPEED_PX_PER_SECOND = FIGHTER_SPEED * TICK_RATE;
 export const MOVES: Record<Move, { startup: number; active: number; recovery: number; damage: number; points: number; reach: number; depth: number; height: number }> = {
@@ -204,6 +212,24 @@ function isThrowChord(fighter: Fighter, pressed: readonly string[]): boolean {
   return elapsed <= THROW_CHORD_TICKS && pressed.includes(move === 'punch' ? 'kick' : 'punch');
 }
 /**
+ * Punch and jump ask for a guard the same way: pressed together, or the second
+ * within `GUARD_CHORD_TICKS`. A punch still winding up and a jump just started
+ * are taken back.
+ */
+function isGuardChord(fighter: Fighter, pressed: readonly string[]): boolean {
+  const held = fighter.previousButtons;
+  if (fighter.guardFrames || !held.includes('punch') || !held.includes('jump')) return false;
+  const move = fighter.attackMove;
+  if (fighter.z === 0 && fighter.vz === 0) {
+    if (move === null) return pressed.includes('punch') && pressed.includes('jump');
+    if (move !== 'punch') return false;
+    const elapsed = MOVES.punch.startup + MOVES.punch.active + MOVES.punch.recovery - fighter.attackFrames;
+    return elapsed <= GUARD_CHORD_TICKS && pressed.includes('jump');
+  }
+  const sinceJump = Math.round((JUMP_VZ - fighter.vz) / FIGHTER_GRAVITY);
+  return move === null && fighter.vz > 0 && sinceJump <= GUARD_CHORD_TICKS && pressed.includes('punch');
+}
+/**
  * Match creation accepts either the historical positional form
  * (`createState(ids, phase)`) or a setup object (`createState({ mode })`).
  * Score Brawl is the default and omits `mode` so the state keeps its canonical
@@ -300,6 +326,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (copy.downTicks === 0) delete copy.downTicks;
     if (copy.throwFrames === 0) delete copy.throwFrames;
     if (copy.grabImmunity === 0) delete copy.grabImmunity;
+    if (copy.guardFrames === 0) delete copy.guardFrames;
+    if (copy.grabFrames === 0) delete copy.grabFrames;
     return copy;
   });
   const next: GameState = { ...state, tick: state.tick + 1, fighters, events: [],
@@ -344,6 +372,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     delete target.thrownBy;
     delete target.thrownVx;
     delete target.grabImmunity;
+    delete target.guardFrames;
     // Wave enemies leave the current wave instead of respawning. The wave
     // lifecycle revives the active slots when the next wave starts.
     if (wave && target.team === wave.enemyTeam) {
@@ -368,6 +397,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     target.attackFrames = 0;
     target.attackCooldown = 0;
     target.vz = Math.min(target.vz, 0);
+    breakGuard(target);
   };
   /**
    * Shared hit resolution for fighter attacks and thrown objects. Scoring,
@@ -383,9 +413,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   const wave = rules.wave;
   const scores = (attacker: Fighter): boolean => !wave || attacker.team === wave.scoringTeam;
   const knockouts: { attacker: PlayerId; target: PlayerId }[] = [];
-  const applyHit = (attacker: Fighter, target: Fighter, move: Move, facing: Direction = attacker.facing): void => {
+  const applyHit = (attacker: Fighter, target: Fighter, move: Move, facing: Direction = attacker.facing,
+    profile: { damage: number; points: number } = MOVES[move]): void => {
     if (sameTeam(attacker, target)) return;
-    const profile = MOVES[move];
     if (rules.hitScoring && scores(attacker)) attacker.score += profile.points;
     if (rules.trackDamage) attacker.damageDealt = (attacker.damageDealt ?? 0) + profile.damage;
     target.hitsReceived++;
@@ -405,10 +435,17 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       // (or refresh) the 3-tick freeze. Hits in the same tick or during an
       // active freeze refresh the counter; they never exceed the KO maximum.
       stagger(target, move, facing);
-      // Any hit interrupts a pickup or drops a carried body.
+      // Any hit interrupts a throw, drops a carried body and opens a guard.
       cancelThrow(target, fighters);
-      if (KNOCKDOWN_MOVES[move]) knockDown(target);      next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
+      breakGuard(target);
+      if (KNOCKDOWN_MOVES[move]) knockDown(target);
+      next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
     }
+  };
+  /** A guarded strike or bottle: no HP, only a small push and the freeze that sells it. */
+  const block = (target: Fighter, facing: Direction) => {
+    target.x = clampX(target.x + GUARD_PUSHBACK_PX * facing);
+    next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
   };
   if (state.phase === 'results' || state.phase === 'lobby') return next;
   if (state.phase === 'countdown') {
@@ -478,33 +515,44 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (f.hitstun > 0) { applyKnockback(f); f.hitstun--; }
     if (f.attackFrames > 0) { f.attackFrames--; if (!f.attackFrames) f.attackMove=null; }
     f.attackCooldown = f.attackFrames;
+    if (f.guardFrames && !--f.guardFrames) delete f.guardFrames;
     const down = (f.downTicks ?? 0) > 0;
     if (f.grabImmunity && !--f.grabImmunity) delete f.grabImmunity;
     if (i && !stunned && !down && f.throwFrames) {
       // Rooted while picking up or throwing; a carried body can be aimed.
       if (throwPhase(f) === 'carry' && i.moveX) f.facing = i.moveX;
-    } else if (i && !stunned && !down) {
+    } else if (i && !stunned && !down && !f.grabFrames && !isGuardRooted(f)) {
       const scale = i.moveX && i.moveY ? Math.SQRT1_2 : 1;
       f.x = clampX(f.x + i.moveX * FIGHTER_SPEED * scale);
       f.y = clampY(f.y + i.moveY * FIGHTER_SPEED * scale);
       if (i.moveX) f.facing = i.moveX;
-      if (jumpPressed && f.z === 0 && !f.attackMove) f.vz = 5.2;
-      if (f.z === 0 && f.vz === 0 && isThrowChord(f, pressed)) chorded.add(f.id);
-      if (!f.attackMove) {
-        // `grab` is an action, not a move: only the three fighter attacks may
-        // seed `attackMove`.
-        const move = pressed.find((m): m is 'punch' | 'kick' | 'jumpkick' =>
-          (m === 'punch' || m === 'kick' || m === 'jumpkick') && (m === 'jumpkick' ? f.z > 0 : f.z === 0));
-        if (move) { f.attackMove=move; const d=MOVES[move]; f.attackFrames=d.startup+d.active+d.recovery; f.attackCooldown=f.attackFrames; f.hitTargets=[]; f.protection=0; }
+      if (isGuardChord(f, pressed)) {
+        // A guard replaces whatever its first button had started.
+        f.guardFrames = GUARD_TICKS;
+        f.attackMove = null;
+        f.attackFrames = 0;
+        f.attackCooldown = 0;
+        f.z = 0;
+        f.vz = 0;
+      } else {
+        if (jumpPressed && f.z === 0 && !f.attackMove) f.vz = JUMP_VZ;
+        if (f.z === 0 && f.vz === 0 && isThrowChord(f, pressed)) chorded.add(f.id);
+        if (!f.attackMove) {
+          // `grab` is an action, not a move: only the three fighter attacks may
+          // seed `attackMove`.
+          const move = pressed.find((m): m is 'punch' | 'kick' | 'jumpkick' =>
+            (m === 'punch' || m === 'kick' || m === 'jumpkick') && (m === 'jumpkick' ? f.z > 0 : f.z === 0));
+          if (move) { f.attackMove=move; const d=MOVES[move]; f.attackFrames=d.startup+d.active+d.recovery; f.attackCooldown=f.attackFrames; f.hitTargets=[]; f.protection=0; }
+        }
+        // Grab is processed after combat so it sees this tick's final position
+        // and knockout state. A press is consumed by one action only: pickup
+        // when empty-handed, throw when already holding.
+        if (pressed.includes('grab')) grabPressed.add(f.id);
       }
-      // Grab is processed after combat so it sees this tick's final position
-      // and knockout state. A press is consumed by one action only: pickup
-      // when empty-handed, throw when already holding.
-      if (pressed.includes('grab')) grabPressed.add(f.id);
     }
     if (isBodyInHands(f)) continue;
     f.z = Math.max(0, f.z+f.vz);
-    f.vz = f.z === 0 ? 0 : f.vz-0.35;
+    f.vz = f.z === 0 ? 0 : f.vz-FIGHTER_GRAVITY;
     if (down && f.z === 0) {
       f.downTicks!--;
       if (!f.downTicks) {
@@ -513,22 +561,31 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       }
     }
   }
-  // Pickups start before the hit scan, so a chord never also lands its first
-  // button's strike. Without a liftable body the attack simply carries on.
+  // Throws start before the hit scan, so a chord never also lands its first
+  // button's strike. A standing opponent comes before a downed body; with
+  // neither in reach the attack simply carries on.
   const lifting = new Set<PlayerId>();
+  const gripping = new Set<PlayerId>();
   for (const f of fighters.filter(f => chorded.has(f.id)).sort((a, b) => a.id.localeCompare(b.id))) {
     // An item in hand rules out every fighter throw.
     if (objects.some(object => object.state === 'held' && object.holder === f.id)) continue;
-    const body = liftTarget(f, fighters);
-    if (!body) continue;
+    const foe = standingTarget(f, fighters);
+    const body = foe ? undefined : liftTarget(f, fighters);
+    if (!foe && !body) continue;
     f.attackMove = null;
     f.attackFrames = 0;
     f.attackCooldown = 0;
     f.protection = 0;
-    f.throwFrames = BODY_THROW_TICKS;
-    f.throwTarget = body.id;
     grabPressed.delete(f.id);
-    lifting.add(f.id);
+    if (foe) {
+      f.grabFrames = STANDING_THROW_TICKS;
+      f.grabTarget = foe.id;
+      gripping.add(f.id);
+    } else if (body) {
+      f.throwFrames = BODY_THROW_TICKS;
+      f.throwTarget = body.id;
+      lifting.add(f.id);
+    }
   }
   const hits: { attacker: Fighter; target: Fighter; move: Move }[] = [];
   for (const a of fighters) {
@@ -552,9 +609,21 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     // Eliminated fighters are no longer valid targets, even later in the same tick.
     if (t.eliminated) continue;
     a.hitTargets.push(t.id);
-    applyHit(a, t, move);
+    if (isGuarding(t)) block(t, a.facing);
+    else applyHit(a, t, move);
   }
   // Throws and flying bodies pause with hit stop, like the fighters.
+  if (!frozen) advanceStandingThrows(fighters, gripping, (thrower, victim) => {
+    applyHit(thrower, victim, 'throw', thrower.facing, { damage: STANDING_THROW_DAMAGE, points: STANDING_THROW_POINTS });
+    // A lethal grip ends in an ordinary knockout, without a flight.
+    if (!victim.downTicks) return;
+    victim.hitstun = 0;
+    delete victim.knockback;
+    victim.thrownBy = thrower.id;
+    victim.thrownVx = thrower.facing * STANDING_THROW_SPEED_X;
+    victim.z = STANDING_THROW_RELEASE_Z;
+    victim.vz = STANDING_THROW_VZ;
+  });
   if (!frozen) advanceThrows(fighters, lifting, {
     clampX,
     knockDown: (victim, facing) => {
@@ -678,7 +747,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         a.id.localeCompare(b.id));
       const target = targets[0];
       if (target) {
-        if (thrower) applyHit(thrower, target, 'throw', (object.vx ?? THROW_SPEED_X) < 0 ? -1 : 1);
+        const direction = (object.vx ?? THROW_SPEED_X) < 0 ? -1 : 1;
+        if (isGuarding(target)) block(target, direction);
+        else if (thrower) applyHit(thrower, target, 'throw', direction);
         object.state = 'broken';
         delete object.holder;
         delete object.vx;

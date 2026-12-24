@@ -52,8 +52,12 @@ const FULL_TICKS = 7200;
 // Knockdown (2026-12-24): before it the final state and events were
 //   4f5a81d3ab8cd87e4baf710305e030840680865d114623ee198435ceaf795aba
 //   b74691a838f7548b132b9b9eb9e8d418efbef005bf8aaae3268e9f15741232b6
-const FULL_FINAL_STATE_SHA256 = '20fec6d5ece19281e87107a01edcca7cfee827510db8cf2a26daba9fcdb6d15e';
-const FULL_ORDERED_EVENTS_SHA256 = 'da9978ac286c429d8d1b3845075427e105ffba8bafd3b08b9a6d8b699e2ee34d';
+// Standing throw and guard (2026-12-24): the fixture's random buttons now form
+// guards and standing throws. Before:
+//   20fec6d5ece19281e87107a01edcca7cfee827510db8cf2a26daba9fcdb6d15e
+//   da9978ac286c429d8d1b3845075427e105ffba8bafd3b08b9a6d8b699e2ee34d
+const FULL_FINAL_STATE_SHA256 = '9274db62d5d6e026ec4aa2f1d6fc514bc76356992639cafd82e1e76409035412';
+const FULL_ORDERED_EVENTS_SHA256 = '6ff3fcf4899aaeb9e3dfe9514b20396b984232ae8f56b637cdad34c642486846';
 
 type Deferred<T> = {
   promise: Promise<T>;
