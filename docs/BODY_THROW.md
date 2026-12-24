@@ -54,3 +54,7 @@ The bottle left the hand at knee height and looked like it was rolling. It now s
 ![Body throw in the game](art/body-throw/in-game.png)
 
 Real game renders (local and online draw the same pixels): P1 throwing P2, then P2 throwing P1, with P3 as the bystander.
+
+![Body throw in the work hall](art/body-throw/in-game-tyovaentalo.png)
+
+The same throws in the work hall arena.

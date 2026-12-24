@@ -12,7 +12,8 @@ import { keyboardPlayerInput } from '../src/game/input/keyboardMapping';
 import { gamepadPlayerInput } from '../src/game/input/gamepadMapping';
 import { knockdownTag } from '../src/game/presentation/knockdownPose';
 import { CueBridge } from '../src/game/presentation/audio/cueBridge';
-import type { Fighter, GameState, Move, PlayerInput } from '../src/game/simulation/types';
+import { ARENA_RULE_IDS } from '../src/game/simulation/arenas';
+import type { ArenaId, Fighter, GameState, Move, PlayerInput } from '../src/game/simulation/types';
 
 const neutral = (playerId: string): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false });
 const press = (playerId: string, buttons: Partial<PlayerInput>): PlayerInput => ({ ...neutral(playerId), ...buttons });
@@ -262,11 +263,19 @@ describe('carrying and throwing', () => {
     const setups: MatchSetup[] = [
       {}, { mode: 'last-man-standing' }, { mode: 'deathmatch' },
       { mode: 'wave', teams: { P1: 'players', P2: 'enemies' } }, { mode: 'wave', teams: { P1: 'enemies', P2: 'players' } },
-      { arena: 'kkauppa' }, { arena: 'mesku' },
+      // Every arena the rules know, so a new one is covered without editing this.
+      ...ARENA_RULE_IDS.filter(id => id !== 'station').map(id => ({ arena: id as ArenaId })),
     ];
     for (const setup of setups) {
       const state = landed(released(scene(setup)));
       expect(fighter(state, 'P2'), JSON.stringify(setup)).toMatchObject({ health: 100, downTicks: KNOCKDOWN_TICKS });
+      // A client that joins mid-carry has to get the same match, arena included.
+      // Compared as canonical bytes: stocks modes omit `eliminated: false`.
+      const bytes = (snapshot: GameState) => encodeStateSnapshot({ version: 1, state: snapshot });
+      const carried = lifted(scene(setup));
+      const joined = decodeStateSnapshot(bytes(carried)).state;
+      expect(joined.arena, JSON.stringify(setup)).toBe(setup.arena);
+      expect(bytes(run(joined, 80)), JSON.stringify(setup)).toEqual(bytes(run(carried, 80)));
       expect(() => encodeStateSnapshot({ version: 1, state }), JSON.stringify(setup)).not.toThrow();
     }
   });
