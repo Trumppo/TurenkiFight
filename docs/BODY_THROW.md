@@ -13,7 +13,7 @@ Stand next to a knocked down opponent, facing them, with free hands, and press *
 | Flight | about 19 | 4 px per tick from 30 px up, about 75 px. |
 | Recovery | 16 | The thrower cannot act yet. |
 
-- **Input:** the second button may follow the first by up to 4 ticks (`THROW_CHORD_TICKS`), while that strike is still winding up and the first button is still held. With nothing to lift, the buttons attack as before, so there is no added delay. Keyboard and gamepad use the ordinary punch and kick buttons.
+- **Input:** the second button may follow the first by up to 4 ticks (`THROW_CHORD_TICKS`), while that strike is still winding up and the first button is still held. A standing opponent in reach is thrown instead ([STANDING_THROW_GUARD.md](STANDING_THROW_GUARD.md)); with neither, the buttons attack as before, so there is no added delay. Keyboard and gamepad use the ordinary punch and kick buttons.
 - **Reach:** 22 px ahead, 12 px in depth.
 - **No damage:** pickup, carry, flight, landing and collisions cost no HP and give no score, frag or damage statistic.
 - **Collisions:** a flying body knocks down every standing opponent of the thrower it passes through. They do not fly. Protected, downed and knocked out fighters are passed over.
@@ -22,7 +22,7 @@ Stand next to a knocked down opponent, facing them, with free hands, and press *
 - **Not allowed:** knocked out bodies, teammates, fighters still in the air, and any throw while holding an item.
 - **Bots** sometimes walk to a nearby downed opponent, pick them up and aim at a standing one.
 
-Not included: throwing a standing fighter, guard, the new item rules.
+Not included here: the standing throw and guard (slice 3, [STANDING_THROW_GUARD.md](STANDING_THROW_GUARD.md)) and the new item rules.
 
 ## Bottle throw arc
 

@@ -12,13 +12,17 @@
 import {
   BODY_CARRY_TICKS, BODY_PICKUP_TICKS, BODY_RECOVERY_TICKS, BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS,
 } from '../simulation/bodyThrow';
+import {
+  GUARD_ACTIVE_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_TICKS, isGuarding,
+} from '../simulation/closeCombat';
 import { KNOCKDOWN_TICKS } from '../simulation/step';
 import type { Fighter } from '../simulation/types';
 import type { FighterPose } from './fighterSprites';
 
-export type KnockdownTag = 'knockdown' | 'down' | 'getup' | 'grab' | 'lift' | 'throw-body' | 'carried' | 'thrown';
+export type KnockdownTag = 'knockdown' | 'down' | 'getup' | 'grab' | 'lift' | 'throw-body' | 'carried' | 'thrown' | 'guard';
 
-type Posed = Pick<Fighter, 'downTicks' | 'z' | 'throwFrames' | 'carriedBy' | 'thrownBy' | 'grabImmunity'>;
+type Posed = Pick<Fighter,
+  'downTicks' | 'z' | 'throwFrames' | 'carriedBy' | 'thrownBy' | 'grabImmunity' | 'guardFrames' | 'grabFrames'>;
 
 /** How long the fall and the get-up are shown; neither changes the rules. */
 const FALL_TICKS = 12;
@@ -26,7 +30,7 @@ const GETUP_TICKS = 18;
 
 export const KNOCKDOWN_FALLBACK_POSE: Readonly<Record<KnockdownTag, FighterPose>> = {
   knockdown: 'hit', down: 'ko', getup: 'hit',
-  grab: 'punch', lift: 'idle', 'throw-body': 'punch', carried: 'ko', thrown: 'ko',
+  grab: 'punch', lift: 'idle', 'throw-body': 'punch', carried: 'ko', thrown: 'ko', guard: 'idle',
 };
 
 /** Ticks of the pickup spent reaching; after them the thrower is crouched over the body. */
@@ -52,16 +56,26 @@ function throwerStage(left: number): { tag: 'grab' | 'lift' | 'throw-body'; prog
   return { tag: 'throw-body', progress };
 }
 
+/** A standing throw reaches during its startup and follows through in the recovery. */
+function grabStage(left: number): { tag: 'grab' | 'throw-body'; progress: number } {
+  return left > STANDING_THROW_RECOVERY_TICKS
+    ? { tag: 'grab', progress: (STANDING_THROW_TICKS - left) / (STANDING_THROW_TICKS - STANDING_THROW_RECOVERY_TICKS) }
+    // The second half of the body throw: arms already empty.
+    : { tag: 'throw-body', progress: 0.5 + (STANDING_THROW_RECOVERY_TICKS - left) / STANDING_THROW_RECOVERY_TICKS / 2 };
+}
+
 /**
  * How far a one-shot animation has run, 0..1, read from the state so it
  * freezes with hit stop and looks the same after a late snapshot: the fall, the
- * get-up and the thrower's stages. A fighter still in the air has not started
+ * get-up, the thrower's stages and the guard. A fighter still in the air has not started
  * falling onto the floor yet.
  */
 export function knockdownProgress(fighter: Posed): number {
   if (fighter.throwFrames) return Math.min(throwerStage(fighter.throwFrames).progress, 0.999);
+  if (fighter.grabFrames) return Math.min(grabStage(fighter.grabFrames).progress, 0.999);
   const tag = knockdownTag(fighter);
   const left = fighter.downTicks ?? 0;
+  if (tag === 'guard') return (GUARD_TICKS - fighter.guardFrames!) / GUARD_ACTIVE_TICKS;
   if (tag === 'getup') return (GETUP_TICKS - left) / GETUP_TICKS;
   if (tag !== 'knockdown' || fighter.z > 0) return 0;
   return (KNOCKDOWN_TICKS - left) / FALL_TICKS;
@@ -74,10 +88,11 @@ export const progressFrame = (progress: number, length: number): number =>
 
 export function knockdownTag(fighter: Posed): KnockdownTag | undefined {
   if (fighter.throwFrames) return throwerStage(fighter.throwFrames).tag;
+  if (fighter.grabFrames) return grabStage(fighter.grabFrames).tag;
   if (fighter.carriedBy) return 'carried';
   if (fighter.thrownBy) return 'thrown';
   const left = fighter.downTicks ?? 0;
-  if (left <= 0) return undefined;
+  if (left <= 0) return isGuarding(fighter) ? 'guard' : undefined;
   // A thrown body has already made its fall: it must not stand up to fall again.
   const slammed = (fighter.grabImmunity ?? 0) > GRAB_IMMUNITY_TICKS - FALL_TICKS;
   if (fighter.z > 0 || (!slammed && KNOCKDOWN_TICKS - left < FALL_TICKS)) return 'knockdown';

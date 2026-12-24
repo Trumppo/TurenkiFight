@@ -76,7 +76,7 @@ export function liftTarget(thrower: Fighter, fighters: readonly Fighter[]): Figh
     .sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
 }
 
-/** Stops a throw action. A body still carried falls where it is. */
+/** Stops a body or standing throw. A body still carried falls where it is. */
 export function cancelThrow(thrower: Fighter, fighters: readonly Fighter[]): void {
   const body = fighters.find(f => f.id === thrower.throwTarget);
   if (body && body.carriedBy === thrower.id) {
@@ -85,6 +85,8 @@ export function cancelThrow(thrower: Fighter, fighters: readonly Fighter[]): voi
   }
   delete thrower.throwTarget;
   delete thrower.throwFrames;
+  delete thrower.grabTarget;
+  delete thrower.grabFrames;
 }
 
 export type BodyHooks = {

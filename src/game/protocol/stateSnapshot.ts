@@ -3,6 +3,9 @@ import { ARENA_BOUNDS, COUNTDOWN_TICKS, KNOCKDOWN_TICKS, KO_HIT_STOP_TICKS, MOVE
 import { MATCH_DURATION_MINUTES, matchDurationTicks } from '../simulation/modes';
 import { BODY_THROW_SPEED_X, BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS, throwPhase } from '../simulation/bodyThrow';
 import { ARENA_RULES, type ArenaRuleId } from '../simulation/arenas';
+import {
+  GUARD_COOLDOWN_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS,
+} from '../simulation/closeCombat';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
 import { MAX_PLAYERS } from './players';
 
@@ -65,9 +68,9 @@ const requiredFighterKeys = ['id', 'x', 'y', 'z', 'vz', 'facing', 'health', 'sco
   'attackCooldown', 'attackFrames', 'attackMove', 'hitTargets', 'hitstun', 'koTimer', 'protection', 'previousButtons'];
 const modeFighterKeys = ['eliminated', 'frags', 'deaths', 'damageDealt'];
 /** Fighter counters that are omitted at zero; absent means zero. */
-const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity'];
+const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity', 'guardFrames', 'grabFrames'];
 /** Optional fighter fields: the counters above, throw links, and `team` outside team modes. */
-const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team'];
+const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for the default arena, or outside wave mode for `wave`. */
@@ -173,11 +176,23 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     if (x.throwFrames > 0 && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null || x.downTicks)) return null;
   }
   if (has(x, 'grabImmunity') && (!nonnegative(x.grabImmunity) || x.grabImmunity > GRAB_IMMUNITY_TICKS)) return null;
-  if (['throwTarget', 'carriedBy', 'thrownBy'].some(key => has(x, key) && !string(x[key]))) return null;
+  // A standing throw, like a body throw, needs a fighter who is up, free and
+  // not attacking; a rooted guard the same.
+  if (has(x, 'grabFrames')) {
+    if (!nonnegative(x.grabFrames) || x.grabFrames > STANDING_THROW_TICKS) return null;
+    if (x.grabFrames > 0 && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null || x.downTicks || x.throwFrames)) return null;
+  }
+  if (has(x, 'guardFrames')) {
+    if (!nonnegative(x.guardFrames) || x.guardFrames > GUARD_TICKS) return null;
+    if (x.guardFrames > GUARD_COOLDOWN_TICKS && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null ||
+        x.downTicks || x.throwFrames || x.grabFrames)) return null;
+  }
+  if (['throwTarget', 'grabTarget', 'carriedBy', 'thrownBy'].some(key => has(x, key) && !string(x[key]))) return null;
   // A body in the hands or in flight is always knocked down.
   if ((has(x, 'carriedBy') || has(x, 'thrownBy')) && !x.downTicks) return null;
   if (has(x, 'thrownBy') !== has(x, 'thrownVx') || (has(x, 'carriedBy') && has(x, 'thrownBy'))) return null;
-  if (has(x, 'thrownVx') && (!finite(x.thrownVx) || Math.abs(x.thrownVx as number) !== BODY_THROW_SPEED_X)) return null;
+  if (has(x, 'thrownVx') && (!finite(x.thrownVx) ||
+      ![BODY_THROW_SPEED_X, STANDING_THROW_SPEED_X].includes(Math.abs(x.thrownVx as number)))) return null;
   if (!nonnegative(x.attackCooldown) || x.attackCooldown > MAX_ATTACK_TICKS) return null;
   if (!coherentAttack(x.attackMove, x.attackFrames)) return null;
   if (!strings(x.hitTargets) || x.hitTargets.length > MAX_SNAPSHOT_FIGHTERS || !buttons(x.previousButtons)) return null;
@@ -238,6 +253,9 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     ...(has(x, 'carriedBy') ? { carriedBy: x.carriedBy as string } : {}),
     ...(has(x, 'thrownBy') ? { thrownBy: x.thrownBy as string, thrownVx: x.thrownVx as number } : {}),
     ...(x.grabImmunity ? { grabImmunity: x.grabImmunity as number } : {}),
+    ...(x.guardFrames ? { guardFrames: x.guardFrames as number } : {}),
+    ...(x.grabFrames ? { grabFrames: x.grabFrames as number } : {}),
+    ...(has(x, 'grabTarget') ? { grabTarget: x.grabTarget as string } : {}),
     koTimer: x.koTimer as number,
     protection: x.protection as number,
     previousButtons: [...(x.previousButtons as string[])],
@@ -259,6 +277,9 @@ function bodyLinksValid(fighters: readonly Fighter[]): boolean {
     const phase = throwPhase(f);
     if ((phase === 'pickup' || phase === 'carry') !== (f.throwTarget !== undefined)) return false;
     if (f.throwTarget !== undefined && (f.throwTarget === f.id || !byId.has(f.throwTarget))) return false;
+    // A standing throw names its target until the grip closes.
+    if (((f.grabFrames ?? 0) > STANDING_THROW_RECOVERY_TICKS) !== (f.grabTarget !== undefined)) return false;
+    if (f.grabTarget !== undefined && (f.grabTarget === f.id || !byId.has(f.grabTarget))) return false;
     if (phase === 'carry' && byId.get(f.throwTarget!)!.carriedBy !== f.id) return false;
     const carrier = f.carriedBy === undefined ? undefined : byId.get(f.carriedBy);
     if (f.carriedBy !== undefined && (!carrier || carrier.throwTarget !== f.id || throwPhase(carrier) !== 'carry')) return false;

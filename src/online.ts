@@ -275,16 +275,16 @@ function setDataState(element: HTMLElement, state: string): void {
 
 function layoutText(playerId: string): string {
   if (autoSlot) {
-    const keys = 'WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw';
+    const keys = 'WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard';
     return playerId ? `You are ${playerId} · ${keys}` : keys;
   }
   if (playerId === 'P2') {
-    return 'P2 layout: arrow keys move · K jump · L punch · J kick · U jump kick · I pick up/throw';
+    return 'P2 layout: arrow keys move · K jump · L punch · J kick · U jump kick · I pick up/throw · L+J throw · L+K guard';
   }
   if (/^P[3-8]$/.test(playerId)) {
-    return `${playerId} uses the P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw`;
+    return `${playerId} uses the P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard`;
   }
-  return 'P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw';
+  return 'P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard';
 }
 
 function showError(message: string | null): void {

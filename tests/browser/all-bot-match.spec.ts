@@ -73,8 +73,10 @@ test('ALL BOTS starts a visibly bot-driven P1-P8 match, finishes unattended, and
   // Previous M12-mobility pin was 446f06f7, 72 events. Earlier speed-only pins
   // were tick 526, 904d3be1 and 75 events (and 493, 9723adb8, 71 events at
   // 1.3 px/tick). These counts are recorded, not a trend claim.
-  expect(finalState.tick).toBe(663);
-  expect(browserRun).toEqual({ fingerprint: '0ff703eb', eventCount: 72 });
+  // Standing throw and guard (2026-12-24): bots guard and throw, so the match
+  // outlasts two bottle spawns (still unused). Was tick 663, 0ff703eb, 72 events.
+  expect(finalState.tick).toBe(1272);
+  expect(browserRun).toEqual({ fingerprint: '2726cdb0', eventCount: 76 });
   expect(errors).toEqual([]);
 
   await expect(page.locator('#reset-match')).toHaveAttribute('aria-label', /human P1 and no bots/i);

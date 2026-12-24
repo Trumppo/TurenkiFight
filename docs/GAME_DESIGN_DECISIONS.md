@@ -97,7 +97,7 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   2. picking up and throwing a downed fighter;
   3. standing throw and guard;
   4. item rules (automatic pickup, punch uses the item, punch+kick throws it, 15 s lifetime blinking for the last 3 s), then a melee item.
-- Slice 1 values are in [KNOCKDOWN.md](KNOCKDOWN.md). They are implementer choices within this design, still open to playtest tuning.
+- Slice 1 values are in [KNOCKDOWN.md](KNOCKDOWN.md), slice 2 in [BODY_THROW.md](BODY_THROW.md), slice 3 in [STANDING_THROW_GUARD.md](STANDING_THROW_GUARD.md). They are implementer choices within this design, still open to playtest tuning.
 - Status: owner approval to implement. Implementation status is tracked in `.github/AGENT_TASKS.yaml`.
 
 ## Owner direction 2026-11-12: start-to-lobby onboarding

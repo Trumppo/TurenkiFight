@@ -2814,9 +2814,12 @@ tasks:
   - id: FIGHTER-THROW-GUARD
     title: Standing throw and guard (combat slice 3)
     assigned_role: coder-session
-    status: backlog
+    session_id: coder-session-20261224-knockdown
+    status: review
+    branch: logic/standing-throw-guard
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/244"
     priority: P2
-    specification: docs/GAME_DESIGN_DECISIONS.md
+    specification: docs/STANDING_THROW_GUARD.md
     depends_on: [FIGHTER-THROW-DOWNED]
     scope: [src/game/simulation, src/game/protocol, src/game/input, src/game/presentation, tests, docs]
     acceptance:

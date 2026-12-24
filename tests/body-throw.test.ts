@@ -79,7 +79,8 @@ describe('picking up a downed fighter', () => {
   });
 
   it('leaves the attacks alone when there is nobody to pick up', () => {
-    const state = step(patch(scene(), 'P2', { downTicks: undefined }), [chord()]);
+    // Standing and out of reach: a standing opponent within reach is thrown instead.
+    const state = step(patch(scene(), 'P2', { downTicks: undefined, x: 200 }), [chord()]);
     expect(fighter(state, 'P1').attackMove).toBe('punch');
     expect(fighter(state, 'P1').throwFrames).toBeUndefined();
   });
