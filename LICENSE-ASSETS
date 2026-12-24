@@ -13,7 +13,10 @@ This file covers the creative work instead:
   every placeholder cue,
 - screenshots and visual captures under `docs/` and `artifacts/`.
 
-All of that work is dedicated to the public domain under **CC0 1.0 Universal**.
+Exception: the files listed in `docs/visual/arena-pipeline/ATTRIBUTION.md` are based
+on a third-party photograph and are licensed **CC BY-SA 4.0**, not CC0.
+
+All other work listed above is dedicated to the public domain under **CC0 1.0 Universal**.
 
 That means, to the extent permitted by law, no rights are reserved: you may copy,
 modify, distribute, perform and use the art and audio for any purpose, including

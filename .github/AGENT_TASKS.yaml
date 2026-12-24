@@ -2731,3 +2731,24 @@ tasks:
     out_of_scope: [simulation-changes, protocol, server, other-fighters, other-arenas, paid-image-generation]
     notes: "Owner approval of the look is required before merge; do not merge on CI alone."
     last_updated: "2026-12-23"
+
+  - id: ART-ARENA-PIPELINE
+    title: Proposal for a photo-traced arena background pipeline with one pilot
+    assigned_role: coder-session
+    session_id: coder-session-20261224-art-arena-pipeline
+    status: review
+    branch: graphics/art-arena-pipeline
+    pull_request: null
+    priority: P2
+    specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
+    depends_on: [ART-PILOT-PIXEL]
+    scope: [scripts/art/arena, docs/visual/ARENA_PIPELINE_PROPOSAL.md, docs/visual/arena-pipeline, docs/visual/references/turenki-tyovaentalo, tests/arena-pipeline.test.ts, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Realistic free options are compared and one is recommended, with licences and business-name risks noted
+      - One arena other than the station is piloted with before and after images
+      - An arena style guide and the steps for adding an arena are written
+      - No change to the game, simulation or protocol
+      - The owner decides whether to merge and adopt
+    out_of_scope: [arena-wiring, simulation-changes, protocol, fighter-art, item-art, paid-image-generation]
+    notes: "Owner decision required; do not merge on CI alone. Pilot art is CC BY-SA 4.0."
+    last_updated: "2026-12-24"
