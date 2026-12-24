@@ -3065,9 +3065,9 @@ tasks:
     title: Rewrite the long-term goals and work packages
     assigned_role: planning-session
     session_id: designer-20261224-long-term
-    status: backlog
+    status: done
     branch: designer/long-term-plan
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/253"
     priority: P2
     specification: docs/LONG_TERM_PLAN.md
     depends_on: []
