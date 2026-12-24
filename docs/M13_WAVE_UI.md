@@ -29,4 +29,20 @@ In team modes (a fighter has a `team`) local and online matches draw each side o
 
 Knocked down and knocked out fighters keep a wider ring. A carried body keeps only its numberplate, as it has no floor spot. Free-for-all modes draw nothing extra. The code is `src/game/presentation/teamMarker.ts`.
 
-![Local wave match with standing, downed and knocked out fighters](screenshots/team-marks/local-wave.png)
+The pictures are written by `tests/browser/teamMarks.spec.ts`.
+
+![Asemahalli](screenshots/team-marks/local-arena-station.png)
+
+![Työväentalo](screenshots/team-marks/local-arena-tyovaentalo.png)
+
+![K-kauppa](screenshots/team-marks/local-arena-kkauppa.png)
+
+![K-kauppa, shelf warning](screenshots/team-marks/local-arena-kkauppa-warning.png)
+
+![K-kauppa, shelves dropping](screenshots/team-marks/local-arena-kkauppa-active.png)
+
+![Ravintola Mesku](screenshots/team-marks/local-arena-mesku.png)
+
+![Carried player](screenshots/team-marks/local-carried-p1.png)
+
+![Carried enemy](screenshots/team-marks/local-carried-p2.png)
