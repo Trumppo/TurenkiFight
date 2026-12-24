@@ -37,4 +37,20 @@ The bottle left the hand at knee height and looked like it was rolling. It now s
 
 ## Presentation
 
-`knockdownTag` (in `knockdownPose.ts`) also names `grab`, `lift`, `throw-body` for the thrower and `carried`, `thrown` for the body. Until there is art under those tags, existing punch, idle and KO frames are shown.
+`knockdownTag` and `knockdownProgress` (in `knockdownPose.ts`) name the animation and how far it has run, all from the state:
+
+| Rule stage | Thrower | Body |
+| --- | --- | --- |
+| Pickup, first half | `grab` | `down`, stars |
+| Pickup, second half | `lift`, first third (crouched) | `down`, stars |
+| Carry | rest of `lift`, then the first half of `throw-body` in the last 6 ticks | `carried`, in the hands |
+| Recovery | second half of `throw-body` | `thrown`, then `down` |
+
+- The carried body's `grip` is placed on the thrower frame's `carry` anchor, turned by its angle, mirrored with the thrower and drawn behind them. The simulation position stays at `CARRY_Z`; only the drawing moves.
+- P1 uses its sheet art. P2-P8 have code-drawn reach, lift and throw poses with their own anchors, and carry the lying KO frame.
+- While the body is overhead the thrower's slot tag steps 34 px back so it does not cover the body.
+- The body is drawn facing as its thrower does from the lift until it is up again. Drawing only; the state's `facing` is untouched.
+
+![Body throw in the game](art/body-throw/in-game.png)
+
+Real game renders (local and online draw the same pixels): P1 throwing P2, then P2 throwing P1, with P3 as the bystander.

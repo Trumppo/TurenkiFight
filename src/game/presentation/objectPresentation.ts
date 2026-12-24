@@ -1,7 +1,59 @@
 import type Phaser from 'phaser';
 import type { GameState, SimObject } from '../simulation/types';
+import { TICK_RATE } from '../simulation/step';
+import { pixelArtEnabled, SHEET_SCALE, type FighterArt, type HandPlacement } from './fighterArt';
+import { itemTransitions, rememberItems, type ItemMemory } from './itemTransitions';
+import { frameAt, parseSpriteSheet, type SheetFrame, type SpriteSheet } from './spriteSheet';
+import { publicAssetUrl } from './visualAssets';
 
 const TEXTURE_RETRO = 'm12-bottle-retro';
+const ITEM_SHEET = { image: 'assets/items/items.png', data: 'assets/items/items.json' } as const;
+const SOURCE_KEY = 'item-sheet-source';
+const DATA_KEY = 'item-sheet-data';
+/** Every item kind needs these `<kind>:<state>` tags; `held` and `spin` hold one rotation per step. */
+export const ITEM_STATES = ['held', 'spin', 'ground', 'break'] as const;
+type ItemState = (typeof ITEM_STATES)[number];
+const itemKey = (kind: SimObject['kind'], state: ItemState, frame: number) => `item-${kind}-${state}-${frame}`;
+/** Fingers: this many texels around the hand are redrawn over a held item. */
+const FIST_RADIUS = 5;
+
+const sheets = new WeakMap<Phaser.Textures.TextureManager, SpriteSheet>();
+
+export function preloadItemSheet(scene: Phaser.Scene): void {
+  if (!pixelArtEnabled(window.location.search)) return;
+  scene.load.image(SOURCE_KEY, publicAssetUrl(import.meta.env.BASE_URL, ITEM_SHEET.image));
+  scene.load.json(DATA_KEY, publicAssetUrl(import.meta.env.BASE_URL, ITEM_SHEET.data));
+}
+
+/** Cuts the item sheet into textures; undefined keeps the code-drawn bottle. */
+function createItemSheet(scene: Phaser.Scene): SpriteSheet | undefined {
+  if (!pixelArtEnabled(window.location.search)) return undefined;
+  const loaded = sheets.get(scene.textures);
+  if (loaded) return loaded;
+  try {
+    if (!scene.textures.exists(SOURCE_KEY)) throw new Error('image not loaded');
+    const sheet = parseSpriteSheet(scene.cache.json.get(DATA_KEY));
+    const source = scene.textures.get(SOURCE_KEY).getSourceImage() as HTMLImageElement;
+    for (const state of ITEM_STATES) {
+      const run = sheet.tags.get(`bottle:${state}`);
+      if (!run?.length) throw new Error(`missing tag bottle:${state}`);
+      run.forEach((frame, index) => {
+        const key = itemKey('bottle', state, index);
+        if (frame.x + frame.w > source.width || frame.y + frame.h > source.height) throw new Error('frame outside the image');
+        if (scene.textures.exists(key)) return;
+        const texture = scene.textures.createCanvas(key, frame.w, frame.h);
+        if (!texture) throw new Error(`cannot create ${key}`);
+        texture.context.drawImage(source, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
+        texture.refresh();
+      });
+    }
+    sheets.set(scene.textures, sheet);
+    return sheet;
+  } catch (error) {
+    console.warn('Item sheet unavailable, using built-in art:', error);
+    return undefined;
+  }
+}
 
 type ObjectDrawDiagnostic = {
   id: string;
@@ -12,22 +64,45 @@ type ObjectDrawDiagnostic = {
   screenX: number;
   screenY: number;
   visible: boolean;
+  texture: string;
 };
 
 /** Snapshot-only object art shared by the local and online Phaser scenes. */
 export class ObjectPresentation {
   private readonly sprites = new Map<string, Phaser.GameObjects.Image>();
+  private readonly fists = new Map<string, Phaser.GameObjects.Image>();
   private readonly shadows = new Map<string, Phaser.GameObjects.Ellipse>();
+  private readonly breaks = new Set<{ image: Phaser.GameObjects.Image; timer: Phaser.Time.TimerEvent }>();
   private readonly hint?: HTMLElement;
-  private readonly textureKey: string;
+  private readonly sheet?: SpriteSheet;
+  private memory: ItemMemory | null = null;
 
-  constructor(private readonly scene: Phaser.Scene) {
-    this.textureKey = TEXTURE_RETRO;
-    if (!scene.textures.exists(this.textureKey)) this.createBottleTexture();
+  constructor(private readonly scene: Phaser.Scene, private readonly fighterArt?: FighterArt) {
+    this.sheet = createItemSheet(scene);
+    if (!scene.textures.exists(TEXTURE_RETRO)) this.createBottleTexture();
     this.hint = document.getElementById('object-hint') ?? undefined;
     if (this.hint) this.hint.hidden = true;
   }
 
+  /**
+   * Reads pickups, throws and breaks from how the objects changed. Call before
+   * the fighters are drawn, so the thrower's pose starts in the same frame.
+   */
+  observe(state: GameState | null): void {
+    if (!state) {
+      this.memory = null;
+      this.clearBreaks();
+      return;
+    }
+    if (this.memory && state.tick < this.memory.tick) this.clearBreaks();
+    for (const event of itemTransitions(this.memory, state)) {
+      if (event.type === 'break') this.shatter(event.kind, event.x, event.y, event.z);
+      else this.fighterArt?.play(event.fighter, event.type, state.tick);
+    }
+    this.memory = rememberItems(state);
+  }
+
+  /** Call after the fighters are drawn: a held item follows the drawn hand. */
   draw(state: GameState | null): void {
     const objects = state?.objects ?? [];
     const liveIds = new Set(objects.map(object => object.id));
@@ -37,12 +112,14 @@ export class ObjectPresentation {
       this.sprites.delete(id);
       this.shadows.get(id)?.destroy();
       this.shadows.delete(id);
+      this.fists.get(id)?.destroy();
+      this.fists.delete(id);
     }
 
     for (const object of objects) {
       let sprite = this.sprites.get(object.id);
       if (!sprite) {
-        sprite = this.scene.add.image(0, 0, this.textureKey).setOrigin(0.5, 0.5);
+        sprite = this.scene.add.image(0, 0, TEXTURE_RETRO).setOrigin(0.5, 0.5);
         this.sprites.set(object.id, sprite);
         this.shadows.set(object.id, this.scene.add.ellipse(0, 0, 11, 3, 0x172536, 0.72));
       }
@@ -50,24 +127,34 @@ export class ObjectPresentation {
       const floorX = Math.round(object.x);
       const floorY = Math.round(object.y);
       const holder = object.state === 'held' ? state?.fighters.find(fighter => fighter.id === object.holder) : undefined;
+      this.fists.get(object.id)?.setVisible(false);
 
       if (object.state === 'held' && holder) {
-        // Offset the bottle to the front hand instead of drawing it over the
-        // fighter's torso. Its anchor follows the holder's facing and jump pose.
-        sprite.setPosition(
-          Math.round(object.x + holder.facing * 15),
-          Math.round(object.y - holder.z - 25),
-        ).setAngle(0).setDepth(Math.round(holder.y) + 0.25);
         shadow.setVisible(false);
+        const hand = this.sheet ? this.fighterArt?.hand(holder.id) : undefined;
+        if (hand) this.drawInHand(object, sprite, hand);
+        else {
+          // Built-in bottle: a fixed offset in front of the holder's torso.
+          this.use(sprite, object.kind, 'held', holder.facing < 0 ? 7 : 1);
+          sprite.setPosition(Math.round(object.x + holder.facing * 15), Math.round(object.y - holder.z - 25))
+            .setAngle(0).setDepth(Math.round(holder.y) + 0.25);
+        }
       } else if (object.state === 'airborne') {
         // x/y/z are authoritative snapshot coordinates. The presentation only
         // projects z upward; it never replays or recomputes the flight arc.
-        sprite.setPosition(floorX, Math.round(object.y - object.z))
-          .setAngle((object.vx ?? 1) < 0 ? -34 : 34).setDepth(floorY + 0.25);
+        const left = (object.vx ?? 1) < 0;
+        const run = this.sheet?.tags.get(`${object.kind}:spin`);
+        if (run) {
+          const turn = frameAt(run, (state?.tick ?? 0) * 1000 / TICK_RATE, true);
+          this.use(sprite, object.kind, 'spin', left ? (run.length - turn) % run.length : turn);
+        } else sprite.setAngle(left ? -34 : 34);
+        sprite.setPosition(floorX, Math.round(object.y - object.z)).setDepth(floorY + 0.25);
         shadow.setPosition(floorX, floorY + 1).setScale(0.8, 0.65).setDepth(floorY - 0.25).setVisible(true);
       } else {
         // Ground bottles lie across the floor, away from the amber zone posts.
-        sprite.setPosition(floorX, floorY - 2).setAngle(90).setDepth(floorY + 0.25);
+        this.use(sprite, object.kind, 'ground', 0);
+        if (!this.sheet) sprite.setAngle(90);
+        sprite.setPosition(floorX, floorY - 2).setDepth(floorY + 0.25);
         shadow.setPosition(floorX, floorY + 1).setScale(1, 0.75).setDepth(floorY - 0.25).setVisible(true);
       }
       sprite.setVisible(true);
@@ -82,16 +169,111 @@ export class ObjectPresentation {
       return {
         id: object.id, state: object.state, x: object.x, y: object.y, z: object.z,
         screenX: sprite?.x ?? 0, screenY: sprite?.y ?? 0, visible: sprite?.visible ?? false,
+        texture: sprite?.texture.key ?? '',
       };
     });
   }
 
   destroy(): void {
     for (const sprite of this.sprites.values()) sprite.destroy();
+    for (const fist of this.fists.values()) fist.destroy();
     for (const shadow of this.shadows.values()) shadow.destroy();
     this.sprites.clear();
+    this.fists.clear();
     this.shadows.clear();
+    this.clearBreaks();
+    this.memory = null;
     if (this.hint) this.hint.hidden = true;
+  }
+
+  private frame(kind: SimObject['kind'], state: ItemState, index: number): SheetFrame | undefined {
+    return this.sheet?.tags.get(`${kind}:${state}`)?.[index];
+  }
+
+  /** Sheet texture anchored at its grip; without a sheet the built-in bottle stays. */
+  private use(image: Phaser.GameObjects.Image, kind: SimObject['kind'], state: ItemState, index: number): void {
+    const frame = this.frame(kind, state, index);
+    if (!frame) {
+      image.setTexture(TEXTURE_RETRO).setOrigin(0.5, 0.5).setScale(1).setAngle(0);
+      return;
+    }
+    const grip = frame.grip ?? { x: frame.w / 2, y: frame.h / 2 };
+    image.setTexture(itemKey(kind, state, index)).setOrigin(grip.x / frame.w, grip.y / frame.h)
+      .setScale(SHEET_SCALE).setAngle(0);
+  }
+
+  private drawInHand(object: SimObject, sprite: Phaser.GameObjects.Image, hand: HandPlacement): void {
+    // The rotations are drawn, so the light stays on the same side in both facings.
+    const turns = this.sheet!.tags.get(`${object.kind}:held`)!.length;
+    this.use(sprite, object.kind, 'held', ((Math.round(hand.angle / (360 / turns)) % turns) + turns) % turns);
+    const fighter = hand.sprite;
+    sprite.setPosition(hand.x, hand.y).setDepth(fighter.depth + (hand.front ? 0.25 : -0.1));
+    if (!hand.front) return;
+    const key = this.fistTexture(hand);
+    if (!key) return;
+    let fist = this.fists.get(object.id);
+    if (!fist) {
+      fist = this.scene.add.image(0, 0, key);
+      this.fists.set(object.id, fist);
+    }
+    fist.setTexture(key).setPosition(hand.x, hand.y).setScale(fighter.scaleX, fighter.scaleY)
+      .setFlipX(fighter.flipX).setDepth(fighter.depth + 0.3).setAlpha(fighter.alpha).setVisible(true);
+    // Hit flashes and knockout shading cover the fingers too.
+    fist.clearTint();
+    if (fighter.isTinted) {
+      if (fighter.tintFill) fist.setTintFill(fighter.tintTopLeft);
+      else fist.setTint(fighter.tintTopLeft);
+    }
+  }
+
+  private fistTexture(hand: HandPlacement): string | undefined {
+    const key = `${hand.texture}-fist`;
+    if (this.scene.textures.exists(key)) return key;
+    const size = FIST_RADIUS * 2;
+    const texture = this.scene.textures.createCanvas(key, size, size);
+    if (!texture) return undefined;
+    const source = this.scene.textures.get(hand.texture).getSourceImage() as HTMLCanvasElement;
+    texture.context.drawImage(source, hand.px - FIST_RADIUS, hand.py - FIST_RADIUS, size, size, 0, 0, size, size);
+    const pixels = texture.context.getImageData(0, 0, size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if ((x + 0.5 - FIST_RADIUS) ** 2 + (y + 0.5 - FIST_RADIUS) ** 2 > FIST_RADIUS ** 2) pixels.data[(y * size + x) * 4 + 3] = 0;
+    }
+    texture.context.putImageData(pixels, 0, 0);
+    texture.refresh();
+    return key;
+  }
+
+  private shatter(kind: SimObject['kind'], x: number, y: number, z: number): void {
+    const run = this.sheet?.tags.get(`${kind}:break`);
+    if (!run) return;
+    const image = this.scene.add.image(Math.round(x), Math.round(y - z), TEXTURE_RETRO)
+      .setDepth(Math.round(y) + 0.35).setName('item-break');
+    let index = 0;
+    this.use(image, kind, 'break', index);
+    const effect = {
+      image,
+      timer: this.scene.time.addEvent({
+        delay: run[0].duration,
+        repeat: run.length - 1,
+        callback: () => {
+          if (++index < run.length) {
+            this.use(image, kind, 'break', index);
+            return;
+          }
+          image.destroy();
+          this.breaks.delete(effect);
+        },
+      }),
+    };
+    this.breaks.add(effect);
+  }
+
+  private clearBreaks(): void {
+    for (const { image, timer } of this.breaks) {
+      timer.remove(false);
+      image.destroy();
+    }
+    this.breaks.clear();
   }
 
   private createBottleTexture(): void {
@@ -117,7 +299,7 @@ export class ObjectPresentation {
     graphics.fillStyle(label, 1).fillRect(8, 11, 5, 4);
     graphics.fillStyle(0x41534a, 1).fillRect(9, 12, 3, 1);
     graphics.fillStyle(glass, 1).fillRect(7, 16, 6, 1);
-    graphics.generateTexture(this.textureKey, 20, 20);
+    graphics.generateTexture(TEXTURE_RETRO, 20, 20);
     graphics.destroy();
   }
 }

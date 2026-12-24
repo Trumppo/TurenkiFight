@@ -31,4 +31,4 @@ Picking up and throwing a downed fighter is in [BODY_THROW.md](BODY_THROW.md). N
 
 ## Presentation
 
-`knockdownPose.ts` names the state `knockdown` (fall, first 12 ticks or while airborne), `down` and `getup` (last 18 ticks). Until there is art under those tags, the scenes show the existing hit, KO and hit frames.
+`knockdownPose.ts` names the state `knockdown` (fall, first 12 ticks or while airborne), `down` and `getup` (last 18 ticks). P1 has art under those tags; a look without it shows the hit, KO and hit frames. Circling stars mark a lying fighter and tell it apart from a knocked out one (see [art/README.md](art/README.md)).

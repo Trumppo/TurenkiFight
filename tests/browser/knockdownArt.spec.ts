@@ -1,0 +1,148 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createState, step } from '../../src/game/simulation/step';
+import type { GameState, PlayerInput } from '../../src/game/simulation/types';
+import { shot } from './canvasShot';
+import { enterLocalGame } from './titleFlow';
+
+/**
+ * A real knockdown, tick by tick, in both scenes: P1 (PNG sheet) and P2
+ * (code-drawn) throw bottles at each other, fall, lie seeing stars, get up.
+ */
+
+const input = (playerId: string, grab = false): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false, grab });
+
+function story(): GameState[] {
+  let state = createState(['P1', 'P2'], 'fighting');
+  Object.assign(state.fighters[0]!, { x: 165, y: 190, facing: 1 });
+  Object.assign(state.fighters[1]!, { x: 210, y: 190, facing: -1 });
+  state.objects = [
+    { id: 'O1', kind: 'bottle', x: 173, y: 190, z: 0, state: 'ground' },
+    { id: 'O2', kind: 'bottle', x: 202, y: 190, z: 0, state: 'ground' },
+  ];
+  const states = [state];
+  const run = (grab = false) => {
+    state = step(state, [input('P1', grab), input('P2', grab)]);
+    states.push(state);
+  };
+  run(true);
+  run();
+  run(true);
+  for (let i = 0; i < 40 && !state.fighters.every(f => f.downTicks); i++) run();
+  if (!state.fighters.every(f => f.downTicks)) throw new Error('the throws did not knock both down');
+  while (state.fighters.some(f => f.downTicks)) run();
+  run();
+  return states;
+}
+
+type Drawn = Array<{ texture: string; stars: number }>;
+
+/**
+ * Presents states one after another inside the page and reads what was drawn for
+ * each. One call per run of states keeps a tick-by-tick story fast enough for a
+ * software-rendered CI runner.
+ */
+const present = (page: Page, hook: 'local' | 'online', states: GameState[]) => page.evaluate(([kind, list]) => {
+  const scene = kind === 'local' ? (window as any).__turenkiGame.scene.getScene('StationScene')
+    : (window as any).__turenkiOnlineScene;
+  return list.map(next => {
+    if (kind === 'local') {
+      scene.state = next;
+      scene.drawFighters();
+    } else {
+      // The real client path: the snapshot enters the controller, the scene draws it.
+      (window as any).__turenkiOnline.controller.noteSnapshot({ version: 1, state: next });
+      scene.update(performance.now(), 16);
+      if (scene.lastPresentedTick !== next.tick) throw new Error(`tick ${next.tick} was not drawn`);
+    }
+    return ['P1', 'P2'].map(id => ({
+      texture: scene.fighterSprites.get(id).texture.key as string,
+      stars: scene.children.list.filter((child: any) => child.name === `knockdown-star-${id}`).length as number,
+    }));
+  });
+}, [hook, states] as const) as Promise<Drawn[]>;
+
+/** The order in which values appeared, without repeats. */
+const runs = (values: string[]) => values.filter((value, index) => value !== values[index - 1]);
+
+/** Ticks left on the ground at which a picture is taken. */
+const PICTURES = new Map([[68, '1-fall'], [40, '2-down'], [9, '3-getup']]);
+
+async function tellStory(page: Page, hook: 'local' | 'online'): Promise<void> {
+  const states = story();
+  const drawn: Drawn[] = [];
+  let next = 0;
+  const presentUpTo = async (end: number) => {
+    drawn.push(...await present(page, hook, states.slice(next, end)));
+    next = end;
+  };
+  for (const [left, name] of PICTURES) {
+    // The first tick with that many left; hit stop holds it for a few states.
+    await presentUpTo(states.findIndex(state => state.fighters[0]!.downTicks === left) + 1);
+    await shot(page, hook, 'knockdown', name);
+  }
+  await presentUpTo(states.length);
+  await shot(page, hook, 'knockdown', '4-up');
+
+  const downed: Drawn[] = [];
+  states.forEach((state, index) => {
+    const [p1, p2] = state.fighters;
+    if (!p1!.downTicks) return;
+    expect(p2!.downTicks).toBe(p1!.downTicks);
+    const now = drawn[index]!;
+    downed.push(now);
+    // Stars exactly while lying: not while falling or getting up.
+    const lying = now[0]!.texture.includes('-down-');
+    expect(now.map(fighter => fighter.stars), now[0]!.texture).toEqual(lying ? [3, 3] : [0, 0]);
+  });
+
+  // The whole sequence, in order, with no hit flash or KO pose cutting in.
+  const p1 = downed.map(([fighter]) => /^sheet-fighter-P1-(knockdown|down|getup)-(\d)$/.exec(fighter!.texture));
+  expect(p1.every(Boolean), downed.map(([fighter]) => fighter!.texture).join()).toBe(true);
+  expect(runs(p1.map(match => match![1]!))).toEqual(['knockdown', 'down', 'getup']);
+  for (const [tag, frames] of [['knockdown', '012'], ['down', '01'], ['getup', '012']] as const) {
+    expect([...new Set(p1.filter(match => match![1] === tag).map(match => match![2]))].sort().join(''), tag).toBe(frames);
+  }
+  // The code-drawn fighter falls and rises on the hit frames and lies on the KO one.
+  const p2 = downed.map(([, fighter]) => /^local-fighter-P2-(hit|ko)-(\d)$/.exec(fighter!.texture));
+  expect(p2.every(Boolean)).toBe(true);
+  expect(runs(p2.map(match => match![1]!))).toEqual(['hit', 'ko', 'hit']);
+
+  const standing = drawn.at(-1)!;
+  expect(standing[0]!.texture).toMatch(/^sheet-fighter-P1-(idle|respawn)-\d$/);
+  expect(standing.map(fighter => fighter.stars)).toEqual([0, 0]);
+
+  // A knockout looks different: the same lying fighters, no stars.
+  const last = states.at(-1)!;
+  const ko = (after: number): GameState => ({
+    ...last, tick: last.tick + after,
+    fighters: last.fighters.map(fighter => ({ ...fighter, health: 0, koTimer: 90, protection: 0 })),
+  });
+  // Half a second later, so the knockout animation has settled on the floor.
+  const [, knockedOut] = await present(page, hook, [ko(1), ko(40)]);
+  expect(knockedOut![0]!.texture).toMatch(/^sheet-fighter-P1-ko-/);
+  expect(knockedOut![1]!.texture).toMatch(/^local-fighter-P2-ko-/);
+  expect(knockedOut!.map(fighter => fighter.stars)).toEqual([0, 0]);
+  await shot(page, hook, 'knockdown', '5-ko');
+}
+
+test('the local game shows the whole knockdown with stars, unlike a knockout', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await enterLocalGame(page);
+  await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
+  // The supplied states are presented as they are; the scene must not step them.
+  await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').scene.pause());
+  await tellStory(page, 'local');
+  expect(errors).toEqual([]);
+});
+
+test('online snapshots show the same knockdown', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/online.html');
+  await page.waitForFunction(() => !!(window as any).__turenkiOnlineScene && !!(window as any).__turenkiOnline);
+  await tellStory(page, 'online');
+  expect(errors).toEqual([]);
+});
