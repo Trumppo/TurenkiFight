@@ -11,10 +11,12 @@ import { pauseLocalScene, enterLocalGame } from './titleFlow';
 
 type Mark = { id: string; team: string; letter: string; lying: boolean; visible: boolean };
 
-const ARENAS: readonly ArenaId[] = ['station', 'tyovaentalo', 'kkauppa', 'mesku'];
+/** `ArenaId` leaves the default station out. */
+type Arena = ArenaId | 'station';
+const ARENAS: readonly Arena[] = ['station', 'tyovaentalo', 'kkauppa', 'mesku'];
 
 /** Draws one supplied state in the paused local scene and reads the marks back. */
-const present = (page: Page, mode: 'wave' | 'score-brawl', arena: ArenaId = 'station',
+const present = (page: Page, mode: 'wave' | 'score-brawl', arena: Arena = 'station',
   { enemiesAtBack = false, tick = 0 } = {}) => page.evaluate(async ({ mode, arena, enemiesAtBack, tick }) => {
   const moduleUrl = '/src/game/simulation/step.ts';
   const sim = await import(/* @vite-ignore */ moduleUrl);
