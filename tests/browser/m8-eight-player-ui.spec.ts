@@ -170,7 +170,7 @@ for (const viewport of viewports) {
     expect(layout.fighters).toHaveLength(8);
     expect(layout.fighters.map(({ id }) => id)).toEqual(ids);
     for (const { id, texture } of layout.fighters) {
-      expect(texture).toMatch(id === 'P1' ? /^sheet-fighter-P1-(?:[a-z]+|throw-body)-\d+$/ : new RegExp(`^local-fighter-${id}-(?:[a-z]+|throw-body)-[0-3]$`));
+      expect(texture).toMatch(new RegExp(`^sheet-fighter-${id}-(?:[a-z]+|throw-body)-\\d+$`));
     }
     expect(layout.markers.map((marker: { id: string }) => marker.id)).toEqual(ids);
     expect(layout.markers.map((marker: { label: string }) => marker.label)).toEqual(ids);

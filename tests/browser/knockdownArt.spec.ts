@@ -5,8 +5,9 @@ import { shot } from './canvasShot';
 import { enterLocalGame, pauseLocalScene } from './titleFlow';
 
 /**
- * A real knockdown, tick by tick, in both scenes: P1 (PNG sheet) and P2
- * (code-drawn) throw bottles at each other, fall, lie seeing stars, get up.
+ * A real knockdown, tick by tick, in both scenes: P1 and P2 throw bottles at
+ * each other, fall, lie seeing stars, get up. Once more with `?art=classic`, so
+ * the code-drawn stand-in stays covered.
  */
 
 const input = (playerId: string, punch = false): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false, punch });
@@ -67,7 +68,7 @@ const runs = (values: string[]) => values.filter((value, index) => value !== val
 /** Ticks left on the ground at which a picture is taken. */
 const PICTURES = new Map([[68, '1-fall'], [40, '2-down'], [9, '3-getup']]);
 
-async function tellStory(page: Page, hook: 'local' | 'online'): Promise<void> {
+async function tellStory(page: Page, hook: 'local' | 'online', classic = false): Promise<void> {
   const states = story();
   const drawn: Drawn[] = [];
   let next = 0;
@@ -78,10 +79,10 @@ async function tellStory(page: Page, hook: 'local' | 'online'): Promise<void> {
   for (const [left, name] of PICTURES) {
     // The first tick with that many left; hit stop holds it for a few states.
     await presentUpTo(states.findIndex(state => state.fighters[0]!.downTicks === left) + 1);
-    await shot(page, hook, 'knockdown', name);
+    if (!classic) await shot(page, hook, 'knockdown', name);
   }
   await presentUpTo(states.length);
-  await shot(page, hook, 'knockdown', '4-up');
+  if (!classic) await shot(page, hook, 'knockdown', '4-up');
 
   const downed: Drawn[] = [];
   states.forEach((state, index) => {
@@ -91,26 +92,33 @@ async function tellStory(page: Page, hook: 'local' | 'online'): Promise<void> {
     const now = drawn[index]!;
     downed.push(now);
     // Stars exactly while lying: not while falling or getting up.
-    const lying = now[0]!.texture.includes('-down-');
+    const lying = now[0]!.texture.includes(classic ? '-ko-' : '-down-');
     expect(now.map(fighter => fighter.stars), now[0]!.texture).toEqual(lying ? [3, 3] : [0, 0]);
   });
 
   // The whole sequence, in order, with no hit flash or KO pose cutting in.
-  const p1 = downed.map(([fighter]) => /^sheet-fighter-P1-(knockdown|down|getup)-(\d)$/.exec(fighter!.texture));
-  expect(p1.every(Boolean), downed.map(([fighter]) => fighter!.texture).join()).toBe(true);
-  expect(runs(p1.map(match => match![1]!))).toEqual(['knockdown', 'down', 'getup']);
-  for (const [tag, frames] of [['knockdown', '012'], ['down', '01'], ['getup', '012']] as const) {
-    expect([...new Set(p1.filter(match => match![1] === tag).map(match => match![2]))].sort().join(''), tag).toBe(frames);
+  for (const [index, id] of ['P1', 'P2'].entries()) {
+    const textures = downed.map(fighters => fighters[index]!.texture);
+    if (classic) {
+      // The code-drawn fighter falls and rises on the hit frames and lies on the KO one.
+      const poses = textures.map(texture => new RegExp(`^local-fighter-${id}-(hit|ko)-\\d$`).exec(texture));
+      expect(poses.every(Boolean), textures.join()).toBe(true);
+      expect(runs(poses.map(match => match![1]!))).toEqual(['hit', 'ko', 'hit']);
+      continue;
+    }
+    const poses = textures.map(texture => new RegExp(`^sheet-fighter-${id}-(knockdown|down|getup)-(\\d)$`).exec(texture));
+    expect(poses.every(Boolean), textures.join()).toBe(true);
+    expect(runs(poses.map(match => match![1]!))).toEqual(['knockdown', 'down', 'getup']);
+    for (const [tag, frames] of [['knockdown', '0123'], ['down', '01'], ['getup', '012']] as const) {
+      expect([...new Set(poses.filter(match => match![1] === tag).map(match => match![2]))].sort().join(''), `${id} ${tag}`)
+        .toBe(frames);
+    }
   }
-  // The code-drawn fighter falls and rises on the hit frames and lies on the KO one.
-  const p2 = downed.map(([, fighter]) => /^local-fighter-P2-(hit|ko)-(\d)$/.exec(fighter!.texture));
-  expect(p2.every(Boolean)).toBe(true);
-  expect(runs(p2.map(match => match![1]!))).toEqual(['hit', 'ko', 'hit']);
 
+  const drawnBy = classic ? 'local' : 'sheet';
   const standing = drawn.at(-1)!;
-  expect(standing[0]!.texture).toMatch(/^sheet-fighter-P1-(idle|respawn)-\d$/);
+  expect(standing[0]!.texture).toMatch(new RegExp(`^${drawnBy}-fighter-P1-(idle|respawn)-\\d$`));
   expect(standing.map(fighter => fighter.stars)).toEqual([0, 0]);
-
   // A knockout looks different: the same lying fighters, no stars.
   const last = states.at(-1)!;
   const ko = (after: number): GameState => ({
@@ -119,10 +127,10 @@ async function tellStory(page: Page, hook: 'local' | 'online'): Promise<void> {
   });
   // Half a second later, so the knockout animation has settled on the floor.
   const [, knockedOut] = await present(page, hook, [ko(1), ko(40)]);
-  expect(knockedOut![0]!.texture).toMatch(/^sheet-fighter-P1-ko-/);
-  expect(knockedOut![1]!.texture).toMatch(/^local-fighter-P2-ko-/);
+  expect(knockedOut![0]!.texture).toMatch(new RegExp(`^${drawnBy}-fighter-P1-ko-`));
+  expect(knockedOut![1]!.texture).toMatch(new RegExp(`^${drawnBy}-fighter-P2-ko-`));
   expect(knockedOut!.map(fighter => fighter.stars)).toEqual([0, 0]);
-  await shot(page, hook, 'knockdown', '5-ko');
+  if (!classic) await shot(page, hook, 'knockdown', '5-ko');
 }
 
 test('the local game shows the whole knockdown with stars, unlike a knockout', async ({ page }) => {
@@ -144,5 +152,16 @@ test('online snapshots show the same knockdown', async ({ page }) => {
   await page.goto('/online.html');
   await page.waitForFunction(() => !!(window as any).__turenkiOnlineScene && !!(window as any).__turenkiOnline);
   await tellStory(page, 'online');
+  expect(errors).toEqual([]);
+});
+
+test('the code-drawn stand-in shows the knockdown with stars too', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await enterLocalGame(page, '/?art=classic');
+  await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
+  await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').scene.pause());
+  await tellStory(page, 'local', true);
   expect(errors).toEqual([]);
 });

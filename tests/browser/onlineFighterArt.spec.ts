@@ -4,6 +4,7 @@ import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchS
 import { openNodeSession, type NodeSession } from '../../server/ws/nodeWsClient';
 import { createState, step } from '../../src/game/simulation/step';
 import type { GameState, PlayerInput } from '../../src/game/simulation/types';
+import { koMarkerOffset } from './handAnchor';
 
 /**
  * Online matches draw the same dedicated fighter art as local play. The costume
@@ -62,10 +63,9 @@ test('online match draws all eight dedicated fighters from authoritative state',
 
     await expect.poll(async () => (await drawn(page)).length).toBe(8);
     for (const fighter of await drawn(page)) {
-      // P1 is drawn from its PNG sheet, the others from the built-in art.
-      const sheet = fighter.id === 'P1';
-      expect(fighter.texture).toMatch(sheet ? /^sheet-fighter-P1-(?:[a-z]+|throw-body)-\d+$/ : new RegExp(`^local-fighter-${fighter.id}-(?:[a-z]+|throw-body)-[0-3]$`));
-      expect(fighter.scale).toBeCloseTo(sheet ? 0.6 : 0.5);
+      // Every slot is drawn from its own PNG sheet.
+      expect(fighter.texture).toMatch(new RegExp(`^sheet-fighter-${fighter.id}-(?:[a-z]+|throw-body)-\\d+$`));
+      expect(fighter.scale).toBeCloseTo(0.6);
     }
     await mkdir('artifacts/visual', { recursive: true });
     await page.locator('#game canvas').screenshot({ path: 'artifacts/visual/online-eight-fighters.png' });
@@ -81,14 +81,15 @@ test('online match draws all eight dedicated fighters from authoritative state',
       scene.controller.renderState = () => state;
     });
     await expect.poll(async () => (await drawn(page)).find(f => f.id === 'P5')?.texture)
-      .toMatch(/^local-fighter-P5-ko-/);
+      .toMatch(/^sheet-fighter-P5-ko-/);
     const after = await drawn(page);
     const eliminated = after.find(f => f.id === 'P5')!;
     // Multiply tint keeps the costume pixels visible, exactly as in local play.
     expect(eliminated).toMatchObject({ tint: 0x8995a0, tintFill: false, alpha: 0.92 });
     const knockedOut = after.find(f => f.id === 'P6')!;
-    expect(knockedOut.texture).toMatch(/^local-fighter-P6-ko-/);
-    expect(knockedOut.markerY).toBe(knockedOut.y - 24);
+    expect(knockedOut.texture).toMatch(/^sheet-fighter-P6-ko-/);
+    // The numberplate sits on the sheet's own anchor, above the lying body.
+    expect(knockedOut.markerY).toBe(knockedOut.y + koMarkerOffset('P6').y);
     expect(errors).toEqual([]);
   } finally {
     for (const peer of peers) peer.close();
@@ -139,7 +140,7 @@ test('a landed hit in authoritative snapshots flashes the online target and then
     if (age < 12) {
       // One solid hit-pop frame per six ticks, a warm multiply tint otherwise.
       expect(target, 'target age ' + age).toMatchObject({ tint: 0xffe3a0, tintFill: state.tick % 6 === 0 });
-      expect(target!.texture).toMatch(/^local-fighter-P2-hit-/);
+      expect(target!.texture).toMatch(/^sheet-fighter-P2-hit-/);
     } else {
       expect(target, 'target age ' + age).toMatchObject(untinted);
       expect(target!.texture).not.toContain('-hit-');

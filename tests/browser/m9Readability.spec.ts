@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
+import { koMarkerOffset } from './handAnchor';
 import { createState } from '../../src/game/simulation/step';
 
 const retro = true;
@@ -131,15 +132,15 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
       tintFill: sprite.tintFill,
     };
   });
-  expect(ko.texture).toMatch(/^local-fighter-P5-ko-/);
+  expect(ko.texture).toMatch(/^sheet-fighter-P5-ko-/);
   expect(ko.tintFill, 'KO shading is multiplicative, not a flat fill').toBe(false);
   expect(ko.markerVisible, 'An outlined monochrome KO marker appears above the fighter').toBe(true);
   expect(ko.markerText, 'The KO marker preserves the player identifier').toBe('P5');
-  expect(ko.markerPosition.x).toBe(ko.spritePosition.x + 10);
+  expect(ko.markerPosition.x).toBe(ko.spritePosition.x + koMarkerOffset('P5').x);
   expect(ko.markerPosition.y).toBeGreaterThan(ko.spritePosition.y - 40);
   expect(ko.markerPosition.y).toBeLessThan(ko.spritePosition.y - 16);
-  // Compare identical screen-space samples: the local 88×112 art is downscaled,
-  // so some source colours never reach the display even without KO shading.
+  // Compare identical screen-space samples: not every source colour reaches the
+  // display, even without KO shading.
   const unshaded = await renderedSpriteSample(page, 'P5', 0, false);
   const koSample = await renderedSpriteSample(page, 'P5', 0);
   expect(unshaded.textureKey).toBe(koSample.textureKey);
@@ -185,7 +186,7 @@ test('KO stays a detailed, marked pose and down-versus-standing survives greysca
       downTag: scene.koMarkers.get('P8').text,
     };
   });
-  expect(crowdVisuals.hitTexture).toMatch(/^local-fighter-P4-hit-/);
+  expect(crowdVisuals.hitTexture).toMatch(/^sheet-fighter-P4-hit-/);
   expect(crowdVisuals.downTag).toBe('P8');
   await page.screenshot({ path: `${visualDirectory}/m9-eight-fighter-crowd-grayscale-640x360.png`, fullPage: true });
 

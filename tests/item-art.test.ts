@@ -17,31 +17,40 @@ const p1 = parseSpriteSheet(json('fighters/p1.json'));
 const p1Image = decodePng(asset('fighters/p1.png'));
 const items = parseSpriteSheet(json('items/items.json'));
 
-/** Alpha of a sheet pixel. */
-const alpha = (x: number, y: number): number => p1Image.get(x, y)[3];
+const LOOKS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
 
-describe('fighter sheet anchors', () => {
+describe.each(LOOKS)('%s sheet anchors', look => {
+  const sheet = parseSpriteSheet(json(`fighters/${look.toLowerCase()}.json`));
+  const image = decodePng(asset(`fighters/${look.toLowerCase()}.png`));
+
   it('has every required and action tag, each frame with a hand on a drawn pixel', () => {
     for (const tag of [...SHEET_TAGS, ...ACTION_TAGS]) {
-      const run = p1.tags.get(tag);
+      const run = sheet.tags.get(tag);
       expect(run?.length, tag).toBeGreaterThan(0);
       run!.forEach((frame, index) => {
         expect(frame.hand, `${tag} ${index}`).toBeDefined();
-        expect(alpha(frame.x + frame.hand!.x, frame.y + frame.hand!.y), `${tag} ${index} hand`).toBeGreaterThan(0);
+        const alpha = image.get(frame.x + frame.hand!.x, frame.y + frame.hand!.y)[3];
+        expect(alpha, `${tag} ${index} hand`).toBeGreaterThan(0);
       });
     }
   });
 
   it('says where the other fighter goes on the frames that hold one', () => {
-    const carrying = (tag: string) => p1.tags.get(tag)!.map(frame => !!frame.carry);
+    const carrying = (tag: string) => sheet.tags.get(tag)!.map(frame => !!frame.carry);
     expect(carrying('grab')).toEqual([false, false, true]);
     expect(carrying('lift')).toEqual([true, true, true]);
     expect(carrying('throw-body')).toEqual([true, true, false, false]);
-    for (const tag of ['carried', 'thrown']) expect(p1.tags.get(tag)!.every(frame => !!frame.grip), tag).toBe(true);
-    // Overhead means above the head, which is what the last lift frame shows.
-    expect(p1.tags.get('lift')![2].carry!.y).toBeLessThan(30);
+    for (const tag of ['carried', 'thrown']) expect(sheet.tags.get(tag)!.every(frame => !!frame.grip), tag).toBe(true);
+    // Overhead means above the head, which is what the last lift frame shows:
+    // the short looks are drawn lower, so the limit follows the standing height.
+    const idle = sheet.tags.get('idle')![0]!;
+    let top = 0;
+    while (![...Array(idle.w).keys()].some(x => image.get(idle.x + x, idle.y + top)[3])) top++;
+    expect(sheet.tags.get('lift')![2]!.carry!.y).toBeLessThan(top + 14);
   });
+});
 
+describe('fighter sheet anchors', () => {
   it('falls back to a required tag when a sheet has no action art', () => {
     const basic: SpriteSheet = {
       slices: p1.slices, tags: new Map([...p1.tags].filter(([name]) => (SHEET_TAGS as readonly string[]).includes(name))),

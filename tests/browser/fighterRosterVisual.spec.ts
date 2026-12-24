@@ -67,16 +67,24 @@ test('P5-P8 are original monochrome silhouettes; P1-P4 textures match main', asy
   expect(new Set(newSilhouetteHashes).size, 'Each new character must have a different monochrome bitmap silhouette').toBe(4);
   expect(['P5', 'P6', 'P7', 'P8'].every(id => evidence.silhouette[id].pixels > 150)).toBe(true);
   expect(Object.keys(evidence.bounds)).toHaveLength(4 * poses.length * 4);
-  for (const id of ['P5', 'P6', 'P7', 'P8']) {
-    const origin = await page.evaluate(({ playerId, state }) => {
-      const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
-      scene.state = state;
-      scene.drawFighters();
-      const sprite = scene.fighterSprites.get(playerId);
-      return { x: sprite.originX, y: sprite.originY };
-    }, { playerId: id, state: createState([id], 'lobby') });
-    expect(origin, `${id} keeps the bottom-centre world anchor`).toEqual({ x: 0.5, y: 1 });
-  }
+  // The world anchor is between the feet: on row 108 of a 112 px sheet cell, and
+  // at the bottom of the code-drawn cel behind `?art=classic`.
+  const expectFeetAnchor = async (y: number) => {
+    for (const id of ['P5', 'P6', 'P7', 'P8']) {
+      const origin = await page.evaluate(({ playerId, state }) => {
+        const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+        scene.state = state;
+        scene.drawFighters();
+        const sprite = scene.fighterSprites.get(playerId);
+        return { x: sprite.originX, y: sprite.originY };
+      }, { playerId: id, state: createState([id], 'lobby') });
+      expect(origin, `${id} keeps the bottom-centre world anchor`).toEqual({ x: 0.5, y });
+    }
+  };
+  await expectFeetAnchor(108 / 112);
+  await enterLocalGame(page, '/?art=classic');
+  await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
+  await expectFeetAnchor(1);
 
   // Capture a compact eight-player crowd with both depth lanes represented. All eight
   // game sprites are active; alternating y positions keep accessories inspectable.
