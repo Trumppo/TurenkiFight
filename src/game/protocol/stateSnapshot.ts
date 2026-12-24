@@ -1,5 +1,5 @@
 import type { ArenaId, Fighter, GameEvent, GameState, ModeId, Move, ObjectKind, ObjectState, Phase, SimObject, Team, WaveState } from '../simulation/types';
-import { ARENA_BOUNDS, COUNTDOWN_TICKS, KO_HIT_STOP_TICKS, MOVES, WAVE_RULES } from '../simulation/step';
+import { ARENA_BOUNDS, COUNTDOWN_TICKS, KNOCKDOWN_TICKS, KO_HIT_STOP_TICKS, MOVES, WAVE_RULES } from '../simulation/step';
 import { MATCH_DURATION_MINUTES, matchDurationTicks } from '../simulation/modes';
 import { ARENA_RULES, type ArenaRuleId } from '../simulation/arenas';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
@@ -63,8 +63,8 @@ const phases: Phase[] = ['lobby', 'countdown', 'fighting', 'results'];
 const requiredFighterKeys = ['id', 'x', 'y', 'z', 'vz', 'facing', 'health', 'score', 'koCount', 'hitsReceived',
   'attackCooldown', 'attackFrames', 'attackMove', 'hitTargets', 'hitstun', 'koTimer', 'protection', 'previousButtons'];
 const modeFighterKeys = ['eliminated', 'frags', 'deaths', 'damageDealt'];
-/** Optional fighter fields: `knockback` is omitted at zero, `team` outside team modes. */
-const optionalFighterKeys = ['knockback', 'team'];
+/** Optional fighter fields: `knockback` and `downTicks` are omitted at zero, `team` outside team modes. */
+const optionalFighterKeys = ['knockback', 'downTicks', 'team'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for the default arena, or outside wave mode for `wave`. */
@@ -158,6 +158,11 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     if (!finite(x.knockback)) return null;
     if ((x.knockback as number) !== 0 && (x.hitstun as number) === 0) return null;
   }
+  // A knockdown is bounded by its rule, and a knockout or an attack ends it.
+  if (has(x, 'downTicks')) {
+    if (!nonnegative(x.downTicks) || x.downTicks > KNOCKDOWN_TICKS) return null;
+    if (x.downTicks > 0 && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null)) return null;
+  }
   if (!nonnegative(x.attackCooldown) || x.attackCooldown > MAX_ATTACK_TICKS) return null;
   if (!coherentAttack(x.attackMove, x.attackFrames)) return null;
   if (!strings(x.hitTargets) || x.hitTargets.length > MAX_SNAPSHOT_FIGHTERS || !buttons(x.previousButtons)) return null;
@@ -212,6 +217,7 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     hitTargets: [...(x.hitTargets as string[])],
     hitstun: x.hitstun as number,
     ...(has(x, 'knockback') && x.knockback !== 0 ? { knockback: x.knockback as number } : {}),
+    ...(has(x, 'downTicks') && x.downTicks !== 0 ? { downTicks: x.downTicks as number } : {}),
     koTimer: x.koTimer as number,
     protection: x.protection as number,
     previousButtons: [...(x.previousButtons as string[])],
@@ -426,7 +432,7 @@ function withoutKey(source: Record<string, unknown>, key: string): Record<string
 /**
  * Canonical wire-form normalisations applied before strict validation:
  * - a zero `startTick` is omitted; absent means the match started at tick 0.
- * - a zero `hitStopTicks` or `knockback` is omitted; absent means zero, so an
+ * - a zero `hitStopTicks`, `knockback` or `downTicks` is omitted; absent means zero, so an
  *   idle snapshot keeps its pre-M11 bytes even though the in-memory object may
  *   carry explicit zeros.
  * - an empty `objects` array is omitted; absent means no objects, so a state
@@ -458,6 +464,7 @@ function canonicalEncodeInput(value: unknown): unknown {
         if (!obj(fighter)) return fighter;
         let next = fighter;
         if (has(next, 'knockback') && next.knockback === 0) next = withoutKey(next, 'knockback');
+        if (has(next, 'downTicks') && next.downTicks === 0) next = withoutKey(next, 'downTicks');
         if ((mode === 'last-man-standing' || mode === 'wave') && next.eliminated === false) {
           next = withoutKey(next, 'eliminated');
         }

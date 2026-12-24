@@ -10,6 +10,7 @@ import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterShee
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { LOOK_NAMES } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
 import { createRetroP1Textures } from './retroPrototype';
 import { createRetroP2Textures } from './retroP2';
 import { createRetroExtraTextures } from './retroExtras';
@@ -1535,6 +1536,8 @@ export class StationScene extends Phaser.Scene {
   private pose(f: Fighter, prev?: { x: number; y: number; health: number }): FighterPose {
     if (f.eliminated) return 'ko';
     if (f.koTimer) return 'ko';
+    const down = knockdownTag(f);
+    if (down) return KNOCKDOWN_FALLBACK_POSE[down];
     if (f.protection > 0) return 'respawn';
     if ((this.hitFlash.get(f.id) ?? 0) > this.state.tick) return 'hit';
     if (f.attackMove && f.attackMove !== 'throw') return f.attackMove;

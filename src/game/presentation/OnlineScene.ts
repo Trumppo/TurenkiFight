@@ -7,6 +7,7 @@ import type { OnlineMatchController } from '../networking/onlineMatchController'
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT, cameraScale } from './viewport';
 import { type FighterPose } from './fighterSprites';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
@@ -426,6 +427,8 @@ export class OnlineScene extends Phaser.Scene {
   private pose(fighter: Fighter, previous?: { x: number; y: number; z: number }, tick = 0): FighterPose {
     if (fighter.eliminated) return 'ko';
     if (fighter.koTimer) return 'ko';
+    const down = knockdownTag(fighter);
+    if (down) return KNOCKDOWN_FALLBACK_POSE[down];
     if (fighter.protection > 0) return 'respawn';
     if ((this.hitUntil.get(fighter.id) ?? 0) > tick) return 'hit';
     if (fighter.attackMove && fighter.attackMove !== 'throw') return fighter.attackMove;
