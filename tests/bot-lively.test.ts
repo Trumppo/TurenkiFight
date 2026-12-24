@@ -190,6 +190,22 @@ describe('bot footwork and reactions', () => {
     expect(dodged).toBeLessThan(40);
   });
 
+  it('dodges a thrown item also on its way to fetch another', () => {
+    const base = createState(ids(2), 'fighting');
+    const state = patch(patch({ ...base }, 'P1', { x: 60, y: 160, facing: 1 }), 'P2', { x: 170, y: 160, facing: -1 });
+    const wanted = bottle(140, 160);
+    const flying: SimObject = { id: 'O2', kind: 'bottle', x: 120, y: 160, z: 26, state: 'airborne', holder: 'P1', vx: 3, vz: 1.5 };
+    const dodger = seedFor(state, 'P2', 'dodger');
+    expect(botInput({ ...state, objects: [wanted] }, 'P2', dodger).moveY).toBe(0);
+    let dodged = 0;
+    for (let tick = 0; tick < 40; tick++) {
+      const sample = { ...state, objects: [wanted, { ...flying, id: `O${tick + 2}` }] };
+      expect(botItemIntent(sample, 'P2', dodger)).toEqual({ action: 'fetch', objectId: 'O1' });
+      if (botInput(sample, 'P2', dodger).moveY !== 0) dodged++;
+    }
+    expect(dodged).toBeGreaterThan(10);
+  });
+
   it('does not guard a strike before it could have seen it', () => {
     let state = createState(ids(2), 'fighting');
     state = patch(patch(state, 'P1', { x: 100, y: 160, facing: 1 }), 'P2', { x: 126, y: 160, facing: -1 });

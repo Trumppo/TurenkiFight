@@ -320,17 +320,19 @@ describe('M12 bot item fixtures', () => {
     expect(run.phase).toBe('fighting');
     // Lively bots re-pin. Before: 19 pickups, 5 throws, 5 thrown hits, 334 hits
     // (100/165/27), 412 events. They move more and hit less often.
-    expect(run.pickups).toBe(17);
-    expect(run.throws).toBe(5);
-    expect(run.thrownHits).toBe(5);
-    expect(run.totalHits).toBe(234);
-    expect(run.punches).toBe(63);
-    expect(run.kicks).toBe(76);
-    expect(run.jumpkicks).toBe(61);
-    expect(run.eventCount).toBe(293);
+    // Fetching bots dodge too: was 17 pickups, 5 throws, 5 thrown hits, 234 hits
+    // (63/76/61), 293 events.
+    expect(run.pickups).toBe(22);
+    expect(run.throws).toBe(2);
+    expect(run.thrownHits).toBe(2);
+    expect(run.totalHits).toBe(236);
+    expect(run.punches).toBe(55);
+    expect(run.kicks).toBe(89);
+    expect(run.jumpkicks).toBe(51);
+    expect(run.eventCount).toBe(296);
     expect(run.holders).toEqual([]);
-    expect(run.objectsLeft).toBe(1);
-    expect(run.throwsByBot).toEqual({ P2: 1, P4: 2, P6: 1, P7: 1 });
+    expect(run.objectsLeft).toBe(2);
+    expect(run.throwsByBot).toEqual({ P1: 1, P2: 1 });
     for (const id of BOT_IDS) {
       expect(run.throwsByBot[id] ?? 0, id).toBeLessThanOrEqual(run.pickupsByBot[id] ?? 0);
     }

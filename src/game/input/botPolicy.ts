@@ -437,23 +437,26 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   if (throwing) {
     // Stand still on the action tick, so the facing stays where the throw aims.
     steer = { moveX: 0, moveY: 0 };
-  } else if (fetched) {
-    steer = walkTo(self, fetched);
   } else {
-    const holdingBottle = use === 'toss';
-    let tactic: BotTactic = holdingBottle ? 'press' : botTactic(seed, playerId, tick, profile);
-    if (target.protection > BOT_TUNING.protectedBackOff) tactic = 'space';
-    steer = footwork(self, target, seed, tick, tactic,
-      holdingBottle ? BOT_TUNING.throwStance : BOT_TUNING.standoffDistance,
-      state.fighters.filter(other => isOpponent(self, other) && isTargetable(other)));
-    const crowd = attack.punch || attack.kick || attack.jumpkick ? 0 : crowdEscape(state, self, seed, tick);
-    if (crowd) steer = { ...steer, moveY: crowd };
+    if (fetched) {
+      steer = walkTo(self, fetched);
+    } else {
+      const holdingBottle = use === 'toss';
+      let tactic: BotTactic = holdingBottle ? 'press' : botTactic(seed, playerId, tick, profile);
+      if (target.protection > BOT_TUNING.protectedBackOff) tactic = 'space';
+      steer = footwork(self, target, seed, tick, tactic,
+        holdingBottle ? BOT_TUNING.throwStance : BOT_TUNING.standoffDistance,
+        state.fighters.filter(other => isOpponent(self, other) && isTargetable(other)));
+      const crowd = attack.punch || attack.kick || attack.jumpkick ? 0 : crowdEscape(state, self, seed, tick);
+      if (crowd) steer = { ...steer, moveY: crowd };
+    }
     const escape = dodge(state, self, seed, profile);
     if (escape) {
       steer = { moveX: escape.moveX, moveY: escape.moveY };
       attack.punch = false;
       attack.kick = false;
-      jump = escape.jump && released(self, 'punch', 'jump');
+      // No hop on the way to an item: it cannot be picked up in the air.
+      jump = !fetched && escape.jump && released(self, 'punch', 'jump');
     }
   }
   // Turning away while striking would send the strike the wrong way.

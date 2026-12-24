@@ -29,7 +29,7 @@ Owner feedback (2026-12-24): bots should move far more, use the whole move set, 
 
 ## Personalities
 
-Dealt by roster order from a start the seed picks, so five neighbouring slots are all different. The online server changes the seed for every rematch. The local game uses one fixed seed, so a local slot keeps its personality.
+Dealt by roster order from a start the seed picks, so five neighbouring slots are all different. The seed changes every match: the online server derives it from the match number, the local game draws it (`presentation/localBotSeed.ts`). `?botSeed=N` in the address pins the local seed, for tests and for replaying a reported match; `StationScene.botSeed` holds the one in use.
 
 | Parameter | brawler | dodger | collector | thrower | jumper |
 |---|---|---|---|---|---|
@@ -72,4 +72,3 @@ Distances are logical px, times are ticks (60 per second).
 
 - All numbers come from bot-only matches. Whether the bots feel right against people needs a playtest.
 - No path finding: a bot walks straight or around by its tactic.
-- A bot on its way to an item does not dodge.

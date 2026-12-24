@@ -400,11 +400,13 @@ describe('M12 bot mobility fixtures', () => {
     // jumped. Now P5 does not jump in this minute.
     const run = runEightBotFixture('score-brawl', 3660);
     // Lively bots re-pin. Before: 31 jumps (3.81), 27 jumpkick hits.
-    expect(run.totalJumps).toBe(67);
-    expect(run.jumpsPerBotMinute).toBeCloseTo(8.24, 1);
+    // Fetching bots dodge too (without hopping): was 67 (8.24), 61 jumpkick hits
+    // by all but P7.
+    expect(run.totalJumps).toBe(62);
+    expect(run.jumpsPerBotMinute).toBeCloseTo(7.62, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(61);
-    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P8']);
+    expect(run.jumpkickHits).toBe(51);
+    expect(run.jumpkickAttackers).toEqual(BOT_IDS);
     expect(run.airbornePct).toBeLessThan(20);
     // All eight hop, the jumpers most.
     expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toEqual(BOT_IDS);
