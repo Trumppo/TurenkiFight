@@ -2736,8 +2736,9 @@ tasks:
     title: Knockdown and automatic get-up (combat slice 1)
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: in_progress
+    status: review
     branch: logic/knockdown
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/239"
     priority: P1
     specification: docs/KNOCKDOWN.md
     depends_on: []
