@@ -2986,7 +2986,7 @@ tasks:
     session_id: coder-session-20261224-lively-bots
     status: review
     branch: logic/lively-bots
-    pull_request: "PENDING"
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/250"
     priority: P2
     specification: docs/BOT_BEHAVIOUR.md
     depends_on: [ITEM-STAGE-AND-FEEDBACK]
