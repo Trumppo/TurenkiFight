@@ -11,7 +11,11 @@ export default defineConfig({
   // One worker is both deterministic and no slower for this suite.
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.GAME_HARNESS ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : (process.env.CI ? 'github' : 'list'),
+  // In CI `line` names each test as it starts, and the run ends itself before the
+  // job limit does, so a hang that no test timeout can break is reported by name.
+  globalTimeout: process.env.CI ? 12 * 60_000 : 0,
+  reportSlowTests: { max: 10, threshold: 15_000 },
+  reporter: process.env.GAME_HARNESS ? [['line'], ['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : (process.env.CI ? [['line'], ['github']] : 'list'),
   use: { baseURL: `http://127.0.0.1:${testPort}`, trace: 'retain-on-failure', video: process.env.GAME_HARNESS ? 'retain-on-failure' : 'off' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
