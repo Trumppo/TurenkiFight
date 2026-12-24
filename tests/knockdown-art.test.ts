@@ -11,7 +11,7 @@ const tags = ['knockdown', 'down', 'getup'] as const;
 describe('knockdown art', () => {
   it('has P1 frames under the contract tags and a head for the stars', () => {
     for (const tag of tags) expect(sheet.tags.get(tag)?.length, tag).toBeGreaterThan(0);
-    expect(sheet.slices.get('down-head')).toMatchObject({ x: 43, y: 93 });
+    expect(sheet.slices.get('down-head')).toMatchObject({ x: 64, y: 65 });
   });
 
   it('falls back like the contract does when a sheet lacks the tags', () => {

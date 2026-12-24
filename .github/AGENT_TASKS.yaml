@@ -2754,6 +2754,27 @@ tasks:
     notes: "Plan: docs/ITEMS_AND_ANIMATION_PLAN.md (PR #236). Do not merge without the owner."
     last_updated: "2026-12-24"
 
+  - id: ART-FIGHTERS-P2-P8
+    title: Fighters I3 - pixel sheets for P2-P8 with the P1 tags and anchors
+    assigned_role: coder-session
+    session_id: coder-session-20261224-art-fighters
+    status: review
+    branch: graphics/art-fighters-p2-p8
+    priority: P1
+    specification: docs/art/README.md
+    depends_on: [ART-ITEMS-I1-I2]
+    scope: [scripts/art, public/assets/fighters, src/game/presentation/fighterArt.ts, src/game/presentation/localFighterArt.ts, tests, docs/art, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - P2-P8 have every tag and the hand, carry and grip anchors P1 has, in local and online matches
+      - Each look keeps its costume and colours and has a silhouette of its own; hitboxes and reach are unchanged
+      - P2-P8 fall and get up through their own frames, and the knocked out numberplate is clear of the body
+      - A downed fighter is told apart from a knocked out one, and frames are turned into textures only when shown
+      - Presentation only; no simulation, protocol, server or hitbox change
+      - The owner judges the look from one comparison picture of all eight before merge
+    out_of_scope: [simulation-changes, protocol, server, fighter-throw-wiring, other-arenas, paid-image-generation]
+    notes: "Do not merge without the owner. PR #240 wires the fighter throw poses in the scenes."
+    last_updated: "2026-12-24"
+
   - id: KNOCKDOWN-GETUP
     title: Knockdown and automatic get-up (combat slice 1)
     assigned_role: coder-session

@@ -17,9 +17,10 @@ import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT } from './viewport';
 
 /** Looks that ship a sheet. Paths are relative to the Vite public root. */
-export const FIGHTER_SHEETS: Readonly<Record<string, { image: string; data: string }>> = {
-  P1: { image: 'assets/fighters/p1.png', data: 'assets/fighters/p1.json' },
-};
+export const FIGHTER_SHEETS: Readonly<Record<string, { image: string; data: string }>> = Object.fromEntries(
+  Array.from({ length: 8 }, (_, index) => [`P${index + 1}`,
+    { image: `assets/fighters/p${index + 1}.png`, data: `assets/fighters/p${index + 1}.json` }]),
+);
 export const SHEET_TAGS = ['idle', 'walk', 'jump', 'punch', 'kick', 'jumpkick', 'hit', 'ko'] as const;
 export type SheetTag = (typeof SHEET_TAGS)[number];
 /**
@@ -91,7 +92,20 @@ export function sheetFrameIndex(
   return tag === 'walk' && backwards ? run.length - 1 - index : index;
 }
 
-const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, SpriteSheet>>();
+type LoadedSheet = { sheet: SpriteSheet; source: HTMLImageElement };
+const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, LoadedSheet>>();
+const sheetOf = (scene: Phaser.Scene, look: string): SpriteSheet | undefined =>
+  sheets.get(scene.textures)?.get(look)?.sheet;
+
+/** One texture per frame, cut the first time it is shown. */
+function cutFrame(scene: Phaser.Scene, source: HTMLImageElement, key: string,
+  { x, y, w, h }: { x: number; y: number; w: number; h: number }): void {
+  if (scene.textures.exists(key)) return;
+  const texture = scene.textures.createCanvas(key, w, h);
+  if (!texture) throw new Error(`cannot create ${key}`);
+  texture.context.drawImage(source, x, y, w, h, 0, 0, w, h);
+  texture.refresh();
+}
 
 export function preloadFighterSheets(scene: Phaser.Scene): void {
   if (!pixelArtEnabled(window.location.search)) return;
@@ -101,10 +115,14 @@ export function preloadFighterSheets(scene: Phaser.Scene): void {
   }
 }
 
-/** Cuts each loaded sheet into one texture per frame. A bad sheet is skipped whole. */
+/**
+ * Validates each loaded sheet and cuts its portrait; a bad sheet is skipped
+ * whole. Frames are cut as they are first shown, so a two-player match does not
+ * pay for eight looks.
+ */
 export function createFighterSheets(scene: Phaser.Scene): void {
   if (!pixelArtEnabled(window.location.search)) return;
-  const loaded = sheets.get(scene.textures) ?? new Map<string, SpriteSheet>();
+  const loaded = sheets.get(scene.textures) ?? new Map<string, LoadedSheet>();
   sheets.set(scene.textures, loaded);
   for (const look of Object.keys(FIGHTER_SHEETS)) {
     if (loaded.has(look)) continue;
@@ -114,26 +132,14 @@ export function createFighterSheets(scene: Phaser.Scene): void {
       const missing = SHEET_TAGS.filter(tag => !sheet.tags.get(tag)?.length);
       if (missing.length) throw new Error(`missing tag(s): ${missing.join(', ')}`);
       const source = scene.textures.get(sourceKey(look)).getSourceImage() as HTMLImageElement;
-      const cut = (key: string, x: number, y: number, w: number, h: number): void => {
-        if (x + w > source.width || y + h > source.height) throw new Error('frame outside the image');
-        if (scene.textures.exists(key)) return;
-        const texture = scene.textures.createCanvas(key, w, h);
-        if (!texture) throw new Error(`cannot create ${key}`);
-        texture.context.drawImage(source, x, y, w, h, 0, 0, w, h);
-        texture.refresh();
-      };
-      // Keys follow the pose, so a depth walk or a respawn stays recognisable
-      // although it reuses another tag's frames.
-      for (const pose of POSES) {
-        sheet.tags.get(sheetTagFor(pose))!.forEach((f, index) => cut(sheetFighterKey(look, pose, index), f.x, f.y, f.w, f.h));
-      }
-      for (const tag of ACTION_TAGS) {
-        tagRun(sheet, tag).forEach((f, index) => cut(sheetFighterKey(look, tag, index), f.x, f.y, f.w, f.h));
-      }
+      const inside = (f: { x: number; y: number; w: number; h: number }) =>
+        f.x + f.w <= source.width && f.y + f.h <= source.height;
+      if (![...sheet.tags.values()].every(run => run.every(inside))) throw new Error('frame outside the image');
       const first = sheet.tags.get('idle')![0];
       const portrait = sheet.slices.get('portrait') ?? { x: 0, y: 0, w: first.w, h: first.h };
-      cut(sheetPortraitKey(look), first.x + portrait.x, first.y + portrait.y, portrait.w, portrait.h);
-      loaded.set(look, sheet);
+      cutFrame(scene, source, sheetPortraitKey(look),
+        { x: first.x + portrait.x, y: first.y + portrait.y, w: portrait.w, h: portrait.h });
+      loaded.set(look, { sheet, source });
     } catch (error) {
       console.warn(`Fighter sheet ${look} unavailable, using built-in art:`, error);
     }
@@ -149,7 +155,7 @@ export function fighterPortraitKey(scene: Phaser.Scene, look: string): string {
  * feet for a right-facing fighter; undefined keeps the built-in art's spot.
  */
 export function sheetKoAnchor(scene: Phaser.Scene, look: string): { x: number; y: number } | undefined {
-  const sheet = sheets.get(scene.textures)?.get(look);
+  const sheet = sheetOf(scene, look);
   const marker = sheet?.slices.get('ko-marker');
   if (!sheet || !marker) return undefined;
   const pivot = pivotOf(sheet);
@@ -221,7 +227,8 @@ export class FighterArt {
   /** Sets texture, scale and anchor. The caller still owns position, flip, depth and tint. */
   apply(sprite: Phaser.GameObjects.Image, fighter: Fighter, look: string, pose: FighterPose,
     tick: number, backwards = false): void {
-    const sheet = sheets.get(this.scene.textures)?.get(look);
+    const loaded = sheets.get(this.scene.textures)?.get(look);
+    const sheet = loaded?.sheet;
     const side = fighter.facing < 0 ? -1 : 1;
     // The knockdown sequence comes from the state itself, so no hit flash or
     // fallback pose of the scene cuts it short. A knockout ends it.
@@ -242,7 +249,7 @@ export class FighterArt {
     const shown = action && (sheet?.tags.get(action.tag)?.length || baseTagFor(action.tag) !== 'idle')
       ? action.tag : undefined;
 
-    if (!sheet) {
+    if (!loaded || !sheet) {
       const drawn = down ? KNOCKDOWN_FALLBACK_POSE[down] : shown ? baseTagFor(shown) : pose;
       // Lying still on the settled KO frame; the fall and get-up run once.
       const frame = down === 'down' ? 3
@@ -277,7 +284,10 @@ export class FighterArt {
       : sheetFrameIndex(run, tag, fighter, tick, tick - start.tick, backwards);
     const pivot = pivotOf(sheet);
     const x = pivot.x / run[index].w;
+    // Keys follow the pose, so a depth walk or a respawn stays recognisable
+    // although it reuses another tag's frames.
     const texture = sheetFighterKey(look, down ?? shown ?? pose, index);
+    cutFrame(this.scene, loaded.source, texture, run[index]);
     if (down === 'down') {
       const head = sheet.slices.get('down-head');
       const offset = head ? { x: head.x - pivot.x, y: head.y - pivot.y } : DEFAULT_DOWN_HEAD;

@@ -30,13 +30,13 @@ export function applyLocalFighterTint(
 
 /** Slot tag anchor: follows the fallen head on KO, otherwise fans out above the fighter. */
 export function localFighterMarkerPosition(
-  fighter: Fighter, look: string = fighter.id, koAnchor?: { x: number; y: number },
+  fighter: Fighter, _look: string = fighter.id, koAnchor?: { x: number; y: number },
 ): { x: number; y: number } {
   const x = Math.round(fighter.x), y = Math.round(fighter.y) - Math.round(fighter.z);
   if (fighter.eliminated || fighter.koTimer > 0) {
     if (koAnchor) return { x: x + koAnchor.x * (fighter.facing < 0 ? -1 : 1), y: y + koAnchor.y };
-    const koHeadOffset = [15, 15, 15, 15, 21, 22, 18, 19][Number(look.slice(1)) - 1] ?? 19;
-    return { x: x + 10 * (fighter.facing < 0 ? -1 : 1), y: y - koHeadOffset - 2 };
+    // Code-drawn KO pose: high enough to clear the widest lying costume.
+    return { x: x + 10 * (fighter.facing < 0 ? -1 : 1), y: y - 30 };
   }
   const offset = fighterMarkerOffset(fighter.id);
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));

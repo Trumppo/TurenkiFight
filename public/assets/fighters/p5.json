@@ -1,0 +1,2267 @@
+{
+ "frames": [
+  {
+   "filename": "p5 (idle) 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (idle) 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (idle) 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 110,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (idle) 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (idle) 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (idle) 5",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 111,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 0",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 109,
+    "y": 46,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 1",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 108,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 2",
+   "frame": {
+    "x": 0,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 107,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 3",
+   "frame": {
+    "x": 160,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 108,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 4",
+   "frame": {
+    "x": 320,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 109,
+    "y": 46,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 5",
+   "frame": {
+    "x": 480,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 111,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 6",
+   "frame": {
+    "x": 640,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 112,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (walk) 7",
+   "frame": {
+    "x": 800,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 111,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jump) 0",
+   "frame": {
+    "x": 960,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 104,
+    "y": 33,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jump) 1",
+   "frame": {
+    "x": 1120,
+    "y": 112,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 109,
+    "y": 39,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jump) 2",
+   "frame": {
+    "x": 0,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 109,
+    "y": 37,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (punch) 0",
+   "frame": {
+    "x": 160,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 112,
+    "y": 46,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (punch) 1",
+   "frame": {
+    "x": 320,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 83,
+   "hand": {
+    "x": 99,
+    "y": 56,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (punch) 2",
+   "frame": {
+    "x": 480,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 103,
+    "y": 48,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (punch) 3",
+   "frame": {
+    "x": 640,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 109,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (kick) 0",
+   "frame": {
+    "x": 800,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 102,
+    "y": 42,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (kick) 1",
+   "frame": {
+    "x": 960,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 50,
+   "hand": {
+    "x": 92,
+    "y": 38,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (kick) 2",
+   "frame": {
+    "x": 1120,
+    "y": 224,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 81,
+    "y": 38,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (kick) 3",
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 133,
+   "hand": {
+    "x": 95,
+    "y": 40,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (kick) 4",
+   "frame": {
+    "x": 160,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 133,
+   "hand": {
+    "x": 110,
+    "y": 44,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jumpkick) 0",
+   "frame": {
+    "x": 320,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 103,
+    "y": 33,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jumpkick) 1",
+   "frame": {
+    "x": 480,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 117,
+   "hand": {
+    "x": 86,
+    "y": 33,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jumpkick) 2",
+   "frame": {
+    "x": 640,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 87,
+    "y": 33,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (jumpkick) 3",
+   "frame": {
+    "x": 800,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 103,
+    "y": 36,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (hit) 0",
+   "frame": {
+    "x": 960,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 97,
+    "y": 37,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (hit) 1",
+   "frame": {
+    "x": 1120,
+    "y": 336,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 67,
+   "hand": {
+    "x": 94,
+    "y": 46,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (hit) 2",
+   "frame": {
+    "x": 0,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 66,
+   "hand": {
+    "x": 101,
+    "y": 48,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (ko) 0",
+   "frame": {
+    "x": 160,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 79,
+    "y": 37,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (ko) 1",
+   "frame": {
+    "x": 320,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 70,
+    "y": 59,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (ko) 2",
+   "frame": {
+    "x": 480,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 133,
+   "hand": {
+    "x": 44,
+    "y": 79,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (ko) 3",
+   "frame": {
+    "x": 640,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 500,
+   "hand": {
+    "x": 88,
+    "y": 90,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (pickup) 0",
+   "frame": {
+    "x": 800,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 60,
+   "hand": {
+    "x": 101,
+    "y": 84,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (pickup) 1",
+   "frame": {
+    "x": 960,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 103,
+    "y": 95,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (pickup) 2",
+   "frame": {
+    "x": 1120,
+    "y": 448,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 60,
+   "hand": {
+    "x": 102,
+    "y": 73,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (throw) 0",
+   "frame": {
+    "x": 0,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 115,
+    "y": 85,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (throw) 1",
+   "frame": {
+    "x": 160,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 118,
+    "y": 64,
+    "angle": 135,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (throw) 2",
+   "frame": {
+    "x": 320,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 103,
+    "y": 57,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (swing) 0",
+   "frame": {
+    "x": 480,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 57,
+    "y": 31,
+    "angle": 315,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (swing) 1",
+   "frame": {
+    "x": 640,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 109,
+    "y": 28,
+    "angle": 0,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (swing) 2",
+   "frame": {
+    "x": 800,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 90,
+   "hand": {
+    "x": 124,
+    "y": 62,
+    "angle": 90,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (swing) 3",
+   "frame": {
+    "x": 960,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 104,
+    "y": 69,
+    "angle": 135,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (knockdown) 0",
+   "frame": {
+    "x": 1120,
+    "y": 560,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 60,
+   "hand": {
+    "x": 90,
+    "y": 33,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (knockdown) 1",
+   "frame": {
+    "x": 0,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 86,
+    "y": 35,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (knockdown) 2",
+   "frame": {
+    "x": 160,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 90,
+   "hand": {
+    "x": 74,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (knockdown) 3",
+   "frame": {
+    "x": 320,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 130,
+   "hand": {
+    "x": 80,
+    "y": 73,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (down) 0",
+   "frame": {
+    "x": 480,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 400,
+   "hand": {
+    "x": 96,
+    "y": 87,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (down) 1",
+   "frame": {
+    "x": 640,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 400,
+   "hand": {
+    "x": 96,
+    "y": 86,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (getup) 0",
+   "frame": {
+    "x": 800,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 95,
+    "y": 82,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (getup) 1",
+   "frame": {
+    "x": 960,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 120,
+   "hand": {
+    "x": 109,
+    "y": 72,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (getup) 2",
+   "frame": {
+    "x": 1120,
+    "y": 672,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 109,
+    "y": 49,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (grab) 0",
+   "frame": {
+    "x": 0,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 70,
+   "hand": {
+    "x": 112,
+    "y": 45,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (grab) 1",
+   "frame": {
+    "x": 160,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 124,
+    "y": 46,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (grab) 2",
+   "frame": {
+    "x": 320,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 115,
+    "y": 46,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 112,
+    "y": 52,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (lift) 0",
+   "frame": {
+    "x": 480,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 118,
+    "y": 89,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 111,
+    "y": 88,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (lift) 1",
+   "frame": {
+    "x": 640,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 109,
+    "y": 48,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 106,
+    "y": 51,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (lift) 2",
+   "frame": {
+    "x": 800,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 150,
+   "hand": {
+    "x": 101,
+    "y": 19,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 85,
+    "y": 20,
+    "angle": 0,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (throw-body) 0",
+   "frame": {
+    "x": 960,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 90,
+   "hand": {
+    "x": 82,
+    "y": 19,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 68,
+    "y": 23,
+    "angle": 350,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (throw-body) 1",
+   "frame": {
+    "x": 1120,
+    "y": 784,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 122,
+    "y": 32,
+    "angle": 45,
+    "front": true
+   },
+   "carry": {
+    "x": 111,
+    "y": 27,
+    "angle": 20,
+    "front": false
+   }
+  },
+  {
+   "filename": "p5 (throw-body) 2",
+   "frame": {
+    "x": 0,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 127,
+    "y": 52,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (throw-body) 3",
+   "frame": {
+    "x": 160,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 130,
+   "hand": {
+    "x": 107,
+    "y": 51,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (carried) 0",
+   "frame": {
+    "x": 320,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 79,
+    "y": 101,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 87
+   }
+  },
+  {
+   "filename": "p5 (carried) 1",
+   "frame": {
+    "x": 480,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 78,
+    "y": 100,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 87
+   }
+  },
+  {
+   "filename": "p5 (thrown) 0",
+   "frame": {
+    "x": 640,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 68,
+    "y": 40,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 70
+   }
+  },
+  {
+   "filename": "p5 (thrown) 1",
+   "frame": {
+    "x": 800,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 80,
+   "hand": {
+    "x": 76,
+    "y": 47,
+    "angle": 45,
+    "front": true
+   },
+   "grip": {
+    "x": 72,
+    "y": 73
+   }
+  },
+  {
+   "filename": "p5 (guard) 0",
+   "frame": {
+    "x": 960,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 103,
+    "y": 36,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p5 (guard) 1",
+   "frame": {
+    "x": 1120,
+    "y": 896,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 101,
+    "y": 38,
+    "angle": 45,
+    "front": true
+   }
+  }
+ ],
+ "meta": {
+  "app": "TurenkiFight scripts/art/fighters.mjs",
+  "version": "1.0",
+  "image": "p5.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1280,
+   "h": 1008
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "idle",
+    "from": 0,
+    "to": 5,
+    "direction": "forward"
+   },
+   {
+    "name": "walk",
+    "from": 6,
+    "to": 13,
+    "direction": "forward"
+   },
+   {
+    "name": "jump",
+    "from": 14,
+    "to": 16,
+    "direction": "forward"
+   },
+   {
+    "name": "punch",
+    "from": 17,
+    "to": 20,
+    "direction": "forward"
+   },
+   {
+    "name": "kick",
+    "from": 21,
+    "to": 25,
+    "direction": "forward"
+   },
+   {
+    "name": "jumpkick",
+    "from": 26,
+    "to": 29,
+    "direction": "forward"
+   },
+   {
+    "name": "hit",
+    "from": 30,
+    "to": 32,
+    "direction": "forward"
+   },
+   {
+    "name": "ko",
+    "from": 33,
+    "to": 36,
+    "direction": "forward"
+   },
+   {
+    "name": "pickup",
+    "from": 37,
+    "to": 39,
+    "direction": "forward"
+   },
+   {
+    "name": "throw",
+    "from": 40,
+    "to": 42,
+    "direction": "forward"
+   },
+   {
+    "name": "swing",
+    "from": 43,
+    "to": 46,
+    "direction": "forward"
+   },
+   {
+    "name": "knockdown",
+    "from": 47,
+    "to": 50,
+    "direction": "forward"
+   },
+   {
+    "name": "down",
+    "from": 51,
+    "to": 52,
+    "direction": "forward"
+   },
+   {
+    "name": "getup",
+    "from": 53,
+    "to": 55,
+    "direction": "forward"
+   },
+   {
+    "name": "grab",
+    "from": 56,
+    "to": 58,
+    "direction": "forward"
+   },
+   {
+    "name": "lift",
+    "from": 59,
+    "to": 61,
+    "direction": "forward"
+   },
+   {
+    "name": "throw-body",
+    "from": 62,
+    "to": 65,
+    "direction": "forward"
+   },
+   {
+    "name": "carried",
+    "from": 66,
+    "to": 67,
+    "direction": "forward"
+   },
+   {
+    "name": "thrown",
+    "from": 68,
+    "to": 69,
+    "direction": "forward"
+   },
+   {
+    "name": "guard",
+    "from": 70,
+    "to": 71,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "pivot",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 80,
+       "y": 108,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   },
+   {
+    "name": "portrait",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 48,
+       "y": 17,
+       "w": 76,
+       "h": 95
+      }
+     }
+    ]
+   },
+   {
+    "name": "ko-marker",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 46,
+       "y": 60,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   },
+   {
+    "name": "down-head",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 65,
+       "y": 66,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
