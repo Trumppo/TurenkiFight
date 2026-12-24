@@ -3021,10 +3021,11 @@ tasks:
     title: Stop slow runner downloads and the long harness match from failing CI
     assigned_role: coder-session
     session_id: coder-session-20261224-ci-stall
-    status: in_progress
+    status: review
     priority: P1
     specification: AGENTS.md
     branch: coder/ci-harness-stall
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/255"
     depends_on: [TEST-INFRA-SPEED]
     scope: [.github/workflows, playwright.config.ts, tests/browser, .github/AGENT_TASKS.yaml]
     acceptance:
