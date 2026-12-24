@@ -6,15 +6,17 @@
 import { describe, expect, it } from 'vitest';
 import { botInputs } from '../src/game/input/botPolicy';
 import { botDanger, botProfile } from '../src/game/input/botSense';
+import { decodeWsServerMessage } from '../src/game/networking/wsMessages';
 import { decodeStateSnapshot, encodeStateSnapshot, parseStateSnapshot } from '../src/game/protocol/stateSnapshot';
 import {
   ARENA_RULES, ARENA_RULE_IDS, activeHazard, hazardActiveStart, hazardWarningStart, isHazardDamageTick,
   isInsideHazardBand, type ArenaHazard, type ArenaRuleId,
 } from '../src/game/simulation/arenas';
 import { ARENA_BOUNDS, FIGHTER_SPEED, createState, step, type MatchSetup } from '../src/game/simulation/step';
+import { decodeClientEnvelope, encodeClientEnvelope } from '../src/game/session/sessionEnvelope';
+import { matchOptionsSetup } from '../src/game/simulation/matchOptions';
 import type { ArenaId, GameState } from '../src/game/simulation/types';
 import { AuthoritativeWsSession } from '../server/ws/authoritativeWsSession';
-import { parseServeMatchArgs } from '../server/ws/matchServer';
 
 const EVENT_ARENAS = ['station', 'tyovaentalo', 'mesku'] as const;
 const arenaSetup = (arena: ArenaRuleId): { arena?: ArenaId } => arena === 'station' ? {} : { arena };
@@ -139,13 +141,43 @@ describe('switching arena events off', () => {
     }
   });
 
-  it('reaches a server match from the session option and the command line', () => {
-    for (const hazards of [true, false]) {
-      const session = new AuthoritativeWsSession({ hazards, openingCountdown: false });
-      expect(session.snapshot().state.hazards).toBe(hazards ? undefined : false);
+  const join = (extra: string) => '{"version":1,"kind":"join-request","sequence":1,"playerIds":[],"autoSlot":true,' +
+    `"roomConfig":{"mode":"score-brawl","arena":"mesku","playerCount":2,"durationMinutes":1${extra}}}`;
+
+  it('is a match option like items: written only when off, in the room and in the lobby', () => {
+    expect(matchOptionsSetup({ hazards: true })).toEqual({});
+    expect(matchOptionsSetup({ hazards: false })).toEqual({ hazards: false });
+    for (const extra of ['', ',"hazards":false', ',"items":false,"hazards":false']) {
+      expect(encodeClientEnvelope(decodeClientEnvelope(join(extra))), extra).toBe(join(extra));
     }
-    expect(parseServeMatchArgs([]).hazards).toBe(true);
-    expect(parseServeMatchArgs(['--no-hazards']).hazards).toBe(false);
+    for (const bad of [',"hazards":true', ',"hazards":0', ',"hazards":"off"']) {
+      expect(() => decodeClientEnvelope(join(bad)), bad).toThrow();
+    }
+    const lobby = {
+      version: 1, kind: 'lobby-state', requiredPlayerIds: ['P1', 'P2'], playerIds: ['P1'], readyPlayerIds: [],
+      hostPlayerId: 'P1', mode: 'score-brawl', arena: 'mesku', durationMinutes: 1,
+    };
+    const decode = (value: object) => decodeWsServerMessage(JSON.stringify(value));
+    expect(decode({ ...lobby, hazards: false })).toEqual({ ...lobby, hazards: false });
+    for (const hazards of [true, null]) expect(() => decode({ ...lobby, hazards })).toThrow();
+  });
+
+  it('is chosen by the room host and taken into the match', () => {
+    for (const extra of ['', ',"hazards":false']) {
+      const session = new AuthoritativeWsSession({ openingCountdown: false });
+      session.addConnection('host');
+      session.handleMessage('host', join(extra));
+      const off = extra !== '';
+      expect(session.snapshot().state.hazards).toBe(off ? false : undefined);
+      session.handleMessage('host', '{"version":1,"kind":"ready-request","sequence":2}');
+      session.addConnection('guest');
+      session.handleMessage('guest', '{"version":1,"kind":"join-request","sequence":1,"playerIds":[],"autoSlot":true}');
+      session.handleMessage('guest', '{"version":1,"kind":"ready-request","sequence":2}');
+      session.handleMessage('host', '{"version":1,"kind":"start-request","sequence":3}');
+      expect(session.phase).toBe('running');
+      expect(session.snapshot().state.arena).toBe('mesku');
+      expect(session.snapshot().state.hazards).toBe(off ? false : undefined);
+    }
   });
 });
 

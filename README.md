@@ -8,7 +8,7 @@ TurenkiFight is a browser-based, Turenki-themed multiplayer 2.5D arena fighting 
 
 ## Local play
 
-Choose **LOCAL**, set the player count and fill each active seat with a human or bot. Humans can enter a display name, choose a fighter and confirm READY. Bots are ready automatically. Once the seats are ready, start the round; **ALL BOTS** still starts a demonstration. Local character art uses larger authored cells for clearer faces, costumes and poses. Online retains its existing presentation until the local playtest is complete.
+Choose **LOCAL**, set the player count and fill each active seat with a human or bot. Humans can enter a display name, choose a fighter and confirm READY. Bots are ready automatically. The lobby also chooses the number of bots, their level (easy, normal or hard), items on or off, [arena events](docs/ARENA_EVENTS.md) on or off and a 1-3 minute match; the online room creator chooses the same for everyone. Once the seats are ready, start the round; **ALL BOTS** still starts a demonstration. Local character art uses larger authored cells for clearer faces, costumes and poses. Online retains its existing presentation until the local playtest is complete.
 
 ## Core vision
 

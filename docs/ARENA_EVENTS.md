@@ -37,22 +37,21 @@ over 20 seeds of two-minute Score Brawl matches, a bot loses on average 0.00-0.1
 
 ## Switching events off
 
-`createState({ hazards: false })`. The state then carries `hazards: false`; on (the default) the field
-is absent, so snapshot bytes are unchanged.
+Both lobbies have an **Arena events** option beside **Items** (stage N3), on by default. It switches
+every arena's event, K-kauppa's shelf included.
 
-- Local: add `?hazards=off` to the address.
-- Online: start the host with `--no-hazards` (`serve:match` and `serve:lan` / `host-lan.cmd`).
-- A lobby setting needs no simulation change: pass the chosen value to `createState` in place of
-  `localHazards` in `StationScene`, and assign `AuthoritativeWsSession.hazards` from the room
-  configuration as the arena is.
+- Local: `ARENA EVENTS` in the lobby; kept in the browser with the other match options.
+- Online: the room creator chooses it when creating the room or in the lobby. A change takes every
+  READY back, and everyone sees `EVENTS ON/OFF`.
+- In code: `createState({ hazards: false })`. State, room configuration and lobby message carry
+  `hazards: false` only when off, so a match with default options keeps its bytes.
 
 With events off the station shows its earlier harmless platform lights
-([M12_STATION_EVENTS.md](M12_STATION_EVENTS.md)) and a match is otherwise tick for tick what it was
-before the events. K-kauppa's shelf is switched off with the rest.
+([M12_STATION_EVENTS.md](M12_STATION_EVENTS.md)). K-kauppa's shelf is then off too.
 
 **Compatibility.** The protocol version is unchanged. A client built before this task has no warning
-for the new events and rejects a snapshot with `hazards: false`, so host and players need the same
-build (the LAN host serves its own client).
+for the new events and rejects `hazards: false`, so host and players need the same build (the LAN host
+serves its own client).
 
 ## Art
 
@@ -64,5 +63,4 @@ that the two match.
 - The whole band is dangerous for the whole danger time, also where the convoy has not yet arrived or
   has already left.
 - Items can lie or appear in a band.
-- The online lobby does not say whether events are on.
 - Checked in headless Chromium only; the sounds have not been listened to and no person has play tested.

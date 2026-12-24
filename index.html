@@ -128,6 +128,31 @@
         <p id="lobby-summary" class="lobby-summary" aria-live="polite"></p>
         <button id="start-match" class="lobby-start" type="button">START MATCH</button>
         <button id="all-bots-match" type="button" aria-label="Start an all-bot match. P1 is bot-driven. Keyboard shortcut O.">ALL BOTS · P1 BOT <kbd>O</kbd></button>
+        <div class="match-options" role="group" aria-label="Match options">
+          <label class="match-option" for="bot-count">BOTS
+            <select id="bot-count" aria-label="Number of bots"><option value="0">0</option></select>
+          </label>
+          <label class="match-option" for="bot-difficulty">BOT LEVEL
+            <select id="bot-difficulty" aria-label="Bot difficulty">
+              <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
+            </select>
+          </label>
+          <label class="match-option" for="match-items">ITEMS
+            <select id="match-items" aria-label="Items">
+              <option value="on" selected>On</option><option value="off">Off</option>
+            </select>
+          </label>
+          <label class="match-option" for="match-events">ARENA EVENTS
+            <select id="match-events" aria-label="Arena events">
+              <option value="on" selected>On</option><option value="off">Off</option>
+            </select>
+          </label>
+          <label class="match-option" for="match-length">LENGTH
+            <select id="match-length" aria-label="Match length">
+              <option value="1">1 min</option><option value="2" selected>2 min</option><option value="3">3 min</option>
+            </select>
+          </label>
+        </div>
         <p>Fill the selected slots with bots and start. <strong>P1 is bot-driven</strong>. Shortcut: <kbd>O</kbd>.</p>
         <p id="wave-lobby-help" hidden>Wave requires at least one human and one bot. Humans are allies; bots are enemies.</p>
       </section>

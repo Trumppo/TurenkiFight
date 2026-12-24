@@ -7,7 +7,7 @@ import { decodePng } from '../scripts/art/pixelkit.mjs';
 import { EVENT_LEAD_TICKS, EVENT_SKINS, eventArtPath, eventArtX } from '../src/game/presentation/arenaTelegraph';
 import { PLACEHOLDER_CUE_ASSETS } from '../src/game/presentation/audio/audioAssets';
 import { CUE_LIMITS } from '../src/game/presentation/audio/mixLevels';
-import { localHazards } from '../src/game/presentation/localHazards';
+import { localMatchSetup, matchOptionsSummary } from '../src/game/presentation/localMatchOptions';
 import { ARENA_RULES, ARENA_RULE_IDS, hazardActiveStart } from '../src/game/simulation/arenas';
 
 const hazard = ARENA_RULES.station.hazard!;
@@ -57,9 +57,11 @@ describe('arena event presentation', () => {
     expect(eventArtX(hazard.periodTicks - 1, hazard, 200, true)).toBe(92);
   });
 
-  it('keeps events on locally unless the address switches them off', () => {
-    expect(localHazards('')).toBe(true);
-    expect(localHazards('?arena=mesku')).toBe(true);
-    expect(localHazards('?arena=mesku&hazards=off')).toBe(false);
+  it('keeps events on in the local lobby unless the option switches them off', () => {
+    const chosen = { botDifficulty: 'normal', items: true, hazards: true, durationMinutes: 2 } as const;
+    expect(localMatchSetup(chosen)).toEqual({});
+    expect(matchOptionsSummary(chosen)).toBe('');
+    expect(localMatchSetup({ ...chosen, hazards: false })).toEqual({ hazards: false });
+    expect(matchOptionsSummary({ ...chosen, hazards: false })).toContain('EVENTS OFF');
   });
 });

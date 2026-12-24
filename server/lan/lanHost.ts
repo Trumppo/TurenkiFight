@@ -49,7 +49,6 @@ export function serveLanUsage(): string {
     '  --start=<mode>       manual (default): the room host presses HOST START',
     '  --room=<code>        Require this room code (default: no code)',
     '  --cert=<pem> --key=<pem>   Serve https/wss with your own certificate',
-    '  --no-hazards         Play every arena without its event',
     '  --help               Show this text',
     '',
     'Type "quit" and press Enter, or press Ctrl+C, to stop.',

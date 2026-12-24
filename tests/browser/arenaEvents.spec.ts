@@ -1,6 +1,6 @@
 /**
  * ARENA-EVENTS-N4: each event is announced in the picture and by sound, its art
- * crosses the arena, and `hazards=off` leaves all of it out. Writes screenshots
+ * crosses the arena, and the lobby option leaves all of it out. Writes screenshots
  * to artifacts/screenshots/n4-*.
  */
 import { mkdir } from 'node:fs/promises';
@@ -103,8 +103,10 @@ for (const event of EVENTS) {
     expect(after).toMatchObject({ phase: 'idle', bandVisible: false, label: null, art: null });
   });
 
-  test(`${event.arena}: hazards=off starts a match without the event`, async ({ page }) => {
-    await open(page, event.arena === 'station' ? '/?hazards=off' : `/?arena=${event.arena}&hazards=off`, event.arena);
+  test(`${event.arena}: switched off in the lobby, the match has no event`, async ({ page }) => {
+    await open(page, event.arena === 'station' ? '/' : `/?arena=${event.arena}`, event.arena);
+    await page.selectOption('#match-events', 'off');
+    await expect(page.locator('#lobby-summary')).toContainText('EVENTS OFF');
     expect(await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').createLobbyState(['P1', 'P2']).hazards))
       .toBe(false);
     const hazard = ARENA_RULES[event.arena].hazard!;

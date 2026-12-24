@@ -2998,7 +2998,10 @@ tasks:
   - id: MATCH-OPTIONS-N3
     title: Bot count and difficulty, items on or off and match length in the lobby
     assigned_role: coder-session
-    status: backlog
+    session_id: ses_d5758a4ddffeVMinfE50pvNEAw
+    status: review
+    branch: logic/match-options-n3
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/258"
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
@@ -3016,10 +3019,10 @@ tasks:
     priority: P2
     specification: docs/ARENA_EVENTS.md
     depends_on: []
-    scope: [src, server, benchmarks, scripts/art, public/assets/hazards, tests, docs, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    scope: [src, server, index.html, online.html, scripts/art, public/assets/hazards, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
     acceptance:
       - Readable warning, bots avoid it, can be switched off
-    out_of_scope: [lobby-settings, shrinking-field, protocol-version, transport]
+    out_of_scope: [shrinking-field, protocol-version, transport]
     notes: "Owner request via the planning session, 2026-12-24. Do not merge without the owner."
     last_updated: "2026-12-24"
 

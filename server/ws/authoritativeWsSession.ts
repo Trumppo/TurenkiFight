@@ -2,6 +2,7 @@ import { createState, step, TICK_RATE } from '../../src/game/simulation/step';
 import { MODE_IDS, matchDurationTicks, type MatchDurationMinutes } from '../../src/game/simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
 import { botInput, matchBotSeed } from '../../src/game/input/botPolicy';
+import { matchOptionsSetup, type BotDifficulty } from '../../src/game/simulation/matchOptions';
 import { cleanDisplayName, lookArchetypes, type PlayerIdentity } from '../../src/game/session/playerIdentity';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
@@ -143,8 +144,6 @@ export type WsSessionOptions = {
    * references do. Default true: the costume decides the fighter type.
    */
   fighterTypes?: boolean;
-  /** False plays every arena without its event. Default true. */
-  hazards?: boolean;
   /**
    * Opt-in repeatable session. When false (the default), a `rematch` is denied
    * with `rematch-disabled` and the historical one-match lifecycle is intact.
@@ -200,6 +199,9 @@ export class AuthoritativeWsSession {
   private mode: ModeId;
   private arena: ArenaRuleId = 'station';
   private durationMinutes: MatchDurationMinutes = 2;
+  private botDifficulty: BotDifficulty = 'normal';
+  private items = true;
+  private hazards = true;
   private readonly snapshotInterval: number;
   private readonly snapshotHz: SnapshotHz;
   private readonly maxLead: number;
@@ -225,8 +227,6 @@ export class AuthoritativeWsSession {
   /** Presentation only, by slot; never read by the simulation or the result. */
   private readonly identities = new Map<string, PlayerIdentity>();
   private readonly fighterTypes: boolean;
-  /** Arena events for every match of this room (N4); a lobby setting can assign it. */
-  private hazards: boolean;
   private identitiesAnnounced = false;
   private readonly eventLog: GameEvent[] = [];
   private state: GameState;
@@ -289,7 +289,6 @@ export class AuthoritativeWsSession {
     this.openingPhase = options.openingCountdown === false ? 'fighting' : 'countdown';
     this.allowRematch = options.allowRematch === true;
     this.fighterTypes = options.fighterTypes !== false;
-    this.hazards = options.hazards !== false;
     const rejoinWindowMs = options.rejoinWindowMs ?? 0;
     if (!Number.isSafeInteger(rejoinWindowMs) || rejoinWindowMs < 0 || rejoinWindowMs > MAX_REJOIN_WINDOW_MS) {
       throw new Error('Invalid rejoin window');
@@ -316,8 +315,8 @@ export class AuthoritativeWsSession {
     // `beginMatch` once the human claims are frozen. Every match replaces this
     // placeholder and opens with the countdown.
     this.state = mode === 'wave'
-      ? createState({ ids: [...this.playerIds], phase: 'lobby', hazards: this.hazards })
-      : createState({ ids: [...this.playerIds], phase: 'fighting', mode, hazards: this.hazards });
+      ? createState({ ids: [...this.playerIds], phase: 'lobby' })
+      : createState({ ids: [...this.playerIds], phase: 'fighting', mode });
   }
 
   get roomIdValue(): string { return this.roomId; }
@@ -573,6 +572,8 @@ export class AuthoritativeWsSession {
       if (result.envelope.botCount > seats) {
         return this.denyRoom(connectionId, 'invalid-bot-count', 'Not that many free seats for bots', header);
       }
+      // Everyone agreed to a different match.
+      if (result.envelope.botCount !== this.botCount) this.readys.clear();
       this.botCount = result.envelope.botCount;
       this.refreshLobby();
       return result;
@@ -610,6 +611,8 @@ export class AuthoritativeWsSession {
           'The players already in the room and the bots do not fit those seats', header);
       }
       if (config.mode !== this.mode || config.arena !== this.arena ||
+          (config.botDifficulty ?? 'normal') !== this.botDifficulty || (config.items ?? true) !== this.items ||
+          (config.hazards ?? true) !== this.hazards ||
           config.durationMinutes !== this.durationMinutes || config.playerCount !== this.playerIds.length ||
           (config.botCount ?? 0) !== this.botCount) {
         // Everyone agreed to a different match.
@@ -709,14 +712,16 @@ export class AuthoritativeWsSession {
       this.waveTeams = teams;
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: 'wave', teams, startTick,
-        archetypes: this.archetypesFor(this.playerIds), hazards: this.hazards,
+        archetypes: this.archetypesFor(this.playerIds),
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
+        ...this.matchOptions(),
       });
     } else {
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: this.mode, startTick,
-        archetypes: this.archetypesFor(this.playerIds), hazards: this.hazards,
+        archetypes: this.archetypesFor(this.playerIds),
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
+        ...this.matchOptions(),
       });
     }
     this.setPhase('running');
@@ -771,8 +776,8 @@ export class AuthoritativeWsSession {
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
       ...(this.arena === 'station' ? {} : { arena: this.arena }),
-      hazards: this.hazards,
       durationMinutes: this.durationMinutes,
+      ...this.matchOptions(),
       startTick,
     });
     this.rematchInProgress = true;
@@ -1181,6 +1186,7 @@ export class AuthoritativeWsSession {
       durationMinutes: this.durationMinutes,
       arena: this.arena,
       ...(bots.length === 0 ? {} : { botPlayerIds: bots }),
+      ...this.matchOptions(),
     });
     this.emitIdentities(owned);
   }
@@ -1221,6 +1227,9 @@ export class AuthoritativeWsSession {
     this.arena = config.arena;
     this.durationMinutes = config.durationMinutes;
     this.botCount = config.botCount ?? 0;
+    this.botDifficulty = config.botDifficulty ?? 'normal';
+    this.items = config.items ?? true;
+    this.hazards = config.hazards ?? true;
     this.state = this.createLobbyState();
   }
 
@@ -1230,9 +1239,14 @@ export class AuthoritativeWsSession {
       phase: 'lobby',
       ...(this.mode === 'wave' ? {} : { mode: this.mode }),
       ...(this.arena === 'station' ? {} : { arena: this.arena }),
-      hazards: this.hazards,
       durationMinutes: this.durationMinutes,
+      ...this.matchOptions(),
     });
+  }
+
+  /** The room's options that differ from the defaults, for a new state or the lobby. */
+  private matchOptions() {
+    return matchOptionsSetup({ botDifficulty: this.botDifficulty, items: this.items, hazards: this.hazards });
   }
 
   private readyPlayerIds(): string[] {

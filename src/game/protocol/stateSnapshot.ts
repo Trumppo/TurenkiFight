@@ -7,6 +7,7 @@ import {
   GUARD_COOLDOWN_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS,
 } from '../simulation/closeCombat';
 import { isArchetypeId } from '../simulation/archetypes';
+import { isChosenBotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
 import { ITEM_DROP_BLOCK_TICKS, ITEM_KINDS, ITEM_LIFETIME_TICKS } from '../simulation/items';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
 import { MAX_PLAYERS } from './players';
@@ -75,8 +76,8 @@ const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity'
 const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team', 'archetype'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
-/** Optional state fields: omitted when zero/empty, for the default arena, or outside wave mode for `wave`. */
-const optionalStateKeys = ['startTick', 'hitStopTicks', 'objects', 'wave', 'arena', 'hazards'];
+/** Optional state fields: omitted when zero/empty, for default match options, or outside wave mode for `wave`. */
+const optionalStateKeys = ['startTick', 'hitStopTicks', 'objects', 'wave', 'arena', 'hazards', 'botDifficulty', 'itemsOff'];
 const stateKeys = [...requiredStateKeys, 'mode', ...optionalStateKeys];
 /**
  * Non-default arena ids accepted on the wire. Derived from the arena rule
@@ -407,11 +408,15 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
   if (arena !== undefined && !snapshotArenas.includes(arena as ArenaId)) {
     throw new Error('Malformed simulation state');
   }
+  // Match options are written only when they differ from the defaults.
   // Events are on when the field is absent, so only `false` is canonical.
   const hazards = has(state, 'hazards') ? state.hazards : undefined;
   if (hazards !== undefined && hazards !== false) {
     throw new Error('Malformed simulation state');
   }
+  const botDifficulty = has(state, 'botDifficulty') ? state.botDifficulty : undefined;
+  if (has(state, 'botDifficulty') && !isChosenBotDifficulty(botDifficulty)) throw new Error('Malformed simulation state');
+  if (has(state, 'itemsOff') && state.itemsOff !== true) throw new Error('Malformed simulation state');
   // Wave progress belongs to wave mode only: it is required there (a wave
   // state without it cannot be simulated) and rejected everywhere else, so
   // every other mode keeps its historical canonical shape.
@@ -459,6 +464,7 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
       objects.push(parsed);
     }
   }
+  if (state.itemsOff === true && objects.length) throw new Error('Malformed simulation state');
   const events: GameEvent[] = state.events.map(event => parseGameEvent(event, state.tick as number, roster));
   for (const event of events) {
     if (event.type !== 'MatchEnded') continue;
@@ -491,6 +497,8 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
       ...(wave ? { wave } : {}),
       ...(arena === undefined ? {} : { arena: arena as ArenaId }),
       ...(hazards === false ? { hazards } : {}),
+      ...(botDifficulty === undefined ? {} : { botDifficulty: botDifficulty as ChosenBotDifficulty }),
+      ...(state.itemsOff === true ? { itemsOff: true as const } : {}),
     },
   };
 }

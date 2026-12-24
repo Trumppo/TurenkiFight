@@ -1,4 +1,5 @@
 import type { ArchetypeId } from './archetypes';
+import type { ChosenBotDifficulty } from './matchOptions';
 
 export type Direction = -1 | 1;
 export type PlayerId = string;
@@ -121,4 +122,4 @@ export type GameEvent = { tick: number; type: 'HitLanded' | 'Knockout' | 'Respaw
  * `startTick` is the tick the match was created at; absent means 0 and it is
  * omitted, so only a later online match carries it (see `matchTick`).
  */
-export type GameState = { tick: number; startTick?: number; fighters: Fighter[]; /** Present only while at least one object exists; canonically omitted when empty. */ objects?: SimObject[]; phase: Phase; countdownTicks: number; remainingTicks: number; hitStopTicks?: number; events: GameEvent[]; mode?: ModeId; /** Present only in wave mode; canonically omitted everywhere else. */ wave?: WaveState; /** Present only outside the station; canonically omitted for the default arena. */ arena?: ArenaId; /** Present only when arena events are switched off. */ hazards?: false };
+export type GameState = { tick: number; startTick?: number; fighters: Fighter[]; /** Present only while at least one object exists; canonically omitted when empty. */ objects?: SimObject[]; phase: Phase; countdownTicks: number; remainingTicks: number; hitStopTicks?: number; events: GameEvent[]; mode?: ModeId; /** Present only in wave mode; canonically omitted everywhere else. */ wave?: WaveState; /** Present only outside the station; canonically omitted for the default arena. */ arena?: ArenaId; /** Match options fixed at creation. Bot skill is read by the bot policy only; normal is omitted. */ botDifficulty?: ChosenBotDifficulty; /** Present only when the room turned items off. */ itemsOff?: true; /** Present only when the room turned arena events off. */ hazards?: false };
