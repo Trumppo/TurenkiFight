@@ -2994,3 +2994,25 @@ tasks:
     acceptance:
       - The owner decision is recorded without claiming test evidence
       - The next stages have a done-when line each
+
+  - id: LIVELY-BOTS
+    title: Livelier bots with personalities, footwork, hops, the whole move set and item seeking
+    assigned_role: coder-session
+    session_id: coder-session-20261224-lively-bots
+    status: review
+    branch: logic/lively-bots
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/250"
+    priority: P2
+    specification: docs/BOT_BEHAVIOUR.md
+    depends_on: [ITEM-STAGE-AND-FEEDBACK]
+    scope: [src/game/input, src/game/presentation/StationScene.ts, src/game/presentation/localBotSeed.ts, tests, docs/BOT_BEHAVIOUR.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Bots move in x and depth, back off, go around, jump and jump attack clearly more than before, measured
+      - Bots use punch, kick, guard, standing throw, body throw, item swing and item throw, and go for items
+      - Five personalities behave measurably differently
+      - No freezing, shaking or stacking; bots land no more hits than before and matches still finish
+      - Deterministic and the same locally, online and after a restored snapshot, in every mode and arena
+      - Each local match draws its own bot seed; ?botSeed= pins it
+    out_of_scope: [simulation-changes, protocol-changes, presentation, difficulty-settings, pathfinding]
+    notes: "Owner feedback 2026-12-24. Do not merge without the owner."
+    last_updated: "2026-12-24"
