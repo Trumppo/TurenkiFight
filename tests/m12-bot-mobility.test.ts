@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { COUNTDOWN_TICKS, MATCH_TICKS, MOVES, createState, step } from '../src/game/simulation/step';
-import { BOT_TUNING, botInput, botJumpReason, botNeutralInput, isJumpDecisionTick } from '../src/game/input/botPolicy';
-import type { BotJumpReason } from '../src/game/input/botPolicy';
+import {
+  BOT_PERSONALITIES, BOT_PROFILES, BOT_TUNING, botInput, botJumpReason, botNeutralInput, botPersonality,
+  isJumpDecisionTick,
+} from '../src/game/input/botPolicy';
+import type { BotJumpReason, BotPersonality } from '../src/game/input/botPolicy';
 import type { GameEvent, GameState, ModeId } from '../src/game/simulation/types';
 
 /**
@@ -150,14 +153,17 @@ describe('M12 bot jump conditions', () => {
     const bandReach = MOVES.kick.reach * BOT_TUNING.jumpInReachFactor;
     expect(bandReach).toBe(63);
     // Kick range: the bot would kick, but a jump-in replaces that attack.
-    const inBand = duel(240, 160, 200, 160, -1, 1);
+    // 41 px: just past the distance at which a bot may go for a standing throw.
+    const inBand = duel(241, 160, 200, 160, -1, 1);
     const jumpTick = firstReasonTick(inBand, 'P2', BOT_SEED, 'jump-in');
     expect(jumpTick).toBeGreaterThanOrEqual(0);
     const jumpInput = botInput(atTick(inBand, jumpTick), 'P2', BOT_SEED);
     expect(jumpInput.jump).toBe(true);
     expect(jumpInput.punch || jumpInput.kick || jumpInput.jumpkick).toBe(false);
-    const groundOnly = firstReasonTick(inBand, 'P2', BOT_SEED, null);
-    expect(botInput(atTick(inBand, groundOnly), 'P2', BOT_SEED).kick).toBe(true);
+    // A bot hesitates, so the kick comes on some ground tick, not on every one.
+    const kicks = Array.from({ length: 120 }, (_, tick) => atTick(inBand, tick))
+      .filter(sample => botJumpReason(sample, 'P2', BOT_SEED) === null && botInput(sample, 'P2', BOT_SEED).kick);
+    expect(kicks.length).toBeGreaterThan(0);
   });
 
   it('never calls a jump-in outside the band, at or inside punch reach, behind the bot or outside the depth band', () => {
@@ -318,18 +324,23 @@ describe('M12 bot seeded thresholds', () => {
         ? { ...fighter, health: BOT_TUNING.hurtHealthThreshold }
         : fighter),
     };
-    let approaches = 0;
-    let evasives = 0;
-    const samples = 500;
-    for (let seed = 0; seed < samples; seed++) {
+    // The chances are per personality, so each one is sampled on its own.
+    const drawn = new Map<string, { samples: number; approaches: number; evasives: number }>();
+    for (let seed = 0; seed < 2000; seed++) {
       const tick = decisionTick(seed, 'P2');
-      if (botJumpReason(atTick(far, tick), 'P2', seed) === 'approach') approaches++;
-      if (botJumpReason(atTick(hurtBehind, tick), 'P2', seed) === 'evasive') evasives++;
+      const name = botPersonality(far, 'P2', seed);
+      const tally = drawn.get(name) ?? { samples: 0, approaches: 0, evasives: 0 };
+      tally.samples++;
+      if (botJumpReason(atTick(far, tick), 'P2', seed) === 'approach') tally.approaches++;
+      if (botJumpReason(atTick(hurtBehind, tick), 'P2', seed) === 'evasive') tally.evasives++;
+      drawn.set(name, tally);
     }
-    expect(approaches / samples).toBeGreaterThan(0.52);
-    expect(approaches / samples).toBeLessThan(0.68);
-    expect(evasives / samples).toBeGreaterThan(0.52);
-    expect(evasives / samples).toBeLessThan(0.68);
+    expect(drawn.size).toBe(BOT_PERSONALITIES.length);
+    for (const [name, tally] of drawn) {
+      const profile = BOT_PROFILES[name as BotPersonality];
+      expect(Math.abs(tally.approaches / tally.samples - profile.approachJumpChance), name).toBeLessThan(0.08);
+      expect(Math.abs(tally.evasives / tally.samples - profile.evasiveJumpChance), name).toBeLessThan(0.08);
+    }
   });
 
   it('uses only seeded noise, never a wall clock or Math.random', () => {

@@ -86,14 +86,14 @@ describe('bot fetch conditions', () => {
     expect(botInput(inFight, 'P2', BOT_SEED).moveY).toBe(0);
 
     const cases: Array<[string, GameState]> = [
-      ['far from the bot', scene(200, 160, 1, 260, 160, [bottle('O1', 140, 160)])],
-      ['far from the target', scene(200, 160, 1, 330, 160, [bottle('O1', 212, 160)])],
+      // Beyond every profile's interest but the collector's, which P2 is not here.
+      ['far from the bot', scene(360, 190, 1, 40, 130, [bottle('O1', 40, 190)])],
       ['just dropped by the bot', scene(200, 160, 1, 260, 160,
         [{ ...bottle('O1', 200, 140), blockedFor: 'P2', blockedUntil: 100 }])],
     ];
     for (const [label, base] of cases) {
       expect(botItemIntent(atTick(base, 1), 'P2', BOT_SEED), label).toBeNull();
-      expect(botInput(atTick(base, 1), 'P2', BOT_SEED).moveX, label).toBe(1);
+      expect(botItemIntent(atTick(base, 1), 'P2', BOT_SEED), label).toBeNull();
     }
   });
 

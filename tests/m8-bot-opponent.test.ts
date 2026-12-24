@@ -73,8 +73,9 @@ describe('M8 bot policy', () => {
     const base = createState({ ids: ['P1', 'P2', 'P3'], phase: 'fighting' });
     const state = fighterPosition(
       fighterPosition(fighterPosition(base, 'P1', 300, 160, -1), 'P3', 40, 140, 1),
-      'P2', 200, 190, 1,
+      'P2', 200, 204, 1,
     );
+    // Starting deeper than any angled approach, so it has to close in depth too.
     // P2 is nearest to P1 (dx +100) and must move right and up, not toward P3.
     expect(botInput(state, 'P2', BOT_SEED)).toMatchObject({ moveX: 1, moveY: -1 });
     // Once P1 is eliminated, the only living opponent is P3 on the left.
@@ -101,11 +102,12 @@ describe('M8 bot policy', () => {
     const inRange = fighterPosition(fighterPosition(base, 'P1', 120, 160, -1), 'P2', 100, 160, 1);
     const attack = botInput(inRange, 'P2', BOT_SEED);
     expect(attack.punch || attack.kick).toBe(true);
-    expect(attack.jumpkick).toBe(false);
+    // A standing throw is punch and kick together and carries no jumpkick key.
+    expect(!!attack.jumpkick).toBe(false);
 
     const behind = fighterPosition(fighterPosition(base, 'P1', 40, 160, -1), 'P2', 60, 160, 1);
     const noAttack = botInput(behind, 'P2', BOT_SEED);
-    expect(noAttack.punch || noAttack.kick || noAttack.jumpkick).toBe(false);
+    expect(!!(noAttack.punch || noAttack.kick || noAttack.jumpkick)).toBe(false);
   });
 
   it('returns neutral input for eliminated, knocked-out, orphaned and non-fighting bots', () => {
@@ -150,7 +152,8 @@ describe('M8 bots fight in the simulation', () => {
     state = fighterPosition(state, 'P2', 100, 160, 1);
     state = fighterPosition(state, 'P1', 125, 160, -1);
     state = { ...state, fighters: state.fighters.map(f => f.id === 'P1' ? { ...f, health: 10 } : f) };
-    for (let tick = 0; tick < 30 && !state.fighters.find(f => f.id === 'P2')!.koCount; tick++) {
+    // Lively bots hesitate and may throw first (5 damage), so allow a few exchanges.
+    for (let tick = 0; tick < 240 && !state.fighters.find(f => f.id === 'P2')!.koCount; tick++) {
       state = step(state, [neutral('P1'), botInput(state, 'P2', BOT_SEED)]);
     }
     const bot = state.fighters.find(f => f.id === 'P2')!;
@@ -184,7 +187,7 @@ describe('M8 bots fight in the simulation', () => {
     state = fighterPosition(state, 'P2', 100, 160, 1);
     state = fighterPosition(state, 'P1', 125, 160, -1);
     state = { ...state, fighters: state.fighters.map(f => f.id === 'P1' ? { ...f, health: 10 } : f) };
-    for (let tick = 0; tick < 40 && (state.fighters.find(f => f.id === 'P2')!.frags ?? 0) === 0; tick++) {
+    for (let tick = 0; tick < 240 && (state.fighters.find(f => f.id === 'P2')!.frags ?? 0) === 0; tick++) {
       state = step(state, [neutral('P1'), botInput(state, 'P2', BOT_SEED)]);
     }
     expect(state.fighters.find(f => f.id === 'P2')!.frags).toBe(1);
