@@ -159,6 +159,7 @@ test.describe('M1 automated game harness', () => {
           state: { phase: string; countdownTicks: number; tick: number; remainingTicks: number; fighters: unknown[] };
           update: (t: number, delta: number) => void;
           keys: Record<string, { isDown: boolean }>;
+          elapsedMs: number;
         };
         scene.keys.SHIFT.isDown = true;
         scene.update(0, 17);
@@ -167,6 +168,9 @@ test.describe('M1 automated game harness', () => {
         if (scene.state.fighters.length !== 2) throw new Error('Expected two players');
         scene.state.phase = 'fighting';
         scene.state.countdownTicks = 0;
+        // The render loop leaves part of a tick banked, which could add a tick
+        // to one run and not the other. Both schedules start from zero.
+        scene.elapsedMs = 0;
         // Fixed input schedule: 10 ticks moving right, 10 ticks attacking, then neutral.
         // Every update is a fixed 1000/60 ms step to avoid variable wall-clock timing.
         for (let tick = 0; tick < 120; tick++) {
