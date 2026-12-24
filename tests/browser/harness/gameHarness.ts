@@ -35,18 +35,26 @@ export async function snapshot(page: Page): Promise<MatchSnapshot> {
 }
 
 // Advance the real scene's fixed-step accumulator, not a fake copy of the rules.
-// Each 250ms call advances at most 15 simulation ticks. Phaser's render loop may
-// also advance ticks, so assertions use the authoritative final phase, not wall time.
+// Each 250ms call advances at most 15 simulation ticks and redraws the scene.
+// Phaser's render loop may also advance ticks, so assertions use the
+// authoritative final phase, not wall time.
+//
+// The calls run inside the page, with a rendered frame after every tenth. One
+// round trip per call waited for one or two frames each time, and some 450 of
+// them took 15-30 s on a CI runner: all of the test's time limit.
 export async function advanceUntilResults(page: Page, maxBatches = 650): Promise<MatchSnapshot> {
-  for (let batch = 0; batch < maxBatches; batch++) {
-    const state = await page.evaluate(() => {
-      const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame!;
-      const scene = game.scene.getScene('StationScene') as { update: (time: number, delta: number) => void; state: MatchSnapshot };
+  return page.evaluate(async (limit: number) => {
+    const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame!;
+    const scene = game.scene.getScene('StationScene') as { update: (time: number, delta: number) => void; state: MatchSnapshot };
+    for (let batch = 0; batch < limit; batch++) {
       if (scene.state.phase !== 'results') scene.update(0, 250);
-      return { phase: scene.state.phase, tick: scene.state.tick, remainingTicks: scene.state.remainingTicks,
-        fighters: scene.state.fighters.map(f => ({ id: f.id, score: f.score, health: f.health, koTimer: f.koTimer })) };
-    });
-    if (state.phase === 'results') return state;
-  }
-  throw new Error(`Match did not reach results within ${maxBatches} batches`);
+      const state = scene.state;
+      if (state.phase === 'results') {
+        return { phase: state.phase, tick: state.tick, remainingTicks: state.remainingTicks,
+          fighters: state.fighters.map(f => ({ id: f.id, score: f.score, health: f.health, koTimer: f.koTimer })) };
+      }
+      if (batch % 10 === 9) await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    throw new Error(`Match did not reach results within ${limit} batches`);
+  }, maxBatches);
 }
