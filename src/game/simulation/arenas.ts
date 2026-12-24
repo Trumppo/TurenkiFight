@@ -73,7 +73,7 @@ export type ArenaRules = {
  */
 export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo'];
 
-/** The station's item places. The work hall plays like the station, so it shares the points. */
+/** The station's item places. The work hall has the station's floor plan, so it shares the points. */
 const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }];
 
 /**
