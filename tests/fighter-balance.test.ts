@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHETYPE_IDS } from '../src/game/simulation/archetypes';
-import { duelSetups, freeForAllSetups, measureBalance, type Balance, type BalanceSetup } from './archetypeBalance';
+import { crowdSetups, duelSetups, freeForAllSetups, measureBalance, type Balance, type BalanceSetup } from './archetypeBalance';
 
 /**
  * Guard against a dominating fighter type, on a sample small enough for CI. The
@@ -27,6 +27,16 @@ describe('fighter type balance in bot matches', () => {
       const share = wins(parts, id) / setups.length;
       expect(share, `${id} ${share}`).toBeGreaterThan(0.17);
       expect(share, `${id} ${share}`).toBeLessThan(0.33);
+    }
+  });
+
+  it('gives no type much more or less than a quarter of eight-player wins', { timeout: 180_000 }, async () => {
+    const setups = crowdSetups(1, [undefined, 'kkauppa']);
+    const parts = await measure(setups);
+    for (const id of ARCHETYPE_IDS) {
+      const share = wins(parts, id) / setups.length;
+      expect(share, `${id} ${share}`).toBeGreaterThan(0.15);
+      expect(share, `${id} ${share}`).toBeLessThan(0.35);
     }
   });
 

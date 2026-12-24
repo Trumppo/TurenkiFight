@@ -21,8 +21,8 @@ export type ArchetypeStats = {
 
 export const ARCHETYPES = {
   balanced: { speedPct: 100, damagePct: 100, knockbackPct: 100, reachPx: 0 },
-  fast: { speedPct: 115, damagePct: 100, knockbackPct: 110, reachPx: 0 },
-  heavy: { speedPct: 90, damagePct: 104, knockbackPct: 80, reachPx: 0 },
+  fast: { speedPct: 113, damagePct: 100, knockbackPct: 106, reachPx: 0 },
+  heavy: { speedPct: 92, damagePct: 103, knockbackPct: 85, reachPx: 0 },
   reach: { speedPct: 96, damagePct: 95, knockbackPct: 100, reachPx: 4 },
 } as const satisfies Record<string, ArchetypeStats>;
 

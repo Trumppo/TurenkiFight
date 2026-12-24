@@ -71,6 +71,27 @@ export function freeForAllSetups(seeds: number, arenas = ARENAS): BalanceSetup[]
   return setups;
 }
 
+/**
+ * Eight players, two of each type: one full slot order in P1-P4 and another in
+ * P5-P8, so every type visits every slot equally often in each mode and arena.
+ */
+export function crowdSetups(rounds: number, arenas = ARENAS): BalanceSetup[] {
+  const orders = permutations(ARCHETYPE_IDS);
+  const setups: BalanceSetup[] = [];
+  let seed = 1;
+  for (let round = 0; round < rounds; round++) {
+    for (const mode of MODES) {
+      for (const arena of arenas) {
+        orders.forEach((order, i) => {
+          const second = orders[(i + 5 + round * 7) % orders.length]!;
+          setups.push({ mode, ...(arena ? { arena } : {}), types: [...order, ...second], seed: seed++ });
+        });
+      }
+    }
+  }
+  return setups;
+}
+
 /** One against one, both slot orders. */
 export function duelSetups(a: ArchetypeId, b: ArchetypeId, seeds: number, arenas = ARENAS): BalanceSetup[] {
   const setups: BalanceSetup[] = [];
