@@ -50,7 +50,8 @@ const frames = (page: Page) => page.evaluate(() => new Promise<void>(resolve => 
 /** Waits for the server to simulate this many more ticks. */
 async function ticks(count: number): Promise<void> {
   const from = server.room.snapshot().state.tick;
-  await expect.poll(() => server.room.snapshot().state.tick).toBeGreaterThanOrEqual(from + count);
+  // Measured in ticks, so only the test's own timeout bounds it.
+  await expect.poll(() => server.room.snapshot().state.tick, { timeout: 0 }).toBeGreaterThanOrEqual(from + count);
 }
 
 const start = (startMode: 'auto' | 'manual'): Promise<MatchServerHandle> => startMatchServer({
