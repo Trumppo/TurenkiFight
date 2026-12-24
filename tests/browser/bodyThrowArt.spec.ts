@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createState, step } from '../../src/game/simulation/step';
 import type { GameState, PlayerInput } from '../../src/game/simulation/types';
 import { shot } from './canvasShot';
-import { enterLocalGame } from './titleFlow';
+import { enterLocalGame, pauseLocalScene } from './titleFlow';
 
 /**
  * A real body throw, tick by tick, in both scenes: P1 (PNG sheet) throws P2
@@ -107,7 +107,7 @@ for (const thrower of ['P1', 'P2'] as const) {
     page.on('pageerror', error => errors.push(error.message));
     await enterLocalGame(page);
     await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
-    await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').scene.pause());
+    await pauseLocalScene(page);
     // A third fighter joins the two of the local game only in the supplied states.
     await tellStory(page, 'local', thrower);
     expect(errors).toEqual([]);
