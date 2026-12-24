@@ -3012,6 +3012,7 @@ tasks:
     session_id: ses_d57589602ffeKKfXHUmL19gtYI
     status: review
     branch: logic/arena-events-n4
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/257
     priority: P2
     specification: docs/ARENA_EVENTS.md
     depends_on: []
