@@ -2985,7 +2985,7 @@ tasks:
     assigned_role: coder-session
     session_id: coder-session-20261224-lan-robustness
     status: review
-    pull_request: "PENDING"
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/252"
     branch: logic/lan-robustness-n1
     priority: P2
     specification: docs/M2_SESSION_ENVELOPE_V1.md
