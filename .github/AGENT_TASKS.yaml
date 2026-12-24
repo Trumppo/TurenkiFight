@@ -2986,7 +2986,7 @@ tasks:
     session_id: designer-20261224-next-stages
     status: done
     branch: designer/next-phases
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/251"
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
