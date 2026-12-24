@@ -22,6 +22,7 @@ import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
+import { TeamFieldMarks } from './teamMarker';
 import { CombatFeedbackState } from './combatFeedback';
 import type { PlayerIdentity } from '../session/playerIdentity';
 
@@ -59,6 +60,7 @@ export class OnlineScene extends Phaser.Scene {
   private readonly onFrame?: (now: number) => void;
   private fighterSprites = new Map<string, Phaser.GameObjects.Image>();
   private fighterMarkers = new Map<string, FighterMarker>();
+  private readonly teamMarks = new TeamFieldMarks(this);
   private shadows = new Map<string, Phaser.GameObjects.Ellipse>();
   private nameTags = new Map<string, Phaser.GameObjects.Text>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
@@ -272,6 +274,11 @@ export class OnlineScene extends Phaser.Scene {
     return this.itemPresentation?.diagnostics(state) ?? [];
   }
 
+  /** Read-only team mark diagnostics for browser checks; empty outside team modes. */
+  debugTeamMarks(): ReturnType<TeamFieldMarks['diagnostics']> {
+    return this.teamMarks.diagnostics();
+  }
+
   /** Read-only player marker diagnostics for semantic visual QA. */
   debugPlayerMarkers(): ReturnType<typeof fighterMarkerDiagnostics> {
     return fighterMarkerDiagnostics(this.fighterMarkers);
@@ -376,6 +383,7 @@ export class OnlineScene extends Phaser.Scene {
         const marker = this.fighterMarkers.get(fighter.id)!;
         marker.face.setPosition(markerPosition.x, markerPosition.y);
         marker.label.setPosition(markerPosition.x, markerPosition.y);
+        this.teamMarks.update(fighter, marker);
         const nameTag = this.nameTags.get(fighter.id)!;
         const name = this.controller.botPlayerIds.includes(fighter.id) ? 'BOT' : identity?.name ?? '';
         if (nameTag.text !== name) nameTag.setText(name);
@@ -408,6 +416,7 @@ export class OnlineScene extends Phaser.Scene {
       marker?.face.destroy();
       marker?.label.destroy();
       this.fighterMarkers.delete(id);
+      this.teamMarks.forget(id);
       this.nameTags.get(id)?.destroy();
       this.nameTags.delete(id);
       this.poses.delete(id);

@@ -1899,6 +1899,25 @@ tasks:
     last_updated: "2026-11-09"
     notes: "PR #192 merged as 92025a2. Amber arena shelf band with icon and ARENA label vs cyan contracting MODE zone; in-page exact-size captures removed a CI dimension flake."
 
+  - id: GRAPHICS-TEAM-FIELD-MARKS
+    title: Show each fighter's team on the field in team modes
+    assigned_role: coder-session
+    session_id: coder-session-20261224-team-field-markers
+    status: review
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/248"
+    branch: graphics/team-field-markers
+    priority: P1
+    specification: docs/M13_WAVE_UI.md
+    depends_on: [M13-WAVE-UI]
+    scope: [src/game/presentation, tests/browser/teamMarks.spec.ts, docs/M13_WAVE_UI.md, docs/screenshots/team-marks, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Local and online team matches show a team ring under the feet and team-coloured numberplates
+      - Shape and letter carry the same information as colour
+      - Knocked down and knocked out fighters stay marked
+      - Free-for-all modes draw no team mark
+      - No simulation, protocol, fighter sheet or art generator change
+    last_updated: "2026-12-24"
+
   - id: LOBBY-L1-ARENA-SELECT
     title: Add an arena selector to the lobby
     assigned_role: graphics-session

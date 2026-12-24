@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { Team } from '../simulation/types';
 
 /**
  * Contrast target for the small, persistent player-ID tags on both arena styles.
@@ -65,6 +66,40 @@ export interface FighterMarker {
 }
 
 /**
+ * How each side of a team mode looks on the field. Colour is never the only cue:
+ * the sides also differ by outline shape and by letter (A = ally, E = enemy).
+ * Blue and orange stay apart under the common colour vision deficiencies.
+ */
+export const TEAM_MARKS = {
+  players: { letter: 'A', colour: 0x8fdcff, shape: 'round' },
+  enemies: { letter: 'E', colour: 0xffa24a, shape: 'pointed' },
+} as const satisfies Record<Team, { letter: string; colour: number; shape: 'round' | 'pointed' }>;
+
+/**
+ * A plate of `width` by `height` around (x, y): rounded corners for the players,
+ * pointed ends for the enemies, cream and rounded without a team. Both team
+ * shapes stay inside the same box, so the eight-player fan never overlaps more.
+ */
+export function paintFighterMarkerFace(
+  face: Phaser.GameObjects.Graphics, team?: Team, x = 0, y = 0, width = 18, height = 14,
+): void {
+  const mark = team && TEAM_MARKS[team];
+  const left = x - width / 2, top = y - height / 2;
+  face.fillStyle(mark ? mark.colour : FIGHTER_MARKER_FACE, 1).lineStyle(1, FIGHTER_MARKER_OUTLINE, 1);
+  if (mark?.shape !== 'pointed') {
+    const radius = mark ? 5 : 2;
+    face.fillRoundedRect(left, top, width, height, radius).strokeRoundedRect(left, top, width, height, radius);
+    return;
+  }
+  const tip = 4, right = left + width, bottom = top + height;
+  const points = [
+    { x: left, y }, { x: left + tip, y: top }, { x: right - tip, y: top },
+    { x: right, y }, { x: right - tip, y: bottom }, { x: left + tip, y: bottom },
+  ] as Phaser.Math.Vector2[];
+  face.fillPoints(points, true).strokePoints(points, true);
+}
+
+/**
  * Small cream numberplate with an ink outline. Each marker is tied to the stable
  * player ID, not the fighter's palette or animation state. `label` remains a
  * standalone Text object so StationScene's existing `koMarkers` read API stays
@@ -72,8 +107,7 @@ export interface FighterMarker {
  */
 export function createFighterMarker(scene: Phaser.Scene, playerId: string): FighterMarker {
   const face = scene.add.graphics();
-  face.fillStyle(FIGHTER_MARKER_FACE, 1).fillRoundedRect(-9, -7, 18, 14, 2);
-  face.lineStyle(1, FIGHTER_MARKER_OUTLINE, 1).strokeRoundedRect(-9, -7, 18, 14, 2);
+  paintFighterMarkerFace(face);
   const label = scene.add.text(0, 0, `P${playerMarkerLabel(playerId)}`, {
     fontFamily: 'monospace',
     fontSize: `${FIGHTER_MARKER_TEXT_SIZE}px`,
