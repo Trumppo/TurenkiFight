@@ -81,6 +81,9 @@ An item whose time runs out, on the floor or in the hand, leaves a short puff (`
 `item-expire`. A swing hit, and a thrown racket ending its flight, play `racket-hit`. Both sounds are original
 synthesizer definitions in `audioAssets.ts` (no samples), released as in [LICENSE-ASSETS](../LICENSE-ASSETS).
 
+The key hint shows while an item is in a fight. It sits in the bottom corner of the game, below the fighters (between the
+HUD and the canvas on narrow screens), so it takes no row in the scoreboard.
+
 ## Snapshot
 
 Objects may carry `expiresAt`, `blockedFor` and `blockedUntil`; `kind` may be `racket`; fighters may report the moves
