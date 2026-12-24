@@ -15,8 +15,9 @@ import {
 import {
   GUARD_ACTIVE_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_TICKS, isGuarding,
 } from '../simulation/closeCombat';
+import { isThrowMove } from '../simulation/items';
 import { KNOCKDOWN_TICKS, MOVES } from '../simulation/step';
-import type { Fighter } from '../simulation/types';
+import type { Fighter, Move } from '../simulation/types';
 import type { FighterPose } from './fighterSprites';
 
 export type KnockdownTag = 'knockdown' | 'down' | 'getup' | 'grab' | 'lift' | 'throw-body' | 'carried' | 'thrown' | 'guard' | 'swing' | 'throw';
@@ -66,11 +67,21 @@ function grabStage(left: number): { tag: 'grab' | 'throw-body'; progress: number
     : { tag: 'throw-body', progress: 0.5 + (STANDING_THROW_RECOVERY_TICKS - left) / STANDING_THROW_RECOVERY_TICKS / 2 };
 }
 
+/** Item moves with a pose of their own here; the umbrella's thrust uses the punch (`strikePose`). */
+const itemTag = (move: Move | null | undefined): 'swing' | 'throw' | undefined =>
+  move === 'swing' || move === 'sweep' ? 'swing' : isThrowMove(move) ? 'throw' : undefined;
+
+/** The strike pose of an attack, for the moves that show one. */
+export function strikePose(move: Move | null): 'punch' | 'kick' | 'jumpkick' | undefined {
+  if (move === 'poke') return 'punch';
+  return move === 'punch' || move === 'kick' || move === 'jumpkick' ? move : undefined;
+}
+
 /**
- * A racket swing or an item throw: half of the run is the wind-up, so the frame
- * that shows the hit or the release arrives with it.
+ * A racket swing, a broom sweep or an item throw: half of the run is the
+ * wind-up, so the frame that shows the hit or the release arrives with it.
  */
-function itemMoveProgress(move: 'swing' | 'toss', frames: number): number {
+function itemMoveProgress(move: Move, frames: number): number {
   const { startup, active, recovery } = MOVES[move];
   const elapsed = startup + active + recovery - frames;
   return elapsed < startup ? elapsed / startup / 2 : 0.5 + (elapsed - startup) / (active + recovery) / 2;
@@ -85,8 +96,8 @@ function itemMoveProgress(move: 'swing' | 'toss', frames: number): number {
 export function knockdownProgress(fighter: Posed): number {
   if (fighter.throwFrames) return Math.min(throwerStage(fighter.throwFrames).progress, 0.999);
   if (fighter.grabFrames) return Math.min(grabStage(fighter.grabFrames).progress, 0.999);
-  if (!fighter.downTicks && (fighter.attackMove === 'swing' || fighter.attackMove === 'toss')) {
-    return Math.min(itemMoveProgress(fighter.attackMove, fighter.attackFrames!), 0.999);
+  if (!fighter.downTicks && itemTag(fighter.attackMove)) {
+    return Math.min(itemMoveProgress(fighter.attackMove!, fighter.attackFrames!), 0.999);
   }
   const tag = knockdownTag(fighter);
   const left = fighter.downTicks ?? 0;
@@ -108,9 +119,7 @@ export function knockdownTag(fighter: Posed): KnockdownTag | undefined {
   if (fighter.thrownBy) return 'thrown';
   const left = fighter.downTicks ?? 0;
   if (left <= 0) {
-    if (fighter.attackMove === 'swing') return 'swing';
-    if (fighter.attackMove === 'toss') return 'throw';
-    return isGuarding(fighter) ? 'guard' : undefined;
+    return itemTag(fighter.attackMove) ?? (isGuarding(fighter) ? 'guard' : undefined);
   }
   // A thrown body has already made its fall: it must not stand up to fall again.
   const slammed = (fighter.grabImmunity ?? 0) > GRAB_IMMUNITY_TICKS - FALL_TICKS;

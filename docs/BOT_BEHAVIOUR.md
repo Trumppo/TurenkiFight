@@ -84,7 +84,7 @@ Distances are logical px, times are ticks (60 per second).
 | Targets and crowds | `targetPeriod` 120, `targetSpread` 48, `crowdX/Y` 20/10, `protectedBackOff` 20 |
 | Strikes | `attackWindow` 10, `mistakeReach` 12 |
 | Jumps | `jumpDecisionPeriod` 40, `jumpInReachFactor` 1.5, `hurtHealthThreshold` 40, `cornerMargin` 32, `dodgeJumpShare` 0.5 |
-| Items | `throwDecisionPeriod` 24, `throwMaxDistance` 48, `throwDepth` 10, `throwStance` 42, `itemGrabRadius` 32, `itemDecisionPeriod` 90, `itemRivalMargin` 24 |
+| Items | `throwDecisionPeriod` 24, `itemGrabRadius` 32, `itemDecisionPeriod` 90, `itemRivalMargin` 24; throw range, depth, stance and strike share per item are in `ITEM_RULES` (`items.ts`) |
 | Danger | `dodgeRange` 64, `dodgeDepth` 14, `hazardMargin` 6, `zoneMargin` 10, `zoneLookaheadTicks` 120 |
 | Grabs | `grabDecisionPeriod` 60, `grabTimeMargin` 6, `standingGrabApproach` 40, `standingGrabPeriod` 24, `guardedGrabChance` 0.8 |
 

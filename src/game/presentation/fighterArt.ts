@@ -8,7 +8,7 @@
  */
 import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
-import type { Fighter } from '../simulation/types';
+import type { Fighter, Move } from '../simulation/types';
 import { POSES, type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, progressFrame, type KnockdownTag } from './knockdownPose';
 import {
@@ -76,12 +76,13 @@ export const sheetTagFor = (pose: FighterPose): SheetTag =>
  * too), jumps follow vertical speed, and the rest follow time.
  */
 export function sheetFrameIndex(
-  run: readonly SheetFrame[], tag: SheetTag, fighter: Pick<Fighter, 'attackFrames' | 'vz'>,
+  run: readonly SheetFrame[], tag: SheetTag, fighter: Pick<Fighter, 'attackFrames' | 'vz'> & { attackMove?: Move | null },
   tick: number, poseTicks: number, backwards = false,
 ): number {
   const duration = run.reduce((sum, frame) => sum + frame.duration, 0);
   if (tag === 'punch' || tag === 'kick' || tag === 'jumpkick') {
-    const move = MOVES[tag];
+    // The umbrella's thrust shows the punch frames on its own timing.
+    const move = MOVES[tag === 'punch' && fighter.attackMove === 'poke' ? 'poke' : tag];
     const total = move.startup + move.active + move.recovery;
     // Sample mid-tick, so a frame boundary never rounds an active tick back into the wind-up.
     return frameAt(run, (total - fighter.attackFrames + 0.5) / total * duration, false);

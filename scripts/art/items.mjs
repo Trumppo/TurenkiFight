@@ -1,5 +1,5 @@
-// Item sheet: the throwable bottle and the tennis racket. Original art, CC0, no
-// brands.
+// Item sheet: the bottle, the tennis racket, an umbrella, a street broom, a
+// wooden chair and a milk crate. Original art, CC0, no brands.
 //
 //   node scripts/art/items.mjs
 //
@@ -11,7 +11,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Img, encodePng } from './pixelkit.mjs';
 
-export const CELL = 48;
+/** One cell size for the whole sheet; the broom and the chair set it. */
+export const CELL = 80;
 const CENTRE = { x: CELL / 2, y: CELL / 2 };
 const INK = '#0f1f24';
 // Darkest first.
@@ -197,6 +198,161 @@ function puff(step) {
   });
 }
 
+// The N5 items are drawn from a colour sample in item space: `t` along the item
+// from the grip, `s` across it, `lit` on the side facing the light. `size` is
+// the drawn pixels per unit of that space.
+function shape(img, gx, gy, angle, sample, size) {
+  const rad = angle * Math.PI / 180;
+  const axis = [Math.sin(rad), -Math.cos(rad)], side = [Math.cos(rad), Math.sin(rad)];
+  const filled = [];
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    const dx = x + 0.5 - gx, dy = y + 0.5 - gy;
+    const s = (dx * side[0] + dy * side[1]) / size;
+    const color = sample((dx * axis[0] + dy * axis[1]) / size, s, s * (side[0] * LIGHT[0] + side[1] * LIGHT[1]) > 0);
+    if (color) filled.push([x, y, color]);
+  }
+  for (const [x, y] of filled) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) img.put(x + ox, y + oy, INK);
+  for (const [x, y, color] of filled) img.put(x, y, color);
+}
+
+const within = (value, from, to) => value >= from && value < to;
+
+const CLOTH = ['#1f2a63', '#31439a', '#4f6bd0', '#9db4f4'];
+const STEEL = ['#5d6673', '#aab4c0', '#eef3f7'];
+/** A rolled umbrella: crook below the hand, folded cloth, steel tip. */
+function umbrella(t, s, lit) {
+  // The crook hangs under the fist and turns back towards the body.
+  const hook = Math.hypot(t + 4, s - 2.5);
+  if (t < -4 && hook > 1.4 && hook <= 3.6) return WOOD[lit ? 2 : 1];
+  if (within(t, -4, 3) && Math.abs(s) <= 1.2) return WOOD[lit ? 2 : 1];
+  if (within(t, 3, 17)) {
+    const half = t < 6 ? 1.4 + (t - 3) * 0.75 : 3.7 - (t - 6) * 0.24;
+    if (Math.abs(s) > half) return null;
+    // A strap holds the folds together.
+    if (within(t, 8, 9.5)) return WOOD[2];
+    const fold = Math.abs(s / half * 3 - Math.floor(s / half * 3) - 0.5) > 0.38;
+    return CLOTH[fold ? 0 : lit ? (s * (lit ? 1 : -1) > half * 0.4 ? 3 : 2) : 1];
+  }
+  if (within(t, 17, 21) && Math.abs(s) <= 0.8) return STEEL[lit ? 2 : 1];
+  return null;
+}
+
+const STRAW = ['#7d5a1c', '#b8862c', '#e2b64c', '#ffe08a'];
+/** A street broom: long shaft, a wide wooden head and straw bristles. */
+function broom(grip, s, lit) {
+  const t = grip + 3;
+  if (within(t, -8, 13) && Math.abs(s) <= 1.2) return WOOD[lit ? 2 : 0];
+  if (within(t, 12, 15.5) && Math.abs(s) <= 7.5) return CAP[within(t, 12, 13) || lit ? 2 : 1];
+  if (within(t, 15.5, 20.5)) {
+    const half = 7.5 + (t - 15.5) * 0.25;
+    if (Math.abs(s) > half) return null;
+    // Ragged ends: every other tuft is a pixel shorter.
+    const tuft = Math.floor((s + 20) / 2);
+    if (t > 19.4 && tuft % 2) return null;
+    return STRAW[tuft % 2 ? 1 : lit ? 3 : 2];
+  }
+  return null;
+}
+
+const PINE = ['#6b3a16', '#a5632a', '#d69446', '#f6c57c'];
+/** A wooden kitchen chair from the side, gripped by the seat. */
+function chair(t, s, lit) {
+  const tone = PINE[lit ? 2 : 1];
+  // Back post, leaning a little, up to the top rail.
+  const back = -7 - Math.max(0, t) * 0.12;
+  if (within(t, -14, 16) && Math.abs(s - back) <= 1.6) return tone;
+  if (within(t, 11, 16) && within(s, back, back + 4.5)) return PINE[t > 14 || t < 12 ? 1 : 3];
+  if (within(t, 6, 8) && within(s, back, back + 3.5)) return PINE[2];
+  // Seat board, front leg and a stretcher between the legs.
+  if (within(t, -2, 2) && within(s, -8, 9.5)) return PINE[t > 0.5 ? 3 : lit ? 2 : 1];
+  if (within(t, -14, -1) && Math.abs(s - 7) <= 1.5) return tone;
+  if (within(t, -9, -7.5) && within(s, -6, 6)) return PINE[0];
+  return null;
+}
+
+const PLASTIC = ['#7c1f2b', '#b93038', '#e8504a', '#ff9b86'];
+/** A milk crate: a heavy rim, corner posts and a lattice with holes through it. */
+function crate(t, s, lit) {
+  // Two milk cartons stick out of the top.
+  if (within(t, 8, 12.5) && (within(s, -7, -2) || within(s, 1, 6))) {
+    if (within(t, 9, 10.2)) return CLOTH[2];
+    return t > 11.3 ? STEEL[1] : STEEL[2];
+  }
+  if (Math.abs(s) > 11 || t < -8 || t > 8) return null;
+  if (t > 4.5) {
+    // Handle slot in the rim.
+    if (within(t, 5.5, 7) && Math.abs(s) < 4) return INK;
+    return PLASTIC[t > 7 ? 3 : 2];
+  }
+  if (t < -6 || Math.abs(s) > 8.8) return PLASTIC[lit ? 2 : 1];
+  if (within(t, -1.5, 0.5)) return PLASTIC[lit ? 2 : 1];
+  return Math.floor((s + 22) / 1.8) % 3 === 0 ? PLASTIC[1] : PLASTIC[0];
+}
+
+const held360 = (sample, size) => turns.map(angle => frame(
+  img => shape(img, CENTRE.x, CENTRE.y, angle, sample, size)));
+/** Spinning around the point `middle` units along the item from the grip. */
+const spin360 = (sample, size, middle) => turns.map(angle => frame(img => {
+  const rad = angle * Math.PI / 180;
+  shape(img, CENTRE.x - Math.sin(rad) * middle * size, CENTRE.y + Math.cos(rad) * middle * size,
+    angle, sample, size);
+}));
+/** Lying or standing on the floor; `rest` is how far below the grip the floor point is. */
+const floor = (sample, size, angle, offset, rest) => [frame(
+  img => shape(img, CENTRE.x + Math.round(offset * size), CENTRE.y, angle, sample, size),
+  { x: CENTRE.x, y: CENTRE.y + Math.round(rest * size) },
+)];
+
+/** Pieces of a broken item: each shard takes its colour and length from the item. */
+function debris(colors, long, step) {
+  return frame(img => {
+    const travel = [3, 9, 14, 17][step];
+    if (step === 0) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const length = dx && dy ? 5 : 8;
+        for (let i = 2; i <= length; i++) img.put(CENTRE.x + dx * i, CENTRE.y + dy * i, i < 4 ? '#ffffff' : '#fff1b7');
+      }
+    }
+    SHARDS.forEach(([dx, dy, size], i) => {
+      if (step === 3 && i % 2) return;
+      const x = Math.round(CENTRE.x + dx * travel);
+      const y = Math.round(CENTRE.y + dy * travel + [0, 0.5, 5, 11][step]);
+      const length = size === 'small' ? Math.max(2, long - 2) : long;
+      const cells = Array.from({ length }, (_, n) => i % 2 ? [n, Math.floor(n / 2)] : [Math.floor(n / 2), n]);
+      // Short items break into squarer pieces.
+      if (long < 4) cells.push([1, 1], [0, 1]);
+      for (const [cx, cy] of cells) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) img.put(x + cx + ox, y + cy + oy, INK);
+      for (const [cx, cy] of cells) img.put(x + cx, y + cy, colors[i % colors.length]);
+    });
+  });
+}
+const broken = (colors, long) => [0, 1, 2, 3].map(step => debris(colors, long, step));
+
+const itemTags = (name, frames) => [
+  { name: `${name}:held`, frames: frames.held, ms: 100 },
+  { name: `${name}:spin`, frames: frames.spin, ms: 50 },
+  { name: `${name}:ground`, frames: frames.ground, ms: 100 },
+  { name: `${name}:break`, frames: frames.break, ms: 80 },
+];
+const NEW_ITEM_TAGS = [
+  ...itemTags('umbrella', {
+    held: held360(umbrella, 1.75), spin: spin360(umbrella, 1.75, 7), ground: floor(umbrella, 1.75, 270, 7, 0),
+    break: broken([CLOTH[2], CLOTH[1], STEEL[1], WOOD[2]], 5),
+  }),
+  ...itemTags('broom', {
+    held: held360(broom, 1.75), spin: spin360(broom, 1.75, 3), ground: floor(broom, 1.75, 270, 3, 0),
+    break: broken([STRAW[2], STRAW[3], WOOD[1], CAP[2]], 6),
+  }),
+  ...itemTags('chair', {
+    held: held360(chair, 1.6), spin: spin360(chair, 1.6, 0), ground: floor(chair, 1.6, 0, 0, 13.5),
+    break: broken([PINE[2], PINE[1], PINE[3]], 8),
+  }),
+  ...itemTags('crate', {
+    held: held360(crate, 1.25), spin: spin360(crate, 1.25, 1), ground: floor(crate, 1.25, 0, 0, 7.5),
+    break: broken([PLASTIC[2], PLASTIC[1], PLASTIC[3]], 3),
+  }),
+];
+
 export const TAGS = [
   { name: 'bottle:held', frames: held, ms: 100 },
   { name: 'bottle:spin', frames: spin, ms: 50 },
@@ -207,6 +363,8 @@ export const TAGS = [
   { name: 'racket:ground', frames: racketGround, ms: 100 },
   { name: 'racket:break', frames: [0, 1, 2, 3].map(splinter), ms: 80 },
   { name: 'vanish', frames: [0, 1, 2, 3].map(puff), ms: 70 },
+  // Added rows go last, so the earlier rows keep their places in the sheet.
+  ...NEW_ITEM_TAGS,
 ];
 
 export function buildSheet() {

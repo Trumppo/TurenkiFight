@@ -4,7 +4,7 @@
  * objects themselves; this works for a local tick and a 20 Hz snapshot alike.
  * Read-only and pure: no Phaser, DOM or stepping.
  */
-import { itemDeadline } from '../simulation/items';
+import { isThrowMove, itemDeadline } from '../simulation/items';
 import type { GameState, PlayerId, SimObject } from '../simulation/types';
 
 /** Ticks without an observation after which the old picture is meaningless. */
@@ -33,7 +33,7 @@ export function rememberItems(state: GameState): ItemMemory {
     tick: state.tick,
     phase: state.phase,
     objects: new Map((state.objects ?? []).map(object => [object.id, { ...object }])),
-    tossing: new Set(state.fighters.filter(fighter => fighter.attackMove === 'toss').map(fighter => fighter.id)),
+    tossing: new Set(state.fighters.filter(fighter => isThrowMove(fighter.attackMove)).map(fighter => fighter.id)),
   };
 }
 

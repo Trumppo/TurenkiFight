@@ -53,10 +53,9 @@ describe('item data', () => {
   it('keeps every value as data', () => {
     expect([ITEM_LIFETIME_TICKS, ITEM_BLINK_TICKS, ITEM_GROUND_TICKS, ITEM_DROP_BLOCK_TICKS, ITEM_REACH_X, ITEM_REACH_Y])
       .toEqual([900, 180, 1800, 150, 14, 10]);
-    expect(ITEM_RULES).toEqual({
-      bottle: { use: 'toss', throwDamage: 20, throwPoints: 200 },
-      racket: { use: 'swing', throwDamage: 14, throwPoints: 140 },
-    });
+    // The other items' values are pinned in `more-items.test.ts`.
+    expect(ITEM_RULES.bottle).toMatchObject({ use: 'toss', move: 'toss', throwDamage: 20, throwPoints: 200 });
+    expect(ITEM_RULES.racket).toMatchObject({ use: 'swing', move: 'swing', throwDamage: 14, throwPoints: 140 });
     expect(MOVES.swing).toEqual({ startup: 8, active: 5, recovery: 20, damage: 16, points: 160, reach: 48, depth: 18, height: 24 });
     expect(MOVES.toss).toMatchObject({ startup: 6, damage: 0, reach: 0 });
     expect(SWING_HITSTUN_TICKS).toBe(20);
@@ -280,7 +279,8 @@ describe('lifetime', () => {
 describe('arenas and modes', () => {
   it.each([...ARENA_RULE_IDS])('spawns the arena data of %s in its order', id => {
     const kinds = arenaRules(id === 'station' ? undefined : id as ArenaId).items;
-    expect(kinds).toContain('racket');
+    // Something to strike with and something to throw everywhere.
+    expect(new Set(kinds.map(kind => ITEM_RULES[kind].use))).toEqual(new Set(['swing', 'toss']));
     let state = createState(['P1', 'P2'], 'fighting', id === 'station' ? {} : { arena: id as ArenaId });
     state = patch(patch(state, 'P1', { x: 20, y: 130 }), 'P2', { x: 360, y: 130 });
     const seen: ObjectKind[] = [];
@@ -321,7 +321,7 @@ describe('snapshots', () => {
     const parse = (changes: object) => parseStateSnapshot({ version: 1, state: { ...base, objects: [{ ...item('racket'), ...changes }] } });
     expect(() => parse({ expiresAt: 100 + ITEM_LIFETIME_TICKS, blockedFor: 'P2', blockedUntil: 100 + ITEM_DROP_BLOCK_TICKS })).not.toThrow();
     for (const bad of [
-      { kind: 'chair' }, { expiresAt: 101 + ITEM_LIFETIME_TICKS }, { expiresAt: -1 }, { expiresAt: 1.5 },
+      { kind: 'sofa' }, { expiresAt: 101 + ITEM_LIFETIME_TICKS }, { expiresAt: -1 }, { expiresAt: 1.5 },
       { blockedFor: 'P2' }, { blockedUntil: 110 }, { blockedFor: 'P9', blockedUntil: 110 },
       { blockedFor: 'P2', blockedUntil: 101 + ITEM_DROP_BLOCK_TICKS },
     ]) expect(() => parse(bad), JSON.stringify(bad)).toThrow();

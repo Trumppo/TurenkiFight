@@ -15,9 +15,11 @@ import {
   advanceStandingThrows, breakGuard, isGuardRooted, isGuarding, standingTarget,
 } from './closeCombat';
 import {
-  ITEM_DROP_BLOCK_TICKS, ITEM_LIFETIME_TICKS, ITEM_RULES, SWING_HITSTUN_TICKS, canTakeItem, isItemInReach,
-  isUsingItem, itemDeadline,
+  ITEM_DROP_BLOCK_TICKS, ITEM_LIFETIME_TICKS, ITEM_RULES, SWING_HITSTUN_TICKS, THROW_HIT_RADIUS, THROW_SPEED_X,
+  THROW_START_VZ, THROW_START_Z, canTakeItem, isArmouredMove, isItemInReach, isItemMove, isThrowMove, isUsingItem, itemDeadline,
+  throwMoveOf,
 } from './items';
+export { THROW_HIT_RADIUS, THROW_SPEED_X, THROW_START_VZ, THROW_START_Z } from './items';
 export { MATCH_TICKS } from './modes';
 export type { ArchetypeId } from './archetypes';
 export { MODE_RULES, aliveCount, compareTieBreak, modeMetric, modeRules, modeWinner, WAVE_RULES, MATCH_DURATION_MINUTES, matchDurationTicks } from './modes';
@@ -73,6 +75,12 @@ export const MOVES: Record<Move, { startup: number; active: number; recovery: nu
   // Throwing the held item: it leaves the hand when the startup ends, which is
   // long enough for a guard or throw chord to take the press back.
   toss: { startup: 6, active: 1, recovery: 14, damage: 0, points: 0, reach: 0, depth: 0, height: 0 },
+  // The umbrella: a quick thrust that outreaches everything, thin in depth.
+  poke: { startup: 6, active: 4, recovery: 18, damage: 9, points: 90, reach: 58, depth: 9, height: 18 },
+  // The broom: a long wind-up, then a low, wide sweep along the floor.
+  sweep: { startup: 18, active: 8, recovery: 26, damage: 18, points: 180, reach: 52, depth: 30, height: 12 },
+  // The chair's wind-up, in place of `toss`.
+  heave: { startup: 16, active: 1, recovery: 22, damage: 0, points: 0, reach: 0, depth: 0, height: 0 },
 };
 /**
  * Arcade-feel constants (M11). All of them advance with the fixed tick; none
@@ -91,7 +99,7 @@ export const MOVES: Record<Move, { startup: number; active: number; recovery: nu
 export const HIT_STOP_TICKS = 3;
 export const KO_HIT_STOP_TICKS = 5;
 export const HITSTUN_TICKS = 8;
-export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3, swing: 8, toss: 0 };
+export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3, swing: 8, toss: 0, poke: 10, sweep: 6, heave: 0 };
 /**
  * Knockdown (slice 1 of the approved design, 2026-12-24). A surviving target of
  * a move marked here falls; there is no roll and no random critical hit.
@@ -104,7 +112,7 @@ export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4,
  *   on standing up (0.5 s, lost by attacking), so knockdowns cannot be chained.
  */
 export const KNOCKDOWN_MOVES: Readonly<Record<Move, boolean>> =
-  { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false };
+  { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false, poke: false, sweep: true, heave: false };
 export const KNOCKDOWN_TICKS = 72;
 export const KNOCKDOWN_PROTECTION_TICKS = 30;
 /**
@@ -118,7 +126,7 @@ export const KNOCKDOWN_PROTECTION_TICKS = 30;
  *   objects are unbroken.
  * - Where items appear, and which lie on the stage from the start, is arena
  *   data.
- * - Throw physics are fixed values, not per-object tuning.
+ * - Throw physics are item data (`items.ts`); gravity is shared.
  * - A broken object is removed in the same tick's cleanup pass, so a valid
  *   simulation state never carries `state: 'broken'`; the wire still accepts
  *   and validates it for forward compatibility.
@@ -129,16 +137,7 @@ export const OBJECT_SPAWN_TABLE = {
 } as const;
 /** Logical height of a held item. */
 export const HELD_OBJECT_Z = 12;
-export const THROW_SPEED_X = 3;
-/**
- * A throw leaves at chest height, about where the held bottle is drawn, and
- * flies a flat arc. Starting at knee height (12) read as rolling. The range is
- * unchanged within a few px.
- */
-export const THROW_START_Z = 26;
-export const THROW_START_VZ = 1.5;
 export const OBJECT_GRAVITY = 0.35;
-export const THROW_HIT_RADIUS = 8;
 /** Covers the whole arc (peak about 30 px) against a standing fighter. */
 export const THROW_HIT_HEIGHT = 32;
 /**
@@ -213,7 +212,7 @@ function waveEnemyCount(wave: WaveRules, index: number, enemySlots: number): num
   return Math.min(enemySlots, wave.firstWaveEnemies + index);
 }
 /** The moves the punch button starts, with and without an item. */
-const isPunchMove = (move: Move): boolean => move === 'punch' || move === 'swing' || move === 'toss';
+const isPunchMove = (move: Move): boolean => move === 'punch' || isItemMove(move);
 /** Live ticks since the current attack started. */
 function attackElapsed(fighter: Fighter): number {
   const profile = MOVES[fighter.attackMove!];
@@ -488,8 +487,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       // Any hit interrupts a throw, drops a carried body and opens a guard.
       cancelThrow(target, fighters);
       breakGuard(target);
-      // A hit during the wind-up keeps the item in the hand.
-      if (target.attackMove === 'toss') {
+      // A hit during the wind-up keeps the item in the hand. A heavy item's
+      // wind-up carries on; only a knockdown or a knockout ends it.
+      if (isThrowMove(target.attackMove) && !isArmouredMove(target.attackMove)) {
         target.attackMove = null;
         target.attackFrames = 0;
         target.attackCooldown = 0;
@@ -583,7 +583,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       if (throwPhase(f) === 'carry' && i.moveX) f.facing = i.moveX;
     } else if (i && !stunned && !down && !f.grabFrames && !isGuardRooted(f)) {
       const scale = i.moveX && i.moveY ? Math.SQRT1_2 : 1;
-      const speed = FIGHTER_SPEED * (archetypeStats(f).speedPct / 100);
+      const carried = heldBy(f.id);
+      const speed = FIGHTER_SPEED * (archetypeStats(f).speedPct / 100) *
+        (carried ? ITEM_RULES[carried.kind].carrySpeedPct / 100 : 1);
       f.x = clampX(f.x + i.moveX * speed * scale);
       f.y = clampY(f.y + i.moveY * speed * scale);
       if (i.moveX) f.facing = i.moveX;
@@ -603,7 +605,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
             (m === 'punch' || m === 'kick' || m === 'jumpkick') && (m === 'jumpkick' ? f.z > 0 : f.z === 0));
           // With an item in the hand the punch button uses it.
           const item = move === 'punch' ? heldBy(f.id) : undefined;
-          if (move) startAttack(f, item ? ITEM_RULES[item.kind].use : move);
+          if (move) startAttack(f, item ? ITEM_RULES[item.kind].move : move);
         }
       }
     }
@@ -625,8 +627,10 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   const lifting = new Set<PlayerId>();
   const gripping = new Set<PlayerId>();
   for (const f of fighters.filter(f => chorded.has(f.id)).sort((a, b) => a.id.localeCompare(b.id))) {
-    if (heldBy(f.id)) {
-      if (f.attackMove !== 'toss') startAttack(f, 'toss');
+    const item = heldBy(f.id);
+    if (item) {
+      const move = throwMoveOf(item.kind);
+      if (f.attackMove !== move) startAttack(f, move);
       continue;
     }
     const foe = standingTarget(f, fighters);
@@ -710,6 +714,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
    */
   const canHandleObjects = (fighter: Fighter): boolean =>
     !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0 && !fighter.downTicks;
+  const canBeHitAgain = (fighter: Fighter): boolean => canHandleObjects(fighter) && !fighter.koTimer;
   /** Release held objects whose holder can no longer hold them. */
   const dropInvalidHeld = (): void => {
     for (const object of objects) {
@@ -773,13 +778,15 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     for (const object of objects) {
       if (object.state !== 'held') continue;
       const holder = fighters.find(fighter => fighter.id === object.holder);
-      if (holder?.attackMove !== 'toss' || attackElapsed(holder) < MOVES.toss.startup) continue;
+      const move = throwMoveOf(object.kind);
+      if (holder?.attackMove !== move || attackElapsed(holder) < MOVES[move].startup) continue;
+      const { flight } = ITEM_RULES[object.kind];
       object.state = 'airborne';
       object.x = holder.x;
       object.y = holder.y;
-      object.z = THROW_START_Z;
-      object.vx = holder.facing * THROW_SPEED_X;
-      object.vz = THROW_START_VZ;
+      object.z = flight.startZ;
+      object.vx = holder.facing * flight.speedX;
+      object.vz = flight.vz;
     }
     // Flight: advance every airborne object exactly once. Held objects already
     // followed their holder; ground and broken objects do not move.
@@ -790,16 +797,17 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       object.vz = (object.vz ?? 0) - OBJECT_GRAVITY;
     }
     // Impact: a thrown item breaks on the first opposing fighter in range, or
-    // on the ground/arena edge. Impacts are resolved in object-id order so the
-    // event stream is replay-stable.
+    // on the ground/arena edge; a piercing one flies on past those it fells.
+    // Impacts are resolved in object-id order so the event stream is
+    // replay-stable.
     const airborne = objects.filter(object => object.state === 'airborne')
       .sort((a, b) => objectNumber(a.id) - objectNumber(b.id));
     for (const object of airborne) {
       const thrower = fighters.find(fighter => fighter.id === object.holder);
       const targets = fighters.filter(fighter => fighter.id !== object.holder && canHandleObjects(fighter) &&
         !fighter.protection && !sameTeam(thrower, fighter) &&
-        Math.abs(fighter.x - object.x) <= THROW_HIT_RADIUS &&
-        Math.abs(fighter.y - object.y) <= THROW_HIT_RADIUS &&
+        Math.abs(fighter.x - object.x) <= ITEM_RULES[object.kind].flight.hitRadius &&
+        Math.abs(fighter.y - object.y) <= ITEM_RULES[object.kind].flight.hitRadius &&
         Math.abs(fighter.z - object.z) <= THROW_HIT_HEIGHT);
       targets.sort((a, b) =>
         (Math.abs(a.x - object.x) + Math.abs(a.y - object.y)) -
@@ -809,15 +817,20 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       if (target) {
         const direction = (object.vx ?? THROW_SPEED_X) < 0 ? -1 : 1;
         const rule = ITEM_RULES[object.kind];
-        if (isGuarding(target)) block(target, direction);
+        const guarded = isGuarding(target);
+        if (guarded) block(target, direction);
         else if (thrower) {
           applyHit(thrower, target, 'throw', direction, { damage: rule.throwDamage, points: rule.throwPoints });
         }
-        object.state = 'broken';
-        delete object.holder;
-        delete object.vx;
-        delete object.vz;
-        continue;
+        // A felled or knocked out fighter is no longer a target, so a piercing
+        // item cannot hit the same one twice.
+        if (guarded || !rule.flight.pierce || canBeHitAgain(target)) {
+          object.state = 'broken';
+          delete object.holder;
+          delete object.vx;
+          delete object.vz;
+          continue;
+        }
       }
       if (object.z <= 0 || object.x < ARENA_BOUNDS.minX || object.x > ARENA_BOUNDS.maxX) {
         object.x = clampX(object.x);

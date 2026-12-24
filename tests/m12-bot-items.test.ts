@@ -322,17 +322,20 @@ describe('M12 bot item fixtures', () => {
     // (100/165/27), 412 events. They move more and hit less often.
     // Fetching bots dodge too: was 17 pickups, 5 throws, 5 thrown hits, 234 hits
     // (63/76/61), 293 events.
+    // More items (N5): the station also spawns an umbrella. Before: 22 pickups,
+    // 2 throws, 2 thrown hits, 236 hits (55/89/51), 296 events, no holders,
+    // throws by P1 and P2.
     expect(run.pickups).toBe(22);
-    expect(run.throws).toBe(2);
+    expect(run.throws).toBe(3);
     expect(run.thrownHits).toBe(2);
-    expect(run.totalHits).toBe(236);
-    expect(run.punches).toBe(55);
-    expect(run.kicks).toBe(89);
-    expect(run.jumpkicks).toBe(51);
-    expect(run.eventCount).toBe(296);
-    expect(run.holders).toEqual([]);
+    expect(run.totalHits).toBe(235);
+    expect(run.punches).toBe(69);
+    expect(run.kicks).toBe(75);
+    expect(run.jumpkicks).toBe(57);
+    expect(run.eventCount).toBe(293);
+    expect(run.holders).toEqual(['P7', 'P8']);
     expect(run.objectsLeft).toBe(2);
-    expect(run.throwsByBot).toEqual({ P1: 1, P2: 1 });
+    expect(run.throwsByBot).toEqual({ P2: 2, P8: 1 });
     for (const id of BOT_IDS) {
       expect(run.throwsByBot[id] ?? 0, id).toBeLessThanOrEqual(run.pickupsByBot[id] ?? 0);
     }

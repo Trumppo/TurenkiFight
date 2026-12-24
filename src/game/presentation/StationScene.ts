@@ -10,7 +10,7 @@ import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterShee
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { isLookId, LOOK_IDS, lookArchetypes, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
-import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPose';
 import { createRetroP1Textures } from './retroPrototype';
 import { createRetroP2Textures } from './retroP2';
 import { createRetroExtraTextures } from './retroExtras';
@@ -1660,8 +1660,9 @@ export class StationScene extends Phaser.Scene {
     if (down) return KNOCKDOWN_FALLBACK_POSE[down];
     if (f.protection > 0) return 'respawn';
     if ((this.hitFlash.get(f.id) ?? 0) > this.state.tick) return 'hit';
-    // The racket swing and the item throw are posed by `knockdownTag` above.
-    if (f.attackMove === 'punch' || f.attackMove === 'kick' || f.attackMove === 'jumpkick') return f.attackMove;
+    // Item swings and throws are posed by `knockdownTag` above.
+    const strike = strikePose(f.attackMove);
+    if (strike) return strike;
     if (f.z > 0) return 'jump';
     if (prev && Math.abs(prev.x - f.x) > 0.05) return 'walk';
     if (prev && Math.abs(prev.y - f.y) > 0.05) return 'depth';

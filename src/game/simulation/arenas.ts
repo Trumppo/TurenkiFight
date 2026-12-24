@@ -73,12 +73,8 @@ export type ArenaRules = {
  */
 export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo'];
 
-/** The station's item places. The work hall plays like the station, so it shares them. */
-const STATION_ITEMS = {
-  items: ['bottle', 'racket'],
-  spawnPoints: [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }],
-  stageItems: [{ kind: 'racket', x: 192, y: 166 }],
-} as const satisfies Pick<ArenaRules, 'items' | 'spawnPoints' | 'stageItems'>;
+/** The station's item places. The work hall has the station's floor plan, so it shares the points. */
+const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }];
 
 /**
  * First-slice arena table. Only K-kauppa owns a hazard; the other arenas
@@ -90,21 +86,34 @@ const STATION_ITEMS = {
  * 1 HP every 6 ticks (20 HP for a fighter that never leaves the band).
  */
 export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
-  station: { id: 'station', hazard: null, ...STATION_ITEMS },
+  station: {
+    id: 'station',
+    hazard: null,
+    // Someone forgot an umbrella on the platform.
+    items: ['bottle', 'racket', 'umbrella'],
+    spawnPoints: STATION_POINTS,
+    stageItems: [{ kind: 'racket', x: 192, y: 166 }],
+  },
   mesku: {
     id: 'mesku',
     hazard: null,
-    items: ['bottle', 'bottle', 'racket'],
+    items: ['bottle', 'umbrella', 'racket', 'crate'],
     spawnPoints: [{ x: 120, y: 140 }, { x: 264, y: 188 }, { x: 192, y: 138 }],
     stageItems: [{ kind: 'bottle', x: 128, y: 166 }, { kind: 'bottle', x: 256, y: 166 }],
   },
-  tyovaentalo: { id: 'tyovaentalo', hazard: null, ...STATION_ITEMS },
+  tyovaentalo: {
+    id: 'tyovaentalo',
+    hazard: null,
+    items: ['chair', 'bottle', 'broom'],
+    spawnPoints: STATION_POINTS,
+    stageItems: [{ kind: 'chair', x: 192, y: 166 }],
+  },
   kkauppa: {
     id: 'kkauppa',
-    items: ['bottle', 'racket'],
+    items: ['crate', 'bottle', 'broom'],
     // All below the shelf hazard's band.
     spawnPoints: [{ x: 120, y: 188 }, { x: 264, y: 188 }, { x: 192, y: 196 }],
-    stageItems: [{ kind: 'bottle', x: 192, y: 166 }],
+    stageItems: [{ kind: 'crate', x: 192, y: 166 }],
     hazard: {
       periodTicks: 2700,
       warningTicks: 180,
