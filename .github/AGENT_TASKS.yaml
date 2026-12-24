@@ -2994,3 +2994,83 @@ tasks:
     acceptance:
       - The owner decision is recorded without claiming test evidence
       - The next stages have a done-when line each
+
+  - id: MATCH-OPTIONS-N3
+    title: Bot count and difficulty, items on or off and match length in the lobby
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src, server, tests, docs]
+    acceptance:
+      - Every option reaches the match and is shown to all players
+
+  - id: ARENA-EVENTS-N4
+    title: One telegraphed event each for the station, the workers' hall and Mesku
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src, server, tests, docs]
+    acceptance:
+      - Readable warning, bots avoid it, can be switched off
+
+  - id: MORE-ITEMS-N5
+    title: Further melee and throwable items as data plus art
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src, server, tests, docs]
+    acceptance:
+      - A new item needs one table row and one sheet row
+
+  - id: SOUND-N6
+    title: Own synthesized sounds for throws, guard, hits by weight and results, with a mix pass
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src, server, tests, docs]
+    acceptance:
+      - Every sound has a recorded licence
+
+  - id: WAVE-DEPTH-N7
+    title: Enemy types and a boss on the last wave
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src, server, tests, docs]
+    acceptance:
+      - Three waves stay winnable alone with bots
+
+  - id: ONLINE-FEEL-N8
+    title: Own-fighter prediction and tolerance for delayed input
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    depends_on: []
+    scope: [src, server, tests, docs]
+    acceptance:
+      - Server authority unchanged, measured with added delay on one machine
+
+  - id: PLAN-LONG-TERM
+    title: Rewrite the long-term goals and work packages
+    assigned_role: planning-session
+    session_id: designer-20261224-long-term
+    status: backlog
+    branch: designer/long-term-plan
+    pull_request: null
+    priority: P2
+    specification: docs/LONG_TERM_PLAN.md
+    depends_on: []
+    scope: [docs, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Goals and work packages have exit criteria and dependencies
