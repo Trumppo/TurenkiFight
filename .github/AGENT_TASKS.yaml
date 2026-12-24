@@ -2858,9 +2858,9 @@ tasks:
     title: K-kauppa and Ravintola Mesku backdrops redrawn with the arena pipeline
     assigned_role: coder-session
     session_id: coder-session-20261224-art-arena-pipeline
-    status: in_progress
+    status: review
     branch: graphics/arena-kkauppa-mesku
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/242"
     priority: P2
     specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
     depends_on: [ARENA-TYOVAENTALO]
