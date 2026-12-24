@@ -33,6 +33,7 @@ One player per computer, on the same network, with a current browser (Chrome, Ed
 | Kick | G | B / Circle |
 | Jump kick | H | Y / Triangle |
 | Pick up / throw | T | LB / L1 |
+| Lift and throw a downed opponent | F + G together | X + B / Square + Circle |
 | READY, HOST START, PELAA UUDESTAAN (play again) | mouse (Enter also plays again) | Start / Options |
 | TAKAISIN AULAAN (back to lobby, room creator) | mouse or Esc | Back / Share |
 

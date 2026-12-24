@@ -2779,7 +2779,7 @@ tasks:
     title: Knockdown and automatic get-up (combat slice 1)
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: review
+    status: done
     branch: logic/knockdown
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/239"
     priority: P1
@@ -2798,9 +2798,12 @@ tasks:
   - id: FIGHTER-THROW-DOWNED
     title: Pick up and throw a downed fighter (combat slice 2)
     assigned_role: coder-session
-    status: backlog
+    session_id: coder-session-20261224-knockdown
+    status: review
+    branch: logic/fighter-throw
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/240"
     priority: P2
-    specification: docs/GAME_DESIGN_DECISIONS.md
+    specification: docs/BODY_THROW.md
     depends_on: [KNOCKDOWN-GETUP]
     scope: [src/game/simulation, src/game/protocol, src/game/input, src/game/presentation, tests, docs]
     acceptance:

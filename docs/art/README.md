@@ -69,8 +69,8 @@ Optional fighter tags and what shows when a sheet lacks one:
 | `pickup`, `throw` | **in use**: played when an item's state changes, locally and online | `idle` (nothing), `punch` |
 | `knockdown`, `down`, `getup` | **in use**: follow `knockdownTag()`, fall and get-up stretched over the state's own ticks | `hit`, `ko`, `hit` |
 | `swing` | melee items, drawn only | `punch` |
-| `grab`, `lift`, `throw-body` | throwing another fighter, drawn only | `punch`, `idle`, `throw` |
-| `carried`, `thrown` | the fighter being thrown, drawn only | `hit` |
+| `grab`, `lift`, `throw-body` | **in use**: picking up and throwing a downed fighter ([BODY_THROW.md](../BODY_THROW.md)) | `punch`, `idle`, `throw` |
+| `carried`, `thrown` | **in use**: the fighter being thrown; `carried` hangs from `grip` on the thrower's `carry` | `ko` |
 | `guard` | drawn only | `idle` |
 
 A knocked down fighter has three stars circling its head while lying, which a knocked out one never does;
@@ -120,6 +120,6 @@ P1's item poses with the bottle on the anchor, and the item sheet:
 ![Item poses](items/item-poses.png)
 
 Knockdown, down, get-up, grab, lift, body throw, carried, thrown and guard (the carried fighter is
-composed on the `carry` anchor by the preview, not by the game):
+composed on the `carry` anchor by the preview; the game's own render is in [BODY_THROW.md](../BODY_THROW.md)):
 
 ![Fighter throw and guard poses](items/throw-guard-poses.png)

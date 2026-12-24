@@ -888,8 +888,9 @@ export class StationScene extends Phaser.Scene {
       this.shadows.get(f.id)!.setPosition(x, y).setDepth(y - 0.2).setVisible(f.koTimer === 0);
       const sprite = this.fighterSprites.get(f.id)!;
       const look = this.characterFor(f.id);
-      this.fighterArt.apply(sprite, f, look, pose, this.state.tick, !!prev && (f.x - prev.x) * f.facing < 0);
-      sprite.setPosition(x, y - Math.round(f.z)).setFlipX(f.facing < 0).setDepth(y);
+      const drawn = this.fighterArt.oriented(f, this.state.fighters);
+      this.fighterArt.apply(sprite, drawn, look, pose, this.state.tick, !!prev && (f.x - prev.x) * f.facing < 0);
+      sprite.setPosition(x, y - Math.round(f.z)).setFlipX(drawn.facing < 0).setDepth(y);
       applyLocalFighterTint(sprite, f, !reducedMotion && (this.hitFlash.get(f.id) ?? 0) > this.state.tick, this.state.tick);
       // Keep the slot tag visible in every pose, including KO and respawn.
       // Per-ID offsets fan the tags out when several fighters crowd together.
@@ -899,6 +900,7 @@ export class StationScene extends Phaser.Scene {
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
+    this.fighterArt.placeCarried(this.state.fighters);
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);

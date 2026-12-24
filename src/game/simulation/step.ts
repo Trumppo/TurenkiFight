@@ -3,6 +3,10 @@ import { aliveCount, modeRules, modeWinner, matchDurationTicks, type MatchDurati
 import { arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
 import { isZoneDamageTick, zoneRangeAt, ZONE_DAMAGE_HP } from './zone';
 import { matchTick } from './matchTick';
+import {
+  BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS, THROW_CHORD_TICKS, advanceThrows, cancelThrow, isBodyInHands,
+  liftTarget, sameTeam, throwPhase,
+} from './bodyThrow';
 export { MATCH_TICKS } from './modes';
 export { MODE_RULES, aliveCount, compareTieBreak, modeMetric, modeRules, modeWinner, WAVE_RULES, MATCH_DURATION_MINUTES, matchDurationTicks } from './modes';
 export type { ArenaId, EndReason, ModeId, ModeRules, RespawnPolicy, Team, TieBreakCriterion, WaveRules, WaveState } from './types';
@@ -102,14 +106,20 @@ export const OBJECT_SPAWN_TABLE = {
 } as const;
 export const OBJECT_PICKUP_REACH_X = 18;
 export const OBJECT_PICKUP_REACH_Y = 14;
-/** Hand height while held; also the throw start height. */
+/** Logical height of a held item. */
 export const HELD_OBJECT_Z = 12;
 export const THROW_SPEED_X = 3;
-export const THROW_START_Z = 12;
-export const THROW_START_VZ = 2;
+/**
+ * A throw leaves at chest height, about where the held bottle is drawn, and
+ * flies a flat arc. Starting at knee height (12) read as rolling. The range is
+ * unchanged within a few px.
+ */
+export const THROW_START_Z = 26;
+export const THROW_START_VZ = 1.5;
 export const OBJECT_GRAVITY = 0.35;
 export const THROW_HIT_RADIUS = 8;
-export const THROW_HIT_HEIGHT = 24;
+/** Covers the whole arc (peak about 30 px) against a standing fighter. */
+export const THROW_HIT_HEIGHT = 32;
 /**
  * Playable arena bounds. Fighters may not leave them through movement,
  * knockback or a respawn. `y` is the ground-plane depth.
@@ -179,11 +189,19 @@ function waveEnemyCount(wave: WaveRules, index: number, enemySlots: number): num
   return Math.min(enemySlots, wave.firstWaveEnemies + index);
 }
 /**
- * True only when both fighters carry a side and it is the same side. A
- * teamless fighter keeps the historical free-for-all behaviour with everyone.
+ * Punch and kick count as one throw input when both are held and they were
+ * pressed together, or the second followed within `THROW_CHORD_TICKS` while the
+ * first one's strike was still winding up.
  */
-function sameTeam(a: Fighter | undefined, b: Fighter | undefined): boolean {
-  return a?.team !== undefined && b?.team !== undefined && a.team === b.team;
+function isThrowChord(fighter: Fighter, pressed: readonly string[]): boolean {
+  const held = fighter.previousButtons;
+  if (!held.includes('punch') || !held.includes('kick')) return false;
+  const move = fighter.attackMove;
+  if (move === null) return pressed.includes('punch') && pressed.includes('kick');
+  if (move !== 'punch' && move !== 'kick') return false;
+  const profile = MOVES[move];
+  const elapsed = profile.startup + profile.active + profile.recovery - fighter.attackFrames;
+  return elapsed <= THROW_CHORD_TICKS && pressed.includes(move === 'punch' ? 'kick' : 'punch');
 }
 /**
  * Match creation accepts either the historical positional form
@@ -280,6 +298,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     // and the wire encoder agree and idle snapshots keep their old bytes.
     if (copy.knockback === 0) delete copy.knockback;
     if (copy.downTicks === 0) delete copy.downTicks;
+    if (copy.throwFrames === 0) delete copy.throwFrames;
+    if (copy.grabImmunity === 0) delete copy.grabImmunity;
     return copy;
   });
   const next: GameState = { ...state, tick: state.tick + 1, fighters, events: [],
@@ -319,6 +339,11 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     target.hitstun = 0;
     delete target.knockback;
     delete target.downTicks;
+    cancelThrow(target, fighters);
+    delete target.carriedBy;
+    delete target.thrownBy;
+    delete target.thrownVx;
+    delete target.grabImmunity;
     // Wave enemies leave the current wave instead of respawning. The wave
     // lifecycle revives the active slots when the next wave starts.
     if (wave && target.team === wave.enemyTeam) {
@@ -330,6 +355,19 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       target.koTimer = 180;
       if (rules.trackDeaths) target.deaths = (target.deaths ?? 0) + 1;
     }
+  };
+  /** The stagger and push of a hit that does not knock out. */
+  const stagger = (target: Fighter, move: Move, facing: Direction) => {
+    target.hitstun = Math.max(target.hitstun, HITSTUN_TICKS);
+    const pending = (target.knockback ?? 0) + KNOCKBACK_PX[move] * facing;
+    if (pending === 0) delete target.knockback; else target.knockback = pending;
+  };
+  const knockDown = (target: Fighter) => {
+    target.downTicks = KNOCKDOWN_TICKS;
+    target.attackMove = null;
+    target.attackFrames = 0;
+    target.attackCooldown = 0;
+    target.vz = Math.min(target.vz, 0);
   };
   /**
    * Shared hit resolution for fighter attacks and thrown objects. Scoring,
@@ -366,17 +404,10 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       // Ordinary hit: refresh hitstun, queue the deterministic push and start
       // (or refresh) the 3-tick freeze. Hits in the same tick or during an
       // active freeze refresh the counter; they never exceed the KO maximum.
-      target.hitstun = Math.max(target.hitstun, HITSTUN_TICKS);
-      const pending = (target.knockback ?? 0) + KNOCKBACK_PX[move] * facing;
-      if (pending === 0) delete target.knockback; else target.knockback = pending;
-      if (KNOCKDOWN_MOVES[move]) {
-        target.downTicks = KNOCKDOWN_TICKS;
-        target.attackMove = null;
-        target.attackFrames = 0;
-        target.attackCooldown = 0;
-        target.vz = Math.min(target.vz, 0);
-      }
-      next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
+      stagger(target, move, facing);
+      // Any hit interrupts a pickup or drops a carried body.
+      cancelThrow(target, fighters);
+      if (KNOCKDOWN_MOVES[move]) knockDown(target);      next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
     }
   };
   if (state.phase === 'results' || state.phase === 'lobby') return next;
@@ -399,6 +430,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   }
   /** Fighters whose `grab` input produced a press edge on this tick. */
   const grabPressed = new Set<PlayerId>();
+  /** Fighters whose punch and kick formed a throw chord on this tick. */
+  const chorded = new Set<PlayerId>();
   for (const f of fighters) {
     // An eliminated fighter is out: no movement, attacks, edge detection or respawn.
     if (f.eliminated) continue;
@@ -446,12 +479,17 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (f.attackFrames > 0) { f.attackFrames--; if (!f.attackFrames) f.attackMove=null; }
     f.attackCooldown = f.attackFrames;
     const down = (f.downTicks ?? 0) > 0;
-    if (i && !stunned && !down) {
+    if (f.grabImmunity && !--f.grabImmunity) delete f.grabImmunity;
+    if (i && !stunned && !down && f.throwFrames) {
+      // Rooted while picking up or throwing; a carried body can be aimed.
+      if (throwPhase(f) === 'carry' && i.moveX) f.facing = i.moveX;
+    } else if (i && !stunned && !down) {
       const scale = i.moveX && i.moveY ? Math.SQRT1_2 : 1;
       f.x = clampX(f.x + i.moveX * FIGHTER_SPEED * scale);
       f.y = clampY(f.y + i.moveY * FIGHTER_SPEED * scale);
       if (i.moveX) f.facing = i.moveX;
       if (jumpPressed && f.z === 0 && !f.attackMove) f.vz = 5.2;
+      if (f.z === 0 && f.vz === 0 && isThrowChord(f, pressed)) chorded.add(f.id);
       if (!f.attackMove) {
         // `grab` is an action, not a move: only the three fighter attacks may
         // seed `attackMove`.
@@ -464,6 +502,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       // when empty-handed, throw when already holding.
       if (pressed.includes('grab')) grabPressed.add(f.id);
     }
+    if (isBodyInHands(f)) continue;
     f.z = Math.max(0, f.z+f.vz);
     f.vz = f.z === 0 ? 0 : f.vz-0.35;
     if (down && f.z === 0) {
@@ -473,6 +512,23 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         f.protection = KNOCKDOWN_PROTECTION_TICKS;
       }
     }
+  }
+  // Pickups start before the hit scan, so a chord never also lands its first
+  // button's strike. Without a liftable body the attack simply carries on.
+  const lifting = new Set<PlayerId>();
+  for (const f of fighters.filter(f => chorded.has(f.id)).sort((a, b) => a.id.localeCompare(b.id))) {
+    // An item in hand rules out every fighter throw.
+    if (objects.some(object => object.state === 'held' && object.holder === f.id)) continue;
+    const body = liftTarget(f, fighters);
+    if (!body) continue;
+    f.attackMove = null;
+    f.attackFrames = 0;
+    f.attackCooldown = 0;
+    f.protection = 0;
+    f.throwFrames = BODY_THROW_TICKS;
+    f.throwTarget = body.id;
+    grabPressed.delete(f.id);
+    lifting.add(f.id);
   }
   const hits: { attacker: Fighter; target: Fighter; move: Move }[] = [];
   for (const a of fighters) {
@@ -498,6 +554,19 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     a.hitTargets.push(t.id);
     applyHit(a, t, move);
   }
+  // Throws and flying bodies pause with hit stop, like the fighters.
+  if (!frozen) advanceThrows(fighters, lifting, {
+    clampX,
+    knockDown: (victim, facing) => {
+      stagger(victim, 'throw', facing);
+      cancelThrow(victim, fighters);
+      knockDown(victim);
+    },
+    land: body => {
+      knockDown(body);
+      body.grabImmunity = GRAB_IMMUNITY_TICKS;
+    },
+  });
   /*
    * M12 object stage. Fixed per-tick order, after movement and combat and
    * before match timers (see `docs/M12_OBJECTS.md` and `tests/m12-items.test.ts`):

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { throwPhase } from '../simulation/bodyThrow';
 import type { Fighter } from '../simulation/types';
 import { fighterMarkerOffset } from './fighterMarker';
 import { FRAMES_PER_POSE, POSES, type FighterPose } from './fighterSprites';
@@ -39,9 +40,11 @@ export function localFighterMarkerPosition(
     return { x: x + 10 * (fighter.facing < 0 ? -1 : 1), y: y - koHeadOffset - 2 };
   }
   const offset = fighterMarkerOffset(fighter.id);
+  // A body overhead fills the tag's spot: the carrier's tag steps back.
+  const aside = throwPhase(fighter) === 'carry' ? -34 * (fighter.facing < 0 ? -1 : 1) : 0;
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
   return {
-    x: clamp(x + offset.x, 14, VIEWPORT.logicalWidth - 14),
+    x: clamp(x + offset.x + aside, 14, VIEWPORT.logicalWidth - 14),
     y: clamp(y + offset.y, 12, VIEWPORT.logicalHeight - 12),
   };
 }
@@ -83,6 +86,49 @@ export function localFighterHand(pose: FighterPose, frame: number):
   return { x: chest[0]+hand[0], y: chest[1]+hand[1], angle, front: true };
 }
 
+/** The thrower's stages of a body throw; the code-drawn art poses both arms for them. */
+export type LocalThrowTag = 'grab' | 'lift' | 'throw-body';
+/** Hands and elbows relative to the chest, plus how far the body crouches and leans. */
+type ThrowArms = { bob: number; lean: number; fh: Pt; fe: Pt; rh: Pt; re: Pt; angle: number; holds: boolean };
+const arms = (bob: number, lean: number, fh: Pt, fe: Pt, rh: Pt, re: Pt, holds = false, angle = 0): ThrowArms =>
+  ({ bob, lean, fh, fe, rh, re, angle, holds });
+const THROW_ARMS: Readonly<Record<LocalThrowTag, readonly ThrowArms[]>> = {
+  grab: [
+    arms(0, 2, [24, 6], [17, 12], [10, 8], [-10, 16]),
+    arms(5, 6, [28, 14], [20, 13], [18, 16], [-4, 18]),
+    arms(10, 7, [27, 22], [20, 17], [18, 24], [0, 21]),
+  ],
+  // Crouched with a hold, up to the chest, overhead.
+  lift: [
+    arms(14, 8, [27, 30], [21, 18], [15, 30], [-3, 22], true),
+    arms(6, 3, [24, 2], [21, 14], [8, 4], [-12, 16], true),
+    arms(0, 0, [14, -34], [21, -12], [-14, -34], [-21, -12], true),
+  ],
+  // Two frames with the body, two after letting go.
+  'throw-body': [
+    arms(0, -4, [10, -34], [20, -14], [-16, -32], [-22, -10], true, 350),
+    arms(2, 4, [22, -28], [23, -8], [4, -32], [-16, -14], true, 20),
+    arms(4, 8, [31, 4], [23, 3], [20, 8], [-2, 12]),
+    arms(2, 3, [24, 8], [18, 14], [-10, 8], [-16, 14]),
+  ],
+};
+export const LOCAL_THROW_FRAMES: Readonly<Record<LocalThrowTag, number>> = {
+  grab: THROW_ARMS.grab.length, lift: THROW_ARMS.lift.length, 'throw-body': THROW_ARMS['throw-body'].length,
+};
+export const isLocalThrowTag = (tag: string): tag is LocalThrowTag => tag in THROW_ARMS;
+export const localThrowKey = (id: string, tag: LocalThrowTag, frame: number) => `local-fighter-${id}-${tag}-${frame}`;
+
+/** Where the carried body goes in a code-drawn frame: pixel of the 88x112 texture and its turn. */
+export function localThrowCarry(tag: LocalThrowTag, frame: number): { x: number; y: number; angle: number } | undefined {
+  const pose = THROW_ARMS[tag][frame];
+  if (!pose?.holds) return undefined;
+  return {
+    x: 40 + pose.lean + (pose.fh[0] + pose.rh[0]) / 2,
+    y: 43 + pose.bob + (pose.fh[1] + pose.rh[1]) / 2,
+    angle: pose.angle,
+  };
+}
+
 export function createLocalFighterArt(scene: Phaser.Scene): void {
   wardrobe.forEach((colors,i) => {
     for (const pose of POSES) for (let frame=0; frame<FRAMES_PER_POSE; frame++) {
@@ -93,10 +139,18 @@ export function createLocalFighterArt(scene: Phaser.Scene): void {
       drawLocalFighter(tex.context,i,colors,pose,frame);
       tex.refresh();
     }
+    for (const tag of Object.keys(THROW_ARMS) as LocalThrowTag[]) THROW_ARMS[tag].forEach((arms, frame) => {
+      const key = localThrowKey('P'+(i+1), tag, frame);
+      if (scene.textures.exists(key)) return;
+      const tex = scene.textures.createCanvas(key,88,112);
+      if (!tex) throw new Error('Cannot create '+key);
+      drawLocalFighter(tex.context,i,colors,'idle',0,arms);
+      tex.refresh();
+    });
   });
 }
 
-function drawLocalFighter(g: CanvasRenderingContext2D,i:number,colors:Costume,pose:FighterPose,f:number) {
+function drawLocalFighter(g: CanvasRenderingContext2D,i:number,colors:Costume,pose:FighterPose,f:number,thrown?:ThrowArms) {
   const [coat,lit,pants,trim,skin,hair,width] = colors;
   const ink='#242133',far='#444052',boot='#373044', leather='#766170',light='#ffe0b0';
   const poly=(c:string,...v:number[])=>{g.fillStyle=c;g.beginPath();g.moveTo(v[0],v[1]);for(let k=2;k<v.length;k+=2)g.lineTo(v[k],v[k+1]);g.closePath();g.fill();};
@@ -108,9 +162,9 @@ function drawLocalFighter(g: CanvasRenderingContext2D,i:number,colors:Costume,po
   if(pose==='ko'){ // Rotate the complete costume around its hips, then fit the fallen pose inside the cel.
     g.translate(45,99-[3,1,0,0][f]);g.scale(.73,.73);g.rotate(1.48);g.translate(-40,-63);
   }
-  const bob=bobOf(pose,f);
-  const lean=leanOf(pose,f);
-  const hip:Pt=[39,69+bob], chest=chestOf(pose,f);
+  const bob=thrown ? thrown.bob : bobOf(pose,f);
+  const lean=thrown ? thrown.lean : leanOf(pose,f);
+  const hip:Pt=[39,69+bob], chest:Pt=thrown ? [40+lean,43+bob] : chestOf(pose,f);
   const leg=(rear:boolean)=>{
     const x=hip[0]+(rear?-6:5);
     let knee:Pt=rear?[30-stride,84+bob]:[52+stride,83+bob];
@@ -130,6 +184,7 @@ function drawLocalFighter(g: CanvasRenderingContext2D,i:number,colors:Costume,po
     if(punch&&!rear)elbow=[[15,14],[21,9],[21,3],[16,11]][f] as Pt;
     if(hit){elbow=rear?[-19,10]:[20,8];if(rear)hand=[-23,-1];}
     if(walk&&rear){elbow=[-14-stride/2,15];hand=[-12-stride/2,4];}
+    if(thrown){elbow=rear?thrown.re:thrown.fe;hand=rear?thrown.rh:thrown.fh;}
     line(ink,10,sh,elbow,hand);line(rear?far:coat,7,sh,elbow);line(rear?'#a87868':skin,6,elbow,hand);
     const [x,y]=hand;box(ink,x-4,y-4,9,8);box(i===2?coat:skin,x-3,y-3,7,6);box(i===2?lit:light,x-2,y-3,5,2);
     box(trim,x-3,y+3,6,2);
