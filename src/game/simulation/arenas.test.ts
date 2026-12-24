@@ -13,14 +13,13 @@ describe('M15 arena rule table', () => {
     expect(arenaRules()).toBe(ARENA_RULES.station);
     expect(arenaRules(undefined)).toBe(ARENA_RULES.station);
     expect(arenaRules('mesku')).toBe(ARENA_RULES.mesku);
-    expect(arenaRules('mesku').hazard).toBeNull();
     expect(arenaRules('kkauppa')).toBe(ARENA_RULES.kkauppa);
     expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
     // Runtime junk must not silently fall back to the station.
     expect(() => arenaRules('missing' as never)).toThrow(/Unknown arena id: missing/);
   });
 
-  it('defines the K-kauppa shelf hazard, and only there', () => {
+  it('defines the K-kauppa shelf hazard', () => {
     expect(KKAUPPA.periodTicks).toBe(2700);
     expect(KKAUPPA.warningTicks).toBe(180);
     expect(KKAUPPA.activeTicks).toBe(120);
@@ -28,14 +27,25 @@ describe('M15 arena rule table', () => {
     expect(KKAUPPA.damageEveryTicks).toBe(6);
     expect(hazardWarningStart(KKAUPPA)).toBe(2400);
     expect(hazardActiveStart(KKAUPPA)).toBe(2580);
-    expect(ARENA_RULES.station.hazard).toBeNull();
-    expect(ARENA_RULES.mesku.hazard).toBeNull();
   });
 
-  it('keeps the danger band inside the playable depth range', () => {
-    expect(KKAUPPA.band.minY).toBeLessThan(KKAUPPA.band.maxY);
-    expect(KKAUPPA.band.minY).toBeGreaterThanOrEqual(ARENA_BOUNDS.minY);
-    expect(KKAUPPA.band.maxY).toBeLessThanOrEqual(ARENA_BOUNDS.maxY);
+  it('gives every arena one fixed event', () => {
+    const event = (periodTicks: number, warningTicks: number, activeTicks: number,
+      minY: number, maxY: number, damagePerTick: number, damageEveryTicks: number): ArenaHazard =>
+      ({ periodTicks, warningTicks, activeTicks, band: { minY, maxY }, damagePerTick, damageEveryTicks });
+    expect(ARENA_RULES.station.hazard).toEqual(event(2400, 240, 120, 124, 146, 2, 12));
+    expect(ARENA_RULES.tyovaentalo.hazard).toEqual(event(2100, 210, 150, 154, 176, 2, 15));
+    expect(ARENA_RULES.mesku.hazard).toEqual(event(1800, 180, 120, 182, 204, 2, 12));
+    expect(ARENA_RULES.kkauppa.hazard).toEqual(event(2700, 180, 120, 124, 156, 1, 6));
+  });
+
+  it('keeps every danger band inside the playable depth range', () => {
+    for (const id of ARENA_RULE_IDS) {
+      const { band } = ARENA_RULES[id].hazard!;
+      expect(band.minY, id).toBeLessThan(band.maxY);
+      expect(band.minY, id).toBeGreaterThanOrEqual(ARENA_BOUNDS.minY);
+      expect(band.maxY, id).toBeLessThanOrEqual(ARENA_BOUNDS.maxY);
+    }
   });
 
   it('cycles idle -> warning -> active -> idle on exact boundaries', () => {
