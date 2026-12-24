@@ -490,6 +490,141 @@ const ko = [
   pose({ p: [80, 97], c: [63, 96], neck: [52, 96], ns: [62, 97], fs: [64, 92], nh: [84, 101], nb: -1, nfist: 'open', fh: [86, 92], ffist: 'open', na: [121, 101], fa: [112, 98], nf: [0.25, -1], ff: [0.4, -0.9], face: 'out', headTurn: 1, beltSway: 0 }),
 ];
 
+// ---------------------------------------------------------------- item poses
+// Items are not part of these frames: the game places them on the `hand` anchor.
+const pickup = [
+  pose({ p: [80, 76], c: [89, 63], nh: [108, 90], fh: [103, 68], na: [60, 104], fa: [99, 104], tail: { phase: 0, lift: 0.6 }, beltSway: 2 }),
+  // hand on the floor, where the object was
+  pose({ p: [79, 82], c: [93, 73], nh: [108, 100], nfist: 'open', fh: [98, 86], na: [58, 104], fa: [99, 104], tail: { phase: 1, lift: -0.4 }, beltSway: 3 }),
+  pose({ p: [79, 73], c: [85, 56], nh: [103, 72], fh: [106, 54], na: [60, 104], fa: [98, 104], tail: { phase: 2, lift: 1.4 }, beltSway: 1 }),
+];
+
+// The object has already left the hand when this starts, so it opens on the
+// release: a low underarm toss, because the rules throw from just above the
+// knee (z = 12) and the drawing must not suggest anything else.
+const toss = [
+  pose({ p: [83, 77], c: [94, 65], ns: [94, 61], fs: [87, 58], nh: [113, 82], nfist: 'open', fh: [72, 68], na: [59, 104], fa: [106, 104], face: 'shout', tail: { phase: 1, lift: 2 }, beltSway: -3 }),
+  pose({ p: [83, 72], c: [91, 57], ns: [90, 52], fs: [84, 51], nh: [116, 62], nfist: 'open', fh: [70, 64], na: [59, 104], fa: [106, 104], face: 'shout', tail: { phase: 2, lift: 1.4 }, beltSway: -2 }),
+  pose({ p: [80, 69], c: [85, 51], nh: [100, 56], fh: [105, 47], na: [60, 104], fa: [99, 104], tail: { phase: 3, lift: 0.5 } }),
+];
+
+// Overhand strike with a held object. Drawn only: no rule uses it yet.
+const swing = [
+  pose({ p: [76, 68], c: [74, 50], ns: [68, 45], nh: [56, 32], nb: -1, fh: [106, 46], ffist: 'open', na: [58, 104], fa: [96, 104], tail: { phase: 0, lift: 0.4 }, beltSway: 2 }),
+  pose({ p: [83, 69], c: [87, 51], ns: [86, 45], nh: [108, 28], fh: [98, 56], na: [59, 104], fa: [103, 104], face: 'shout', tail: { phase: 1, lift: 1.6 }, beltSway: -2 }),
+  pose({ p: [85, 71], c: [94, 56], ns: [95, 50], fs: [86, 49], nh: [122, 60], fh: [82, 60], na: [59, 104], fa: [106, 104], face: 'shout', tail: { phase: 2, lift: 1.8 }, beltSway: -3 }),
+  pose({ p: [81, 69], c: [87, 53], nh: [106, 68], fh: [104, 50], na: [60, 104], fa: [100, 104], tail: { phase: 3, lift: 0.8 } }),
+];
+
+// ---------------------------------------------------------------- fighter throws and guard
+// Approved design, no rules yet: these are drawn only. The other fighter is not
+// part of the thrower's frames; `carry` says where to put them.
+const knockdown = [
+  pose({ p: [74, 70], c: [64, 55], neck: [57, 46], nh: [50, 68], nfist: 'open', fh: [90, 34], ffist: 'open', na: [88, 101], fa: [104, 92], nf: [0.8, -0.3], ff: [0.7, -0.6], face: 'hurt', tail: { phase: 0, lift: 2.2 }, beltSway: 4 }),
+  pose({ p: [80, 78], c: [62, 70], neck: [52, 64], ns: [63, 70], nh: [46, 90], nfist: 'open', fh: [76, 46], ffist: 'open', nb: -1, na: [110, 86], fa: [112, 70], nf: [0.6, -0.8], ff: [0.6, -0.8], face: 'hurt', tail: { phase: 1.6, lift: 2.8 }, beltSway: 5 }),
+  // impact
+  pose({ p: [80, 96], c: [63, 93], neck: [52, 92], ns: [62, 95], fs: [64, 89], nh: [40, 101], nb: -1, nfist: 'open', fh: [80, 76], ffist: 'open', na: [120, 94], fa: [110, 80], nf: [0.3, -1], ff: [0.6, -0.8], face: 'hurt', headTurn: 1, beltSway: 2 }),
+];
+
+// Lying, breathing, eyes open: not the knockout.
+const down = [0, 1].map(f => pose({
+  p: [80, 97], c: [63, 96 - f], neck: [52, 96 - f], ns: [62, 97], fs: [64, 92 - f], nh: [84, 101], nb: -1, nfist: 'open',
+  fh: [78, 90 - f * 2], na: [121, 101], fa: [103, 90], nf: [0.25, -1], ff: [0.9, 0.2], face: 'hurt', headTurn: 1, beltSway: 0,
+}));
+
+const getup = [
+  pose({ p: [84, 95], c: [70, 80], neck: [66, 69], nh: [52, 101], nfist: 'open', fh: [92, 82], na: [117, 101], fa: [105, 96], nf: [0.4, -1], ff: [1, 0], face: 'hurt', tail: { phase: 0, lift: -0.3 }, beltSway: 2 }),
+  pose({ p: [80, 83], c: [87, 67], nh: [99, 99], nfist: 'open', fh: [106, 72], na: [58, 104], fa: [98, 104], tail: { phase: 1.5, lift: 0.2 }, beltSway: 3 }),
+  pose({ p: [79, 72], c: [83, 54], nh: [92, 58], fh: [108, 50], na: [60, 104], fa: [97, 104], tail: { phase: 3, lift: 1 }, beltSway: 1 }),
+];
+
+const grab = [
+  pose({ p: [80, 69], c: [84, 51], nh: [106, 58], nfist: 'open', fh: [111, 46], ffist: 'open', na: [59, 104], fa: [101, 104], tail: { phase: 0, lift: 0.5 } }),
+  pose({ p: [85, 71], c: [93, 55], ns: [90, 50], fs: [99, 49], nh: [118, 57], nfist: 'open', fh: [123, 46], ffist: 'open', na: [59, 104], fa: [106, 104], face: 'shout', tail: { phase: 1.3, lift: 1.6 }, beltSway: -2 }),
+  // hold on
+  pose({ p: [82, 70], c: [87, 52], nh: [108, 56], fh: [114, 47], na: [59, 104], fa: [103, 104], face: 'shout', tail: { phase: 2.6, lift: 0.9 }, beltSway: -1 }),
+];
+
+const lift = [
+  pose({ p: [78, 83], c: [89, 70], nh: [108, 90], nfist: 'open', fh: [117, 86], ffist: 'open', na: [58, 104], fa: [100, 104], tail: { phase: 0, lift: 0.4 }, beltSway: 2 }),
+  pose({ p: [79, 74], c: [81, 56], nh: [101, 54], fh: [108, 49], na: [59, 104], fa: [100, 104], face: 'shout', tail: { phase: 1.4, lift: 1.2 } }),
+  // overhead
+  pose({ p: [80, 69], c: [82, 52], ns: [73, 47], fs: [91, 47], nh: [68, 22], nb: -1, nfist: 'open', fh: [101, 20], ffist: 'open', na: [60, 104], fa: [100, 104], face: 'shout', tail: { phase: 2.8, lift: 0.3 }, beltSway: 1 }),
+];
+
+const throwBody = [
+  pose({ p: [76, 70], c: [72, 53], ns: [64, 49], fs: [81, 47], nh: [52, 28], nb: -1, nfist: 'open', fh: [83, 20], ffist: 'open', na: [58, 104], fa: [98, 104], face: 'shout', tail: { phase: 0, lift: 0.3 }, beltSway: 2 }),
+  pose({ p: [83, 70], c: [89, 54], ns: [83, 48], fs: [97, 48], nh: [98, 23], nb: -1, nfist: 'open', fh: [121, 32], ffist: 'open', na: [59, 104], fa: [104, 104], face: 'shout', tail: { phase: 1.3, lift: 1.5 }, beltSway: -2 }),
+  // released
+  pose({ p: [86, 72], c: [98, 60], ns: [97, 54], fs: [98, 52], nh: [123, 65], nfist: 'open', fh: [125, 52], ffist: 'open', na: [59, 104], fa: [108, 104], face: 'shout', tail: { phase: 2.6, lift: 2.4 }, beltSway: -4 }),
+  pose({ p: [81, 69], c: [87, 53], nh: [104, 72], fh: [106, 52], na: [60, 104], fa: [100, 104], tail: { phase: 3.9, lift: 1 }, beltSway: -1 }),
+];
+
+// The same fighter as the body being carried overhead: on their back, limbs hanging.
+const carried = [0, 1].map(f => pose({
+  p: [80, 78], c: [63, 76 + f], neck: [52, 77 + f], ns: [62, 78], fs: [64, 74 + f], nh: [42 + f, 99], nb: -1, nfist: 'open',
+  fh: [76 - f, 98], ffist: 'open', na: [115 - f, 98], fa: [113, 93 + f * 2], nf: [0.6, 0.8], ff: [0.8, 0.6], face: 'hurt', headTurn: 1, beltSway: f,
+}));
+
+const thrown = [
+  pose({ p: [80, 72], c: [64, 66], neck: [54, 63], nh: [40, 48], nfist: 'open', fh: [70, 40], ffist: 'open', na: [112, 62], fa: [104, 86], nf: [0.5, -0.9], ff: [0.8, 0.5], face: 'hurt', headTurn: 1, beltSway: 4 }),
+  pose({ p: [80, 72], c: [64, 72], neck: [53, 72], nh: [40, 88], nfist: 'open', fh: [78, 48], ffist: 'open', na: [115, 84], fa: [106, 58], nf: [0.8, 0.4], ff: [0.4, -0.9], face: 'hurt', headTurn: 1, beltSway: -4 }),
+];
+
+// Forearms up in front of the face, weight back.
+const guard = [
+  pose({ p: [76, 71], c: [76, 54], ns: [69, 49], fs: [84, 49], nh: [99, 52], fh: [103, 37], na: [57, 104], fa: [97, 104], tail: { phase: 0, lift: 0.2 }, beltSway: 1 }),
+  pose({ p: [75, 72], c: [74, 55], ns: [67, 50], fs: [82, 50], nh: [97, 54], fh: [101, 39], na: [57, 104], fa: [97, 104], tail: { phase: 1.6, lift: 0.1 }, beltSway: 1 }),
+];
+
+/**
+ * Where a held object sits, per frame: which arm, its direction in degrees
+ * (0 = up, clockwise, facing right) and whether it is in front of the fighter.
+ * The lead hand carries while standing and moving, so the face stays clear; the
+ * rear hand picks up, throws and swings.
+ */
+const HOLD = {
+  idle: ['far', 45], walk: ['far', 45], jump: ['far', 0], punch: ['far', [0, 45, 45, 45]],
+  kick: ['far', [45, 0, 0, 45, 45]], jumpkick: ['far', 45], hit: ['far', 0], ko: ['far', 90],
+  pickup: ['near', [90, 90, 45]], throw: ['near', [90, 135, 45]], swing: ['near', [315, 0, 90, 135], [false, true, true, true]],
+};
+
+export function handAnchor(spec, tag, frame) {
+  const [side, angle, front = true] = HOLD[tag] ?? ['far', 45];
+  const arm = spec[side];
+  const { mid: elbow, end: wrist } = ik(arm.shoulder, arm.hand, 15, 14, arm.bend ?? 1);
+  const [ux, uy] = unit(elbow, wrist);
+  const pick = value => (Array.isArray(value) ? value[frame] : value);
+  return { x: Math.round(wrist[0] + ux * 3.5), y: Math.round(wrist[1] + uy * 3.5), angle: pick(angle), front: pick(front) };
+}
+
+const fistAt = arm => {
+  const { mid: elbow, end: wrist } = ik(arm.shoulder, arm.hand, 15, 14, arm.bend ?? 1);
+  const [ux, uy] = unit(elbow, wrist);
+  return [wrist[0] + ux * 3.5, wrist[1] + uy * 3.5];
+};
+
+/**
+ * Where the other fighter goes, between both fists. `angle` turns their frame
+ * clockwise; they are drawn behind the thrower's hands. A null angle means the
+ * hands are empty on that frame.
+ */
+const CARRY = { grab: [null, null, 0], lift: [0, 0, 0], 'throw-body': [350, 20, null, null] };
+export function carryAnchor(spec, tag, frame) {
+  const angle = CARRY[tag]?.[frame];
+  if (angle === null || angle === undefined) return undefined;
+  const [x, y] = lerp(fistAt(spec.near), fistAt(spec.far), 0.5);
+  return { x: Math.round(x), y: Math.round(y), angle, front: false };
+}
+
+/** The body point that goes on a `carry` anchor: the back when carried, the middle when flying. */
+const GRIP = { carried: 9, thrown: 0 };
+export function bodyGrip(spec, tag) {
+  if (!(tag in GRIP)) return undefined;
+  const [x, y] = lerp(spec.pelvis, spec.chest, 0.5);
+  return { x: Math.round(x), y: Math.round(y + GRIP[tag]) };
+}
+
 /** Durations in ms. Attack tags add up to the simulation's startup, active and recovery ticks. */
 export const TAGS = [
   { name: 'idle', frames: [0, 1, 2, 3, 4, 5].map(idle), ms: [150, 150, 150, 150, 150, 150] },
@@ -500,6 +635,18 @@ export const TAGS = [
   { name: 'jumpkick', frames: jumpkick, ms: [100, 117, 150, 150] },
   { name: 'hit', frames: hit, ms: [67, 67, 66] },
   { name: 'ko', frames: ko, ms: [100, 100, 133, 500] },
+  { name: 'pickup', frames: pickup, ms: [60, 80, 60] },
+  { name: 'throw', frames: toss, ms: [80, 100, 70] },
+  { name: 'swing', frames: swing, ms: [120, 70, 90, 120] },
+  { name: 'knockdown', frames: knockdown, ms: [80, 120, 150] },
+  { name: 'down', frames: down, ms: [400, 400] },
+  { name: 'getup', frames: getup, ms: [150, 120, 100] },
+  { name: 'grab', frames: grab, ms: [70, 80, 100] },
+  { name: 'lift', frames: lift, ms: [100, 100, 150] },
+  { name: 'throw-body', frames: throwBody, ms: [90, 80, 100, 130] },
+  { name: 'carried', frames: carried, ms: [200, 200] },
+  { name: 'thrown', frames: thrown, ms: [80, 80] },
+  { name: 'guard', frames: guard, ms: [200, 200] },
 ];
 
 export function buildSheet() {
@@ -518,6 +665,10 @@ export function buildSheet() {
         spriteSourceSize: { x: 0, y: 0, w: CELL.w, h: CELL.h },
         sourceSize: { w: CELL.w, h: CELL.h },
         duration: tag.ms[column],
+        hand: handAnchor(spec, tag.name, column),
+        // JSON drops these when the frame has none.
+        carry: carryAnchor(spec, tag.name, column),
+        grip: bodyGrip(spec, tag.name),
       });
     });
   });
