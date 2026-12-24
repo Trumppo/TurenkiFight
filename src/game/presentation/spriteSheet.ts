@@ -3,7 +3,22 @@
  * Sheet` with tags and slices, in either the array or the hash layout).
  * Presentation only: no Phaser, DOM or simulation imports.
  */
-export interface SheetFrame { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly duration: number }
+/**
+ * Where something attached to a fighter sits in a frame: cell pixel, direction
+ * in degrees (clockwise, fighter facing right) and drawing order. `hand` carries
+ * an item (angle 0 = pointing up); `carry` carries another fighter (angle 0 =
+ * drawn as in its own frame). TurenkiFight's own frame fields: Aseprite ignores
+ * them and drops them if it re-exports the JSON.
+ */
+export interface SheetAnchor { readonly x: number; readonly y: number; readonly angle: number; readonly front: boolean }
+export interface SheetPoint { readonly x: number; readonly y: number }
+export interface SheetFrame {
+  readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly duration: number;
+  readonly hand?: SheetAnchor;
+  readonly carry?: SheetAnchor;
+  /** The cell point of this frame that is placed on an anchor (item grip, carried body). */
+  readonly grip?: SheetPoint;
+}
 export interface SheetRect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 export interface SpriteSheet {
   readonly tags: ReadonlyMap<string, readonly SheetFrame[]>;
@@ -21,6 +36,26 @@ function rect(value: unknown, label: string): SheetRect {
   return { x: value.x, y: value.y, w: value.w, h: value.h };
 }
 
+/** Optional per-frame extras; a half-written one is an error, not a silent default. */
+function extras(entry: Json, label: string): Pick<SheetFrame, 'hand' | 'carry' | 'grip'> {
+  const out: { hand?: SheetAnchor; carry?: SheetAnchor; grip?: SheetPoint } = {};
+  for (const name of ['hand', 'carry'] as const) {
+    const value = entry[name];
+    if (value === undefined) continue;
+    if (!isRecord(value) || !isCount(value.x) || !isCount(value.y) || !Number.isFinite(value.angle)
+      || typeof value.front !== 'boolean') throw new Error(`Sprite sheet: ${label} has an invalid ${name} anchor`);
+    out[name] = { x: value.x, y: value.y, angle: value.angle as number, front: value.front };
+  }
+  const { grip } = entry;
+  if (grip !== undefined) {
+    if (!isRecord(grip) || !isCount(grip.x) || !isCount(grip.y)) {
+      throw new Error(`Sprite sheet: ${label} has an invalid grip`);
+    }
+    out.grip = { x: grip.x, y: grip.y };
+  }
+  return out;
+}
+
 export function parseSpriteSheet(input: unknown): SpriteSheet {
   if (!isRecord(input) || !isRecord(input.meta)) throw new Error('Sprite sheet: missing meta');
   const list = Array.isArray(input.frames) ? input.frames : isRecord(input.frames) ? Object.values(input.frames) : [];
@@ -32,7 +67,7 @@ export function parseSpriteSheet(input: unknown): SpriteSheet {
       throw new Error('Sprite sheet: export without trim and rotation');
     }
     const duration = typeof entry.duration === 'number' && entry.duration > 0 ? entry.duration : DEFAULT_DURATION_MS;
-    return { ...rect(entry.frame, `frame ${index}`), duration };
+    return { ...rect(entry.frame, `frame ${index}`), duration, ...extras(entry, `frame ${index}`) };
   });
   if (frames.some(frame => frame.w !== frames[0].w || frame.h !== frames[0].h)) {
     throw new Error('Sprite sheet: all frames must have one cell size');

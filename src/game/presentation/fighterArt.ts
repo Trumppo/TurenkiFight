@@ -10,8 +10,8 @@ import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
 import type { Fighter } from '../simulation/types';
 import { POSES, type FighterPose } from './fighterSprites';
-import { localFighterKey, LOCAL_FIGHTER_SCALE } from './localFighterArt';
-import { frameAt, parseSpriteSheet, type SheetFrame, type SpriteSheet } from './spriteSheet';
+import { localFighterHand, localFighterKey, LOCAL_FIGHTER_SCALE } from './localFighterArt';
+import { frameAt, parseSpriteSheet, type SheetAnchor, type SheetFrame, type SpriteSheet } from './spriteSheet';
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT } from './viewport';
 
@@ -21,12 +21,38 @@ export const FIGHTER_SHEETS: Readonly<Record<string, { image: string; data: stri
 };
 export const SHEET_TAGS = ['idle', 'walk', 'jump', 'punch', 'kick', 'jumpkick', 'hit', 'ko'] as const;
 export type SheetTag = (typeof SHEET_TAGS)[number];
+/**
+ * Optional tags on top of the required ones. Items use `pickup` and `throw`; the
+ * rest are drawn ahead of the approved rules (melee, knockdown, fighter throws,
+ * guard) and nothing triggers them yet.
+ */
+export const ACTION_TAGS = [
+  'pickup', 'throw', 'swing', 'knockdown', 'down', 'getup', 'grab', 'lift', 'throw-body', 'carried', 'thrown', 'guard',
+] as const;
+export type ActionTag = (typeof ACTION_TAGS)[number];
+/** What a look without a tag shows instead; every chain ends in a required tag. */
+export const TAG_FALLBACK: Readonly<Record<ActionTag, ActionTag | SheetTag>> = {
+  pickup: 'idle', throw: 'punch', swing: 'punch', knockdown: 'hit', down: 'ko', getup: 'idle',
+  grab: 'punch', lift: 'idle', 'throw-body': 'throw', carried: 'hit', thrown: 'hit', guard: 'idle',
+};
+const isAction = (tag: string): tag is ActionTag => (ACTION_TAGS as readonly string[]).includes(tag);
+
+/** The required tag a fighter without action art falls back to. */
+export function baseTagFor(tag: ActionTag | SheetTag): SheetTag {
+  return isAction(tag) ? baseTagFor(TAG_FALLBACK[tag]) : tag;
+}
+
+/** The frames a sheet shows for a tag: its own, or those of the first fallback it has. */
+export function tagRun(sheet: SpriteSheet, tag: ActionTag | SheetTag): readonly SheetFrame[] {
+  const own = sheet.tags.get(tag);
+  return own?.length || !isAction(tag) ? own! : tagRun(sheet, TAG_FALLBACK[tag]);
+}
 /** Sheets are authored for the 640x360 backbuffer: one texel is one render pixel. */
 export const SHEET_SCALE = VIEWPORT.logicalWidth / 640;
 /** Vertical speed a jump starts with in the simulation; only picks the jump frame. */
 const JUMP_VZ = 5.2;
 
-export const sheetFighterKey = (look: string, pose: FighterPose, frame: number) =>
+export const sheetFighterKey = (look: string, pose: FighterPose | ActionTag, frame: number) =>
   `sheet-fighter-${look}-${pose}-${frame}`;
 const sheetPortraitKey = (look: string) => `sheet-fighter-${look}-portrait`;
 const sourceKey = (look: string) => `sheet-source-${look}`;
@@ -100,6 +126,9 @@ export function createFighterSheets(scene: Phaser.Scene): void {
       for (const pose of POSES) {
         sheet.tags.get(sheetTagFor(pose))!.forEach((f, index) => cut(sheetFighterKey(look, pose, index), f.x, f.y, f.w, f.h));
       }
+      for (const tag of ACTION_TAGS) {
+        tagRun(sheet, tag).forEach((f, index) => cut(sheetFighterKey(look, tag, index), f.x, f.y, f.w, f.h));
+      }
       const first = sheet.tags.get('idle')![0];
       const portrait = sheet.slices.get('portrait') ?? { x: 0, y: 0, w: first.w, h: first.h };
       cut(sheetPortraitKey(look), first.x + portrait.x, first.y + portrait.y, portrait.w, portrait.h);
@@ -131,21 +160,83 @@ function pivotOf(sheet: SpriteSheet): { x: number; y: number } {
   return sheet.slices.get('pivot') ?? { x: cell.w / 2, y: cell.h };
 }
 
-/** Remembers when each fighter entered its pose, for the one-shot hit and KO runs. */
+/** Code-drawn fighters have no action art; this is how long their stand-in shows. */
+const STAND_IN_MS = 250;
+/** Cell anchor used when a sheet lost its `hand` fields (an Aseprite re-export). */
+const lostHand = (pivot: { x: number; y: number }): SheetAnchor =>
+  ({ x: pivot.x + 18, y: pivot.y - 44, angle: 45, front: true });
+
+/** The hand of a drawn fighter, relative to its sprite. */
+type Grip = {
+  sprite: Phaser.GameObjects.Image;
+  dx: number; dy: number; angle: number; front: boolean;
+  /** Frame texture and the hand's pixel in it, for drawing the fingers over an item. */
+  texture: string; px: number; py: number;
+};
+export type HandPlacement = Omit<Grip, 'dx' | 'dy'> & { x: number; y: number };
+
+/**
+ * Remembers when each fighter entered its pose, for the one-shot runs, and where
+ * the drawn hand is, for held items.
+ */
 export class FighterArt {
   private readonly started = new Map<string, { tag: SheetTag; tick: number }>();
+  private readonly actions = new Map<string, { tag: ActionTag; tick: number }>();
+  private readonly grips = new Map<string, Grip>();
 
   constructor(private readonly scene: Phaser.Scene) {}
+
+  /** A short one-shot pose, such as a throw. An attack, a hit or a knockout cancels it. */
+  play(id: string, tag: ActionTag, tick: number): void {
+    this.actions.set(id, { tag, tick });
+  }
+
+  /** Where the fighter's drawn hand is now; call after the sprite has been placed. */
+  hand(id: string): HandPlacement | undefined {
+    const grip = this.grips.get(id);
+    if (!grip) return undefined;
+    const { dx, dy, ...rest } = grip;
+    return { ...rest, x: grip.sprite.x + dx, y: grip.sprite.y + dy };
+  }
 
   /** Sets texture, scale and anchor. The caller still owns position, flip, depth and tint. */
   apply(sprite: Phaser.GameObjects.Image, fighter: Fighter, look: string, pose: FighterPose,
     tick: number, backwards = false): void {
     const sheet = sheets.get(this.scene.textures)?.get(look);
+    const side = fighter.facing < 0 ? -1 : 1;
+    const busy = pose === 'punch' || pose === 'kick' || pose === 'jumpkick' || pose === 'hit' || pose === 'ko';
+    let action = this.actions.get(fighter.id);
+    let elapsed = 0;
+    if (action) {
+      const duration = sheet ? tagRun(sheet, action.tag).reduce((sum, frame) => sum + frame.duration, 0) : STAND_IN_MS;
+      elapsed = (tick - action.tick) * 1000 / TICK_RATE;
+      // A tick that runs backwards is a rematch.
+      if (busy || elapsed < 0 || elapsed >= duration) {
+        this.actions.delete(fighter.id);
+        action = undefined;
+      }
+    }
+    // A fallback that ends in `idle` adds nothing: keep walking, jumping or standing.
+    const shown = action && (sheet?.tags.get(action.tag)?.length || baseTagFor(action.tag) !== 'idle')
+      ? action.tag : undefined;
+
     if (!sheet) {
-      const frame = Math.floor(tick / (pose === 'idle' ? 15 : 6)) % 4;
-      sprite.setTexture(localFighterKey(look, pose, frame)).setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE);
+      const drawn = shown ? baseTagFor(shown) : pose;
+      const frame = shown ? Math.min(3, Math.floor(elapsed / STAND_IN_MS * 4))
+        : Math.floor(tick / (pose === 'idle' ? 15 : 6)) % 4;
+      const texture = localFighterKey(look, drawn, frame);
+      sprite.setTexture(texture).setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE);
+      const hand = localFighterHand(drawn, frame);
+      if (!hand) this.grips.delete(fighter.id);
+      else {
+        this.grips.set(fighter.id, {
+          sprite, texture, px: hand.x, py: hand.y, angle: hand.angle * side, front: hand.front,
+          dx: (hand.x - 44) * LOCAL_FIGHTER_SCALE * side, dy: (hand.y - 112) * LOCAL_FIGHTER_SCALE,
+        });
+      }
       return;
     }
+
     const tag = sheetTagFor(pose);
     let start = this.started.get(fighter.id);
     // A tick that runs backwards is a rematch: the old pose clock is meaningless.
@@ -153,17 +244,26 @@ export class FighterArt {
       start = { tag, tick };
       this.started.set(fighter.id, start);
     }
-    const run = sheet.tags.get(tag)!;
-    const index = sheetFrameIndex(run, tag, fighter, tick, tick - start.tick, backwards);
+    const run = shown ? tagRun(sheet, shown) : sheet.tags.get(tag)!;
+    const index = shown ? frameAt(run, elapsed, false)
+      : sheetFrameIndex(run, tag, fighter, tick, tick - start.tick, backwards);
     const pivot = pivotOf(sheet);
     const x = pivot.x / run[index].w;
-    sprite.setTexture(sheetFighterKey(look, pose, index))
+    const texture = sheetFighterKey(look, shown ?? pose, index);
+    sprite.setTexture(texture)
       // Phaser mirrors inside the frame, so an off-centre anchor mirrors too.
       .setOrigin(fighter.facing < 0 ? 1 - x : x, pivot.y / run[index].h)
       .setScale(SHEET_SCALE);
+    const hand = run[index].hand ?? lostHand(pivot);
+    this.grips.set(fighter.id, {
+      sprite, texture, px: hand.x, py: hand.y, angle: hand.angle * side, front: hand.front,
+      dx: (hand.x - pivot.x) * SHEET_SCALE * side, dy: (hand.y - pivot.y) * SHEET_SCALE,
+    });
   }
 
   forget(id: string): void {
     this.started.delete(id);
+    this.actions.delete(id);
+    this.grips.delete(id);
   }
 }

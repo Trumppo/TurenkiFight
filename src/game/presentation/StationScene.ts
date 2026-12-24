@@ -30,7 +30,7 @@ import { arenaBackdropTextureKey, resolveArenaSelection, type ArenaSelection } f
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { countdownStatus } from './countdownStatus';
-import { ObjectPresentation } from './objectPresentation';
+import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
 import { CombatFeedbackState } from './combatFeedback';
@@ -194,6 +194,7 @@ export class StationScene extends Phaser.Scene {
     const path = this.arenaSelection.backdropPath;
     this.load.svg(key, publicAssetUrl(import.meta.env.BASE_URL, path), { width: 640, height: 360 });
     preloadFighterSheets(this);
+    preloadItemSheet(this);
     if (this.arenaSelection.manifest.id === 'station') preloadStationLayers(this);
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
       if (file.key !== key) return;
@@ -233,7 +234,7 @@ export class StationScene extends Phaser.Scene {
     }
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
-    this.itemPresentation = new ObjectPresentation(this);
+    this.itemPresentation = new ObjectPresentation(this, this.fighterArt);
     let storage: Storage | undefined;
     try { storage = window.localStorage; } catch { /* Private browsing may disable storage. */ }
     this.keyboardStore = new KeyboardMappingStore(storage);
@@ -839,6 +840,7 @@ export class StationScene extends Phaser.Scene {
 
   private drawFighters(): void {
     this.combatFeedback.observe(this.state);
+    this.itemPresentation?.observe(this.state);
     const reducedMotion = this.reducedMotionQuery?.matches ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const arena = this.state.arena;
     this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);
