@@ -6,7 +6,7 @@ import { enterLocalGame, pauseLocalScene } from './titleFlow';
 
 /**
  * A guard and the standing throw that beats it, tick by tick, in both scenes:
- * P1 (PNG sheet) and P2 (code-drawn) take both parts in turn.
+ * P1 and P2 take both parts in turn.
  */
 
 const input = (playerId: string, buttons: Partial<PlayerInput> = {}): PlayerInput =>
@@ -64,7 +64,7 @@ async function tellStory(page: Page, hook: 'local' | 'online', thrower: 'P1' | '
   expect(shows(who, 'grab'), 'the grip').toBe(true);
   expect(shows(who, 'throw-body'), 'the follow-through').toBe(true);
   expect(shows(1 - who, 'guard'), 'the guard').toBe(true);
-  // A sheet fighter has its own flying frames; the code-drawn one lies in them.
+  // The flying body uses its own frames, or lies in the KO pose without them.
   expect(drawn.some(keys => /-(thrown|ko)-\d$/.test(keys[1 - who]!))).toBe(true);
 }
 

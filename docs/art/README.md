@@ -1,26 +1,27 @@
 # Pixel art: sheets, layers and how to edit them
 
-Scope so far (tasks `ART-PILOT-PIXEL`, `ART-ITEMS-I1-I2`): fighter look **P1**, the **bottle** and the
-**Turenki station** backdrop. Everything else still uses the earlier code-drawn and SVG art. All of it is original and CC0
+Scope so far (tasks `ART-PILOT-PIXEL`, `ART-ITEMS-I1-I2`, `ART-FIGHTERS-P2-P8`): all eight fighter looks
+**P1-P8**, the **bottle** and the **Turenki station** backdrop. Everything else still uses the earlier
+code-drawn and SVG art. All of it is original and CC0
 (`LICENSE-ASSETS`); no third-party images are used.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `public/assets/fighters/p1.png` + `p1.json` | 1280x2240 sheet of 160x112 cells, one row per animation, Aseprite JSON |
+| `public/assets/fighters/p1.png`…`p8.png` + `.json` | 1280x1008 sheets of 160x112 cells, 72 frames in 8 columns, Aseprite JSON |
 | `public/assets/items/items.png` + `items.json` | 384x192 sheet of 48x48 cells, one row per `<item>:<state>` |
 | `public/assets/station/pixel/{sky,clouds,far,station,platform}.png` | 640x360 layers, back to front |
-| `scripts/art/fighterP1.mjs`, `items.mjs`, `stationBackground.mjs` | the generators that wrote those files (`pixelkit.mjs` is their toolkit) |
+| `scripts/art/fighters.mjs` + `looks.mjs`, `items.mjs`, `stationBackground.mjs` | the generators that wrote those files (`pixelkit.mjs` is their toolkit) |
 
 One texel is one pixel of the 640x360 backbuffer. Open `?art=classic` to see the previous art.
 
 ## Editing by hand
 
 Both editors are free. In **LibreSprite** use *File > Import Sprite Sheet* with 160x112 cells, edit,
-then *File > Export Sprite Sheet* back over `p1.png` with the same grid (no trim, no padding). In
-**Pixelorama** import the PNG as a sprite sheet with 8 columns and 20 rows and export it the same way.
-While the grid stays the same, `p1.json` needs no change. Layers are ordinary PNGs.
+then *File > Export Sprite Sheet* back over the PNG with the same grid (no trim, no padding). In
+**Pixelorama** import the PNG as a sprite sheet with 8 columns and 9 rows and export it the same way.
+While the grid stays the same, the JSON needs no change. Layers are ordinary PNGs.
 
 **Keep the committed JSON.** A JSON re-exported by an editor lacks the `hand`, `carry` and `grip`
 fields below: held items then fall back to a fixed spot in front of the chest.
@@ -28,7 +29,8 @@ fields below: held items then fall back to a fixed spot in front of the chest.
 **After a hand edit, do not rerun the generator for that file: it overwrites it.**
 
 ```bash
-node scripts/art/fighterP1.mjs          # rewrites p1.png and p1.json
+node scripts/art/fighters.mjs           # rewrites all eight sheets
+node scripts/art/fighters.mjs P3 P7     # or only the ones named
 node scripts/art/items.mjs              # rewrites items.png and items.json
 node scripts/art/stationBackground.mjs  # rewrites the five layers
 ```
@@ -71,17 +73,50 @@ Optional fighter tags and what shows when a sheet lacks one:
 | `swing` | melee items, drawn only | `punch` |
 | `grab`, `lift`, `throw-body` | **in use**: picking up and throwing a downed fighter ([BODY_THROW.md](../BODY_THROW.md)) | `punch`, `idle`, `throw` |
 | `carried`, `thrown` | **in use**: the fighter being thrown; `carried` hangs from `grip` on the thrower's `carry` | `ko` |
-| `guard` | drawn only | `idle` |
+| `guard` | **in use**: the standing guard ([STANDING_THROW_GUARD.md](../STANDING_THROW_GUARD.md)) | `idle` |
 
 A knocked down fighter has three stars circling its head while lying, which a knocked out one never does;
-this works for the code-drawn art too. The `down-head` slice says where P1's lying head is.
+this works for the code-drawn art too. The `down-head` slice says where a sheet's downed head is.
 
 "Drawn only" means no rule triggers it yet. Items are planned to last by time and blink in their
 last seconds; that is rules work and nothing here counts hits.
 
-## Adding the next fighter
+## The eight looks
 
-Add its files and one line to `FIGHTER_SHEETS` in `src/game/presentation/fighterArt.ts`.
+One skeleton and one set of poses (`fighters.mjs`), dressed and sized by `looks.mjs`. Colours and gear
+follow the earlier code-drawn wardrobe. Size differences are drawing only: reach and hitboxes belong
+to the rules and are the same for everyone.
+
+| Look | Costume | Build |
+| --- | --- | --- |
+| P1 | red gi, headband, black belt, bare feet | pilot proportions |
+| P2 | blue track jacket, billed cap, striped trousers | slightly slimmer |
+| P3 | boxing vest, gloves, beard | tallest and widest of the heavies |
+| P4 | long green coat, beret | tall and narrow |
+| P5 | purple hoodie, teal scarf | a little shorter |
+| P6 | brown work coat, knit cap | short and stocky |
+| P7 | teal tunic, high ponytail, coral sash | smallest and slimmest |
+| P8 | waistcoat, tie, flat cap | broad |
+
+![All eight looks](fighters/roster.png)
+
+![Poses of all eight](fighters/roster-poses.png)
+
+To change a look, edit its entry in `looks.mjs` and rerun the generator for that look only. Sheets are
+listed in `FIGHTER_SHEETS` in `src/game/presentation/fighterArt.ts`.
+
+In the game, all eight and a knockdown of P1 and P2 (falling, down with stars, getting up, up again,
+knocked out):
+
+![Eight fighters online](fighters/in-game-online.png)
+
+![Knockdown of two sheet fighters](fighters/knockdown-in-game.png)
+
+### Cost
+
+The eight sheets are about 690 KB of PNG and 250 KB of JSON (15 KB gzipped). All are loaded at the
+start, about 39 MB of decoded pixels. A frame becomes a texture of its own only the first time it is
+shown, so the lobby has 6 frame textures and 8 portraits instead of several hundred.
 
 ## Before and after
 
@@ -107,7 +142,7 @@ again and, for comparison, knocked out.
 ## Items in the game
 
 Real renders, bottom to top of the story: pickup, holding right and left, throw, flight, shatter.
-P1 is the new sheet, P2 the code-drawn art.
+These pictures predate the P2-P8 sheets: P1 is a sheet, P2 the code-drawn art.
 
 ![Local game](items/in-game-local.png)
 

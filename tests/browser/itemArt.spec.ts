@@ -90,8 +90,7 @@ async function tellStory(page: Page, hook: 'local' | 'online', present: (state: 
 
   const thrown = await see(s.thrown, 'throw');
   expect(thrown.fighters.P1!.texture).toMatch(/^sheet-fighter-P1-throw-\d$/);
-  // Without action art the throw borrows the punch.
-  expect(thrown.fighters.P2!.texture).toMatch(/^local-fighter-P2-punch-\d$/);
+  expect(thrown.fighters.P2!.texture).toMatch(/^sheet-fighter-P2-throw-\d$/);
   expect(thrown.items[0]!.texture).toMatch(/^item-bottle-spin-\d$/);
 
   const flying = await see(s.flying, 'flight');

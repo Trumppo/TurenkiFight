@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FighterArt, TAG_FALLBACK } from '../src/game/presentation/fighterArt';
+import { FighterArt, FIGHTER_SHEETS, TAG_FALLBACK } from '../src/game/presentation/fighterArt';
 import { knockdownProgress, knockdownTag, progressFrame } from '../src/game/presentation/knockdownPose';
 import {
   localFighterMarkerPosition, localThrowCarry, LOCAL_FIGHTER_SCALE, LOCAL_THROW_FRAMES, type LocalThrowTag,
@@ -11,7 +11,8 @@ import { createState, step } from '../src/game/simulation/step';
 import type { Fighter, GameState, PlayerInput } from '../src/game/simulation/types';
 
 const THROWER_TAGS = ['grab', 'lift', 'throw-body'] as const;
-const sheet = parseSpriteSheet(JSON.parse(readFileSync('public/assets/fighters/p1.json', 'utf8')));
+const sheets = Object.entries(FIGHTER_SHEETS).map(([look, paths]) =>
+  [look, parseSpriteSheet(JSON.parse(readFileSync(`public/${paths.data}`, 'utf8')))] as const);
 
 const idle = (playerId: string): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false });
 
@@ -57,7 +58,7 @@ describe('body throw animation timing', () => {
     }
   });
 
-  it('shows every frame of P1, and hands under the body for as long as it is held', () => {
+  it.each(sheets)('shows every frame of %s, and hands under the body for as long as it is held', (_look, sheet) => {
     for (const tag of THROWER_TAGS) {
       const run = sheet.tags.get(tag)!;
       const shown = states.filter(state => knockdownTag(thrower(state)) === tag)
@@ -73,6 +74,12 @@ describe('body throw animation timing', () => {
     for (const tag of ['carried', 'thrown']) {
       expect(sheet.tags.get(tag)!.every(frame => !!frame.grip), tag).toBe(true);
     }
+  });
+
+  it.each(sheets)('has %s guard frames of its own for the whole guard', (_look, sheet) => {
+    const guarding = sheet.tags.get('guard')!;
+    expect(guarding).toHaveLength(2);
+    expect(guarding.every(frame => !!frame.hand)).toBe(true);
   });
 
   it('gives the code-drawn fighters hands under the body too', () => {
