@@ -1,7 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
+import { MOVES } from '../../src/game/simulation/step';
 import type { GameState, ModeId } from '../../src/game/simulation/types';
-import { endCountdown } from './serverClock';
+import { endCountdown, walkIntoReach, type Steer } from './serverClock';
 
 /**
  * Real-browser proof that the online client renders the mode and the
@@ -14,8 +15,8 @@ import { endCountdown } from './serverClock';
  * and Last Man Standing cases drive one real knockout through the normal
  * keyboard -> input frame -> authoritative tick -> snapshot path, so both the
  * counters and the elimination marker come from the simulation rule, not from
- * presentation-side bookkeeping. The target is stood in kick reach on the
- * server before each kick: walking there is not what these cases test, and
+ * presentation-side bookkeeping. P1 walks into reach with the keyboard, one
+ * direction at a time, and the server's clock stops where each leg arrives:
  * steering over a delayed snapshot could swing back and forth for ever on a
  * loaded machine.
  */
@@ -112,8 +113,18 @@ async function openMatch(
   return { p1, p2 };
 }
 
+/** WASD, one key at a time. */
+function keyboardSteer(page: Page): Steer {
+  let held = '';
+  return async (x, y) => {
+    if (held) await page.keyboard.up(held);
+    held = x > 0 ? 'd' : x < 0 ? 'a' : y > 0 ? 's' : y < 0 ? 'w' : '';
+    if (held) await page.keyboard.down(held);
+  };
+}
+
 /**
- * Kicks with the real keyboard until the authoritative state satisfies
+ * Walks and kicks with the real keyboard until the authoritative state satisfies
  * `isDone`. Every step waits for what the server has seen, never for a length
  * of time: the key is held until the server received the press, and the next
  * one starts only after the attack ended and the release arrived.
@@ -125,21 +136,19 @@ async function kickUntil(
   isDone: (state: GameState) => boolean,
 ): Promise<void> {
   const room = server.room as unknown as { state: GameState };
-  const fighter = (id: string) => room.state.fighters.find(candidate => candidate.id === id)!;
+  const me = () => room.state.fighters.find(candidate => candidate.id === 'P1')!;
   const wait = (check: () => boolean, what: string) =>
-    expect.poll(check, { message: what, intervals: [20], timeout: 20_000 }).toBe(true);
+    expect.poll(check, { message: what, intervals: [20], timeout: 0 }).toBe(true);
+  const steer = keyboardSteer(page);
   // Far more than a knockout needs; a kick that stops connecting fails here.
   for (let kick = 0; kick < 20; kick += 1) {
     await wait(() => isDone(room.state) ||
-      (fighter('P1').attackMove === null && fighter('P1').previousButtons.length === 0), 'P1 is ready to kick');
+      (me().attackMove === null && me().previousButtons.length === 0), 'P1 is ready to kick');
     if (isDone(room.state)) return;
-    // Knockback slid the target away: stand it in front of P1 again.
-    const me = fighter('P1');
-    const target = fighter(targetId);
-    target.x = me.x + 30 * me.facing;
-    target.y = me.y;
+    // Knockback slides the target away, so walk back into range between kicks.
+    await walkIntoReach(server, targetId, MOVES.kick.reach - 2, steer);
     await page.keyboard.down('g');
-    await wait(() => isDone(room.state) || fighter('P1').previousButtons.includes('kick'), 'the server got the kick');
+    await wait(() => isDone(room.state) || me().previousButtons.includes('kick'), 'the server got the kick');
     await page.keyboard.up('g');
   }
   throw new Error(`P1 did not land the knockout. Last state: ${JSON.stringify(room.state.fighters)}`);

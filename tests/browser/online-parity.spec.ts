@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession } from '../../server/ws/nodeWsClient';
+import { MOVES } from '../../src/game/simulation/step';
 import type { GameState } from '../../src/game/simulation/types';
-import { endCountdown, endMatch } from './serverClock';
+import { endCountdown, endMatch, walkIntoReach } from './serverClock';
 
 /**
  * What the local game has and online must too: a gamepad plays the match, combat
@@ -88,32 +89,18 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
   await expect.poll(() => fighter('P1').x).toBeGreaterThan(startX + 5);
   await page.keyboard.up('d');
 
-  // The stick walks on both axes and the X button punches.
-  const fromX = fighter('P1').x;
-  await stick(page, 1);
-  await expect.poll(() => fighter('P1').x).toBeGreaterThan(fromX + 5);
-  const fromY = fighter('P1').y;
-  // Into the arena, whichever edge is closer.
-  const depth = fromY > 164 ? -1 : 1;
-  await stick(page, 0, depth);
-  await expect.poll(() => (fighter('P1').y - fromY) * depth).toBeGreaterThan(5);
-  await stick(page, 0);
-
-  // The opponent is stood in reach on the server: steering there over a delayed
-  // state could swing back and forth for ever on a loaded machine.
+  // The stick walks into reach, on both axes, and the X button punches.
   const room = server.room as unknown as { state: GameState };
   const live = (id: string) => room.state.fighters.find(item => item.id === id)!;
-  await expect.poll(async () => {
-    if (live('P2').hitsReceived === 0 && live('P1').attackMove === null) {
-      live('P2').x = live('P1').x + 20 * live('P1').facing;
-      live('P2').y = live('P1').y;
-      await button(page, 2, true);
-      await expect.poll(() => live('P1').previousButtons, { intervals: [20] }).toContain('punch');
-      await button(page, 2, false);
-      await expect.poll(() => live('P1').previousButtons, { intervals: [20] }).not.toContain('punch');
-    }
-    return live('P2').hitsReceived;
-  }, { intervals: [50], timeout: 20_000 }).toBeGreaterThan(0);
+  // Both axes have to be walked: the opponent spawns further off and deeper.
+  expect(live('P2').x - live('P1').x).toBeGreaterThan(MOVES.punch.reach);
+  expect(live('P2').y - live('P1').y).toBeGreaterThan(MOVES.punch.depth);
+  await walkIntoReach(server, 'P2', MOVES.punch.reach - 2, (x, y) => stick(page, x, y));
+  expect(live('P2').hitsReceived).toBe(0);
+  await button(page, 2, true);
+  await expect.poll(() => live('P1').previousButtons, { intervals: [20], timeout: 0 }).toContain('punch');
+  await button(page, 2, false);
+  await expect.poll(() => live('P2').hitsReceived, { timeout: 0 }).toBeGreaterThan(0);
   await expect.poll(async () => (await bridge<Record<string, number>>(page, 'cues')).hit ?? 0).toBeGreaterThan(0);
 });
 

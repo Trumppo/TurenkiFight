@@ -8,7 +8,7 @@ import { startLanHost } from '../../server/lan/lanHost';
 import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
 import type { GameState } from '../../src/game/simulation/types';
-import { endCountdown, endMatch } from './serverClock';
+import { endCountdown } from './serverClock';
 
 /**
  * Production build served by the LAN host: one port, no Vite dev server, no
@@ -137,13 +137,18 @@ test('two browsers join by address alone, play, rematch and move to a new room w
     await expect.poll(() => fighterX('P2'), LINK).toBeGreaterThan(rested + 20);
     await guest.keyboard.up('d');
 
-    // The match lasts the chosen minute on the server's clock. Its end is brought
-    // forward: a loaded machine drops ticks, so a real minute has no upper bound.
+    // The match lasts the chosen minute on the server's clock. A loaded machine
+    // drops ticks, so a real minute has no upper bound: skip to the last five
+    // seconds, and let those run out by themselves however long they take.
     const room = server.room as unknown as { state: GameState };
     expect(room.state.remainingTicks).toBeGreaterThan(60);
     expect(room.state.remainingTicks).toBeLessThan(3600);
-    endMatch(server);
-    for (const page of [host, guest]) await expect(status(page)).toHaveAttribute('data-state', 'ended', LINK);
+    room.state.remainingTicks = 300;
+    await expect(host.locator('#match-timer')).toHaveText(/^00:0[1-5]$/, { timeout: 0 });
+    for (const page of [host, guest]) {
+      await expect(status(page)).toHaveAttribute('data-state', 'ended', { timeout: 0 });
+      await expect(page.locator('#match-timer')).toHaveText('00:00');
+    }
     await guest.click('#online-rematch');
     await host.click('#online-rematch');
     for (const page of [host, guest]) await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);

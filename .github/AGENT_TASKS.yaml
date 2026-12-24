@@ -2844,7 +2844,7 @@ tasks:
     branch: coder/test-infra-speed
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/243"
     depends_on: []
-    scope: [.github/workflows/ci.yml, .github/workflows/retro-visual-qa.yml, tests, AGENTS.md, .github/AGENT_TASKS.yaml]
+    scope: [.github/workflows/ci.yml, .github/workflows/retro-visual-qa.yml, tests, AGENTS.md, .opencode/agents/coder.md, .github/AGENT_TASKS.yaml]
     acceptance:
       - The browser suite runs in parallel shards and a job named browser-smoke fails if any shard fails
       - The known load-sensitive tests wait for observed state instead of wall-clock time, with no assertion weakened

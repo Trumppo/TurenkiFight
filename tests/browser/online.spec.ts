@@ -325,16 +325,21 @@ test('browser-created room applies mode, arena, roster and timer through the com
     expect(server.room.snapshot().state).toMatchObject({ mode: 'deathmatch', arena: 'mesku' });
     expect(server.room.snapshot().state.remainingTicks).toBeLessThanOrEqual(3600);
 
-    // The server's clock runs the configured minute. Its last two seconds are
-    // enough: a loaded machine drops ticks, so a whole real minute has no upper bound.
+    // The server's clock runs the configured minute. A loaded machine drops
+    // ticks, so a whole real minute has no upper bound: skip to the last five
+    // seconds, and let those run out by themselves however long they take.
     const room = server.room as unknown as { state: GameState };
     endCountdown(server);
     await expect.poll(() => room.state.phase, { timeout: 30_000 }).toBe('fighting');
     await expect.poll(() => room.state.remainingTicks, { timeout: 30_000 }).toBeLessThan(3600);
     expect(room.state.remainingTicks).toBeGreaterThan(120);
-    room.state.remainingTicks = 120;
-    await expect(host.locator('#online-result')).toBeVisible({ timeout: 30_000 });
+    room.state.remainingTicks = 300;
+    // The browser sees the clock run down, reach zero and end the match.
+    await expect(host.locator('#match-timer')).toHaveText(/^00:0[1-5]$/, { timeout: 0 });
+    await expect(host.locator('#online-result')).toBeVisible({ timeout: 0 });
+    await expect(host.locator('#match-timer')).toHaveText('00:00');
     expect(server.room.phase).toBe('results');
+    expect(room.state.remainingTicks).toBe(0);
     await expect(host.locator('#online-result-reason')).toContainText(/time/i);
   } finally {
     await host.close().catch(() => undefined);
