@@ -22,6 +22,9 @@ import {
 import { GAMEPAD_BUTTONS, gamepadPlayerInput } from '../input/gamepadMapping';
 import { botInput } from '../input/botPolicy';
 import { localBotSeed } from './localBotSeed';
+import {
+  loadMatchOptions, localMatchSetup, matchOptionsSummary, saveMatchOptions, type LocalMatchOptions,
+} from './localMatchOptions';
 import { rankMatch } from '../simulation/ranking';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
@@ -145,6 +148,8 @@ export class StationScene extends Phaser.Scene {
     status: HTMLElement;
     modeSelect: HTMLSelectElement;
     playerCountSelect: HTMLSelectElement;
+    botCountSelect?: HTMLSelectElement;
+    optionSelects: Array<{ select: HTMLSelectElement; value: () => string }>;
     waveStatus?: HTMLElement;
     waveNumber?: HTMLElement;
     waveEnemies?: HTMLElement;
@@ -175,6 +180,8 @@ export class StationScene extends Phaser.Scene {
   private allBotMatch = false;
   /** Seed of the current match's bots (localBotSeed). */
   private botSeed = 0;
+  /** Bot skill, items and length of the next match (stage N3). */
+  private matchOptions: LocalMatchOptions = loadMatchOptions();
   private lastBotAdd = false;
   private lastBotRemove = false;
   private lastAllBots = false;
@@ -593,6 +600,7 @@ export class StationScene extends Phaser.Scene {
       // The costume decides the fighter type for the whole match.
       archetypes: lookArchetypes(ids, id => this.characterFor(id)),
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
+      ...localMatchSetup(this.matchOptions),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
     });
     this.paused = false;
@@ -654,6 +662,32 @@ export class StationScene extends Phaser.Scene {
     return id;
   }
 
+  /** Adds or removes bots until there are this many; the humans keep their slots. */
+  private setBotCount(count: number): void {
+    if (this.state.phase !== 'lobby') return;
+    const bots = () => this.state.fighters.map(fighter => fighter.id).filter(id => this.botSlots.has(id)).sort();
+    while (bots().length < count) {
+      // The highest free slot, as online, so P2 and the pads keep theirs.
+      const free = [...this.activePlayerIds()].reverse()
+        .find(id => id !== 'P1' && !this.state.fighters.some(fighter => fighter.id === id));
+      if (!free || !this.addBotSlot(free)) break;
+    }
+    while (bots().length > count) {
+      if (!this.removeBotSlot(bots()[0])) break;
+    }
+    this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id).sort());
+    this.drawFighters();
+  }
+
+  /** A changed option is a different match: the humans confirm READY again. */
+  private setMatchOptions(change: Partial<LocalMatchOptions>): void {
+    if (this.state.phase !== 'lobby') return;
+    this.matchOptions = { ...this.matchOptions, ...change };
+    saveMatchOptions(this.matchOptions);
+    this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id));
+    this.drawFighters();
+  }
+
   /** Rebuild a lobby using its selected local rules; an incomplete wave roster stays a neutral lobby. */
   private createLobbyState(ids: string[]): GameState {
     this.readyHumans.clear();
@@ -661,7 +695,7 @@ export class StationScene extends Phaser.Scene {
     const roster = Array.from(new Set(ids)).filter(id => allowed.has(id));
     if (!roster.includes('P1')) roster.unshift('P1');
     const arena = this.simulationArenaId();
-    const arenaSetup = arena ? { arena } : {};
+    const arenaSetup = { ...(arena ? { arena } : {}), ...localMatchSetup(this.matchOptions) };
     // Roster uses stable P1-P8 IDs only. The chosen costumes reach the simulation
     // at match start, as fighter types (see startLocalMatch).
     if (this.selectedMode !== 'wave') return createState({ ids: roster, phase: 'lobby', mode: this.selectedMode, ...arenaSetup });
@@ -1040,6 +1074,27 @@ export class StationScene extends Phaser.Scene {
       this.state = this.createLobbyState(this.state.fighters.map(f => f.id));
       this.drawFighters();
     });
+    const botCountSelect = document.getElementById('bot-count') as HTMLSelectElement | null;
+    botCountSelect?.addEventListener('change', () => {
+      this.setBotCount(Number(botCountSelect.value));
+      botCountSelect.blur();
+    });
+    const optionSelects: Array<{ select: HTMLSelectElement; value: () => string }> = [];
+    const bindOption = (id: string, value: () => string, parse: (chosen: string) => Partial<LocalMatchOptions>): void => {
+      const select = document.getElementById(id) as HTMLSelectElement | null;
+      if (!select) return;
+      select.value = value();
+      select.addEventListener('change', () => {
+        this.setMatchOptions(parse(select.value));
+        select.blur();
+      });
+      optionSelects.push({ select, value });
+    };
+    bindOption('bot-difficulty', () => this.matchOptions.botDifficulty,
+      chosen => ({ botDifficulty: chosen as LocalMatchOptions['botDifficulty'] }));
+    bindOption('match-items', () => this.matchOptions.items ? 'on' : 'off', chosen => ({ items: chosen !== 'off' }));
+    bindOption('match-length', () => String(this.matchOptions.durationMinutes),
+      chosen => ({ durationMinutes: Number(chosen) as LocalMatchOptions['durationMinutes'] }));
     this.selectedPlayerCount = this.readPlayerCount();
     this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id));
     playerCountSelect.value = String(this.selectedPlayerCount);
@@ -1110,6 +1165,7 @@ export class StationScene extends Phaser.Scene {
     });
     this.domHud = {
       timer, status, modeSelect, playerCountSelect,
+      botCountSelect: botCountSelect ?? undefined, optionSelects,
       waveStatus: waveStatus ?? undefined, waveNumber: waveNumber ?? undefined,
       waveEnemies: waveEnemies ?? undefined, waveCountdown: waveCountdown ?? undefined,
       startButton: startButton ?? undefined, allBotsButton: allBotsButton ?? undefined,
@@ -1223,6 +1279,18 @@ export class StationScene extends Phaser.Scene {
     hud.modeSelect.disabled = this.state.phase !== 'lobby';
     hud.playerCountSelect.value = String(this.selectedPlayerCount);
     hud.playerCountSelect.disabled = this.state.phase !== 'lobby';
+    for (const { select, value } of hud.optionSelects) select.value = value();
+    if (hud.botCountSelect) {
+      const bots = this.state.fighters.filter(fighter => this.botSlots.has(fighter.id)).length;
+      // Every slot without a human may be a bot's.
+      const most = this.selectedPlayerCount - (this.state.fighters.length - bots);
+      const options = hud.botCountSelect.options;
+      if (options.length !== Math.max(most, 0) + 1) {
+        hud.botCountSelect.replaceChildren(...Array.from({ length: Math.max(most, 0) + 1 },
+          (_, count) => new Option(String(count))));
+      }
+      hud.botCountSelect.value = String(bots);
+    }
     const wave = this.state.mode === 'wave' ? this.state.wave : undefined;
     if (hud.waveStatus) hud.waveStatus.hidden = !wave || this.state.phase === 'lobby';
     if (wave && hud.waveNumber && hud.waveEnemies && hud.waveCountdown) {
@@ -1271,7 +1339,7 @@ export class StationScene extends Phaser.Scene {
       hud.lobbySummary.hidden = this.state.phase !== 'lobby';
       const humans = this.state.fighters.filter(fighter => !this.botSlots.has(fighter.id)).length;
       const bots = this.state.fighters.filter(fighter => this.botSlots.has(fighter.id)).length;
-      hud.lobbySummary.textContent = `ARENA ${this.arenaSelection.manifest.displayName.toUpperCase()} · MODE ${MODE_NAMES[this.selectedMode].toUpperCase()} · PLAYERS ${this.selectedPlayerCount} · HUMANS ${humans} · BOTS ${bots}`;
+      hud.lobbySummary.textContent = `ARENA ${this.arenaSelection.manifest.displayName.toUpperCase()} · MODE ${MODE_NAMES[this.selectedMode].toUpperCase()} · PLAYERS ${this.selectedPlayerCount} · HUMANS ${humans} · BOTS ${bots}${matchOptionsSummary(this.matchOptions)}`;
       hud.lobbySummary.setAttribute('aria-label', `Arena ${this.arenaSelection.manifest.displayName}, mode ${MODE_NAMES[this.selectedMode]}, ${this.selectedPlayerCount} player slots, ${humans} humans, ${bots} bots`);
     }
     if (hud.waveHelp) {

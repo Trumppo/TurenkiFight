@@ -8,7 +8,7 @@ import { matchTick } from '../simulation/matchTick';
 import { modeRules } from '../simulation/modes';
 import { zoneRangeAt, type ZoneRange } from '../simulation/zone';
 import type { Fighter, GameState } from '../simulation/types';
-import { BOT_PERSONALITIES, BOT_PROFILES, BOT_TUNING, type BotPersonality, type BotProfile } from './botProfiles';
+import { BOT_DIFFICULTY_PROFILES, BOT_PERSONALITIES, BOT_TUNING, type BotPersonality, type BotProfile } from './botProfiles';
 
 /**
  * Mixes seed, player id, a tick or window number and a salt into [0, 1).
@@ -43,7 +43,7 @@ export function botPersonality(state: GameState, playerId: string, seed: number)
 }
 
 export const botProfile = (state: GameState, playerId: string, seed: number): BotProfile =>
-  BOT_PROFILES[botPersonality(state, playerId, seed)];
+  BOT_DIFFICULTY_PROFILES[state.botDifficulty ?? 'normal'][botPersonality(state, playerId, seed)];
 
 export const manhattan = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y);

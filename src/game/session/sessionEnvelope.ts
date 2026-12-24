@@ -6,6 +6,7 @@ import {
 } from '../protocol/inputFrame';
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
+import { isBotDifficulty, matchOptionsSetup, type BotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../protocol/players';
 import { DISPLAY_NAME_MAX_WIRE_LENGTH, isLookId, type LookId } from './playerIdentity';
 
@@ -16,6 +17,10 @@ export type RoomConfiguration = {
   durationMinutes: MatchDurationMinutes;
   /** Seats the server plays itself, out of `playerCount`. Omitted when there are none. */
   botCount?: number;
+  /** Skill of the bots, wave enemies included. Omitted when normal. */
+  botDifficulty?: ChosenBotDifficulty;
+  /** Present only to play without arena items. */
+  items?: false;
 };
 
 /**
@@ -296,7 +301,9 @@ function readTargetTick(value: unknown): number {
 }
 
 function readRoomConfig(raw: unknown): RoomConfiguration {
-  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount'].includes(key)) ||
+  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount', 'botDifficulty', 'items'].includes(key)) ||
+      (own(raw, 'botDifficulty') && !isBotDifficulty(raw.botDifficulty)) ||
+      (own(raw, 'items') && typeof raw.items !== 'boolean') ||
       !MODE_IDS.includes(raw.mode as (typeof MODE_IDS)[number]) ||
       !ARENA_RULE_IDS.includes(raw.arena as ArenaRuleId) ||
       !Number.isSafeInteger(raw.playerCount) || (raw.playerCount as number) < MIN_PLAYERS + 1 || (raw.playerCount as number) > MAX_PLAYERS ||
@@ -311,6 +318,8 @@ function readRoomConfig(raw: unknown): RoomConfiguration {
     durationMinutes: raw.durationMinutes as MatchDurationMinutes,
     // Zero is left out, so a room without bots keeps its historical bytes.
     ...(raw.botCount ? { botCount: raw.botCount as number } : {}),
+    // Defaults are left out too, and so are not canonical on the wire.
+    ...matchOptionsSetup(raw as { botDifficulty?: BotDifficulty; items?: boolean }),
   };
 }
 

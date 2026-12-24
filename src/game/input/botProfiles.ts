@@ -4,6 +4,7 @@
  * makes one bot behave differently from another.
  */
 import { MOVES } from '../simulation/step';
+import type { BotDifficulty } from '../simulation/matchOptions';
 
 export const BOT_TUNING = {
   /** Stop closing horizontally inside punch reach; this keeps the bot facing the target. */
@@ -183,4 +184,65 @@ export const BOT_PROFILES: Readonly<Record<BotPersonality, BotProfile>> = {
     standingGrabChance: 0.08, bodyGrabChance: 0.4, bodyGrabRadius: 64, itemRadius: 110, itemChance: 0.5, itemBeforeFightRadius: 0,
     jumpInChance: 0.28, approachJumpChance: 0.85, evasiveJumpChance: 0.8, bounceChance: 0.6,
   },
+};
+
+/**
+ * What a difficulty level changes in every personality. `times` scales a share
+ * (capped at 1), `plus` moves a value (never below 0, reaction never below 1
+ * tick) and `press` turns that share of the circling and keeping distance into
+ * walking straight in. Normal changes nothing.
+ */
+type ScaledBy = 'aggression' | 'dodgeChance' | 'guardChance' | 'standingGrabChance' | 'bodyGrabChance'
+  | 'itemChance' | 'jumpInChance';
+export type BotDifficultyTuning = {
+  readonly times: Readonly<Partial<Record<ScaledBy, number>>>;
+  readonly plus: Readonly<{ mistakeChance?: number; reactionTicks?: number }>;
+  readonly press?: number;
+};
+
+export const BOT_DIFFICULTIES: Readonly<Record<Exclude<BotDifficulty, 'normal'>, BotDifficultyTuning>> = {
+  /** Notices late, hesitates, misjudges the distance and seldom defends itself. */
+  easy: {
+    times: {
+      aggression: 0.5, dodgeChance: 0.3, guardChance: 0.25, standingGrabChance: 0.4, bodyGrabChance: 0.5,
+      itemChance: 0.6, jumpInChance: 0.5,
+    },
+    plus: { mistakeChance: 0.2, reactionTicks: 8 },
+  },
+  /**
+   * Sees strikes coming, keeps at its opponent, jumps in and defends itself
+   * often. It grabs less: in measured matches extra grabbing lost points.
+   */
+  hard: {
+    times: {
+      aggression: 1.4, dodgeChance: 1.3, guardChance: 1.4, standingGrabChance: 0.5, bodyGrabChance: 0.5,
+      jumpInChance: 2,
+    },
+    plus: { mistakeChance: -0.08, reactionTicks: -4 },
+    press: 0.75,
+  },
+};
+
+function tuned(profile: BotProfile, { times, plus, press = 0 }: BotDifficultyTuning): BotProfile {
+  const result: { -readonly [K in keyof BotProfile]: BotProfile[K] } = { ...profile };
+  for (const [key, factor] of Object.entries(times) as Array<[ScaledBy, number]>) {
+    result[key] = Math.min(1, profile[key] * factor);
+  }
+  result.mistakeChance = Math.max(0, profile.mistakeChance + (plus.mistakeChance ?? 0));
+  result.reactionTicks = Math.max(1, profile.reactionTicks + (plus.reactionTicks ?? 0));
+  const { tactics } = profile;
+  result.tactics = {
+    press: tactics.press + (tactics.circle + tactics.space) * press,
+    flank: tactics.flank, circle: tactics.circle * (1 - press), space: tactics.space * (1 - press),
+  };
+  return result;
+}
+
+const profilesAt = (tuning: BotDifficultyTuning): Readonly<Record<BotPersonality, BotProfile>> =>
+  Object.fromEntries(BOT_PERSONALITIES.map(id => [id, tuned(BOT_PROFILES[id], tuning)])) as Record<BotPersonality, BotProfile>;
+
+export const BOT_DIFFICULTY_PROFILES: Readonly<Record<BotDifficulty, Readonly<Record<BotPersonality, BotProfile>>>> = {
+  easy: profilesAt(BOT_DIFFICULTIES.easy),
+  normal: BOT_PROFILES,
+  hard: profilesAt(BOT_DIFFICULTIES.hard),
 };

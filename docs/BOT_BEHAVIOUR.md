@@ -49,6 +49,29 @@ Dealt by roster order from a start the seed picks, so five neighbouring slots ar
 | evasiveJumpChance | 0.30 | 0.70 | 0.40 | 0.40 | 0.80 |
 | bounceChance | 0.08 | 0.20 | 0.12 | 0.08 | 0.60 |
 
+## Difficulty
+
+The lobby chooses **easy**, **normal** or **hard** for every bot of a match, wave enemies included. Normal is the table above, unchanged. The other levels are data in `BOT_DIFFICULTIES` (`botProfiles.ts`) applied to each personality: shares are scaled (at most 1), and reaction time never drops below one tick.
+
+| Change | easy | hard |
+|---|---|---|
+| aggression | × 0.5 | × 1.4 |
+| mistakeChance | + 0.20 | − 0.08 |
+| reactionTicks | + 8 | − 4 |
+| dodgeChance / guardChance | × 0.3 / × 0.25 | × 1.3 / × 1.4 |
+| standingGrabChance / bodyGrabChance | × 0.4 / × 0.5 | × 0.5 / × 0.5 |
+| itemChance | × 0.6 | unchanged |
+| jumpInChance | × 0.5 | × 2 |
+| circling and keeping distance turned into pressing | none | 75 % |
+
+Measured in one-minute Score Brawl bot matches on the station, half the roster on each level and every seed played both ways round (ratio of points for 2 / 4 / 8 players): normal against easy 1.32 / 1.29 / 1.20, hard against normal 1.23 / 1.20 / 1.25, hard against easy 1.64 / 1.53 / 1.56. This is bots against bots; how the levels feel against people is unmeasured. `tests/match-options.test.ts` keeps the order.
+
+The level is part of the match state (`botDifficulty`, omitted for normal), so snapshots and restored matches keep it. The simulation itself never reads it.
+
+## Match options
+
+Both lobbies choose the number of bots, their level, items on or off and the match length (1, 2 or 3 minutes; 2 is the default). Online the room creator chooses, the lobby summary shows the choice to everyone, a change takes every READY back and the room keeps the choice over rematches and returns to the lobby. The local lobby keeps level, items and length in the browser. Items off (`itemsOff` in the state) means no stage items and no spawns; picking up and throwing fighters is unaffected. Defaults are left out of states and messages, so their bytes are as before.
+
 ## Shared parameters (`BOT_TUNING`)
 
 Distances are logical px, times are ticks (60 per second).
