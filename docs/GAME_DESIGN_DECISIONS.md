@@ -127,3 +127,13 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   its id and shelf hazard; their backgrounds are improved with the same materials.
 - CC BY-SA and CC BY photo sources are accepted when the credit is visible in the game.
 - Status: owner decision recorded. Not an implementation claim.
+
+## Owner decision 2026-12-24: work so far accepted, development continues
+
+- The owner declared that, for this round, the tests and approvals of the work done so far may be considered
+  performed and passed, and asked to continue development and to plan further steps and features.
+- This accepts the delivered work, including Gate G, LAN release 1.0 and the pending M10-M13 playtests.
+- It is an owner declaration, not test evidence: network figures stay `NOT_MEASURED`, and no result of a physical
+  two-computer, gamepad or audio check is recorded.
+- Work still open in a pull request on this date needs its normal CI and independent review.
+- The next stages are in [DEVELOPMENT_PLAN_SHORT_MID_TERM.md](DEVELOPMENT_PLAN_SHORT_MID_TERM.md).
