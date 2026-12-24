@@ -1,31 +1,33 @@
 // Builds an arena backdrop from a photo-traced layout.
 //
-//   node scripts/art/arena/build.mjs <layout.tmj> <outDir>
+//   node scripts/art/arena/build.mjs <layout.tmj> <outDir> [--debug]
 //
-// Writes one PNG per layer, backdrop.png (all layers) and trace-check.svg, the
-// traced outlines over the reference photo. <outDir>/overrides.png, if present,
-// is hand-drawn work: it is composited on top and never written.
+// Writes <outDir>/backdrop.png. With --debug it also writes one PNG per layer and
+// trace-check.svg, the traced outlines over the reference photo. overrides.png
+// next to the layout, if present, is hand-drawn work: it is composited on top and
+// never written.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { decodePng, encodePng } from '../pixelkit.mjs';
 import { composite, outline, renderArena } from './kit.mjs';
 
-const [layoutPath, outDir] = process.argv.slice(2);
+const debug = process.argv.includes('--debug');
+const [layoutPath, outDir] = process.argv.slice(2).filter(arg => arg !== '--debug');
 if (!layoutPath || !outDir) {
-  console.error('usage: node scripts/art/arena/build.mjs <layout.tmj> <outDir>');
+  console.error('usage: node scripts/art/arena/build.mjs <layout.tmj> <outDir> [--debug]');
   process.exit(1);
 }
 const layout = JSON.parse(readFileSync(layoutPath, 'utf8'));
-const overridesPath = join(outDir, 'overrides.png');
+const overridesPath = join(dirname(layoutPath), 'overrides.png');
 const layers = renderArena(layout, existsSync(overridesPath) ? decodePng(readFileSync(overridesPath)) : undefined);
 mkdirSync(outDir, { recursive: true });
-for (const [name, img] of Object.entries(layers)) {
+for (const [name, img] of debug ? Object.entries(layers) : []) {
   if (name !== 'overrides') writeFileSync(join(outDir, `${name}.png`), encodePng(img));
 }
 writeFileSync(join(outDir, 'backdrop.png'), encodePng(composite(layers)));
 
 const photo = layout.layers.find(l => l.type === 'imagelayer');
-if (photo) {
+if (debug && photo) {
   const source = resolve(dirname(layoutPath), photo.image);
   const href = relative(outDir, source).replaceAll('\\', '/');
   const shapes = layout.layers.filter(l => l.type === 'objectgroup').flatMap(l => l.objects).map(o => {

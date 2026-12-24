@@ -11,18 +11,23 @@
  "tilesets": [],
  "properties": [
   {
+   "name": "credit",
+   "value": "KUVA: VIHRULI  CC BY-SA 4.0  MUOKATTU",
+   "type": "string"
+  },
+  {
    "name": "xMap",
    "value": "112:48,1217:592",
    "type": "string"
   },
   {
    "name": "yMap",
-   "value": "200:22,243:34,440:96,680:210",
+   "value": "200:18,243:28,372:52,440:76,680:210",
    "type": "string"
   },
   {
    "name": "groundTop",
-   "value": 178,
+   "value": 170,
    "type": "int"
   },
   {

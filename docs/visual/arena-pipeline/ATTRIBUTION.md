@@ -3,7 +3,7 @@
 These files are **CC BY-SA 4.0**, not CC0:
 
 * `docs/visual/references/turenki-tyovaentalo/photo.jpg` and `layout.tmj`
-* `docs/visual/arena-pipeline/tyovaentalo/backdrop.png`
+* `public/assets/tyovaentalo/backdrop.png` (shipped with the game)
 * `docs/visual/arena-pipeline/trace-over-photo.jpg`, `method-comparison.png`, `before-after-ingame.png`
 
 Based on "[Turengin työväentalo.jpg](https://commons.wikimedia.org/wiki/File:Turengin_ty%C3%B6v%C3%A4entalo.jpg)"

@@ -75,6 +75,13 @@ const GLYPHS = {
   R: '11110 10001 10001 11110 10100 10010 10001', S: '01111 10000 10000 01110 00001 00001 11110',
   T: '11111 00100 00100 00100 00100 00100 00100', U: '10001 10001 10001 10001 10001 10001 01110',
   V: '10001 10001 10001 10001 10001 01010 00100', Y: '10001 10001 01010 00100 00100 00100 00100',
+  C: '01110 10001 10000 10000 10000 10001 01110', F: '11111 10000 10000 11110 10000 10000 10000',
+  '0': '01110 10001 10011 10101 11001 10001 01110', '1': '010 110 010 010 010 010 111',
+  '2': '01110 10001 00001 00010 00100 01000 11111', '3': '11110 00001 00001 01110 00001 00001 11110',
+  '4': '00010 00110 01010 10010 11111 00010 00010', '5': '11111 10000 11110 00001 00001 10001 01110',
+  '6': '00110 01000 10000 11110 10001 10001 01110', '7': '11111 00001 00010 00100 01000 01000 01000',
+  '8': '01110 10001 10001 01110 10001 10001 01110', '9': '01110 10001 10001 01111 00001 00010 01100',
+  '-': '000 000 000 111 000 000 000', '.': '0 0 0 0 0 0 1', ':': '0 0 1 0 0 1 0', '/': '001 001 010 010 010 100 100',
   Ä: 'A', Ö: 'O', ' ': '000 000 000 000 000 000 000',
 };
 const glyph = ch => {
@@ -90,6 +97,12 @@ function text(img, string, x, y, colour) {
     if (ch === 'Ä' || ch === 'Ö') { img.put(x + 1, y - 2, colour); img.put(x + 3, y - 2, colour); }
     x += rows[0].length + 1;
   }
+}
+
+/** Photo credit in the darkened foreground strip, so it travels with the image. */
+function credit(img, string) {
+  img.rect(3, H - 12, textWidth(string) + 6, 11, PALETTE.ink, 0.7);
+  text(img, string, 6, H - 10, '#cfc4c6');
 }
 
 function weatherboard(img, points, { tone = 'falu-red', light = 1 }, rnd) {
@@ -117,8 +130,12 @@ function window_(img, { x, y, w, h }, { cols = 2, rows = 2, lit = false }) {
   img.rect(x - 3, y + h + 4, w + 6, 1, PALETTE.ink);
 }
 
-function door(img, { x, y, w, h }) {
+function door(img, box) {
   const [light, base, dark] = PALETTE.door;
+  // Game scale: a traced door seen at an angle is widened so fighters could use it.
+  const { y, h } = box;
+  const w = Math.max(box.w, Math.round(h * 0.46));
+  const x = box.x - Math.floor((w - box.w) / 2);
   img.rect(x - 2, y - 2, w + 4, h + 2, PALETTE.trim.base);
   img.rect(x, y, w, h, base);
   img.rect(x + 2, y + 3, w - 4, Math.round(h * 0.4), PALETTE.glass.cool[0]);
@@ -127,23 +144,49 @@ function door(img, { x, y, w, h }) {
   img.put(x + w - 4, y + Math.round(h * 0.52), '#d9bd8c');
 }
 
+// Foliage, lit from the upper right: under-shadow, leaf mass, lit leaves.
+const LEAF = { shadow: '#434d57', dark: '#55605f', mid: '#697568', light: '#828d76', tip: '#99a07e' };
+/** A single leaf is a short slanted stamp, not a square. */
+function leaf(img, x, y, colour, flip) {
+  img.put(x, y, colour); img.put(x + 1, y, colour);
+  img.put(x + (flip ? -1 : 1), y + 1, colour); img.put(x + (flip ? 0 : 2), y + 1, colour);
+}
 function birch(img, { x, y, w, h }, { trunk = true, ground = 200 }, rnd) {
   const cx = x + w / 2, cy = y + h / 2;
   if (trunk) {
-    img.rect(Math.round(cx) - 1, Math.round(cy), 3, Math.max(0, ground - Math.round(cy)), '#aaa1ab');
-    for (let j = cy + 6; j < ground; j += 7 + Math.floor(rnd() * 6)) img.rect(Math.round(cx) - 1, Math.round(j), 2, 1, '#59516a');
+    const top = Math.round(y + h * 0.3), base = Math.max(top, ground);
+    for (let j = top; j < base; j++) {
+      const wide = j > top + (base - top) * 0.55 ? 2 : 1;
+      img.rect(Math.round(cx) - wide, j, wide * 2 + 1, 1, '#aba3ad');
+      img.put(Math.round(cx) - wide, j, '#c4bcc0');
+      img.put(Math.round(cx) + wide, j, '#847c91');
+    }
+    for (let j = top + 6; j < base - 2; j += 5 + Math.floor(rnd() * 8)) {
+      img.rect(Math.round(cx) - 2 + Math.floor(rnd() * 3), j, 2 + Math.floor(rnd() * 2), 1, '#4f475f');
+    }
+    for (const [dx, from] of [[-w * 0.3, 0.45], [w * 0.28, 0.6]]) {
+      img.line(Math.round(cx), Math.round(y + h * from), Math.round(cx + dx), Math.round(y + h * (from - 0.18)), '#8f8798');
+    }
   }
-  // Leaf clumps, each lit from above: reads as foliage instead of noise.
-  const clumps = Math.round(w * h / 90) + 3;
-  const centres = Array.from({ length: clumps }, () => {
-    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
-    return [cx + Math.cos(a) * r * w * 0.44, cy + Math.sin(a) * r * h * 0.44];
+  // Many small sprays with sky between them; lower ones hang in thin strands.
+  const sprays = Math.max(4, Math.round(w * h / 120));
+  const centres = Array.from({ length: sprays }, () => {
+    const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 0.6);
+    return [cx + Math.cos(a) * r * w * 0.46, cy + Math.sin(a) * r * h * 0.44, 4 + rnd() * 6];
   }).sort((p, q) => p[1] - q[1]);
-  for (const [px, py] of centres) {
-    for (let i = 0; i < 34; i++) {
+  for (const [px, py, size] of centres) {
+    for (let i = 0; i < size * 6; i++) {
       const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
-      const dx = Math.cos(a) * r * 8, dy = Math.sin(a) * r * 6;
-      img.rect(Math.round(px + dx), Math.round(py + dy), 2, 2, dy < -2 ? '#7f8a7a' : dy > 1 ? '#48525a' : '#606c68');
+      const dx = Math.cos(a) * r * size * 1.25, dy = Math.sin(a) * r * size * 0.8;
+      const lit = (dx * 0.5 - dy) / size + rnd() * 0.5 - 0.25;
+      const colour = lit > 0.85 ? LEAF.tip : lit > 0.35 ? LEAF.light : lit > -0.15 ? LEAF.mid : lit > -0.6 ? LEAF.dark : LEAF.shadow;
+      leaf(img, Math.round(px + dx), Math.round(py + dy), colour, rnd() < 0.5);
+    }
+    for (let k = 0; k < 3; k++) {
+      if (rnd() < 0.45) continue;
+      const sx = Math.round(px + (rnd() - 0.5) * size * 2), sy = Math.round(py + size * 0.5);
+      const length = 5 + Math.floor(rnd() * 11);
+      for (let j = 0; j < length; j += 3) leaf(img, sx + Math.round(Math.sin(j / 4)), sy + j, j > length - 5 ? LEAF.mid : LEAF.dark, j % 2 === 0);
     }
   }
 }
@@ -287,6 +330,7 @@ export function renderArena(layout, overrides) {
       }
     }
   }
+  if (map.credit) credit(layers.front, String(map.credit));
   if (overrides) {
     if (overrides.width !== W || overrides.height !== H) throw new Error('overrides.png must be 640x360');
     layers.overrides = overrides;
