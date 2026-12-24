@@ -2756,8 +2756,9 @@ tasks:
     title: Pick up and throw a downed fighter (combat slice 2)
     assigned_role: coder-session
     session_id: coder-session-20261224-knockdown
-    status: in_progress
+    status: review
     branch: logic/fighter-throw
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/240"
     priority: P2
     specification: docs/BODY_THROW.md
     depends_on: [KNOCKDOWN-GETUP]
