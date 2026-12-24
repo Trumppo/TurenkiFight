@@ -1,9 +1,11 @@
-import { END_REASONS } from '../protocol/gameEvent';
+import { MAX_EVENTS_PER_BATCH } from '../protocol/eventBatch';
+import { END_REASONS, parseGameEvent } from '../protocol/gameEvent';
 import { MAX_PLAYERS_PER_FRAME } from '../protocol/inputFrame';
 import { MAX_SNAPSHOT_BYTES, parseStateSnapshot, type StateSnapshot } from '../protocol/stateSnapshot';
+import { TICK_RATE } from '../simulation/step';
 import { isSessionIdentifier } from '../session/sessionEnvelope';
 import { cleanDisplayName, isLookId, type PlayerIdentity } from '../session/playerIdentity';
-import type { EndReason, PlayerId } from '../simulation/types';
+import type { EndReason, GameEvent, PlayerId } from '../simulation/types';
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
 
@@ -24,6 +26,15 @@ export const WS_SERVER_PROTOCOL_VERSION = 1 as const;
 export const SUPPORTED_SNAPSHOT_HZ = [10, 20, 30] as const;
 export type SnapshotHz = (typeof SUPPORTED_SNAPSHOT_HZ)[number];
 
+/**
+ * A client adds `?events=1` to the socket address to receive an `events` message
+ * before each snapshot. Both sides stay compatible: an older server ignores the
+ * query, and an older client never sends it, so it never sees the message.
+ */
+export const EVENTS_QUERY = 'events';
+/** Every tick of the longest snapshot interval at its fullest. */
+const MAX_EVENTS_PER_MESSAGE = MAX_EVENTS_PER_BATCH * (TICK_RATE / SUPPORTED_SNAPSHOT_HZ[0]);
+
 export const WS_SERVER_MESSAGE_KINDS = [
   'welcome',
   'join-result',
@@ -32,6 +43,7 @@ export const WS_SERVER_MESSAGE_KINDS = [
   'identities',
   'match-start',
   'snapshot',
+  'events',
   'error',
   'pong',
   'match-end',
@@ -87,6 +99,8 @@ export type WsServerMessage =
       matchId?: number;
     }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'snapshot'; snapshot: StateSnapshot }
+  /** Every event since the previous snapshot, up to and including `tick`. */
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'events'; tick: number; events: GameEvent[] }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'error'; code: string; message: string; targetTick?: number }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'pong'; sequence: number }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'match-end'; tick: number; result?: WsMatchResult }
@@ -320,6 +334,23 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
     case 'snapshot': {
       if (!keys(value, ['version', 'kind', 'snapshot'])) throw new Error('Malformed server message');
       return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'snapshot', snapshot: parseStateSnapshot(value.snapshot) };
+    }
+    case 'events': {
+      const { tick, events } = value;
+      if (!keys(value, ['version', 'kind', 'tick', 'events']) || !nonnegative(tick) ||
+          !Array.isArray(events) || events.length > MAX_EVENTS_PER_MESSAGE) {
+        throw new Error('Malformed server message');
+      }
+      return {
+        version: WS_SERVER_PROTOCOL_VERSION,
+        kind: 'events',
+        tick,
+        events: events.map((event: unknown) => {
+          const at = isRecord(event) ? event.tick : undefined;
+          if (!nonnegative(at) || at > tick) throw new Error('Malformed server message');
+          return parseGameEvent(event, at);
+        }),
+      };
     }
     case 'error':
       if (!keys(value, own(value, 'targetTick')

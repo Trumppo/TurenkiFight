@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { GameState, Fighter, ModeId } from '../simulation/types';
+import type { GameEvent, GameState, Fighter, ModeId } from '../simulation/types';
 import { matchTick } from '../simulation/matchTick';
 import { countdownStatus } from './countdownStatus';
 import { TICK_RATE, WAVE_RULES } from '../simulation/step';
@@ -177,8 +177,10 @@ export class OnlineScene extends Phaser.Scene {
       : hasAuthoritativeLobby ? lobby.arena : this.activeArenaId;
     if (state !== null || hasAuthoritativeLobby) this.setArenaBackdrop(authoritativeArena);
     this.stationEvent?.update(state ? matchTick(state) : 0, state?.phase === 'fighting' && authoritativeArena === 'station');
+    // Null with a server that sends none; effects then follow state changes.
+    const events = this.controller.takeEvents();
     // A missing snapshot ends the observed match; the next one starts fresh.
-    if (state) this.audioBridge?.observe(state);
+    if (state) this.audioBridge?.observe(state, events);
     else this.audioBridge?.reset();
     // No snapshot means the form or the room lobby, including after LEAVE.
     this.audio?.director.setMusicScene(
@@ -193,7 +195,7 @@ export class OnlineScene extends Phaser.Scene {
       }
     }
     this.combatFeedback.advance(delta);
-    this.drawFighters(state, now);
+    this.drawFighters(state, now, events);
     const connectionState = this.controller.connectionState;
     const modeState = connectionState === 'closed' || connectionState === 'error' ? null : state;
     this.drawZone(modeState);
@@ -245,18 +247,31 @@ export class OnlineScene extends Phaser.Scene {
     this.audio?.director.playCue(cue);
   }
 
-  /** The local camera punch and knockout ring, driven by state changes between snapshots. */
-  private observeImpacts(state: GameState | null, reducedMotion: boolean): void {
+  /**
+   * The local camera punch, from the delivered events. A server without them
+   * leaves it, and the knockout ring, to state changes between snapshots.
+   */
+  private observeImpacts(state: GameState | null, reducedMotion: boolean, events: GameEvent[] | null): void {
     const previous = this.previousState;
     this.previousState = state;
-    if (!previous || !state) return;
-    const transitions = snapshotTransitions(previous, state);
-    for (const transition of transitions) {
-      if (transition.type === 'knockout') this.combatFeedback.observeKnockout(transition.target);
+    if (!state) return;
+    let knockout: boolean;
+    let hit: boolean;
+    if (events) {
+      knockout = events.some(event => event.type === 'Knockout');
+      hit = events.some(event => event.type === 'HitLanded');
+    } else {
+      if (!previous) return;
+      const transitions = snapshotTransitions(previous, state);
+      for (const transition of transitions) {
+        if (transition.type === 'knockout') this.combatFeedback.observeKnockout(transition.target);
+      }
+      knockout = transitions.some(transition => transition.type === 'knockout');
+      hit = transitions.some(transition => transition.type === 'hit');
     }
     if (reducedMotion) return;
-    if (transitions.some(transition => transition.type === 'knockout')) this.cameras.main.shake(140, 0.007, true);
-    else if (transitions.some(transition => transition.type === 'hit')) this.cameras.main.shake(32, 0.0015, true);
+    if (knockout) this.cameras.main.shake(140, 0.007, true);
+    else if (hit) this.cameras.main.shake(32, 0.0015, true);
   }
 
   /** Development harness hook for rendering a supplied authoritative snapshot without stepping it. */
@@ -322,8 +337,10 @@ export class OnlineScene extends Phaser.Scene {
     });
   }
 
-  private drawFighters(state: GameState | null, _now: number): void {
-    if (state) this.combatFeedback.observe(state);
+  private drawFighters(state: GameState | null, _now: number, events: GameEvent[] | null): void {
+    if (state) {
+      this.combatFeedback.observe(events ? { tick: state.tick, fighters: state.fighters, events } : state);
+    }
     this.itemPresentation?.observe(state);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ids = new Set<string>();
@@ -349,7 +366,7 @@ export class OnlineScene extends Phaser.Scene {
         // itself is always the snapshot's value.
         if (lastHealth !== undefined && fighter.health < lastHealth) {
           this.hitUntil.set(fighter.id, state.tick + 12);
-          if (!state.events.some(event => event.type === 'HitLanded' && event.target === fighter.id)) {
+          if (!events && !state.events.some(event => event.type === 'HitLanded' && event.target === fighter.id)) {
             this.combatFeedback.observeHealthDrop(fighter);
           }
           const previousPosition = this.previous.get(fighter.id);
@@ -402,7 +419,7 @@ export class OnlineScene extends Phaser.Scene {
       this.stationLayers?.update(matchTick(state), reducedMotion);
       this.arenaTelegraph?.update(matchTick(state), state.phase === 'fighting', state.arena);
     }
-    this.observeImpacts(state, reducedMotion);
+    this.observeImpacts(state, reducedMotion, events);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
     // The server roster is fixed for a match; this only removes stale sprites if
     // a new match with a smaller roster ever reuses the scene.

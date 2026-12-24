@@ -34,9 +34,13 @@ export class CueBridge {
   constructor(private readonly emit: (cue: AudioCue) => void, private readonly announceInitialRoster = false,
     private readonly sparseEvents = false) {}
 
-  observe(state: GameState): void {
+  /**
+   * `delivered` is every event since the last call, from a server that sends
+   * them. It then replaces both the state's events and the state-change reading.
+   */
+  observe(state: GameState, delivered: readonly GameEvent[] | null = null): void {
     const previous = this.previous;
-    if (this.sparseEvents && previous) {
+    if (this.sparseEvents && previous && !delivered) {
       for (const transition of snapshotTransitions(previous, state)) {
         if (transition.type === 'hit') {
           this.emit(hitCue(transition.move));
@@ -45,9 +49,9 @@ export class CueBridge {
         else this.emit('match-start');
       }
     }
-    for (const event of state.events) {
+    for (const event of delivered ?? state.events) {
       // `match-end` is emitted on a tick that is always sent.
-      if (this.sparseEvents && event.type !== 'MatchEnded') continue;
+      if (this.sparseEvents && !delivered && event.type !== 'MatchEnded') continue;
       const key = `${event.tick}:${event.type}:${event.attacker ?? ''}:${event.target ?? ''}:${event.move ?? ''}`;
       if (this.seenEvents.has(key)) continue;
       this.seenEvents.add(key);
@@ -58,23 +62,11 @@ export class CueBridge {
     }
 
     if (previous) {
-      const oldObjects = new Map((previous.objects ?? []).map(object => [object.id, object]));
-      const currentObjects = new Map((state.objects ?? []).map(object => [object.id, object]));
-      for (const object of currentObjects.values()) {
-        const old = oldObjects.get(object.id);
-        if (old?.state === 'ground' && object.state === 'held') this.emit('item-pickup');
-        else if (old?.state === 'held' && object.state === 'airborne') this.emit('item-throw');
-      }
-      // Broken objects are removed during same-tick simulation cleanup. A
-      // missing previously-airborne id is therefore the presentation signal;
-      // only advance-time removals during a match count, not an initial/reset frame.
-      if (state.tick > previous.tick && state.phase !== 'lobby' && previous.phase !== 'results') {
-        for (const object of oldObjects.values()) {
-          if (object.state === 'airborne' && !currentObjects.has(object.id)) this.emit(BREAK_CUES[object.kind]);
-        }
-      }
+      // Read from the items themselves, so one that was picked up, or thrown and
+      // broken, between two observations is still heard.
       for (const item of itemTransitions(rememberItems(previous), state)) {
-        if (item.type === 'expire') this.emit('item-expire');
+        if (item.type === 'break') this.emit(BREAK_CUES[item.kind]);
+        else this.emit(`item-${item.type}`);
       }
       const oldFighters = new Map(previous.fighters.map(fighter => [fighter.id, fighter]));
       for (const fighter of state.fighters) {
@@ -86,7 +78,7 @@ export class CueBridge {
       }
       if (previous.remainingTicks > 600 && state.remainingTicks <= 600 && state.remainingTicks > 0) this.emit('time-warning');
       if (previous.phase === 'results' && state.phase !== 'results') this.emit('confirm');
-    } else if (this.sparseEvents && state.phase === 'fighting') {
+    } else if (this.sparseEvents && !delivered && state.phase === 'fighting') {
       // The server's first match starts straight in `fighting`, with no countdown to observe.
       this.emit('match-start');
     } else if (this.announceInitialRoster && state.fighters.length > 0) {

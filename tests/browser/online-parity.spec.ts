@@ -102,6 +102,10 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
   await button(page, 2, false);
   await expect.poll(() => live('P2').hitsReceived, { timeout: 0 }).toBeGreaterThan(0);
   await expect.poll(async () => (await bridge<Record<string, number>>(page, 'cues')).hit ?? 0).toBeGreaterThan(0);
+  // Delivered once: as many hit sounds as hits, however many frames draw them.
+  await ticks(12);
+  await frames(page);
+  expect((await bridge<Record<string, number>>(page, 'cues')).hit).toBe(live('P2').hitsReceived);
 });
 
 test('gamepad Start readies up and starts the room', async ({ page, context }) => {

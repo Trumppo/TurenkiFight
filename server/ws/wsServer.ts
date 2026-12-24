@@ -5,7 +5,7 @@ import { createSecureContext } from 'node:tls';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { TICK_RATE } from '../../src/game/simulation/step';
 import type { ModeId } from '../../src/game/simulation/types';
-import { encodeWsServerMessage, type SnapshotHz } from '../../src/game/networking/wsMessages';
+import { encodeWsServerMessage, EVENTS_QUERY, type SnapshotHz } from '../../src/game/networking/wsMessages';
 import { MAX_SESSION_ENVELOPE_BYTES } from '../../src/game/session/sessionEnvelope';
 import type { SessionEnvelopeResult } from '../../src/game/session/sessionEnvelopeGateway';
 import {
@@ -192,6 +192,10 @@ function rawBytes(data: RawData): Uint8Array {
 
 function projectionMessage(message: string): boolean {
   return message === 'snapshot' || message === 'match-start' || message === 'match-end' || message === 'run-complete';
+}
+
+function wantsEvents(url = '/'): boolean {
+  return new URLSearchParams(url.slice(url.indexOf('?') + 1)).get(EVENTS_QUERY) === '1';
 }
 
 function envelopeEvent(connectionId: string, result: SessionEnvelopeResult): WsServerEnvelopeEvent {
@@ -528,6 +532,13 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     ? new WebSocketServer({ host, port: config.port, maxPayload })
     : new WebSocketServer({ server: httpServer, maxPayload });
 
+  // `ws` repeats an attached HTTP server's errors, and an `error` nobody listens
+  // to would end the process before the rejection below reaches the caller.
+  let listening = false;
+  wss.on('error', error => {
+    if (listening) process.stderr.write(`ws prototype: server error: ${error.message}\n`);
+  });
+
   await new Promise<void>((resolve, reject) => {
     if (httpServer !== null) {
       const server = httpServer;
@@ -556,10 +567,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     wss.once('error', onError);
   });
 
-  wss.on('error', error => {
-    // Keep a late server-level error from escaping as an unhandled EventEmitter error.
-    process.stderr.write(`ws prototype: server error: ${error.message}\n`);
-  });
+  listening = true;
 
   if (heartbeatMs !== null) {
     heartbeatTimer = setInterval(() => {
@@ -575,7 +583,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     }, heartbeatMs);
   }
 
-  wss.on('connection', socket => {
+  wss.on('connection', (socket, request) => {
     // Attached first: a rejected peer's malformed frame must not be unhandled.
     socket.on('error', () => {
       try {
@@ -600,7 +608,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     sockets.set(connectionId, socket);
     if (messagePolicy !== null) guards.set(connectionId, new ClientMessageGuard(messagePolicy));
     try {
-      room.addConnection(connectionId);
+      room.addConnection(connectionId, { events: wantsEvents(request.url) });
     } catch {
       sockets.delete(connectionId);
       guards.delete(connectionId);

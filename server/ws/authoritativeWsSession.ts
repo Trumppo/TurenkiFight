@@ -206,6 +206,10 @@ export class AuthoritativeWsSession {
   private readonly onRoomDenial: (connectionId: string, code: string) => void;
 
   private readonly connections = new Set<string>();
+  /** Connections that asked for the events of every tick between snapshots. */
+  private readonly eventListeners = new Set<string>();
+  /** Events since the last broadcast snapshot, its own tick included. */
+  private unsentEvents: GameEvent[] = [];
   private readonly ownership = new Map<string, string[]>();
   private readonly reservations = new Map<string, RejoinReservation>();
   /** Secret per joined connection. Never emitted, logged or exposed. */
@@ -338,12 +342,13 @@ export class AuthoritativeWsSession {
   }
 
   /** Registers transport-accepted socket identity. The client never supplies this ID. */
-  addConnection(connectionId: string): void {
+  addConnection(connectionId: string, options: { events?: boolean } = {}): void {
     if (!isSessionIdentifier(connectionId)) throw new Error('Invalid trusted connection ID');
     if (this.connections.has(connectionId)) throw new Error('Connection already registered');
     if (this.phaseValue === 'closed') throw new Error('Session is closed');
     this.expireReservations();
     this.connections.add(connectionId);
+    if (options.events === true) this.eventListeners.add(connectionId);
     this.emit(connectionId, {
       version: 1,
       kind: 'welcome',
@@ -679,6 +684,7 @@ export class AuthoritativeWsSession {
     // Only a wave match can start over a held seat, which then turns enemy.
     this.releaseReservations();
     this.eventLog.length = 0;
+    this.unsentEvents = [];
     if (this.lobbyAgain) this.matchId += 1;
     // Inputs are addressed to ticks, so a later match carries on from the last.
     const startTick = this.gateway.nextTick;
@@ -729,6 +735,7 @@ export class AuthoritativeWsSession {
     const startTick = this.gateway.nextTick;
     this.matchId += 1;
     this.eventLog.length = 0;
+    this.unsentEvents = [];
     this.gateway.discardPendingInputs();
     // Chosen while held seats are still held, so no bot takes one.
     this.matchBots = this.plannedBots();
@@ -825,6 +832,7 @@ export class AuthoritativeWsSession {
     // The rematch idempotency window closes once the new match actually ticks.
     this.rematchInProgress = false;
     this.eventLog.push(...this.state.events);
+    this.unsentEvents.push(...this.state.events);
 
     let snapshotSent = false;
     if (this.state.tick % this.snapshotInterval === 0) {
@@ -872,6 +880,7 @@ export class AuthoritativeWsSession {
   disconnect(connectionId: string, options: { reserve?: boolean } = {}): string[] {
     this.expireReservations();
     if (!this.connections.delete(connectionId)) return [];
+    this.eventListeners.delete(connectionId);
     this.readys.delete(connectionId);
     const rejoinToken = this.rejoinTokens.get(connectionId);
     this.rejoinTokens.delete(connectionId);
@@ -960,6 +969,7 @@ export class AuthoritativeWsSession {
     this.reservations.clear();
     this.rejoinTokens.clear();
     this.connections.clear();
+    this.eventListeners.clear();
     this.ownership.clear();
     this.phaseValue = 'closed';
     this.emit(null, { version: 1, kind: 'session-closed', reason });
@@ -1115,6 +1125,13 @@ export class AuthoritativeWsSession {
   }
 
   private emitSnapshot(): void {
+    // Sent ahead of the snapshot, so a client has both when it draws the state.
+    // Empty ones tell it that this server delivers events at all.
+    for (const connectionId of this.eventListeners) {
+      if (!this.ownership.has(connectionId)) continue;
+      this.emit(connectionId, { version: 1, kind: 'events', tick: this.state.tick, events: this.unsentEvents });
+    }
+    this.unsentEvents = [];
     this.emit(null, { version: 1, kind: 'snapshot', snapshot: this.snapshot() });
   }
 
