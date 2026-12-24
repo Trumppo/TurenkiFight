@@ -2816,6 +2816,28 @@ tasks:
     notes: "Do not merge without the owner. PR #240 wires the fighter throw poses in the scenes."
     last_updated: "2026-12-24"
 
+  - id: ART-FIGHTERS-DISTINCT
+    title: Make the eight fighters clearly different from each other
+    assigned_role: coder-session
+    session_id: coder-session-20261224-art-fighters-distinct
+    status: review
+    branch: graphics/art-fighters-distinct
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/247"
+    priority: P1
+    specification: docs/art/README.md
+    depends_on: [ART-FIGHTERS-P2-P8]
+    scope: [scripts/art/fighters.mjs, scripts/art/looks.mjs, public/assets/fighters, docs/art, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - All eight are told apart by silhouette at game size, with their own build, head, costume, gear and colour
+      - Each matches its character name and has its own idle and walk
+      - The main colours stay apart under simulated colour blindness
+      - Tags, anchors, cell and pivot are kept; no simulation, protocol or hitbox change
+      - Original characters only
+      - The owner judges the look from before-and-after and silhouette pictures of all eight
+    out_of_scope: [simulation-changes, protocol, server, item-art, team-cues-on-the-field, paid-image-generation]
+    notes: "Owner asked for more different looking players; P1 may change too. Do not merge without the owner."
+    last_updated: "2026-12-24"
+
   - id: KNOCKDOWN-GETUP
     title: Knockdown and automatic get-up (combat slice 1)
     assigned_role: coder-session
