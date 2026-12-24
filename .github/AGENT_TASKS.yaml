@@ -2750,7 +2750,7 @@ tasks:
       - No change to the game, simulation or protocol
       - The owner decides whether to merge and adopt
     out_of_scope: [arena-wiring, simulation-changes, protocol, fighter-art, item-art, paid-image-generation]
-    notes: "Owner approved the proposal with its recommendations on 2026-12-24 (method, work hall as a fourth arena, V. Hermunen shop instead of K-kauppa, CC BY-SA 4.0 with credit). Implementation follows in ARENA-TYOVAENTALO and ARENA-HERMUNEN. Pilot art is CC BY-SA 4.0."
+    notes: "Owner approved the proposal with its recommendations on 2026-12-24 (method, work hall as a fourth arena, CC BY-SA 4.0 with credit) and stated that K-kauppa and Ravintola Mesku may be used and keep their names. Implementation follows in ARENA-TYOVAENTALO and ARENA-KKAUPPA-MESKU. Pilot art is CC BY-SA 4.0."
     last_updated: "2026-12-24"
 
   - id: ART-ITEMS-I1-I2
