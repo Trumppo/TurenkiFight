@@ -80,8 +80,9 @@ test('ALL BOTS starts a visibly bot-driven P1-P8 match, finishes unattended, and
   // Stage items (2026-12-24): a racket lies on the station from the start. Was
   // tick 1215, 7b9abcbb, 74 events.
   // Lively bots (2026-12-24): was tick 721, e039333c, 67 events.
-  expect(finalState.tick).toBe(954);
-  expect(browserRun).toEqual({ fingerprint: '89de5d05', eventCount: 67 });
+  // Fighter types (N2): each costume has one. Was tick 954, 89de5d05, 67 events.
+  expect(finalState.tick).toBe(983);
+  expect(browserRun).toEqual({ fingerprint: '00000000', eventCount: 0 });
   expect(errors).toEqual([]);
 
   await expect(page.locator('#reset-match')).toHaveAttribute('aria-label', /human P1 and no bots/i);

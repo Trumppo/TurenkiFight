@@ -6,6 +6,7 @@ Owner feedback (2026-12-24): bots should move far more, use the whole move set, 
 
 - `botInput(state, playerId, seed)` is a pure function: no wall clock, no `Math.random`, no memory between ticks. Local play, the online server, replays and restored snapshots get the same inputs.
 - Bots use the same buttons as a human. No simulation, protocol or snapshot change.
+- A bot knows the reach of its own fighter type and of the strike coming at it ([FIGHTER_ARCHETYPES.md](FIGHTER_ARCHETYPES.md)).
 - Decisions last for short seeded windows, so bots do not change their mind on every tick.
 
 ## Code

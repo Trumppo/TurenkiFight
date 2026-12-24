@@ -7,6 +7,7 @@ import {
 } from '../src/game/session/sessionEnvelope';
 import { COUNTDOWN_TICKS, createState, step } from '../src/game/simulation/step';
 import type { GameState } from '../src/game/simulation/types';
+import { lookArchetypes } from '../src/game/session/playerIdentity';
 import { AuthoritativeWsSession, DEFAULT_WAVE_BOT_SEED } from '../server/ws/authoritativeWsSession';
 
 /**
@@ -100,6 +101,8 @@ describe('the first match of a room', () => {
       fighter.team ? [[fighter.id, fighter.team]] : []));
     let reference = createState({
       ids: ['P1', 'P2', 'P3', 'P4'], phase: 'countdown', mode, durationMinutes: 1,
+      // Nobody chose a costume: every slot plays the type of its own.
+      archetypes: lookArchetypes(['P1', 'P2', 'P3', 'P4'], id => id),
       ...(mode === 'wave' ? { teams } : {}),
     });
     const played = record(room);

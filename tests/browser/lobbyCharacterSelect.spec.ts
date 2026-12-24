@@ -61,7 +61,12 @@ test('local character selection shows the type, leaves the lobby state alone and
   expect(after2.stateJson).toBe(before.stateJson);
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR, HEAVY type');
   expect(after2.textureKeys).toHaveLength(8);
-  await expect(page.locator('[data-player="P1"] .hud-character-select option:checked')).toHaveText('P6 HEAVY');
+  // The list is grouped by fighter type, and the lobby writes it under the fighter.
+  await expect(page.locator('[data-player="P1"] optgroup[label="HEAVY"] option')).toHaveText(['P3', 'P6']);
+  expect(await page.evaluate(() => {
+    const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    return [scene.typeTags.get('P1').text, scene.typeTags.get('P1').visible];
+  })).toEqual(['HEAVY', true]);
 
   await page.reload();
   await enterLocalGame(page);
@@ -85,9 +90,11 @@ test('character selectors follow the active player-count boundary', async ({ pag
     return game.scene.getScene('StationScene').state.phase;
   })).toBe('countdown');
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toBeDisabled();
-  // P1 wears the P8 costume, so the match gives that fighter its fast type.
+  // The type labels belong to the lobby; P1 wears the P8 costume, so the match
+  // gives that fighter its fast type.
   expect(await page.evaluate(() => {
     const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => any } } }).__turenkiGame!;
-    return game.scene.getScene('StationScene').state.fighters[0].archetype;
-  })).toBe('fast');
+    const scene = game.scene.getScene('StationScene');
+    return [scene.state.fighters[0].archetype, scene.typeTags.get('P1').visible];
+  })).toEqual(['fast', false]);
 });

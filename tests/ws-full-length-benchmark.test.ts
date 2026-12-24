@@ -217,6 +217,8 @@ describe('M2 full-length WebSocket benchmark correctness', () => {
     try {
       server = await startWsServer({
         openingCountdown: false,
+        // The pinned reference is a match without fighter types.
+        fighterTypes: false,
         port: 0,
         host: '127.0.0.1',
         tickMode: 'manual',

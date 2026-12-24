@@ -139,6 +139,11 @@ export type WsSessionOptions = {
    */
   openingCountdown?: boolean;
   /**
+   * For benchmarks: false plays every fighter as balanced, as their pinned
+   * references do. Default true: the costume decides the fighter type.
+   */
+  fighterTypes?: boolean;
+  /**
    * Opt-in repeatable session. When false (the default), a `rematch` is denied
    * with `rematch-disabled` and the historical one-match lifecycle is intact.
    */
@@ -213,6 +218,7 @@ export class AuthoritativeWsSession {
   private readonly readys = new Set<string>(); // ready connections for room contract (Gate D)
   /** Presentation only, by slot; never read by the simulation or the result. */
   private readonly identities = new Map<string, PlayerIdentity>();
+  private readonly fighterTypes: boolean;
   private identitiesAnnounced = false;
   private readonly eventLog: GameEvent[] = [];
   private state: GameState;
@@ -274,6 +280,7 @@ export class AuthoritativeWsSession {
     this.maxTicks = options.maxTicks ?? null;
     this.openingPhase = options.openingCountdown === false ? 'fighting' : 'countdown';
     this.allowRematch = options.allowRematch === true;
+    this.fighterTypes = options.fighterTypes !== false;
     const rejoinWindowMs = options.rejoinWindowMs ?? 0;
     if (!Number.isSafeInteger(rejoinWindowMs) || rejoinWindowMs < 0 || rejoinWindowMs > MAX_REJOIN_WINDOW_MS) {
       throw new Error('Invalid rejoin window');
@@ -1157,6 +1164,7 @@ export class AuthoritativeWsSession {
 
   /** Fighter types for a new match, from the costumes everyone is shown. */
   private archetypesFor(playerIds: readonly string[]) {
+    if (!this.fighterTypes) return {};
     return lookArchetypes(playerIds, playerId => this.identities.get(playerId)?.look ?? playerId);
   }
 

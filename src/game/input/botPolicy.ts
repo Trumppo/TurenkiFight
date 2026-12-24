@@ -1,5 +1,6 @@
 import { ITEM_BLINK_TICKS, ITEM_RULES, itemDeadline } from '../simulation/items';
 import { MOVES } from '../simulation/step';
+import { archetypeStats, reachBonus } from '../simulation/archetypes';
 import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
 import { canGrabStanding, isGuardRooted } from '../simulation/closeCombat';
 import { matchTick } from '../simulation/matchTick';
@@ -87,12 +88,13 @@ function jumpReason(state: GameState, self: Fighter, target: Fighter, seed: numb
   const distance = Math.abs(dx);
   const inDepth = Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth;
   const inFront = dx * self.facing > 0;
-  const jumpInRange = BOT_TUNING.maxAttackDistance * BOT_TUNING.jumpInReachFactor;
+  const reach = archetypeStats(self).reachPx;
+  const jumpInRange = BOT_TUNING.maxAttackDistance * BOT_TUNING.jumpInReachFactor + reach;
   const decisionTick = isJumpDecisionTick(seed, self.id, tick);
 
   // A jump-in must not preempt a point-blank attack, so the band starts just
   // outside punch reach.
-  if (distance > MOVES.punch.reach && distance <= jumpInRange && inDepth && inFront) {
+  if (distance > MOVES.punch.reach + reach && distance <= jumpInRange && inDepth && inFront) {
     if (noise(seed, self.id, tick, 6) < profile.jumpInChance) return 'jump-in';
   } else if (distance > jumpInRange && decisionTick && noise(seed, self.id, tick, 2) < profile.approachJumpChance) {
     return 'approach';
@@ -138,16 +140,17 @@ function canAct(self: Fighter): boolean {
     && self.attackMove === null && self.hitstun === 0 && !isBusy(self);
 }
 
-/** How far the bot's best strike reaches with what it holds. */
-function strikeReach(held: SimObject | undefined): number {
-  return held && ITEM_RULES[held.kind].use === 'swing' ? MOVES.swing.reach : BOT_TUNING.maxAttackDistance;
+/** How far this bot's best strike reaches with what it holds. */
+function strikeReach(self: Fighter, held: SimObject | undefined): number {
+  const base = held && ITEM_RULES[held.kind].use === 'swing' ? MOVES.swing.reach : BOT_TUNING.maxAttackDistance;
+  return base + archetypeStats(self).reachPx;
 }
 
 /** True while the target stands where a strike started now could hit. */
 function isAttackable(self: Fighter, target: Fighter, held: SimObject | undefined, extraReach = 0): boolean {
   const dx = target.x - self.x;
   return Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth && dx * self.facing > 0
-    && Math.abs(dx) <= strikeReach(held) + extraReach;
+    && Math.abs(dx) <= strikeReach(self, held) + extraReach;
 }
 
 /** The target is close enough and aligned enough for a throw. */
@@ -210,7 +213,7 @@ function itemIntent(state: GameState, self: Fighter, target: Fighter | undefined
   // With an opponent within a strike only a close item is worth it. Facing is
   // no part of this: turning to the item and back would flip it on every tick.
   if (target && manhattan(item, self) > profile.itemBeforeFightRadius
-    && Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth && Math.abs(target.x - self.x) <= strikeReach(held)) return null;
+    && Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth && Math.abs(target.x - self.x) <= strikeReach(self, held)) return null;
   return { action: 'fetch', objectId: item.id };
 }
 
@@ -225,7 +228,8 @@ export function botItemIntent(state: GameState, playerId: string, seed: number):
  */
 function bodyToLift(state: GameState, self: Fighter, target: Fighter | undefined, seed: number): Fighter | undefined {
   if (!canAct(self) || heldObject(state, self.id)) return undefined;
-  if (target && Math.abs(target.x - self.x) <= MOVES.punch.reach && Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth) {
+  if (target && Math.abs(target.x - self.x) <= MOVES.punch.reach + archetypeStats(self).reachPx
+    && Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth) {
     return undefined;
   }
   const profile = botProfile(state, self.id, seed);
@@ -262,7 +266,7 @@ function incomingStrike(self: Fighter, attacker: Fighter, profile: BotProfile): 
   const elapsed = move.startup + move.active + move.recovery - attacker.attackFrames;
   const dx = (self.x - attacker.x) * attacker.facing;
   if (elapsed < profile.reactionTicks || elapsed >= move.startup) return undefined;
-  if (dx <= 0 || dx > move.reach || Math.abs(self.y - attacker.y) > move.depth) return undefined;
+  if (dx <= 0 || dx > move.reach + reachBonus(attacker, attacker.attackMove) || Math.abs(self.y - attacker.y) > move.depth) return undefined;
   return { elapsed };
 }
 
@@ -409,12 +413,14 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
       const draw = noise(seed, playerId, tick, 2);
       // The racket outreaches the kick; a kick now and then keeps it varied.
       if (use === 'swing') {
-        if (Math.abs(target.x - self.x) > BOT_TUNING.maxAttackDistance || draw < 0.75) attack.punch = true;
+        if (Math.abs(target.x - self.x) > strikeReach(self, undefined) || draw < 0.75) attack.punch = true;
         else attack.kick = true;
       } else if (use === 'toss') {
         // Punch would throw the bottle away at once.
         attack.kick = true;
-      } else if (Math.abs(target.x - self.x) <= MOVES.punch.reach && draw < 0.5) attack.punch = true;
+      } else if (Math.abs(target.x - self.x) <= MOVES.punch.reach + archetypeStats(self).reachPx && draw < 0.5) {
+        attack.punch = true;
+      }
       else attack.kick = true;
     }
   }
@@ -445,7 +451,7 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
       let tactic: BotTactic = holdingBottle ? 'press' : botTactic(seed, playerId, tick, profile);
       if (target.protection > BOT_TUNING.protectedBackOff) tactic = 'space';
       steer = footwork(self, target, seed, tick, tactic,
-        holdingBottle ? BOT_TUNING.throwStance : BOT_TUNING.standoffDistance,
+        holdingBottle ? BOT_TUNING.throwStance : BOT_TUNING.standoffDistance + archetypeStats(self).reachPx,
         state.fighters.filter(other => isOpponent(self, other) && isTargetable(other)));
       const crowd = attack.punch || attack.kick || attack.jumpkick ? 0 : crowdEscape(state, self, seed, tick);
       if (crowd) steer = { ...steer, moveY: crowd };

@@ -1,6 +1,6 @@
 # Character roster and selection design (M2 proposal)
 
-Status: proposed, not part of M1 gameplay scope.
+Status: proposed, not part of M1 gameplay scope. The shipped eight fighters and their types are described in [FIGHTER_ARCHETYPES.md](FIGHTER_ARCHETYPES.md), which supersedes the "no stat advantages" rule below.
 
 ## Design decision
 
