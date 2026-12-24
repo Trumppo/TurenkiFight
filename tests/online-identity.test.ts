@@ -174,30 +174,56 @@ describe('authoritative identity', () => {
     expect(other.players()).toEqual([]);
   });
 
-  it('never changes snapshots, events or the result', () => {
-    const play = (named: boolean) => {
-      const room = seated();
-      if (named) {
-        room.identify('host', 'P1', 'Make', 'P6');
-        room.identify('guest', 'P2', 'Liisa', 'P1');
-      }
+  /** A whole one-minute match with these looks chosen for P1 and P2. */
+  function play(looks: [LookId, LookId], names: [string, string], midMatch?: LookId) {
+    const room = seated();
+    room.identify('host', 'P1', names[0], looks[0]);
+    room.identify('guest', 'P2', names[1], looks[1]);
+    room.send('host', { kind: 'ready-request' });
+    room.send('guest', { kind: 'ready-request' });
+    room.send('host', { kind: 'start-request' });
+    const trace: string[] = [];
+    while (room.session.phase === 'running') {
+      const tick = room.session.tick + 1;
+      room.send('guest', {
+        kind: 'input', targetTick: tick,
+        frame: { version: 1, tick, inputs: [{ playerId: 'P2', moveX: -1, moveY: 0, jump: false, punch: tick % 20 === 0, kick: false, jumpkick: false }] },
+      });
+      room.session.stepOnce();
+      if (tick === 600 && midMatch) room.identify('guest', 'P2', 'Changed', midMatch);
+      trace.push(JSON.stringify(room.session.snapshot()));
+    }
+    return { trace, events: room.session.orderedEvents(), end: room.last('match-end') };
+  }
+
+  it('lets a name never, and a look only through its fighter type, change the match', () => {
+    // P6 and P3 are both heavy, P1 and P5 both reach: same types, same match.
+    expect(play(['P5', 'P6'], ['Make', 'Liisa'])).toEqual(play(['P1', 'P3'], ['', '']));
+    expect(play(['P5', 'P7'], ['', '']).trace[0]).not.toBe(play(['P1', 'P3'], ['', '']).trace[0]);
+  });
+
+  it('freezes the fighter types when the match starts', () => {
+    expect(play(['P1', 'P2'], ['', ''], 'P3')).toEqual(play(['P1', 'P2'], ['', '']));
+  });
+
+  it('gives each fighter, bots too, the type of the costume everyone sees', () => {
+    const room = harness({ allowRematch: true });
+    const types = () => room.session.snapshot().state.fighters.map(fighter => fighter.archetype ?? 'balanced');
+    const start = () => {
       room.send('host', { kind: 'ready-request' });
       room.send('guest', { kind: 'ready-request' });
       room.send('host', { kind: 'start-request' });
-      const trace: string[] = [];
-      while (room.session.phase === 'running') {
-        const tick = room.session.tick + 1;
-        room.send('guest', {
-          kind: 'input', targetTick: tick,
-          frame: { version: 1, tick, inputs: [{ playerId: 'P2', moveX: -1, moveY: 0, jump: false, punch: tick % 20 === 0, kick: false, jumpkick: false }] },
-        });
-        room.session.stepOnce();
-        if (tick === 600 && named) room.identify('guest', 'P2', 'Changed', 'P3');
-        trace.push(JSON.stringify(room.session.snapshot()));
-      }
-      return { trace, events: room.session.orderedEvents(), end: room.last('match-end') };
     };
-    expect(play(true)).toEqual(play(false));
+    room.join('host', { ...ROOM, playerCount: 4, botCount: 2 });
+    room.join('guest');
+    room.identify('guest', 'P2', '', 'P8');
+    start();
+    // P1 and the bots in P3 and P4 wear their slot's own costume.
+    expect(types()).toEqual(['reach', 'fast', 'heavy', 'balanced']);
+    while (room.session.phase === 'running') room.session.stepOnce();
+    room.identify('guest', 'P2', '', 'P6');
+    room.send('host', { kind: 'rematch' });
+    expect(types()).toEqual(['reach', 'heavy', 'heavy', 'balanced']);
   });
 });
 

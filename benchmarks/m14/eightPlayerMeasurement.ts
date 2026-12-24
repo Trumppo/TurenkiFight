@@ -467,6 +467,7 @@ export async function runManualSession(input: {
       maxLead: M14_MAX_LEAD_TICKS,
       maxTicks: ticks,
       openingCountdown: false,
+      fighterTypes: false,
       startDelayMs: M14_START_DELAY_MS,
       firstTickDelayMs: 0,
       tickMode: 'manual',

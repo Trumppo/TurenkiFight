@@ -2,7 +2,7 @@ import { createState, step, TICK_RATE } from '../../src/game/simulation/step';
 import { MODE_IDS, matchDurationTicks, type MatchDurationMinutes } from '../../src/game/simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
 import { botInput, matchBotSeed } from '../../src/game/input/botPolicy';
-import { cleanDisplayName, type PlayerIdentity } from '../../src/game/session/playerIdentity';
+import { cleanDisplayName, lookArchetypes, type PlayerIdentity } from '../../src/game/session/playerIdentity';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
 import { DEFAULT_MAX_INPUT_LEAD_TICKS } from '../../src/game/session/sessionInputBuffer';
@@ -139,6 +139,11 @@ export type WsSessionOptions = {
    */
   openingCountdown?: boolean;
   /**
+   * For benchmarks: false plays every fighter as balanced, as their pinned
+   * references do. Default true: the costume decides the fighter type.
+   */
+  fighterTypes?: boolean;
+  /**
    * Opt-in repeatable session. When false (the default), a `rematch` is denied
    * with `rematch-disabled` and the historical one-match lifecycle is intact.
    */
@@ -217,6 +222,7 @@ export class AuthoritativeWsSession {
   private readonly readys = new Set<string>(); // ready connections for room contract (Gate D)
   /** Presentation only, by slot; never read by the simulation or the result. */
   private readonly identities = new Map<string, PlayerIdentity>();
+  private readonly fighterTypes: boolean;
   private identitiesAnnounced = false;
   private readonly eventLog: GameEvent[] = [];
   private state: GameState;
@@ -278,6 +284,7 @@ export class AuthoritativeWsSession {
     this.maxTicks = options.maxTicks ?? null;
     this.openingPhase = options.openingCountdown === false ? 'fighting' : 'countdown';
     this.allowRematch = options.allowRematch === true;
+    this.fighterTypes = options.fighterTypes !== false;
     const rejoinWindowMs = options.rejoinWindowMs ?? 0;
     if (!Number.isSafeInteger(rejoinWindowMs) || rejoinWindowMs < 0 || rejoinWindowMs > MAX_REJOIN_WINDOW_MS) {
       throw new Error('Invalid rejoin window');
@@ -697,11 +704,13 @@ export class AuthoritativeWsSession {
       this.waveTeams = teams;
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: 'wave', teams, startTick,
+        archetypes: this.archetypesFor(this.playerIds),
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     } else {
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: this.mode, startTick,
+        archetypes: this.archetypesFor(this.playerIds),
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     }
@@ -748,9 +757,11 @@ export class AuthoritativeWsSession {
     const playing = this.playerIds.filter(id => claimed.includes(id) || this.matchBots.includes(id));
     if (this.mode === 'wave') this.waveTeams = this.waveTeamAssignment();
     const teams = this.mode === 'wave' ? this.waveTeams : null;
+    const ids = this.mode === 'wave' ? [...this.playerIds] : playing;
     this.state = createState({
       // Wave keeps every slot, so a vacated one turns into a bot enemy.
-      ids: this.mode === 'wave' ? [...this.playerIds] : playing,
+      ids,
+      archetypes: this.archetypesFor(ids),
       phase: 'countdown',
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
@@ -1166,6 +1177,12 @@ export class AuthoritativeWsSession {
       ...(bots.length === 0 ? {} : { botPlayerIds: bots }),
     });
     this.emitIdentities(owned);
+  }
+
+  /** Fighter types for a new match, from the costumes everyone is shown. */
+  private archetypesFor(playerIds: readonly string[]) {
+    if (!this.fighterTypes) return {};
+    return lookArchetypes(playerIds, playerId => this.identities.get(playerId)?.look ?? playerId);
   }
 
   private emitIdentities(claimed: ReadonlySet<string>): void {

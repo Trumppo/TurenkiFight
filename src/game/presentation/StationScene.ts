@@ -8,7 +8,7 @@ import {
 } from './localFighterArt';
 import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
 import { preloadStationLayers, StationLayers } from './stationLayers';
-import { LOOK_NAMES } from '../session/playerIdentity';
+import { isLookId, LOOK_IDS, lookArchetypes, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
 import { createRetroP1Textures } from './retroPrototype';
@@ -78,6 +78,26 @@ function resultWinner(state: GameState): string | null {
   return top.length === 1 ? top[0].id : null;
 }
 
+/** Lists the costumes under their fighter type; the closed field stays narrow. */
+function groupByType(select: HTMLSelectElement): void {
+  const options = new Map(Array.from(select.options, option => [option.value, option]));
+  const groups = new Map<string, HTMLOptGroupElement>();
+  for (const look of LOOK_IDS) {
+    const option = options.get(look);
+    if (!option) continue;
+    const label = lookTypeLabel(look);
+    let group = groups.get(label);
+    if (!group) {
+      group = document.createElement('optgroup');
+      group.label = label;
+      groups.set(label, group);
+      select.add(group);
+    }
+    option.title = lookTypeSummary(look);
+    group.append(option);
+  }
+}
+
 export class StationScene extends Phaser.Scene {
   private readonly arenaSelection: ArenaSelection;
   private state!: GameState;
@@ -115,6 +135,8 @@ export class StationScene extends Phaser.Scene {
   private arenaTelegraph?: ArenaTelegraphPresentation;
   private stationEvent?: StationEventPresentation;
   private fighterMarkers = new Map<string, FighterMarker>();
+  /** The type of each fighter, written under its feet while choosing in the lobby. */
+  private typeTags = new Map<string, Phaser.GameObjects.Text>();
   private readonly teamMarks = new TeamFieldMarks(this);
   /** Kept as the existing presentation diagnostic interface; now always visible. */
   private koMarkers = new Map<string, Phaser.GameObjects.Text>();
@@ -568,6 +590,8 @@ export class StationScene extends Phaser.Scene {
     this.botSeed = localBotSeed(window.location.search);
     this.state = createState(ids, 'countdown', {
       mode: this.selectedMode,
+      // The costume decides the fighter type for the whole match.
+      archetypes: lookArchetypes(ids, id => this.characterFor(id)),
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
     });
@@ -638,8 +662,8 @@ export class StationScene extends Phaser.Scene {
     if (!roster.includes('P1')) roster.unshift('P1');
     const arena = this.simulationArenaId();
     const arenaSetup = arena ? { arena } : {};
-    // Character selection is presentation-only (locked per GATE_PLANS.md recommendation).
-    // Roster uses stable P1-P8 IDs only. No character mapping leaks into simulation state.
+    // Roster uses stable P1-P8 IDs only. The chosen costumes reach the simulation
+    // at match start, as fighter types (see startLocalMatch).
     if (this.selectedMode !== 'wave') return createState({ ids: roster, phase: 'lobby', mode: this.selectedMode, ...arenaSetup });
     if (!this.waveRosterReady(roster)) return createState({ ids: roster, phase: 'lobby', ...arenaSetup });
     return createState({ ids: roster, phase: 'lobby', mode: 'wave', teams: this.waveTeams(roster), ...arenaSetup });
@@ -670,9 +694,8 @@ export class StationScene extends Phaser.Scene {
     } catch { /* Invalid persisted choices fall back to identity. */ }
   }
 
-  // Locked recommendation (per designer 2026-11-11, following GATE_PLANS.md):
-  // Character selection is presentation-only. It must never affect simulation state, bots, or hashes.
-  // Graphics/polish deferred post-Gate G. Use existing assets for now.
+  // The character id never enters the simulation state; its fighter type does,
+  // once, when a match starts (stage N2).
 
   private characterFor(slotId: string): string {
     return this.characterSelections.get(slotId) ?? slotId;
@@ -864,6 +887,8 @@ export class StationScene extends Phaser.Scene {
       marker?.face.destroy();
       marker?.label.destroy();
       this.fighterMarkers.delete(id);
+      this.typeTags.get(id)?.destroy();
+      this.typeTags.delete(id);
       this.teamMarks.forget(id);
       this.koMarkers.delete(id);
       this.fighterArt.forget(id);
@@ -877,6 +902,10 @@ export class StationScene extends Phaser.Scene {
         const marker = createFighterMarker(this, f.id);
         this.fighterMarkers.set(f.id, marker);
         this.koMarkers.set(f.id, marker.label);
+        this.typeTags.set(f.id, this.add.text(0, 0, '', {
+          fontFamily: 'monospace', fontSize: '9px', fontStyle: 'bold', color: '#fff1b7',
+          stroke: '#101820', strokeThickness: 3,
+        }).setOrigin(0.5, 0).setDepth(999_997));
       }
       const prev = this.previous.get(f.id);
       if (prev && f.health < prev.health) this.hitFlash.set(f.id, this.state.tick + 12);
@@ -906,6 +935,8 @@ export class StationScene extends Phaser.Scene {
       marker.face.setPosition(markerPosition.x, markerPosition.y);
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.teamMarks.update(f, marker);
+      const typeTag = this.typeTags.get(f.id)!.setVisible(this.state.phase === 'lobby' && isLookId(look));
+      if (typeTag.visible && isLookId(look)) typeTag.setText(lookTypeLabel(look)).setPosition(x, y + 2);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
     this.fighterArt.placeCarried(this.state.fighters);
@@ -992,6 +1023,7 @@ export class StationScene extends Phaser.Scene {
           if (!this.readyHumans.delete(id)) this.readyHumans.add(id);
           this.drawFighters();
         });
+        groupByType(character);
         character.addEventListener('change', () => this.setCharacterSelection(id, character.value));
         action.addEventListener('click', () => {
           if (this.botSlots.has(id)) this.removeBotSlot(id);
@@ -1280,8 +1312,10 @@ export class StationScene extends Phaser.Scene {
       const characterChoice = nodes.character.parentElement as HTMLElement | null;
       if (characterChoice) characterChoice.hidden = this.state.phase !== 'lobby' || !slotActive;
       nodes.character.disabled = this.state.phase !== 'lobby' || !slotActive;
-      nodes.character.title = this.characterName(characterId);
-      nodes.character.setAttribute('aria-label', `${id} character: ${this.characterName(characterId)}`);
+      const typed = isLookId(characterId) ? `, ${lookTypeLabel(characterId)} type` : '';
+      nodes.character.title = isLookId(characterId)
+        ? `${this.characterName(characterId)}: ${lookTypeSummary(characterId)}` : this.characterName(characterId);
+      nodes.character.setAttribute('aria-label', `${id} character: ${this.characterName(characterId)}${typed}`);
       for (const option of Array.from(nodes.character.options)) {
         option.textContent = option.value;
       }

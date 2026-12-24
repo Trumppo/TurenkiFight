@@ -14,6 +14,7 @@ import {
 } from '../src/game/session/sessionEnvelope';
 import { COUNTDOWN_TICKS, createState, step } from '../src/game/simulation/step';
 import type { GameState } from '../src/game/simulation/types';
+import { lookArchetypes } from '../src/game/session/playerIdentity';
 import {
   AuthoritativeWsSession,
   DEFAULT_WAVE_BOT_SEED,
@@ -191,7 +192,11 @@ describe('bots in a match', () => {
     const room = harness();
     room.join('host', { ...ROOM, botCount: 3 });
     room.start('host');
-    let expected = createState({ ids: ['P1', 'P2', 'P3', 'P4'], phase: 'countdown', mode: 'score-brawl', durationMinutes: 1 });
+    const ids = ['P1', 'P2', 'P3', 'P4'];
+    let expected = createState({
+      ids, phase: 'countdown', mode: 'score-brawl', durationMinutes: 1,
+      archetypes: lookArchetypes(ids, id => id),
+    });
     for (let tick = 0; tick < COUNTDOWN_TICKS + 600; tick += 1) {
       expected = step(expected, ['P2', 'P3', 'P4'].map(id => botInput(expected, id, DEFAULT_WAVE_BOT_SEED)));
       room.session.stepOnce();

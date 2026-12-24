@@ -6,6 +6,7 @@ import { ARENA_RULES, type ArenaRuleId } from '../simulation/arenas';
 import {
   GUARD_COOLDOWN_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS,
 } from '../simulation/closeCombat';
+import { isArchetypeId } from '../simulation/archetypes';
 import { ITEM_DROP_BLOCK_TICKS, ITEM_KINDS, ITEM_LIFETIME_TICKS } from '../simulation/items';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
 import { MAX_PLAYERS } from './players';
@@ -71,7 +72,7 @@ const modeFighterKeys = ['eliminated', 'frags', 'deaths', 'damageDealt'];
 /** Fighter counters that are omitted at zero; absent means zero. */
 const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity', 'guardFrames', 'grabFrames'];
 /** Optional fighter fields: the counters above, throw links, and `team` outside team modes. */
-const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team'];
+const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team', 'archetype'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for the default arena, or outside wave mode for `wave`. */
@@ -215,6 +216,8 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
   // A team is optional, but when present it must be one of the two sides. Wave
   // states require it on every fighter (checked in `parseStateSnapshot`).
   if (has(x, 'team') && !teams.includes(x.team as Team)) return null;
+  // Balanced is the absent default and is never written.
+  if (has(x, 'archetype') && (!isArchetypeId(x.archetype) || x.archetype === 'balanced')) return null;
   // Deathmatch always spawns and steps the frag table together.
   if (mode === 'deathmatch' && (!has(x, 'frags') || !has(x, 'deaths'))) return null;
   // Last Man Standing eliminates on the knockout that reaches zero health, so
@@ -265,6 +268,7 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     ...(has(x, 'deaths') ? { deaths: x.deaths as number } : {}),
     ...(has(x, 'damageDealt') ? { damageDealt: x.damageDealt as number } : {}),
     ...(has(x, 'team') ? { team: x.team as Team } : {}),
+    ...(has(x, 'archetype') ? { archetype: x.archetype as Fighter['archetype'] } : {}),
   };
 }
 

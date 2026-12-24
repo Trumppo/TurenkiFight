@@ -121,6 +121,8 @@ export type WsServerConfig = {
   maxTicks?: number;
   /** See `AuthoritativeWsSession`; default true. */
   openingCountdown?: boolean;
+  /** See `AuthoritativeWsSession`; default true. */
+  fighterTypes?: boolean;
   /** Opt-in repeatable session; see `AuthoritativeWsSession`. Default false. */
   allowRematch?: boolean;
   /**
@@ -470,6 +472,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     ...(config.maxLead === undefined ? {} : { maxLead: config.maxLead }),
     ...(config.maxTicks === undefined ? {} : { maxTicks: config.maxTicks }),
     ...(config.openingCountdown === undefined ? {} : { openingCountdown: config.openingCountdown }),
+    ...(config.fighterTypes === undefined ? {} : { fighterTypes: config.fighterTypes }),
     ...(config.allowRematch === undefined ? {} : { allowRematch: config.allowRematch }),
     rejoinWindowMs,
     onOutgoing: (targetConnectionId, message) => {

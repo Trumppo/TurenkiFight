@@ -1,9 +1,13 @@
 /**
- * Room-scoped presentation identity: a display name and a costume.
+ * Room-scoped identity: a display name and a costume.
  *
- * It is never part of the simulation state, snapshots, events, results or
- * hashes. Slot IDs P1-P8 remain the only identity the simulation knows.
+ * The name is presentation only. The costume decides one match setting, the
+ * fighter type (LOOK_ARCHETYPES), fixed when the match is created. Neither the
+ * name nor the costume id is part of the simulation state, and slot IDs P1-P8
+ * remain the only identity the simulation knows.
  */
+import { ARCHETYPES, type ArchetypeId } from '../simulation/archetypes';
+
 export const DISPLAY_NAME_MAX_CODE_POINTS = 12;
 /** Largest raw name accepted on the wire, in UTF-16 units, before cleaning. */
 export const DISPLAY_NAME_MAX_WIRE_LENGTH = 64;
@@ -16,6 +20,35 @@ export const LOOK_NAMES: Record<LookId, string> = {
   P5: 'STATION MASTER', P6: 'KIOSK VENDOR', P7: 'HOODED STUDENT', P8: 'COMMUTER',
 };
 export const isLookId = (value: unknown): value is LookId => LOOK_IDS.includes(value as LookId);
+
+/** The fighter type of each costume, chosen to suit how the fighter looks. */
+export const LOOK_ARCHETYPES: Record<LookId, ArchetypeId> = {
+  P1: 'reach', // RED COAT: tall duellist with long legs
+  P2: 'balanced', // BLUE JACKET: athletic all-rounder
+  P3: 'heavy', // RED HOOD: hulk with huge arms
+  P4: 'balanced', // GREEN COAT: steady old hand
+  P5: 'reach', // STATION MASTER: the tallest
+  P6: 'heavy', // KIOSK VENDOR: short, round and hard to push
+  P7: 'fast', // HOODED STUDENT: thin and light
+  P8: 'fast', // COMMUTER: lanky, long brisk steps
+};
+
+/** How the fighter choice names the type of a costume. */
+export const lookTypeLabel = (look: LookId): string => LOOK_ARCHETYPES[look].toUpperCase();
+
+/** What the type does, read from its data. */
+export function lookTypeSummary(look: LookId): string {
+  const { speedPct, damagePct, knockbackPct, reachPx } = ARCHETYPES[LOOK_ARCHETYPES[look]];
+  return `speed ${speedPct}%, damage ${damagePct}%, pushed ${knockbackPct}%, reach ${reachPx < 0 ? '' : '+'}${reachPx} px`;
+}
+
+/** Match configuration for the costumes each player wears. */
+export const lookArchetypes = (
+  playerIds: readonly string[], lookOf: (playerId: string) => string,
+): Record<string, ArchetypeId> => Object.fromEntries(playerIds.map(playerId => {
+  const look = lookOf(playerId);
+  return [playerId, isLookId(look) ? LOOK_ARCHETYPES[look] : 'balanced'];
+}));
 
 export type PlayerIdentity = { readonly name: string; readonly look: LookId };
 

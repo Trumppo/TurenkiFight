@@ -72,10 +72,11 @@ flowchart TD
 
 - The lobby owns local presentation choices and roster preparation.
 - The simulation owns fighters, teams, ticks, combat, scoring and results.
-- Character selection is a slot-to-texture mapping, never a simulation field.
+- The character id is a slot-to-texture mapping, never a simulation field. Its fighter type is match
+  configuration, fixed when the match is created ([FIGHTER_ARCHETYPES.md](FIGHTER_ARCHETYPES.md)).
 - Arena selection may affect local arena data, but presentation assets do not
   define collision geometry.
-- Online names and character looks are room-scoped presentation metadata; the
+- Online names and character looks are room-scoped metadata; the
   server owns READY and host-start eligibility, while simulation identity stays
   P1-P8.
 

@@ -31,7 +31,7 @@ const diagnostics = (page: Page) => page.evaluate<CharacterDiagnostics>(() => {
   };
 });
 
-test('local character selection remaps presentation only and persists', async ({ page }) => {
+test('local character selection shows the type, leaves the lobby state alone and persists', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('turenkifight.playerCount', '8');
     if (localStorage.getItem('turenkifight.characterSelections') === null) {
@@ -41,7 +41,7 @@ test('local character selection remaps presentation only and persists', async ({
   await enterLocalGame(page, '/');
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toBeVisible();
 
-  // Gate B technical: prove character change does not affect simulation state (locked recommendation)
+  // A choice in the lobby changes only what is drawn; the type applies at match start.
   const before = await diagnostics(page);
   await page.locator('[data-player="P1"] .hud-character-select').selectOption('P5');
   await page.waitForTimeout(100); // allow draw
@@ -59,13 +59,19 @@ test('local character selection remaps presentation only and persists', async ({
   // character's idle animation, not one timing-dependent animation frame.
   expect(after2.p1Texture).toMatch(/^sheet-fighter-P6-idle-\d+$/);
   expect(after2.stateJson).toBe(before.stateJson);
-  await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR');
+  await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR, HEAVY type');
   expect(after2.textureKeys).toHaveLength(8);
+  // The list is grouped by fighter type, and the lobby writes it under the fighter.
+  await expect(page.locator('[data-player="P1"] optgroup[label="HEAVY"] option')).toHaveText(['P3', 'P6']);
+  expect(await page.evaluate(() => {
+    const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    return [scene.typeTags.get('P1').text, scene.typeTags.get('P1').visible];
+  })).toEqual(['HEAVY', true]);
 
   await page.reload();
   await enterLocalGame(page);
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveValue('P6');
-  await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR');
+  await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR, HEAVY type');
 });
 
 test('character selectors follow the active player-count boundary', async ({ page }) => {
@@ -84,4 +90,11 @@ test('character selectors follow the active player-count boundary', async ({ pag
     return game.scene.getScene('StationScene').state.phase;
   })).toBe('countdown');
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toBeDisabled();
+  // The type labels belong to the lobby; P1 wears the P8 costume, so the match
+  // gives that fighter its fast type.
+  expect(await page.evaluate(() => {
+    const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => any } } }).__turenkiGame!;
+    const scene = game.scene.getScene('StationScene');
+    return [scene.state.fighters[0].archetype, scene.typeTags.get('P1').visible];
+  })).toEqual(['fast', false]);
 });

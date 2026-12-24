@@ -195,6 +195,7 @@ async function runLoopback(): Promise<void> {
       maxLead: MAX_LEAD_TICKS,
       maxTicks: ticks,
       openingCountdown: false,
+      fighterTypes: false,
       startDelayMs: START_DELAY_MS,
       firstTickDelayMs: FIRST_TICK_DELAY_MS,
       tickMode,

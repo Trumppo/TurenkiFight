@@ -578,6 +578,7 @@ async function runServerChild(): Promise<void> {
     maxLead: M14_MAX_LEAD_TICKS,
     maxTicks: ticks,
     openingCountdown: false,
+    fighterTypes: false,
     startDelayMs: M14_START_DELAY_MS,
     firstTickDelayMs: M14_FIRST_TICK_DELAY_MS,
     tickMode: 'interval',

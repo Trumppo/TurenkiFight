@@ -3132,3 +3132,23 @@ tasks:
     out_of_scope: [simulation, transport, prediction]
     notes: "Stage N1 of the plan in PR #251. Jump and landing sounds are still read from state and can rarely be missed."
     last_updated: "2026-12-24"
+
+  - id: FIGHTER-ARCHETYPES-N2
+    title: Give the eight fighters the approved balanced, fast, heavy and reach types (stage N2)
+    assigned_role: coder-session
+    session_id: ses_d57f80bf8ffexrzNQ94TwyJPcE
+    status: review
+    branch: logic/fighter-archetypes-n2
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/256"
+    priority: P2
+    specification: docs/FIGHTER_ARCHETYPES.md
+    depends_on: [LIVELY-BOTS]
+    scope: [src/game/simulation, src/game/protocol, src/game/session, src/game/input, src/game/presentation/StationScene.ts, src/online.ts, server/ws, benchmarks, tests, docs, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Each costume has a type that suits its look; values and mapping are listed data
+      - Deterministic through match configuration, snapshot validation, replay, local play, online and bots
+      - The type is shown at fighter choice, locally and online
+      - Bot matches show no dominating type
+    out_of_scope: [special-moves, new-art, protocol-messages, transport]
+    notes: "Owner request via the planning session, 2026-12-24. Do not merge without the owner."
+    last_updated: "2026-12-24"
