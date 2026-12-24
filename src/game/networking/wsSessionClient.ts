@@ -1,4 +1,4 @@
-import type { PlayerInput } from '../simulation/types';
+import type { GameEvent, PlayerInput } from '../simulation/types';
 import { MAX_PLAYERS_PER_FRAME } from '../protocol/inputFrame';
 import type { StateSnapshot } from '../protocol/stateSnapshot';
 import {
@@ -42,6 +42,8 @@ export type SessionClientHandlers = {
     matchId?: number;
   }) => void;
   onSnapshot?: (snapshot: StateSnapshot) => void;
+  /** Events up to the snapshot that follows; only when the address asked for them. */
+  onEvents?: (events: readonly GameEvent[]) => void;
   onError?: (error: { code: string; message: string; targetTick?: number }) => void;
   onPong?: (sequence: number) => void;
   /** `result` is the server-authored ranking; absent on the legacy message. */
@@ -267,6 +269,9 @@ export class SessionClientCore {
       case 'snapshot':
         this.snapshot = message.snapshot;
         this.handlers.onSnapshot?.(message.snapshot);
+        return;
+      case 'events':
+        this.handlers.onEvents?.(message.events);
         return;
       case 'error':
         this.handlers.onError?.({

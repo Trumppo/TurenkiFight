@@ -71,6 +71,13 @@ Behaviour decisions:
 - Bots are seeded per match from the fixed base seed and the room's `matchId`, so each match of a room plays differently and the same history repeats. Match 1 keeps the base seed. Local play is unchanged.
 - The session option `openingCountdown: false` is for benchmarks and transport tests whose tick references start in `fighting`. No server command exposes it.
 
+**Addition (LAN-ROBUSTNESS-N1): every game event reaches the client.**
+
+- A snapshot carries the events of its own tick only. A client that adds `?events=1` to the socket address also gets, before each broadcast snapshot, `{"version":1,"kind":"events","tick":T,"events":[...]}`: every event since the previous snapshot, up to and including tick `T`, in order, once. The list may be empty.
+- Simulation, snapshots and the client envelope are unchanged. The snapshot's own events stay in it, so a client uses either the message or the snapshot, not both.
+- Events from a time when a client had no connection are not replayed to it; a rejoining client can get the few since the last broadcast snapshot.
+- Compatibility: version stays 1. An older server ignores the query, and the client then reads state changes as before. An older client never sends the query and is sent no new message.
+
 5. **Tick/sequence exhaustion:** reject and require session reset; never wrap silently.
 
 These decisions approve the contract only. Transport choice (WebSocket vs WebRTC), authentication provider, encryption and production deployment remain separate gates.

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession } from '../../server/ws/nodeWsClient';
+import { GUARD_TICKS } from '../../src/game/simulation/closeCombat';
 import { MOVES } from '../../src/game/simulation/step';
 import type { GameState } from '../../src/game/simulation/types';
 import { endCountdown, endMatch, walkIntoReach } from './serverClock';
@@ -102,6 +103,47 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
   await button(page, 2, false);
   await expect.poll(() => live('P2').hitsReceived, { timeout: 0 }).toBeGreaterThan(0);
   await expect.poll(async () => (await bridge<Record<string, number>>(page, 'cues')).hit ?? 0).toBeGreaterThan(0);
+  // Delivered once: as many hit sounds as hits, however many frames draw them.
+  await ticks(12);
+  await frames(page);
+  expect((await bridge<Record<string, number>>(page, 'cues')).hit).toBe(live('P2').hitsReceived);
+});
+
+test('a blocked punch is heard once, though its push is drawn over several frames', async ({ page }) => {
+  server = await start('auto');
+  await addPad(page);
+  await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P1`);
+  await expect.poll(() => bridge(page, 'state')).toBe('joined');
+  const peer = await openNodeSession({ url: server.url!, handlers: {} });
+  peer.client.join(['P2']);
+  try {
+    await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+    endCountdown(server);
+    const room = server.room as unknown as { state: GameState };
+    const live = (id: string) => room.state.fighters.find(item => item.id === id)!;
+    const blocks = async () => (await bridge<Record<string, number>>(page, 'cues')).block ?? 0;
+    // P2 is placed before the guard goes up: a guarding fighter that moves reads as pushed back.
+    await ticks(3);
+    live('P2').x = live('P1').x + 10;
+    live('P2').y = live('P1').y;
+    await ticks(12);
+    const stepOnce = server.room.stepOnce.bind(server.room);
+    server.room.stepOnce = () => {
+      live('P2').guardFrames = GUARD_TICKS;
+      return stepOnce();
+    };
+    await ticks(12);
+    const guardedX = live('P2').x;
+    await button(page, 2, true);
+    await expect.poll(() => live('P2').x, { intervals: [20], timeout: 0 }).toBeGreaterThan(guardedX);
+    await button(page, 2, false);
+    await expect.poll(blocks, { timeout: 0 }).toBeGreaterThan(0);
+    await ticks(30);
+    await frames(page);
+    expect(await blocks()).toBe(1);
+  } finally {
+    peer.close();
+  }
 });
 
 test('gamepad Start readies up and starts the room', async ({ page, context }) => {

@@ -2,7 +2,7 @@ import type { StateSnapshot } from '../protocol/stateSnapshot';
 import { isRejoinToken, isRoomCode, normalizeRoomCode, type RoomConfiguration } from '../session/sessionEnvelope';
 import { cleanDisplayName, isLookId, type LookId, type PlayerIdentity } from '../session/playerIdentity';
 import { TICK_RATE } from '../simulation/step';
-import type { GameState, PlayerInput } from '../simulation/types';
+import type { GameEvent, GameState, PlayerInput } from '../simulation/types';
 import {
   openBrowserSession,
   type BrowserSession,
@@ -10,7 +10,7 @@ import {
 } from './browserWsAdapter';
 import { interpolateTimedSnapshots, type TimedSnapshot } from './snapshotInterpolation';
 import type { SessionClientHandlers } from './wsSessionClient';
-import type { SnapshotHz, WsMatchResult } from './wsMessages';
+import { EVENTS_QUERY, type SnapshotHz, type WsMatchResult } from './wsMessages';
 
 /**
  * Browser online match client: one authoritative WebSocket session, no local
@@ -33,6 +33,8 @@ export const ONLINE_PING_INTERVAL_MS = 250;
 export const ONLINE_CONNECT_TIMEOUT_MS = 10_000;
 export const ONLINE_STALE_SNAPSHOT_MS = 3_000;
 export const ONLINE_SNAPSHOT_HISTORY = 3;
+/** Events older than this when read are dropped, not played all at once. */
+export const ONLINE_EVENT_MAX_AGE_TICKS = TICK_RATE;
 const MAX_INPUT_LEAD = 8;
 /** Input frames the client may send back to back after a quiet spell. */
 export const ONLINE_INPUT_BURST = MAX_INPUT_LEAD + 1;
@@ -174,6 +176,11 @@ export class OnlineMatchController {
 
   private statusValue: OnlineStatus = { state: 'idle', message: 'Not connected.' };
   private snapshots: TimedSnapshot[] = [];
+  /** Events whose snapshot has not arrived yet, then those not yet read. */
+  private arrivingEvents: GameEvent[] = [];
+  private unreadEvents: GameEvent[] = [];
+  /** An older server sends none; presentation then reads state changes. */
+  private eventsDelivered = false;
   private snapshotCountValue = 0;
   private lastSnapshotAt: number | null = null;
   private rttSamples: number[] = [];
@@ -275,6 +282,23 @@ export class OnlineMatchController {
     return this.clock();
   }
 
+  /**
+   * The events received since the last call, each exactly once; null when the
+   * server does not send them.
+   */
+  takeEvents(): GameEvent[] | null {
+    if (!this.eventsDelivered) return null;
+    const oldest = (this.latestState()?.tick ?? 0) - ONLINE_EVENT_MAX_AGE_TICKS;
+    const events = this.unreadEvents.filter(event => event.tick >= oldest);
+    this.unreadEvents = [];
+    return events;
+  }
+
+  private clearEvents(): void {
+    this.arrivingEvents = [];
+    this.unreadEvents = [];
+  }
+
   /** The input source is read at 60 Hz and at most a few ticks ahead. */
   setInputReader(reader: (() => PlayerInput) | null): void {
     this.inputReader = reader;
@@ -365,6 +389,7 @@ export class OnlineMatchController {
           // interpolation history are stale. Drop them before the new countdown.
           this.terminal = false;
           this.snapshots = [];
+          this.clearEvents();
           this.snapshotCountValue = 0;
           this.lastSnapshotAt = null;
           this.matchResultValue = null;
@@ -380,6 +405,11 @@ export class OnlineMatchController {
         this.startInputTimer();
         // A finished match stopped the pings; a rematch needs them again.
         if (this.pingTimer === null) this.startPingTimer();
+      },
+      onEvents: events => {
+        if (attempt !== this.attemptToken) return;
+        this.eventsDelivered = true;
+        this.arrivingEvents.push(...events);
       },
       onSnapshot: snapshot => {
         if (attempt !== this.attemptToken) return;
@@ -438,6 +468,7 @@ export class OnlineMatchController {
         this.running = false;
         this.stopInputTimer();
         this.snapshots = [];
+        this.clearEvents();
         this.snapshotCountValue = 0;
         this.lastSnapshotAt = null;
         this.matchStartedAt = null;
@@ -510,7 +541,7 @@ export class OnlineMatchController {
     const open = (): void => {
       try {
         const session = openBrowserSession({
-          url: this.urlValue,
+          url: `${this.urlValue}${parsed.pathname === '/' ? '/' : ''}?${EVENTS_QUERY}=1`,
           roomId: ROOM_ID,
           handlers,
           ...(this.socketFactory === undefined ? {} : { socketFactory: this.socketFactory }),
@@ -640,6 +671,7 @@ export class OnlineMatchController {
     // Leaving also drops the received view: nothing may keep presenting the
     // departed match's mode, timer, scores or RTT as if the link were live.
     this.snapshots = [];
+    this.clearEvents();
     this.snapshotCountValue = 0;
     this.lastSnapshotAt = null;
     this.rttSamples = [];
@@ -668,6 +700,10 @@ export class OnlineMatchController {
     if (!latest || snapshot.state.tick > latest.snapshot.state.tick) {
       this.snapshots.push({ snapshot, receivedAt });
       if (this.snapshots.length > ONLINE_SNAPSHOT_HISTORY) this.snapshots.shift();
+      // Bounded even while nothing reads them, as in a hidden tab.
+      const oldest = snapshot.state.tick - ONLINE_EVENT_MAX_AGE_TICKS;
+      this.unreadEvents = [...this.unreadEvents, ...this.arrivingEvents].filter(event => event.tick >= oldest);
+      this.arrivingEvents = [];
     }
     if (this.joined && !this.running && !this.terminal) {
       this.running = true;
@@ -769,6 +805,7 @@ export class OnlineMatchController {
     this.stopTimers();
     this.session = null;
     this.snapshots = [];
+    this.clearEvents();
     this.snapshotCountValue = 0;
     this.lastSnapshotAt = null;
     this.rttSamples = [];
@@ -778,6 +815,7 @@ export class OnlineMatchController {
     this.matchStartedAt = null;
     this.matchResultValue = null;
     this.rematchRefusedCodeValue = null;
+    this.eventsDelivered = false;
     this.nextTick = 0;
     this.inputBudget = ONLINE_INPUT_BURST;
     this.inputBudgetAt = 0;
