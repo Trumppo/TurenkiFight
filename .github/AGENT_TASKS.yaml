@@ -2731,3 +2731,61 @@ tasks:
     out_of_scope: [simulation-changes, protocol, server, other-fighters, other-arenas, paid-image-generation]
     notes: "Owner approval of the look is required before merge; do not merge on CI alone."
     last_updated: "2026-12-23"
+
+  - id: KNOCKDOWN-GETUP
+    title: Knockdown and automatic get-up (combat slice 1)
+    assigned_role: coder-session
+    session_id: coder-session-20261224-knockdown
+    status: in_progress
+    branch: logic/knockdown
+    priority: P1
+    specification: docs/KNOCKDOWN.md
+    depends_on: []
+    scope: [src/game/simulation, src/game/protocol/stateSnapshot.ts, src/game/input/botPolicy.ts, src/game/presentation/knockdownPose.ts, src/game/presentation/OnlineScene.ts, src/game/presentation/StationScene.ts, tests, docs/KNOCKDOWN.md, docs/GAME_DESIGN_DECISIONS.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A jump kick or a thrown item knocks down a surviving target, without randomness, with the values held as data
+      - A knocked down fighter takes no damage, stands up after about 1.2 s and is briefly protected
+      - A knockout stays separate; every mode, local and online play and bots handle the state
+      - Snapshot compatibility is documented and the simulation stays deterministic
+    out_of_scope: [fighter-throws, guard, item-rules, new-art]
+    notes: "Owner approved implementing the approved design in slices on 2026-12-24. Minimal fallback poses only."
+    last_updated: "2026-12-24"
+
+  - id: FIGHTER-THROW-DOWNED
+    title: Pick up and throw a downed fighter (combat slice 2)
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/GAME_DESIGN_DECISIONS.md
+    depends_on: [KNOCKDOWN-GETUP]
+    scope: [src/game/simulation, src/game/protocol, src/game/input, src/game/presentation, tests, docs]
+    acceptance:
+      - A free-handed fighter can pick up and throw a knocked down fighter; the pickup is slower and interruptible
+      - Pickup, flight, landing and impact cost no HP; a thrown body knocks down standing fighters without making them projectiles
+      - Regrab protection prevents endless chains
+
+  - id: FIGHTER-THROW-GUARD
+    title: Standing throw and guard (combat slice 3)
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/GAME_DESIGN_DECISIONS.md
+    depends_on: [FIGHTER-THROW-DOWNED]
+    scope: [src/game/simulation, src/game/protocol, src/game/input, src/game/presentation, tests, docs]
+    acceptance:
+      - Punch+kick with free hands throws a nearby standing fighter; punch+jump is a short all-direction guard
+      - Attacks interrupt throw startup, guard stops normal strikes, a throw beats guard
+      - Two-button recognition is tested against accidental input
+
+  - id: ITEM-RULES-MELEE
+    title: Approved item rules, then a melee item (combat slice 4)
+    assigned_role: coder-session
+    status: backlog
+    priority: P2
+    specification: docs/GAME_DESIGN_DECISIONS.md
+    depends_on: [FIGHTER-THROW-GUARD]
+    scope: [src/game/simulation, src/game/protocol, src/game/input, src/game/presentation, tests, docs]
+    acceptance:
+      - Standing empty-handed fighters pick up automatically; punch uses the item and punch+kick throws it
+      - An item lasts 15 s from first pickup and blinks faster during the last 3 s without cancelling a committed attack
+      - A melee item works as data plus art, causing strong stagger and no automatic knockdown
