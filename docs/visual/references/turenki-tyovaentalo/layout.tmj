@@ -1,0 +1,1617 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 160,
+ "height": 120,
+ "tilewidth": 8,
+ "tileheight": 8,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "xMap",
+   "value": "112:48,1217:592",
+   "type": "string"
+  },
+  {
+   "name": "yMap",
+   "value": "200:22,243:34,440:96,680:210",
+   "type": "string"
+  },
+  {
+   "name": "groundTop",
+   "value": 178,
+   "type": "int"
+  },
+  {
+   "name": "seed",
+   "value": 41,
+   "type": "int"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "photo",
+   "type": "imagelayer",
+   "image": "photo.jpg",
+   "imagewidth": 1280,
+   "imageheight": 960,
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": 2,
+   "name": "far",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 1,
+     "name": "birch behind middle gable",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 178,
+     "height": 190,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ],
+     "x": 612,
+     "y": 140
+    },
+    {
+     "id": 2,
+     "name": "birch behind right gable",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 190,
+     "height": 155,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ],
+     "x": 930,
+     "y": 185
+    },
+    {
+     "id": 3,
+     "name": "birch right 1",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 130,
+     "height": 410,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 196,
+       "type": "int"
+      }
+     ],
+     "x": 1090,
+     "y": 190
+    },
+    {
+     "id": 4,
+     "name": "birch right 2",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 125,
+     "height": 410,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 196,
+       "type": "int"
+      }
+     ],
+     "x": 1175,
+     "y": 110
+    },
+    {
+     "id": 5,
+     "name": "tree left",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 130,
+     "height": 210,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 196,
+       "type": "int"
+      }
+     ],
+     "x": 20,
+     "y": 400
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "ground",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 49,
+     "name": "verge bottom left",
+     "type": "grass",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": -60,
+     "y": 900,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 172,
+       "y": 5
+      },
+      {
+       "x": 310,
+       "y": 45
+      },
+      {
+       "x": 480,
+       "y": 100
+      },
+      {
+       "x": 0,
+       "y": 100
+      }
+     ]
+    },
+    {
+     "id": 50,
+     "name": "verge right",
+     "type": "grass",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 1185,
+     "y": 670,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 155,
+       "y": -15
+      },
+      {
+       "x": 155,
+       "y": 90
+      },
+      {
+       "x": 65,
+       "y": 55
+      }
+     ]
+    },
+    {
+     "id": 51,
+     "name": "verge left",
+     "type": "grass",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": -60,
+     "y": 615,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 190,
+       "y": 7
+      },
+      {
+       "x": 275,
+       "y": 33
+      },
+      {
+       "x": 0,
+       "y": 53
+      }
+     ]
+    },
+    {
+     "id": 52,
+     "name": "crack 1",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 150,
+     "y": 790,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 150,
+       "y": 15
+      },
+      {
+       "x": 205,
+       "y": 40
+      },
+      {
+       "x": 370,
+       "y": 48
+      }
+     ]
+    },
+    {
+     "id": 53,
+     "name": "crack 2",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 700,
+     "y": 760,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 90,
+       "y": 32
+      },
+      {
+       "x": 205,
+       "y": 40
+      }
+     ]
+    },
+    {
+     "id": 54,
+     "name": "crack 3",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 880,
+     "y": 880,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 130,
+       "y": 22
+      },
+      {
+       "x": 180,
+       "y": 60
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "building",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 6,
+     "name": "left gable wall",
+     "type": "wall",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "light",
+       "value": 0.86,
+       "type": "float"
+      }
+     ],
+     "x": 137,
+     "y": 444,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 43,
+       "y": -129
+      },
+      {
+       "x": 131,
+       "y": -4
+      },
+      {
+       "x": 139,
+       "y": 1
+      },
+      {
+       "x": 139,
+       "y": 181
+      },
+      {
+       "x": 0,
+       "y": 164
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "entry wall",
+     "type": "wall",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "light",
+       "value": 0.93,
+       "type": "float"
+      }
+     ],
+     "x": 276,
+     "y": 440,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 239,
+       "y": 0
+      },
+      {
+       "x": 239,
+       "y": 195
+      },
+      {
+       "x": 0,
+       "y": 185
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "left roof",
+     "type": "roof",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 180,
+     "y": 298,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 360,
+       "y": 37
+      },
+      {
+       "x": 288,
+       "y": 147
+      },
+      {
+       "x": 88,
+       "y": 142
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "left verge",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "x": 114,
+     "y": 450,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 66,
+       "y": -152
+      },
+      {
+       "x": 154,
+       "y": -10
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "left eave",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 268,
+     "y": 441,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 202,
+       "y": 5
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "snow guard 1",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 1,
+       "type": "int"
+      }
+     ],
+     "x": 216,
+     "y": 350,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 274,
+       "y": 27
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "snow guard 2",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 1,
+       "type": "int"
+      }
+     ],
+     "x": 244,
+     "y": 392,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 211,
+       "y": 19
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "middle wall",
+     "type": "wall",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "light",
+       "value": 0.95,
+       "type": "float"
+      }
+     ],
+     "x": 482,
+     "y": 442,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 130,
+       "y": -184
+      },
+      {
+       "x": 326,
+       "y": -6
+      },
+      {
+       "x": 326,
+       "y": 236
+      },
+      {
+       "x": 33,
+       "y": 190
+      },
+      {
+       "x": 33,
+       "y": 3
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "right wall",
+     "type": "wall",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "light",
+       "value": 1.08,
+       "type": "float"
+      }
+     ],
+     "x": 808,
+     "y": 436,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 229,
+       "y": -186
+      },
+      {
+       "x": 354,
+       "y": -2
+      },
+      {
+       "x": 354,
+       "y": 204
+      },
+      {
+       "x": 0,
+       "y": 242
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "main roof",
+     "type": "roof",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 612,
+     "y": 243,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 154,
+       "y": 29
+      },
+      {
+       "x": 243,
+       "y": 49
+      },
+      {
+       "x": 425,
+       "y": -1
+      },
+      {
+       "x": 203,
+       "y": 185
+      },
+      {
+       "x": 183,
+       "y": 181
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "middle verge",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "x": 470,
+     "y": 443,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 142,
+       "y": -200
+      },
+      {
+       "x": 325,
+       "y": -19
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "right verge",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "x": 815,
+     "y": 428,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 222,
+       "y": -185
+      },
+      {
+       "x": 383,
+       "y": 18
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "chimney big",
+     "type": "chimney",
+     "rotation": 0,
+     "visible": true,
+     "width": 70,
+     "height": 88,
+     "properties": [],
+     "x": 765,
+     "y": 208
+    },
+    {
+     "id": 19,
+     "name": "chimney small",
+     "type": "chimney",
+     "rotation": 0,
+     "visible": true,
+     "width": 46,
+     "height": 58,
+     "properties": [],
+     "x": 852,
+     "y": 248
+    },
+    {
+     "id": 20,
+     "name": "corner left",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "x": 276,
+     "y": 445,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 177
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "corner entry",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 358,
+     "y": 498,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 136
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "corner middle",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 4,
+       "type": "int"
+      }
+     ],
+     "x": 812,
+     "y": 440,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 236
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "corner right",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 1162,
+     "y": 440,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 196
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "entry roof",
+     "type": "roof",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "light",
+       "value": 1.1,
+       "type": "float"
+      }
+     ],
+     "x": 284,
+     "y": 488,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 61,
+       "y": -32
+      },
+      {
+       "x": 156,
+       "y": -36
+      },
+      {
+       "x": 242,
+       "y": 4
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "entry roof edge",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 284,
+     "y": 492,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 242,
+       "y": 2
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "entry door",
+     "type": "door",
+     "rotation": 0,
+     "visible": true,
+     "width": 38,
+     "height": 102,
+     "properties": [],
+     "x": 308,
+     "y": 523
+    },
+    {
+     "id": 27,
+     "name": "entry step",
+     "type": "step",
+     "rotation": 0,
+     "visible": true,
+     "width": 64,
+     "height": 16,
+     "properties": [],
+     "x": 280,
+     "y": 624
+    },
+    {
+     "id": 28,
+     "name": "side door",
+     "type": "door",
+     "rotation": 0,
+     "visible": true,
+     "width": 26,
+     "height": 90,
+     "properties": [],
+     "x": 1108,
+     "y": 540
+    },
+    {
+     "id": 29,
+     "name": "side porch roof",
+     "type": "roof",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "light",
+       "value": 1.15,
+       "type": "float"
+      }
+     ],
+     "x": 1085,
+     "y": 500,
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 32,
+       "y": -21
+      },
+      {
+       "x": 101,
+       "y": -17
+      },
+      {
+       "x": 131,
+       "y": 24
+      },
+      {
+       "x": 3,
+       "y": 21
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "side porch edge",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 1088,
+     "y": 522,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 78,
+       "y": 3
+      },
+      {
+       "x": 102,
+       "y": -20
+      },
+      {
+       "x": 128,
+       "y": 2
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "side step",
+     "type": "step",
+     "rotation": 0,
+     "visible": true,
+     "width": 48,
+     "height": 18,
+     "properties": [],
+     "x": 1112,
+     "y": 630
+    },
+    {
+     "id": 32,
+     "name": "left window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 57,
+     "height": 60,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ],
+     "x": 169,
+     "y": 518
+    },
+    {
+     "id": 33,
+     "name": "middle attic",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 42,
+     "height": 62,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ],
+     "x": 609,
+     "y": 372
+    },
+    {
+     "id": 34,
+     "name": "middle window 1",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 32,
+     "height": 87,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 531,
+     "y": 509
+    },
+    {
+     "id": 35,
+     "name": "middle window 2",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 38,
+     "height": 94,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 599,
+     "y": 511
+    },
+    {
+     "id": 36,
+     "name": "right attic",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 42,
+     "height": 61,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ],
+     "x": 990,
+     "y": 372
+    },
+    {
+     "id": 37,
+     "name": "right window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 56,
+     "height": 98,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 4,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ],
+     "x": 985,
+     "y": 514
+    },
+    {
+     "id": 38,
+     "name": "ladder left",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1007,
+     "y": 436,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 76
+      }
+     ]
+    },
+    {
+     "id": 39,
+     "name": "ladder right",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1025,
+     "y": 436,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 76
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "rung",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1007,
+     "y": 448,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 18,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "rung",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1007,
+     "y": 462,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 18,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "rung",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1007,
+     "y": 476,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 18,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 43,
+     "name": "rung",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1007,
+     "y": 490,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 18,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 44,
+     "name": "rung",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a86a5e",
+       "type": "string"
+      }
+     ],
+     "x": 1007,
+     "y": 504,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 18,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "name": "name sign",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "text",
+       "value": "TURENGIN|TYÖVÄENTALO",
+       "type": "string"
+      }
+     ],
+     "point": true,
+     "x": 205,
+     "y": 458
+    },
+    {
+     "id": 46,
+     "name": "flagpole 1",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#b9b2bc",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 50,
+     "y": 318,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 314
+      }
+     ]
+    },
+    {
+     "id": 47,
+     "name": "flagpole 2",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#b9b2bc",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "x": 86,
+     "y": 428,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -3,
+       "y": 210
+      }
+     ]
+    },
+    {
+     "id": 48,
+     "name": "foundation",
+     "type": "base",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "properties": [],
+     "x": 137,
+     "y": 610,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 139,
+       "y": 17
+      },
+      {
+       "x": 378,
+       "y": 27
+      },
+      {
+       "x": 671,
+       "y": 70
+      },
+      {
+       "x": 1025,
+       "y": 32
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "front",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 55,
+     "name": "overhanging birch a",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 290,
+     "height": 330,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ],
+     "x": -40,
+     "y": -80
+    },
+    {
+     "id": 56,
+     "name": "overhanging birch b",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 270,
+     "height": 240,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ],
+     "x": 150,
+     "y": -90
+    },
+    {
+     "id": 57,
+     "name": "overhanging birch c",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 160,
+     "height": 220,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ],
+     "x": -30,
+     "y": 180
+    }
+   ]
+  }
+ ],
+ "nextlayerid": 6,
+ "nextobjectid": 58
+}
