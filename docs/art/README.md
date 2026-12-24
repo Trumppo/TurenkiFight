@@ -73,7 +73,7 @@ Optional fighter tags and what shows when a sheet lacks one:
 | `swing` | melee items, drawn only | `punch` |
 | `grab`, `lift`, `throw-body` | **in use**: picking up and throwing a downed fighter ([BODY_THROW.md](../BODY_THROW.md)) | `punch`, `idle`, `throw` |
 | `carried`, `thrown` | **in use**: the fighter being thrown; `carried` hangs from `grip` on the thrower's `carry` | `ko` |
-| `guard` | drawn only | `idle` |
+| `guard` | **in use**: the standing guard ([STANDING_THROW_GUARD.md](../STANDING_THROW_GUARD.md)) | `idle` |
 
 A knocked down fighter has three stars circling its head while lying, which a knocked out one never does;
 this works for the code-drawn art too. The `down-head` slice says where a sheet's downed head is.
@@ -103,8 +103,20 @@ to the rules and are the same for everyone.
 ![Poses of all eight](fighters/roster-poses.png)
 
 To change a look, edit its entry in `looks.mjs` and rerun the generator for that look only. Sheets are
-listed in `FIGHTER_SHEETS` in `src/game/presentation/fighterArt.ts`. A frame becomes a texture the
-first time it is shown, so unused looks cost only their sheet.
+listed in `FIGHTER_SHEETS` in `src/game/presentation/fighterArt.ts`.
+
+In the game, all eight and a knockdown of P1 and P2 (falling, down with stars, getting up, up again,
+knocked out):
+
+![Eight fighters online](fighters/in-game-online.png)
+
+![Knockdown of two sheet fighters](fighters/knockdown-in-game.png)
+
+### Cost
+
+The eight sheets are about 690 KB of PNG and 250 KB of JSON (15 KB gzipped). All are loaded at the
+start, about 39 MB of decoded pixels. A frame becomes a texture of its own only the first time it is
+shown, so the lobby has 6 frame textures and 8 portraits instead of several hundred.
 
 ## Before and after
 
@@ -130,7 +142,7 @@ again and, for comparison, knocked out.
 ## Items in the game
 
 Real renders, bottom to top of the story: pickup, holding right and left, throw, flight, shatter.
-P1 is the new sheet, P2 the code-drawn art.
+These pictures predate the P2-P8 sheets: P1 is a sheet, P2 the code-drawn art.
 
 ![Local game](items/in-game-local.png)
 

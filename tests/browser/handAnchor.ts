@@ -4,6 +4,12 @@ import { readFileSync } from 'node:fs';
 const sheetData = (look: string) => JSON.parse(readFileSync(`public/assets/fighters/${look.toLowerCase()}.json`, 'utf8'));
 const PIVOT = { x: 80, y: 108 };
 
+/** Where a sheet's knocked out numberplate sits, relative to a right-facing sprite. */
+export function koMarkerOffset(look: string): { x: number; y: number } {
+  const { bounds } = sheetData(look).meta.slices.find((slice: { name: string }) => slice.name === 'ko-marker').keys[0];
+  return { x: Math.round((bounds.x - PIVOT.x) * 0.6), y: Math.round((bounds.y - PIVOT.y) * 0.6) };
+}
+
 export function handOffset(texture: string, facing: number): { x: number; y: number } {
   const sheet = /^sheet-fighter-(P\d)-([a-z-]+)-(\d+)$/.exec(texture);
   if (sheet) {

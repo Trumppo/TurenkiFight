@@ -47,7 +47,7 @@ The bottle left the hand at knee height and looked like it was rolling. It now s
 | Recovery | second half of `throw-body` | `thrown`, then `down` |
 
 - The carried body's `grip` is placed on the thrower frame's `carry` anchor, turned by its angle, mirrored with the thrower and drawn behind them. The simulation position stays at `CARRY_Z`; only the drawing moves.
-- P1 uses its sheet art. P2-P8 have code-drawn reach, lift and throw poses with their own anchors, and carry the lying KO frame.
+- All eight fighters use their sheet art, with per-look `carry` and `grip` anchors. The code-drawn fallback has its own reach, lift and throw poses and carries the lying KO frame. The pictures below predate the P2-P8 sheets.
 - While the body is overhead the thrower's slot tag steps 34 px back so it does not cover the body.
 - The body is drawn facing as its thrower does from the lift until it is up again. Drawing only; the state's `facing` is untouched.
 

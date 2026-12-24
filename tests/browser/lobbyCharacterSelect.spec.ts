@@ -57,7 +57,7 @@ test('local character selection remaps presentation only and persists', async ({
   const after2 = await diagnostics(page);
   // The sprite keeps animating while the browser test polls; assert the chosen
   // character's idle animation, not one timing-dependent animation frame.
-  expect(after2.p1Texture).toMatch(/^local-fighter-P6-idle-\d+$/);
+  expect(after2.p1Texture).toMatch(/^sheet-fighter-P6-idle-\d+$/);
   expect(after2.stateJson).toBe(before.stateJson);
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR');
   expect(after2.textureKeys).toHaveLength(8);

@@ -5,9 +5,9 @@ import { shot } from './canvasShot';
 import { enterLocalGame, pauseLocalScene } from './titleFlow';
 
 /**
- * A real body throw, tick by tick, in both scenes: P1 (PNG sheet) throws P2
- * (code-drawn) into P3, and P2 throws P1. The body has to sit in the hands, at
- * the station and in the work hall (photo backdrop).
+ * A real body throw, tick by tick, in both scenes: P1 throws P2 into P3, and P2
+ * throws P1. The body has to sit in the hands, at the station and in the work
+ * hall (photo backdrop), and once more with the code-drawn art.
  */
 
 const input = (playerId: string, chord = false): PlayerInput =>
@@ -59,7 +59,8 @@ const PICTURES: ReadonlyArray<readonly [number, string]> = [
   [6, '1-reach'], [18, '2-crouch'], [28, '3-rise'], [34, '4-overhead'], [39, '5-windup'], [48, '6-flight'], [66, '7-landed'],
 ];
 
-async function tellStory(page: Page, hook: 'local' | 'online', thrower: 'P1' | 'P2', arena: Arena): Promise<void> {
+async function tellStory(page: Page, hook: 'local' | 'online', thrower: 'P1' | 'P2', arena: Arena,
+  classic = false): Promise<void> {
   const states = story(thrower, arena);
   const file = `${arena ? `${arena}-` : ''}${thrower.toLowerCase()}`;
   const who = thrower === 'P1' ? 0 : 1;
@@ -71,11 +72,11 @@ async function tellStory(page: Page, hook: 'local' | 'online', thrower: 'P1' | '
   for (const [since, name] of PICTURES) {
     // State 1 is the tick of the grab.
     await presentUpTo(since + 2);
-    await shot(page, hook, 'body-throw', `${file}-${name}`);
+    if (!classic) await shot(page, hook, 'body-throw', `${file}-${name}`);
   }
   await presentUpTo(states.length);
 
-  const prefix = thrower === 'P1' ? 'sheet-fighter-P1' : 'local-fighter-P2';
+  const prefix = `${classic ? 'local' : 'sheet'}-fighter-${thrower}`;
   const action = new RegExp(`^${prefix}-(grab|lift|throw-body)-(\\d)$`);
   const poses = drawn.map(fighters => action.exec(fighters[who]!.texture)?.slice(1).join('-')).filter(Boolean);
   expect(runs(poses)).toEqual([
@@ -138,3 +139,14 @@ for (const arena of [undefined, 'tyovaentalo'] as const) {
     });
   }
 }
+
+test('the code-drawn art picks up and throws a fighter too', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await enterLocalGame(page, '/?art=classic');
+  await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
+  await pauseLocalScene(page);
+  await tellStory(page, 'local', 'P2', undefined, true);
+  expect(errors).toEqual([]);
+});
