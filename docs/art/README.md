@@ -1,16 +1,17 @@
 # Pixel art: sheets, layers and how to edit them
 
-Pilot scope (task `ART-PILOT-PIXEL`): fighter look **P1** and the **Turenki station** backdrop.
-Everything else still uses the earlier code-drawn and SVG art. All of it is original and CC0
+Scope so far (tasks `ART-PILOT-PIXEL`, `ART-ITEMS-I1-I2`): fighter look **P1**, the **bottle** and the
+**Turenki station** backdrop. Everything else still uses the earlier code-drawn and SVG art. All of it is original and CC0
 (`LICENSE-ASSETS`); no third-party images are used.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `public/assets/fighters/p1.png` + `p1.json` | 1280x896 sheet of 160x112 cells, one row per animation, Aseprite JSON |
+| `public/assets/fighters/p1.png` + `p1.json` | 1280x2240 sheet of 160x112 cells, one row per animation, Aseprite JSON |
+| `public/assets/items/items.png` + `items.json` | 384x192 sheet of 48x48 cells, one row per `<item>:<state>` |
 | `public/assets/station/pixel/{sky,clouds,far,station,platform}.png` | 640x360 layers, back to front |
-| `scripts/art/fighterP1.mjs`, `stationBackground.mjs` | the generators that wrote those files (`pixelkit.mjs` is their toolkit) |
+| `scripts/art/fighterP1.mjs`, `items.mjs`, `stationBackground.mjs` | the generators that wrote those files (`pixelkit.mjs` is their toolkit) |
 
 One texel is one pixel of the 640x360 backbuffer. Open `?art=classic` to see the previous art.
 
@@ -18,13 +19,17 @@ One texel is one pixel of the 640x360 backbuffer. Open `?art=classic` to see the
 
 Both editors are free. In **LibreSprite** use *File > Import Sprite Sheet* with 160x112 cells, edit,
 then *File > Export Sprite Sheet* back over `p1.png` with the same grid (no trim, no padding). In
-**Pixelorama** import the PNG as a sprite sheet with 8 columns and 8 rows and export it the same way.
+**Pixelorama** import the PNG as a sprite sheet with 8 columns and 20 rows and export it the same way.
 While the grid stays the same, `p1.json` needs no change. Layers are ordinary PNGs.
+
+**Keep the committed JSON.** A JSON re-exported by an editor lacks the `hand`, `carry` and `grip`
+fields below: held items then fall back to a fixed spot in front of the chest.
 
 **After a hand edit, do not rerun the generator for that file: it overwrites it.**
 
 ```bash
 node scripts/art/fighterP1.mjs          # rewrites p1.png and p1.json
+node scripts/art/items.mjs              # rewrites items.png and items.json
 node scripts/art/stationBackground.mjs  # rewrites the five layers
 ```
 
@@ -40,6 +45,39 @@ node scripts/art/stationBackground.mjs  # rewrites the five layers
   ticks. Keep the durations in step with those (`MOVES` in `step.ts`) so the extended frame lands
   on the active ticks; `tests/fighter-sheet.test.ts` checks it.
 * A sheet that fails to load or parse is skipped with a console warning and the built-in art is used.
+
+## Items, hands and fighter throws
+
+Fighter frames carry their own fields next to Aseprite's:
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `hand: {x, y, angle, front}` | every frame | cell pixel of the holding fist; item direction in degrees (0 = up, clockwise, facing right); `front` draws the item over the fighter |
+| `carry: {x, y, angle, front}` | frames that hold another fighter | where the carried body goes; `angle` turns its frame |
+| `grip: {x, y}` | `carried`, `thrown`, and every item frame | the point of this frame that is placed on an anchor |
+
+A held item is drawn at the hand, mirrored with the fighter, and the 5-texel circle around the hand
+is redrawn over it, so fingers wrap the neck. Code-drawn fighters use `localFighterHand()` instead.
+
+Item tags: `held` (one frame per 45 degrees around the grip), `spin` (the same turns around the
+middle), `ground`, `break`. A new item needs the same four tags under its own name.
+
+Optional fighter tags and what shows when a sheet lacks one:
+
+| Tag | Use | Fallback |
+| --- | --- | --- |
+| `pickup`, `throw` | **in use**: played when an item's state changes, locally and online | `idle` (nothing), `punch` |
+| `knockdown`, `down`, `getup` | **in use**: follow `knockdownTag()`, fall and get-up stretched over the state's own ticks | `hit`, `ko`, `hit` |
+| `swing` | melee items, drawn only | `punch` |
+| `grab`, `lift`, `throw-body` | throwing another fighter, drawn only | `punch`, `idle`, `throw` |
+| `carried`, `thrown` | the fighter being thrown, drawn only | `hit` |
+| `guard` | drawn only | `idle` |
+
+A knocked down fighter has three stars circling its head while lying, which a knocked out one never does;
+this works for the code-drawn art too. The `down-head` slice says where P1's lying head is.
+
+"Drawn only" means no rule triggers it yet. Items are planned to last by time and blink in their
+last seconds; that is rules work and nothing here counts hits.
 
 ## Adding the next fighter
 
@@ -58,3 +96,30 @@ P1 poses at 1x (top: before, bottom: after):
 At 4x:
 
 ![P1 poses 4x](pilot-pixel/before-after-p1-4x.png)
+
+## Knockdown in the game
+
+Online snapshots from the real rules, left to right and top to bottom: falling, down, getting up, up
+again and, for comparison, knocked out.
+
+![Knockdown](items/knockdown-in-game.png)
+
+## Items in the game
+
+Real renders, bottom to top of the story: pickup, holding right and left, throw, flight, shatter.
+P1 is the new sheet, P2 the code-drawn art.
+
+![Local game](items/in-game-local.png)
+
+Online snapshots, same scenario:
+
+![Online](items/in-game-online.png)
+
+P1's item poses with the bottle on the anchor, and the item sheet:
+
+![Item poses](items/item-poses.png)
+
+Knockdown, down, get-up, grab, lift, body throw, carried, thrown and guard (the carried fighter is
+composed on the `carry` anchor by the preview, not by the game):
+
+![Fighter throw and guard poses](items/throw-guard-poses.png)
