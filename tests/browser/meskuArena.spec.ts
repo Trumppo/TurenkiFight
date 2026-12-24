@@ -15,7 +15,7 @@ for (const size of sizes) {
     await page.setViewportSize({ width: size.width, height: size.height });
     const assetResponses: number[] = [];
     page.on('response', response => {
-      if (response.url().includes('/assets/mesku/ravintola-mesku-evening.svg')) assetResponses.push(response.status());
+      if (response.url().includes('/assets/mesku/backdrop.png')) assetResponses.push(response.status());
     });
     await enterLocalGame(page, '/?arena=mesku');
     const canvas = page.locator('#game canvas');

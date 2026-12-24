@@ -39,6 +39,7 @@ describe('persistent fighter player markers', () => {
       kkauppaClassic: { face: 3.34, outline: 4.72 },
       kkauppaRetro: { face: 3.76, outline: 4.2 },
       meskuRetro: { face: 4.86, outline: 3.25 },
+      tyovaentaloRetro: { face: 3.85, outline: 4.1 },
     });
     for (const [arenaStyle, floor] of Object.entries(FIGHTER_MARKER_FLOORS)) {
       expect(contrastRatio(FIGHTER_MARKER_FACE, floor), `${arenaStyle} face contrast`).toBeGreaterThanOrEqual(FIGHTER_MARKER_CONTRAST_THRESHOLD);

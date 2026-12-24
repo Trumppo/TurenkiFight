@@ -54,13 +54,13 @@ export type ArenaRules = {
 
 /**
  * Closed union of arena rule ids, in the same order as the presentation arena
- * list (`station`, `mesku`, `kkauppa`). Unknown ids fail fast instead of
+ * list (`station`, `mesku`, `kkauppa`, `tyovaentalo`). Unknown ids fail fast instead of
  * silently behaving like the station.
  */
-export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa'];
+export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo'];
 
 /**
- * First-slice arena table. Only K-kauppa owns a hazard; the station and Mesku
+ * First-slice arena table. Only K-kauppa owns a hazard; the other arenas
  * keep `hazard: null`, so Deathmatch's shrinking zone stays a mode rule and no
  * arena/mode combination needs a new branch.
  *
@@ -71,6 +71,7 @@ export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkau
 export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
   station: { id: 'station', hazard: null },
   mesku: { id: 'mesku', hazard: null },
+  tyovaentalo: { id: 'tyovaentalo', hazard: null },
   kkauppa: {
     id: 'kkauppa',
     hazard: {

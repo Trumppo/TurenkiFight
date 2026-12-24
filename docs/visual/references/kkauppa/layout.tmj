@@ -1,0 +1,1459 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 80,
+ "height": 45,
+ "tilewidth": 8,
+ "tileheight": 8,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "xMap",
+   "value": "0:0,640:640",
+   "type": "string"
+  },
+  {
+   "name": "yMap",
+   "value": "0:0,360:360",
+   "type": "string"
+  },
+  {
+   "name": "interior",
+   "value": true,
+   "type": "bool"
+  },
+  {
+   "name": "groundTop",
+   "value": 198,
+   "type": "int"
+  },
+  {
+   "name": "seed",
+   "value": 7,
+   "type": "int"
+  },
+  {
+   "name": "yard",
+   "value": "#77827e,#727d79,#727d79,#6d7874,#66706d",
+   "type": "string"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "building",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 1,
+     "name": "ceiling",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 20,
+     "x": 0,
+     "y": 0,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#3e4a56",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "upper wall",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 56,
+     "x": 0,
+     "y": 20,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#59696e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "shop window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 42,
+     "x": 30,
+     "y": 24,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "shop window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 42,
+     "x": 126,
+     "y": 24,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "shop window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 42,
+     "x": 222,
+     "y": 24,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "shop window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 42,
+     "x": 318,
+     "y": 24,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "shop window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 42,
+     "x": 414,
+     "y": 24,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "shop window",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 42,
+     "x": 510,
+     "y": 24,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "spruces outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 31,
+     "y": 65,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": -13
+      },
+      {
+       "x": 6,
+       "y": -21
+      },
+      {
+       "x": 12,
+       "y": -11
+      },
+      {
+       "x": 17,
+       "y": -17
+      },
+      {
+       "x": 23,
+       "y": -8
+      },
+      {
+       "x": 32,
+       "y": -25
+      },
+      {
+       "x": 39,
+       "y": -10
+      },
+      {
+       "x": 47,
+       "y": -15
+      },
+      {
+       "x": 54,
+       "y": -7
+      },
+      {
+       "x": 61,
+       "y": -20
+      },
+      {
+       "x": 68,
+       "y": -10
+      },
+      {
+       "x": 75,
+       "y": -16
+      },
+      {
+       "x": 82,
+       "y": -9
+      },
+      {
+       "x": 82,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "spruces outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 127,
+     "y": 65,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": -13
+      },
+      {
+       "x": 6,
+       "y": -21
+      },
+      {
+       "x": 12,
+       "y": -11
+      },
+      {
+       "x": 17,
+       "y": -17
+      },
+      {
+       "x": 23,
+       "y": -8
+      },
+      {
+       "x": 32,
+       "y": -25
+      },
+      {
+       "x": 39,
+       "y": -10
+      },
+      {
+       "x": 47,
+       "y": -15
+      },
+      {
+       "x": 54,
+       "y": -7
+      },
+      {
+       "x": 61,
+       "y": -20
+      },
+      {
+       "x": 68,
+       "y": -10
+      },
+      {
+       "x": 75,
+       "y": -16
+      },
+      {
+       "x": 82,
+       "y": -9
+      },
+      {
+       "x": 82,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "spruces outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 223,
+     "y": 65,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": -13
+      },
+      {
+       "x": 6,
+       "y": -21
+      },
+      {
+       "x": 12,
+       "y": -11
+      },
+      {
+       "x": 17,
+       "y": -17
+      },
+      {
+       "x": 23,
+       "y": -8
+      },
+      {
+       "x": 32,
+       "y": -25
+      },
+      {
+       "x": 39,
+       "y": -10
+      },
+      {
+       "x": 47,
+       "y": -15
+      },
+      {
+       "x": 54,
+       "y": -7
+      },
+      {
+       "x": 61,
+       "y": -20
+      },
+      {
+       "x": 68,
+       "y": -10
+      },
+      {
+       "x": 75,
+       "y": -16
+      },
+      {
+       "x": 82,
+       "y": -9
+      },
+      {
+       "x": 82,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "spruces outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 319,
+     "y": 65,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": -13
+      },
+      {
+       "x": 6,
+       "y": -21
+      },
+      {
+       "x": 12,
+       "y": -11
+      },
+      {
+       "x": 17,
+       "y": -17
+      },
+      {
+       "x": 23,
+       "y": -8
+      },
+      {
+       "x": 32,
+       "y": -25
+      },
+      {
+       "x": 39,
+       "y": -10
+      },
+      {
+       "x": 47,
+       "y": -15
+      },
+      {
+       "x": 54,
+       "y": -7
+      },
+      {
+       "x": 61,
+       "y": -20
+      },
+      {
+       "x": 68,
+       "y": -10
+      },
+      {
+       "x": 75,
+       "y": -16
+      },
+      {
+       "x": 82,
+       "y": -9
+      },
+      {
+       "x": 82,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "spruces outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 415,
+     "y": 65,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": -13
+      },
+      {
+       "x": 6,
+       "y": -21
+      },
+      {
+       "x": 12,
+       "y": -11
+      },
+      {
+       "x": 17,
+       "y": -17
+      },
+      {
+       "x": 23,
+       "y": -8
+      },
+      {
+       "x": 32,
+       "y": -25
+      },
+      {
+       "x": 39,
+       "y": -10
+      },
+      {
+       "x": 47,
+       "y": -15
+      },
+      {
+       "x": 54,
+       "y": -7
+      },
+      {
+       "x": 61,
+       "y": -20
+      },
+      {
+       "x": 68,
+       "y": -10
+      },
+      {
+       "x": 75,
+       "y": -16
+      },
+      {
+       "x": 82,
+       "y": -9
+      },
+      {
+       "x": 82,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "spruces outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 511,
+     "y": 65,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": -13
+      },
+      {
+       "x": 6,
+       "y": -21
+      },
+      {
+       "x": 12,
+       "y": -11
+      },
+      {
+       "x": 17,
+       "y": -17
+      },
+      {
+       "x": 23,
+       "y": -8
+      },
+      {
+       "x": 32,
+       "y": -25
+      },
+      {
+       "x": 39,
+       "y": -10
+      },
+      {
+       "x": 47,
+       "y": -15
+      },
+      {
+       "x": 54,
+       "y": -7
+      },
+      {
+       "x": 61,
+       "y": -20
+      },
+      {
+       "x": 68,
+       "y": -10
+      },
+      {
+       "x": 75,
+       "y": -16
+      },
+      {
+       "x": 82,
+       "y": -9
+      },
+      {
+       "x": 82,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "wall",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 124,
+     "x": 0,
+     "y": 74,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8a191",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "wall trim",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 5,
+     "x": 0,
+     "y": 74,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#bfb59d",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "wall shade",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 640,
+     "height": 6,
+     "x": 0,
+     "y": 79,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#918b80",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "ceiling lamp 1",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 126,
+     "y": 10,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 22,
+       "type": "int"
+      },
+      {
+       "name": "colour",
+       "value": "#d6e0d8",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 19,
+     "name": "ceiling lamp 2",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 320,
+     "y": 10,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 22,
+       "type": "int"
+      },
+      {
+       "name": "colour",
+       "value": "#d6e0d8",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 20,
+     "name": "ceiling lamp 3",
+     "type": "lamp",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 514,
+     "y": 10,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 22,
+       "type": "int"
+      },
+      {
+       "name": "colour",
+       "value": "#d6e0d8",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 21,
+     "name": "bread aisle",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 132,
+     "y": 90,
+     "properties": [
+      {
+       "name": "text",
+       "value": "LEIPÄ",
+       "type": "string"
+      },
+      {
+       "name": "board",
+       "value": "#59696e",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 22,
+     "name": "drinks aisle",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 539,
+     "y": 89,
+     "properties": [
+      {
+       "name": "text",
+       "value": "JUOMAT",
+       "type": "string"
+      },
+      {
+       "name": "board",
+       "value": "#59696e",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 23,
+     "name": "left shelving",
+     "type": "shelves",
+     "rotation": 0,
+     "visible": true,
+     "width": 200,
+     "height": 88,
+     "x": 32,
+     "y": 108,
+     "properties": [
+      {
+       "name": "rows",
+       "value": 4,
+       "type": "int"
+      },
+      {
+       "name": "bays",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "right shelving",
+     "type": "shelves",
+     "rotation": 0,
+     "visible": true,
+     "width": 200,
+     "height": 88,
+     "x": 246,
+     "y": 108,
+     "properties": [
+      {
+       "name": "rows",
+       "value": 4,
+       "type": "int"
+      },
+      {
+       "name": "bays",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "drinks fridge",
+     "type": "fridge",
+     "rotation": 0,
+     "visible": true,
+     "width": 130,
+     "height": 94,
+     "x": 474,
+     "y": 110,
+     "properties": [
+      {
+       "name": "doors",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "shop name",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 320,
+     "y": 82,
+     "properties": [
+      {
+       "name": "text",
+       "value": "K-KAUPPA",
+       "type": "string"
+      },
+      {
+       "name": "scale",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "board",
+       "value": "#d2c7a9",
+       "type": "string"
+      },
+      {
+       "name": "colour",
+       "value": "#3f5458",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 27,
+     "name": "produce left",
+     "type": "crate",
+     "rotation": 0,
+     "visible": true,
+     "width": 24,
+     "height": 18,
+     "x": 0,
+     "y": 186,
+     "properties": []
+    },
+    {
+     "id": 28,
+     "name": "produce right",
+     "type": "crate",
+     "rotation": 0,
+     "visible": true,
+     "width": 24,
+     "height": 18,
+     "x": 616,
+     "y": 186,
+     "properties": []
+    },
+    {
+     "id": 29,
+     "name": "checkout",
+     "type": "counter",
+     "rotation": 0,
+     "visible": true,
+     "width": 122,
+     "height": 30,
+     "x": 88,
+     "y": 174,
+     "properties": []
+    },
+    {
+     "id": 30,
+     "name": "skirting",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 32,
+     "height": 3,
+     "x": 0,
+     "y": 196,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4e5e5c",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "wall foot",
+     "type": "base",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 205,
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 640,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "ground",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 32,
+     "name": "tile row",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 640,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "tile row",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 292,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 640,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "tile row",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 330,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 640,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": -54.39999999999998,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -145.60000000000002,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 3.1999999999999886,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -123.19999999999999,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 60.80000000000001,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -100.80000000000001,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 38,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 118.4,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -78.4,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 39,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 176,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -56,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 233.60000000000002,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -33.60000000000002,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 291.2,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": -11.199999999999989,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 348.8,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 11.199999999999989,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 43,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 406.4,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 33.60000000000002,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 44,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 464,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 56,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 521.6,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 78.39999999999998,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 46,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 579.2,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 100.79999999999995,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 47,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 636.8,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 123.20000000000005,
+       "y": 98
+      }
+     ]
+    },
+    {
+     "id": 48,
+     "name": "tile seam",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 694.4,
+     "y": 262,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 145.60000000000002,
+       "y": 98
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "nextlayerid": 3,
+ "nextobjectid": 49
+}

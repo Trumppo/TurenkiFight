@@ -16,7 +16,7 @@ import { preloadStationLayers, StationLayers } from './stationLayers';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { snapshotTransitions } from './snapshotTransitions';
-import { ARENA_MANIFESTS, arenaBackdropTextureKey, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
+import { ARENA_MANIFESTS, arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
@@ -116,7 +116,7 @@ export class OnlineScene extends Phaser.Scene {
     for (const arenaId of Object.keys(ARENA_MANIFESTS)) {
       const selection = resolveArenaVisual(arenaId);
       const key = arenaBackdropTextureKey(arenaId);
-      this.load.svg(key, publicAssetUrl(import.meta.env.BASE_URL, selection.backdropPath), { width: 640, height: 360 });
+      loadArenaBackdrop(this.load, key, publicAssetUrl(import.meta.env.BASE_URL, selection.backdropPath));
       failures.set(key, { name: selection.manifest.displayName, path: selection.backdropPath });
     }
     this.load.on('loaderror', (file: Phaser.Loader.File) => {

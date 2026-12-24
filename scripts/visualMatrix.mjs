@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = join(root, 'docs', 'visual', 'g1-matrix');
-const arenas = ['station', 'kkauppa', 'mesku'];
+const arenas = ['station', 'kkauppa', 'mesku', 'tyovaentalo'];
 const viewports = [
   { name: '640x360', width: 640, height: 360 },
   { name: '1280x720', width: 1280, height: 720 },
