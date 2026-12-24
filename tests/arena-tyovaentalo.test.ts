@@ -33,7 +33,7 @@ describe('Turengin työväentalo arena', { timeout: 30_000 }, () => {
 
   it('uses the station item places with a selection of its own', () => {
     const hall = arenaRules('tyovaentalo');
-    expect(hall.spawnPoints).toEqual(arenaRules('station').spawnPoints);
+    expect(hall.spawnPoints).toEqual(arenaRules(undefined).spawnPoints);
     expect(hall.items).toEqual(['chair', 'bottle', 'broom']);
     expect(hall.stageItems).toEqual([{ kind: 'chair', x: 192, y: 166 }]);
   });
