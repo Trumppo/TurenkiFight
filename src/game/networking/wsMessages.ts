@@ -8,6 +8,7 @@ import { cleanDisplayName, isLookId, type PlayerIdentity } from '../session/play
 import type { EndReason, GameEvent, PlayerId } from '../simulation/types';
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
+import { isChosenBotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
 
 /**
  * Prototype-only server message schema for the architecture-A WebSocket slice.
@@ -88,7 +89,9 @@ export type WsServerMessage =
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'roster'; playerIds: string[] }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'lobby-state'; requiredPlayerIds: string[]; playerIds: string[]; readyPlayerIds: string[]; hostPlayerId: string | null; mode: (typeof MODE_IDS)[number]; arena: ArenaRuleId; durationMinutes: MatchDurationMinutes;
       /** Seated, always-ready players the server plays itself. Omitted when there are none. */
-      botPlayerIds?: string[] }
+      botPlayerIds?: string[];
+      /** Match options, each omitted at its default. */
+      botDifficulty?: ChosenBotDifficulty; items?: false }
   | {
       version: typeof WS_SERVER_PROTOCOL_VERSION;
       kind: 'match-start';
@@ -288,7 +291,9 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
     case 'lobby-state': {
       const bots = own(value, 'botPlayerIds') ? value.botPlayerIds : undefined;
       if (!keys(value, ['version', 'kind', 'requiredPlayerIds', 'playerIds', 'readyPlayerIds', 'hostPlayerId', 'mode', 'arena', 'durationMinutes',
-        ...(own(value, 'botPlayerIds') ? ['botPlayerIds'] : [])]) ||
+        ...['botPlayerIds', 'botDifficulty', 'items'].filter(key => own(value, key))]) ||
+          (own(value, 'botDifficulty') && !isChosenBotDifficulty(value.botDifficulty)) ||
+          (own(value, 'items') && value.items !== false) ||
           !slotIds(value.requiredPlayerIds) || value.requiredPlayerIds.length < 1 ||
           !slotIds(value.playerIds) || !slotIds(value.readyPlayerIds) ||
           !(value.hostPlayerId === null || isSessionIdentifier(value.hostPlayerId)) ||
@@ -313,6 +318,8 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         arena: value.arena as ArenaRuleId,
         durationMinutes: value.durationMinutes as MatchDurationMinutes,
         ...(bots === undefined ? {} : { botPlayerIds: [...bots as string[]] }),
+        ...(own(value, 'botDifficulty') ? { botDifficulty: value.botDifficulty as ChosenBotDifficulty } : {}),
+        ...(own(value, 'items') ? { items: false as const } : {}),
       };
     }
     case 'match-start':

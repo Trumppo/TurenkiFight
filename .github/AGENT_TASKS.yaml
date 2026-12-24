@@ -2998,7 +2998,9 @@ tasks:
   - id: MATCH-OPTIONS-N3
     title: Bot count and difficulty, items on or off and match length in the lobby
     assigned_role: coder-session
-    status: backlog
+    session_id: ses_d5758a4ddffeVMinfE50pvNEAw
+    status: in_progress
+    branch: logic/match-options-n3
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []

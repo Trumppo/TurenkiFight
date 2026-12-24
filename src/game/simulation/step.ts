@@ -3,6 +3,7 @@ import { aliveCount, modeRules, modeWinner, matchDurationTicks, type MatchDurati
 import { arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
 import { isZoneDamageTick, zoneRangeAt, ZONE_DAMAGE_HP } from './zone';
 import { matchTick } from './matchTick';
+import { isBotDifficulty, matchOptionsSetup, type BotDifficulty } from './matchOptions';
 import { archetypeStats, isArchetypeId, isStrike, reachBonus, type ArchetypeId } from './archetypes';
 import {
   BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS, THROW_CHORD_TICKS, advanceThrows, cancelThrow, isBodyInHands,
@@ -32,6 +33,10 @@ export type MatchSetup = {
   arena?: ArenaId;
   /** Supported room timer in minutes; omitted preserves the two-minute baseline. */
   durationMinutes?: MatchDurationMinutes;
+  /** Skill of the bots in this match; omitted is normal. */
+  botDifficulty?: BotDifficulty;
+  /** False plays without arena items; omitted plays with them. */
+  items?: boolean;
   /** Tick the match is created at; omitted or 0 except for a later online match. */
   startTick?: number;
   /**
@@ -282,6 +287,8 @@ export function createState(
   // unknown runtime id fails fast instead of silently playing the station.
   const arena = setup.arena;
   if (arena !== undefined) arenaRules(arena);
+  if (setup.botDifficulty !== undefined && !isBotDifficulty(setup.botDifficulty)) throw new Error('Invalid bot difficulty');
+  const { botDifficulty, items } = matchOptionsSetup(setup);
   const teams = setup.teams;
   if (teams) {
     const roster = new Set(ids);
@@ -336,13 +343,15 @@ export function createState(
   const timerTicks = setup.durationMinutes === undefined ? rules.timerTicks : matchDurationTicks(setup.durationMinutes);
   // The stage's own items lie there from the countdown on. Their ground timer
   // starts with the fight, so they carry no `spawnTick` yet.
-  const stageItems: SimObject[] = phase === 'countdown'
+  const stageItems: SimObject[] = phase === 'countdown' && items !== false
     ? arenaRules(arena).stageItems.map(({ kind, x, y }, i) => ({ id: `O${i + 1}`, kind, x, y, z: 0, state: 'ground' }))
     : [];
   return { tick: startTick, ...(startTick ? { startTick } : {}), phase, countdownTicks: COUNTDOWN_TICKS, remainingTicks: timerTicks, events: [],
     ...(mode ? { mode } : {}),
     ...(waveState ? { wave: waveState } : {}),
     ...(arena === undefined ? {} : { arena }),
+    ...(botDifficulty === undefined ? {} : { botDifficulty }),
+    ...(items === false ? { itemsOff: true as const } : {}),
     ...(stageItems.length ? { objects: stageItems } : {}),
     fighters };
 }
@@ -724,7 +733,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   // One item per 600 fighting ticks, at the arena's next point and
   // of the arena's next kind, while the unbroken cap has room. Both conditions
   // are pure functions of the match tick and the state.
-  if (now > 0 && now % OBJECT_SPAWN_TABLE.intervalTicks === 0 &&
+  if (!next.itemsOff && now > 0 && now % OBJECT_SPAWN_TABLE.intervalTicks === 0 &&
       unbrokenCount(objects) < OBJECT_SPAWN_TABLE.maxUnbroken) {
     const spawnIndex = Math.floor(now / OBJECT_SPAWN_TABLE.intervalTicks) - 1;
     const point = arena.spawnPoints[spawnIndex % arena.spawnPoints.length];

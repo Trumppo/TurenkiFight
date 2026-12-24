@@ -5,6 +5,7 @@ import {
 } from './game/networking/onlineMatchController';
 import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
 import { isRejoinToken, type RoomConfiguration } from './game/session/sessionEnvelope';
+import { matchOptionsSetup, type BotDifficulty } from './game/simulation/matchOptions';
 import { OnlineScene } from './game/presentation/OnlineScene';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
@@ -63,6 +64,8 @@ const roomArena = document.getElementById('room-arena') as HTMLSelectElement;
 const roomPlayerCount = document.getElementById('room-player-count') as HTMLSelectElement;
 const roomDuration = document.getElementById('room-duration') as HTMLSelectElement;
 const roomBotCount = document.getElementById('room-bot-count') as HTMLSelectElement;
+const roomBotDifficulty = document.getElementById('room-bot-difficulty') as HTMLSelectElement;
+const roomItems = document.getElementById('room-items') as HTMLSelectElement;
 const lobbyBots = document.getElementById('online-lobby-bots') as HTMLSelectElement;
 const lobbyBotsRow = document.getElementById('online-lobby-bots-row') as HTMLElement;
 // On the LAN host one computer is one player: the server picks the slot, and
@@ -105,7 +108,10 @@ const lobbyMode = document.getElementById('lobby-mode') as HTMLSelectElement;
 const lobbyArena = document.getElementById('lobby-arena') as HTMLSelectElement;
 const lobbyPlayerCount = document.getElementById('lobby-player-count') as HTMLSelectElement;
 const lobbyDuration = document.getElementById('lobby-duration') as HTMLSelectElement;
-for (const [target, source] of [[lobbyMode, roomMode], [lobbyArena, roomArena], [lobbyDuration, roomDuration]] as const) {
+const lobbyBotDifficulty = document.getElementById('lobby-bot-difficulty') as HTMLSelectElement;
+const lobbyItems = document.getElementById('lobby-items') as HTMLSelectElement;
+for (const [target, source] of [[lobbyMode, roomMode], [lobbyArena, roomArena], [lobbyDuration, roomDuration],
+  [lobbyBotDifficulty, roomBotDifficulty], [lobbyItems, roomItems]] as const) {
   for (const option of Array.from(source.options)) target.add(new Option(option.text, option.value));
 }
 /** The Back / Select / Share button of a standard pad. */
@@ -474,10 +480,11 @@ function setBotOptions(select: HTMLSelectElement, max: number): void {
 }
 
 /** What the host last asked for, shown until the server says the same or refuses. */
-let configDraft: RoomConfiguration | null = null;
+type RoomChoice = Omit<RoomConfiguration, 'botDifficulty' | 'items'> & { botDifficulty: BotDifficulty; items: boolean };
+let configDraft: RoomChoice | null = null;
 let renderedConfig = '';
 
-function serverConfig(): RoomConfiguration {
+function serverConfig(): RoomChoice {
   const lobby = controller.lobbyState;
   return {
     mode: lobby.mode as RoomConfiguration['mode'],
@@ -485,6 +492,8 @@ function serverConfig(): RoomConfiguration {
     playerCount: lobby.requiredPlayerIds.length,
     durationMinutes: lobby.durationMinutes as RoomConfiguration['durationMinutes'],
     botCount: lobby.botPlayerIds.length,
+    botDifficulty: lobby.botDifficulty,
+    items: lobby.items,
   };
 }
 
@@ -498,7 +507,7 @@ function highestHumanSeat(): number {
 function renderRoomConfig(): void {
   const server = serverConfig();
   const asked = configDraft;
-  if (asked && (controller.status.detail || (Object.keys(server) as Array<keyof RoomConfiguration>)
+  if (asked && (controller.status.detail || (Object.keys(server) as Array<keyof RoomChoice>)
     .every(key => asked[key] === server[key]))) {
     configDraft = null;
   }
@@ -515,6 +524,8 @@ function renderRoomConfig(): void {
   lobbyArena.value = shown.arena;
   lobbyPlayerCount.value = String(shown.playerCount);
   lobbyDuration.value = String(shown.durationMinutes);
+  lobbyBotDifficulty.value = shown.botDifficulty;
+  lobbyItems.value = shown.items ? 'on' : 'off';
   // As many as there are seats without a human; wave keeps one for the enemies.
   setBotOptions(lobbyBots, Math.max(shown.botCount ?? 0, shown.playerCount - humans - (shown.mode === 'wave' ? 1 : 0)));
   lobbyBots.value = String(shown.botCount ?? 0);
@@ -533,16 +544,19 @@ function changeRoom(): void {
     playerCount,
     durationMinutes: Number(lobbyDuration.value) as RoomConfiguration['durationMinutes'],
     botCount,
+    botDifficulty: lobbyBotDifficulty.value as BotDifficulty,
+    items: lobbyItems.value !== 'off',
   };
   try {
-    const { botCount: _, ...rest } = configDraft;
-    controller.requestRoomConfig(botCount ? configDraft : rest);
+    // Defaults are left out of the message.
+    const { botCount: _, botDifficulty, items, ...rest } = configDraft;
+    controller.requestRoomConfig({ ...rest, ...(botCount ? { botCount } : {}), ...matchOptionsSetup({ botDifficulty, items }) });
   } catch (error) {
     configDraft = null;
     showError(error instanceof Error ? error.message : String(error));
   }
 }
-for (const control of [lobbyMode, lobbyArena, lobbyPlayerCount, lobbyDuration]) {
+for (const control of [lobbyMode, lobbyArena, lobbyPlayerCount, lobbyDuration, lobbyBotDifficulty, lobbyItems]) {
   control.addEventListener('change', changeRoom);
 }
 
@@ -621,7 +635,8 @@ function updatePanel(): void {
       return `${name}${playerId}${botSet.has(playerId) ? ' BOT' : ''}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
     });
     setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY` +
-      (botSet.size ? ` · ${botSet.size} BOT${botSet.size === 1 ? '' : 'S'}` : ''));
+      (botSet.size ? ` · ${botSet.size} BOT${botSet.size === 1 ? '' : 'S'}` : '') +
+      ` · BOT LEVEL ${lobby.botDifficulty.toUpperCase()} · ITEMS ${lobby.items ? 'ON' : 'OFF'}`);
     // Rebuilt only on change; names are inserted as text, never as markup.
     const rosterKey = JSON.stringify(rosterRows);
     if (rosterKey !== renderedRosterKey) {
@@ -693,6 +708,7 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
         playerCount,
         durationMinutes: Number(roomDuration.value) as 1 | 2 | 3,
         ...(Number(roomBotCount.value) ? { botCount: Number(roomBotCount.value) } : {}),
+        ...matchOptionsSetup({ botDifficulty: roomBotDifficulty.value as BotDifficulty, items: roomItems.value !== 'off' }),
       } } : {}),
     });
     setup.hidden = true;
@@ -707,7 +723,9 @@ form.addEventListener('submit', event => {
 });
 function syncRoomAction(): void {
   const creating = roomAction.value === 'create';
-  for (const control of [roomMode, roomArena, roomPlayerCount, roomBotCount, roomDuration]) control.disabled = !creating;
+  for (const control of [roomMode, roomArena, roomPlayerCount, roomBotCount, roomDuration, roomBotDifficulty, roomItems]) {
+    control.disabled = !creating;
+  }
   document.getElementById('online-connect')!.textContent = creating ? 'Create room' : 'Join room';
 }
 roomAction.addEventListener('change', syncRoomAction);
