@@ -117,3 +117,13 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - The post-start main menu includes LOCAL FIGHT, CREATE ROOM and JOIN ROOM.
 - Status: owner direction for implementation. Gate G remains pending until the
   owner playtests and explicitly accepts or gives follow-up direction.
+
+## Owner decision 2026-12-24: arena art from traced photos
+
+- Arena backgrounds are made by tracing a freely licensed or own photograph and rendering it with a shared
+  material kit (`docs/visual/ARENA_PIPELINE_PROPOSAL.md`).
+- Turengin työväentalo is approved as a fourth playable arena.
+- K-kauppa and Ravintola Mesku may be used (owner's statement). Both arenas keep their names, and K-kauppa
+  its id and shelf hazard; their backgrounds are improved with the same materials.
+- CC BY-SA and CC BY photo sources are accepted when the credit is visible in the game.
+- Status: owner decision recorded. Not an implementation claim.

@@ -1,0 +1,345 @@
+// Material kit for photo-traced arena backgrounds.
+//
+// A layout is a Tiled JSON map (object layer drawn over a reference photo).
+// Geometry and proportions come from the photo; colour and texture come from
+// this file, so every arena shares one look. Deterministic, no dependencies.
+import { Img, rgba } from '../pixelkit.mjs';
+import { LAYERS as STATION } from '../stationBackground.mjs';
+
+export const W = 640, H = 360;
+/** Fighters' feet live between these render rows (world y 124..204 at 5/3). */
+export const FEET_TOP = 207, FEET_BOTTOM = 340;
+
+// Dusk grading shared by all arenas: mid-valued, desaturated, never pure white.
+export const PALETTE = {
+  ink: '#2c2a40',
+  trim: { base: '#c3b6bb', light: '#d3c8c6', dark: '#998d9f' },
+  roof: { base: '#47465e', light: '#5d5b76', dark: '#38374d' },
+  glass: { cool: ['#8b88a3', '#6b6b8a', '#605f7e'], lit: ['#b3918c', '#c4a290', '#b3918c'], glint: '#a7a3bc' },
+  wall: {
+    // Each tone: base, board highlight, board seam, shadow under eaves.
+    'falu-red': ['#7b505e', '#865967', '#6b4454', '#5b394b'],
+    'rose-white': ['#b4a5ae', '#c3b4b8', '#a697a4', '#837892'],
+    ochre: ['#9a7f6c', '#a68b76', '#86705f', '#6f5c52'],
+    'sage': ['#7d857f', '#888f88', '#6e766f', '#5d645f'],
+  },
+  door: ['#8a6660', '#75554f', '#5c423f'],
+  yard: ['#8a8490', '#837e8a', '#7b7784', '#73707e', '#6b6877'],
+  grass: ['#687069', '#5c645f', '#747b72'],
+};
+
+export function random(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+export const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+
+const shade = (hex, factor) => {
+  const [r, g, b] = rgba(hex);
+  return [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v * factor)))).concat(255);
+};
+
+/** Fill a polygon with a per-pixel colour function. */
+function fillWith(img, points, colour) {
+  const mask = new Img(img.width, img.height);
+  mask.poly(points, '#ffffff');
+  const box = bounds(points);
+  for (let y = Math.max(0, box.y); y <= Math.min(img.height - 1, box.y + box.h); y++) {
+    for (let x = Math.max(0, box.x); x <= Math.min(img.width - 1, box.x + box.w); x++) {
+      if (mask.alpha(x, y)) img.put(x, y, colour(x, y));
+    }
+  }
+}
+const bounds = points => {
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  const x = Math.round(Math.min(...xs)), y = Math.round(Math.min(...ys));
+  return { x, y, w: Math.round(Math.max(...xs)) - x, h: Math.round(Math.max(...ys)) - y };
+};
+
+// 5x7 capitals, Finnish alphabet. A two-pixel row above holds the diaeresis.
+const GLYPHS = {
+  A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 11110 10001 10001 10001 11110',
+  D: '11110 10001 10001 10001 10001 10001 11110', E: '11111 10000 10000 11110 10000 10000 11111',
+  G: '01110 10001 10000 10111 10001 10001 01110', H: '10001 10001 10001 11111 10001 10001 10001',
+  I: '111 010 010 010 010 010 111', J: '00111 00010 00010 00010 00010 10010 01100',
+  K: '10001 10010 10100 11000 10100 10010 10001', L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 11001 11001 10101 10011 10011 10001',
+  O: '01110 10001 10001 10001 10001 10001 01110', P: '11110 10001 10001 11110 10000 10000 10000',
+  R: '11110 10001 10001 11110 10100 10010 10001', S: '01111 10000 10000 01110 00001 00001 11110',
+  T: '11111 00100 00100 00100 00100 00100 00100', U: '10001 10001 10001 10001 10001 10001 01110',
+  V: '10001 10001 10001 10001 10001 01010 00100', Y: '10001 10001 01010 00100 00100 00100 00100',
+  C: '01110 10001 10000 10000 10000 10001 01110', F: '11111 10000 10000 11110 10000 10000 10000',
+  '0': '01110 10001 10011 10101 11001 10001 01110', '1': '010 110 010 010 010 010 111',
+  '2': '01110 10001 00001 00010 00100 01000 11111', '3': '11110 00001 00001 01110 00001 00001 11110',
+  '4': '00010 00110 01010 10010 11111 00010 00010', '5': '11111 10000 11110 00001 00001 10001 01110',
+  '6': '00110 01000 10000 11110 10001 10001 01110', '7': '11111 00001 00010 00100 01000 01000 01000',
+  '8': '01110 10001 10001 01110 10001 10001 01110', '9': '01110 10001 10001 01111 00001 00010 01100',
+  '-': '000 000 000 111 000 000 000', '.': '0 0 0 0 0 0 1', ':': '0 0 1 0 0 1 0', '/': '001 001 010 010 010 100 100',
+  Ä: 'A', Ö: 'O', ' ': '000 000 000 000 000 000 000',
+};
+const glyph = ch => {
+  const g = GLYPHS[ch];
+  if (!g) throw new Error(`No glyph for "${ch}"`);
+  return (GLYPHS[g] ?? g).split(' ');
+};
+export const textWidth = string => [...string].reduce((w, ch) => w + glyph(ch)[0].length + 1, -1);
+function text(img, string, x, y, colour) {
+  for (const ch of string) {
+    const rows = glyph(ch);
+    rows.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') img.put(x + i, y + j, colour); }));
+    if (ch === 'Ä' || ch === 'Ö') { img.put(x + 1, y - 2, colour); img.put(x + 3, y - 2, colour); }
+    x += rows[0].length + 1;
+  }
+}
+
+/** Photo credit in the darkened foreground strip, so it travels with the image. */
+function credit(img, string) {
+  img.rect(3, H - 12, textWidth(string) + 6, 11, PALETTE.ink, 0.7);
+  text(img, string, 6, H - 10, '#cfc4c6');
+}
+
+function weatherboard(img, points, { tone = 'falu-red', light = 1 }, rnd) {
+  const ramp = PALETTE.wall[tone];
+  if (!ramp) throw new Error(`Unknown wall tone "${tone}"`);
+  const [base, high, seam] = ramp.map(c => shade(c, light));
+  fillWith(img, points, (x, y) => (y % 5 === 4 ? seam : y % 5 === 0 ? high : rnd() < 0.012 ? seam : base));
+}
+
+function roof(img, points, { light = 1 }) {
+  const { base, dark, light: ridge } = PALETTE.roof;
+  fillWith(img, points, (x, y) => shade(x % 9 === 0 ? dark : x % 9 === 1 ? ridge : base, light));
+}
+
+function window_(img, { x, y, w, h }, { cols = 2, rows = 2, lit = false }) {
+  const { trim, glass } = PALETTE;
+  img.rect(x - 2, y - 3, w + 4, 2, trim.light);
+  img.rect(x - 2, y - 1, w + 4, h + 3, trim.base);
+  const tones = lit ? glass.lit : glass.cool;
+  for (let j = 0; j < h - 1; j++) img.rect(x, y + j, w, 1, tones[Math.min(2, Math.floor(j / h * 3))]);
+  if (!lit) for (let i = 0; i < Math.min(w, h) - 4; i += 1) img.put(x + 2 + i, y + Math.min(w, h) - 4 - i, glass.glint);
+  for (let c = 1; c < cols; c++) img.rect(x + Math.round(c * w / cols), y, 1, h - 1, trim.base);
+  for (let r = 1; r < rows; r++) img.rect(x, y + Math.round(r * h / (rows + 1)), w, 1, trim.base);
+  img.rect(x - 3, y + h + 2, w + 6, 2, trim.light);
+  img.rect(x - 3, y + h + 4, w + 6, 1, PALETTE.ink);
+}
+
+function door(img, box) {
+  const [light, base, dark] = PALETTE.door;
+  // Game scale: a traced door seen at an angle is widened so fighters could use it.
+  const { y, h } = box;
+  const w = Math.max(box.w, Math.round(h * 0.46));
+  const x = box.x - Math.floor((w - box.w) / 2);
+  img.rect(x - 2, y - 2, w + 4, h + 2, PALETTE.trim.base);
+  img.rect(x, y, w, h, base);
+  img.rect(x + 2, y + 3, w - 4, Math.round(h * 0.4), PALETTE.glass.cool[0]);
+  img.rect(x + Math.floor(w / 2), y + 3, 1, Math.round(h * 0.4), light);
+  img.rect(x + 2, y + Math.round(h * 0.55), w - 4, Math.round(h * 0.35), dark);
+  img.put(x + w - 4, y + Math.round(h * 0.52), '#d9bd8c');
+}
+
+// Foliage, lit from the upper right: under-shadow, leaf mass, lit leaves.
+const LEAF = { shadow: '#434d57', dark: '#55605f', mid: '#697568', light: '#828d76', tip: '#99a07e' };
+/** A single leaf is a short slanted stamp, not a square. */
+function leaf(img, x, y, colour, flip) {
+  img.put(x, y, colour); img.put(x + 1, y, colour);
+  img.put(x + (flip ? -1 : 1), y + 1, colour); img.put(x + (flip ? 0 : 2), y + 1, colour);
+}
+function birch(img, { x, y, w, h }, { trunk = true, ground = 200 }, rnd) {
+  const cx = x + w / 2, cy = y + h / 2;
+  if (trunk) {
+    const top = Math.round(y + h * 0.3), base = Math.max(top, ground);
+    for (let j = top; j < base; j++) {
+      const wide = j > top + (base - top) * 0.55 ? 2 : 1;
+      img.rect(Math.round(cx) - wide, j, wide * 2 + 1, 1, '#aba3ad');
+      img.put(Math.round(cx) - wide, j, '#c4bcc0');
+      img.put(Math.round(cx) + wide, j, '#847c91');
+    }
+    for (let j = top + 6; j < base - 2; j += 5 + Math.floor(rnd() * 8)) {
+      img.rect(Math.round(cx) - 2 + Math.floor(rnd() * 3), j, 2 + Math.floor(rnd() * 2), 1, '#4f475f');
+    }
+    for (const [dx, from] of [[-w * 0.3, 0.45], [w * 0.28, 0.6]]) {
+      img.line(Math.round(cx), Math.round(y + h * from), Math.round(cx + dx), Math.round(y + h * (from - 0.18)), '#8f8798');
+    }
+  }
+  // Many small sprays with sky between them; lower ones hang in thin strands.
+  const sprays = Math.max(4, Math.round(w * h / 120));
+  const centres = Array.from({ length: sprays }, () => {
+    const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 0.6);
+    return [cx + Math.cos(a) * r * w * 0.46, cy + Math.sin(a) * r * h * 0.44, 4 + rnd() * 6];
+  }).sort((p, q) => p[1] - q[1]);
+  for (const [px, py, size] of centres) {
+    for (let i = 0; i < size * 6; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
+      const dx = Math.cos(a) * r * size * 1.25, dy = Math.sin(a) * r * size * 0.8;
+      const lit = (dx * 0.5 - dy) / size + rnd() * 0.5 - 0.25;
+      const colour = lit > 0.85 ? LEAF.tip : lit > 0.35 ? LEAF.light : lit > -0.15 ? LEAF.mid : lit > -0.6 ? LEAF.dark : LEAF.shadow;
+      leaf(img, Math.round(px + dx), Math.round(py + dy), colour, rnd() < 0.5);
+    }
+    for (let k = 0; k < 3; k++) {
+      if (rnd() < 0.45) continue;
+      const sx = Math.round(px + (rnd() - 0.5) * size * 2), sy = Math.round(py + size * 0.5);
+      const length = 5 + Math.floor(rnd() * 11);
+      for (let j = 0; j < length; j += 3) leaf(img, sx + Math.round(Math.sin(j / 4)), sy + j, j > length - 5 ? LEAF.mid : LEAF.dark, j % 2 === 0);
+    }
+  }
+}
+
+/** Draw one traced object. `points` are already in art coordinates. */
+function drawObject(img, kind, points, props, rnd) {
+  const box = bounds(points);
+  const { trim, roof: tile, ink } = PALETTE;
+  const stroke = (colour, width, closed = false) => {
+    for (let k = 0; k + (closed ? 0 : 1) < points.length; k++) {
+      const [ax, ay] = points[k], [bx, by] = points[(k + 1) % points.length];
+      const steep = Math.abs(by - ay) > Math.abs(bx - ax);
+      for (let t = 0; t < width; t++) img.line(ax + (steep ? t : 0), ay + (steep ? 0 : t), bx + (steep ? t : 0), by + (steep ? 0 : t), colour);
+    }
+  };
+  switch (kind) {
+    case 'wall': return weatherboard(img, points, props, rnd);
+    case 'roof': return roof(img, points, props);
+    case 'window': return window_(img, box, props);
+    case 'door': return door(img, box);
+    case 'trim': stroke(trim.base, props.width ?? 3); return;
+    case 'rail': stroke(props.colour ?? tile.light, props.width ?? 1); return;
+    case 'chimney':
+      img.rect(box.x, box.y, box.w, box.h, tile.dark);
+      img.rect(box.x, box.y, Math.ceil(box.w / 3), box.h, tile.base);
+      img.rect(box.x - 2, box.y, box.w + 4, 3, ink);
+      return;
+    case 'step':
+      for (let j = 0; j < box.h; j += 3) img.rect(box.x - j, box.y + j, box.w + j * 2, 3, j % 2 ? '#5f5a6c' : '#77727f');
+      return;
+    case 'sign': {
+      const lines = String(props.text).split('|');
+      const width = Math.max(...lines.map(textWidth));
+      const x = Math.round(points[0][0] - width / 2), y = Math.round(points[0][1]);
+      img.rect(x - 4, y - 4, width + 8, lines.length * 11 + 3, PALETTE.ink);
+      lines.forEach((line, i) => text(img, line, x + Math.round((width - textWidth(line)) / 2), y + i * 11, '#efe2cf'));
+      return;
+    }
+    case 'birch': return birch(img, box, props, rnd);
+    case 'grass':
+      fillWith(img, points, (x, y) => PALETTE.grass[rnd() < 0.1 ? 2 : (x + y * 3) % 7 === 0 ? 1 : 0]);
+      return;
+    case 'crack':
+      for (let k = 0; k + 1 < points.length; k++) img.line(...points[k], ...points[k + 1], '#615d6b', 0.55);
+      return;
+    case 'base':
+      stroke('#4c4a5e', props.width ?? 3);
+      return;
+    default: throw new Error(`Unknown object type "${kind}"`);
+  }
+}
+
+/** "photo:art,photo:art,..." piecewise-linear axis map, extrapolating at the ends. */
+export function axisMap(spec) {
+  const stops = String(spec).split(',').map(pair => pair.split(':').map(Number)).sort((a, b) => a[0] - b[0]);
+  if (stops.length < 2 || stops.flat().some(Number.isNaN)) throw new Error(`Bad axis map "${spec}"`);
+  return v => {
+    let i = stops.findIndex(stop => v <= stop[0]);
+    i = i === -1 ? stops.length - 1 : Math.max(1, i);
+    const [p0, a0] = stops[i - 1], [p1, a1] = stops[i];
+    return a0 + (v - p0) / (p1 - p0) * (a1 - a0);
+  };
+}
+
+const properties = list => Object.fromEntries((list ?? []).map(p => [p.name, p.value]));
+
+/** Object outline in photo coordinates. */
+export function outline(o) {
+  const shape = o.polygon ?? o.polyline;
+  if (shape) return shape.map(p => [o.x + p.x, o.y + p.y]);
+  if (o.point) return [[o.x, o.y]];
+  return [[o.x, o.y], [o.x + o.width, o.y], [o.x + o.width, o.y + o.height], [o.x, o.y + o.height]];
+}
+
+function yard(groundTop, seed) {
+  const img = new Img(W, H);
+  const rnd = random(seed);
+  const tones = PALETTE.yard;
+  for (let y = groundTop; y < H; y++) {
+    const t = (y - groundTop) / (H - groundTop) * (tones.length - 1);
+    const i = Math.min(tones.length - 2, Math.floor(t)), mix = Math.max(0, Math.min(1, (t - i - 0.25) * 2));
+    for (let x = 0; x < W; x++) img.put(x, y, tones[bayer(x, y) < mix ? i + 1 : i]);
+  }
+  // Grass verge behind the yard, then sparse grain; nothing high-contrast.
+  for (let x = 0; x < W; x++) {
+    const depth = 7 + Math.floor(rnd() * 3);
+    img.rect(x, groundTop, 1, depth, PALETTE.grass[0]);
+    img.put(x, groundTop + depth, PALETTE.grass[1]);
+    if (rnd() < 0.2) img.put(x, groundTop - 1, PALETTE.grass[2]);
+  }
+  for (let i = 0; i < 1300; i++) {
+    const x = Math.floor(rnd() * W), y = groundTop + 12 + Math.floor(rnd() * (H - groundTop - 12));
+    img.rect(x, y, rnd() < 0.2 ? 2 : 1, 1, rnd() < 0.5 ? '#625e6d' : '#948e9b', 0.4);
+  }
+  for (const [cx, cy, rx] of [[150, 252, 28], [430, 306, 40], [552, 238, 18]]) {
+    for (let y = -4; y <= 4; y++) for (let x = -rx; x <= rx; x++) {
+      const d = (x / rx) ** 2 + (y / 4) ** 2;
+      if (d < 1 && bayer(cx + x, cy + y) > d - 0.25) img.put(cx + x, cy + y, '#968da6', 0.4);
+    }
+  }
+  for (let y = 346; y < H; y++) for (let x = 0; x < W; x++) if (bayer(x, y) < (y - 346) / 14) img.put(x, y, '#585566');
+  return img;
+}
+
+function forest(seed) {
+  const img = new Img(W, H);
+  const rnd = random(seed);
+  const spruce = (x, base, height, colour) => {
+    for (let row = 0; row < height; row++) {
+      const half = Math.max(0, Math.round(row / height * height * 0.27 + (row % 4 < 2 ? 1 : -1) + rnd() - 0.5));
+      img.rect(x - half, base - height + row, half * 2 + 1, 1, colour);
+    }
+  };
+  for (const [colour, base, min, extra] of [['#8d84a0', 150, 30, 36], ['#6c6a88', 178, 30, 40]]) {
+    for (let x = -4; x < W + 8; x += 7 + Math.floor(rnd() * 7)) spruce(x, base, min + Math.floor(rnd() * extra), colour);
+    img.rect(0, base - 2, W, 206 - base + 2, colour);
+  }
+  return img;
+}
+
+/**
+ * Renders a layout to named layers, back to front. An optional `overrides`
+ * image is composited last so hand edits survive regeneration.
+ */
+export function renderArena(layout, overrides) {
+  const map = properties(layout.properties);
+  const toX = axisMap(map.xMap), toY = axisMap(map.yMap);
+  const seed = map.seed ?? 1;
+  const rnd = random(seed);
+  const layers = { sky: STATION.sky(), clouds: STATION.clouds(), far: forest(seed + 1), ground: yard(map.groundTop ?? 196, seed + 2), building: new Img(W, H), front: new Img(W, H) };
+  for (const layer of layout.layers.filter(l => l.type === 'objectgroup')) {
+    const target = layers[layer.name];
+    // Objects in 'ground' paint over the generated yard.
+    if (!target) throw new Error(`Unknown object layer "${layer.name}"`);
+    for (const o of layer.objects) {
+      const points = outline(o).map(([x, y]) => [Math.round(toX(x)), Math.round(toY(y))]);
+      try {
+        drawObject(target, o.type || o.class, points, properties(o.properties), rnd);
+      } catch (error) {
+        throw new Error(`Object ${o.id} "${o.name}": ${error.message}`);
+      }
+    }
+  }
+  if (map.credit) credit(layers.front, String(map.credit));
+  if (overrides) {
+    if (overrides.width !== W || overrides.height !== H) throw new Error('overrides.png must be 640x360');
+    layers.overrides = overrides;
+  }
+  return layers;
+}
+
+export function composite(layers) {
+  const img = new Img(W, H);
+  for (const layer of Object.values(layers)) img.blit(layer, 0, 0);
+  return img;
+}

@@ -89,7 +89,7 @@ const room = (mode: RoomConfiguration['mode'], arena: RoomConfiguration['arena']
 const LONG_MATCH = 1507;
 
 const CASES = (['score-brawl', 'last-man-standing', 'deathmatch', 'wave'] as const)
-  .flatMap(mode => (['station', 'mesku', 'kkauppa'] as const).map(arena => [mode, arena] as const));
+  .flatMap(mode => (['station', 'mesku', 'kkauppa', 'tyovaentalo'] as const).map(arena => [mode, arena] as const));
 
 describe('a later match starts from a clean slate', () => {
   it.each(CASES)('%s at %s after the room went back to its lobby', (mode, arena) => {
