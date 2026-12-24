@@ -25,7 +25,7 @@ function station(page: Page): Promise<SceneState> {
   });
 }
 
-test('pressing T picks up a nearby bottle through the local keyboard input path', async ({ page }) => {
+test('walking over a bottle picks it up and punch throws it, through the local keyboard', async ({ page }) => {
   await enterLocalGame(page, '/');
   await expect(page.locator('#game canvas')).toBeVisible();
 
@@ -48,19 +48,19 @@ test('pressing T picks up a nearby bottle through the local keyboard input path'
   });
   await expect.poll(async () => (await station(page)).phase).toBe('fighting');
 
-  // Place one deterministic bottle in front of P1. Creating the object is test
-  // setup; the pickup itself must go through the real keyboard path below.
+  // Place one deterministic bottle a few steps ahead of P1. Creating the object
+  // is test setup; walking to it and throwing it go through the real keyboard.
   const before = await page.evaluate(() => {
     const game = (window as typeof window & {
       __turenkiGame?: { scene: { getScene: (key: string) => StationDebug } };
     }).__turenkiGame!;
     const scene = game.scene.getScene('StationScene');
     const p1 = scene.state.fighters.find(fighter => fighter.id === 'P1')!;
+    p1.facing = 1;
     scene.state.objects = [{
-      id: 'O1', kind: 'bottle', x: p1.x + p1.facing * 8, y: p1.y, z: 0,
+      id: 'O1', kind: 'bottle', x: p1.x + 30, y: p1.y, z: 0,
       state: 'ground', spawnTick: scene.state.tick,
     }];
-    // Proximity alone must not pick the bottle up: no input, no pickup.
     scene.update(0, 100);
     return JSON.parse(JSON.stringify(scene.state.objects)) as NonNullable<SceneState['objects']>;
   });
@@ -68,14 +68,17 @@ test('pressing T picks up a nearby bottle through the local keyboard input path'
   expect(before[0]).toMatchObject({ id: 'O1', state: 'ground' });
   expect(before[0]!.holder).toBeUndefined();
 
-  // The actual assertion: holding T must map to `grab` and pick the bottle up.
-  await page.keyboard.down('t');
+  await page.keyboard.down('d');
   await expect.poll(async () => (await station(page)).objects?.[0]?.state).toBe('held');
+  await page.keyboard.up('d');
   const after = await station(page);
-  await page.keyboard.up('t');
-
   expect(after.objects).toHaveLength(1);
   expect(after.objects![0]).toMatchObject({ id: 'O1', kind: 'bottle', state: 'held', holder: 'P1' });
-  // Picking up is not an attack: the fighter did not inherit a move from it.
   expect(after.phase).toBe('fighting');
+
+  // Held down until the game has seen it, however slowly the machine ticks.
+  await page.keyboard.down('f');
+  await expect.poll(async () => (await station(page)).objects?.some(object => object.state === 'held') ?? false)
+    .toBe(false);
+  await page.keyboard.up('f');
 });

@@ -8,6 +8,7 @@ import { botInput, botInputs } from '../src/game/input/botPolicy';
 import { knockdownTag } from '../src/game/presentation/knockdownPose';
 import { ARENA_RULES } from '../src/game/simulation/arenas';
 import { ZONE_DAMAGE_INTERVAL_TICKS } from '../src/game/simulation/zone';
+import { ITEM_DROP_BLOCK_TICKS } from '../src/game/simulation/items';
 import type { Fighter, GameState, Move, PlayerInput, SimObject } from '../src/game/simulation/types';
 
 const neutral = (playerId: string): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false });
@@ -52,7 +53,7 @@ const held = (holder: string, x = 120): SimObject =>
 
 describe('knockdown triggers', () => {
   it('keeps the triggers and timings as data', () => {
-    expect(KNOCKDOWN_MOVES).toEqual({ punch: false, kick: false, jumpkick: true, throw: true });
+    expect(KNOCKDOWN_MOVES).toEqual({ punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false });
     expect(KNOCKDOWN_TICKS).toBe(72);
     expect(KNOCKDOWN_PROTECTION_TICKS).toBe(30);
   });
@@ -193,7 +194,8 @@ describe('knocked down fighter', () => {
 
   it('drops the held item where it falls', () => {
     const state = step({ ...hitState('jumpkick'), objects: [held('P2')] }, []);
-    expect(state.objects).toEqual([{ id: 'O2', kind: 'bottle', x: 120, y: 150, z: 0, state: 'ground' }]);
+    expect(state.objects).toEqual([{ id: 'O2', kind: 'bottle', x: 120, y: 150, z: 0, state: 'ground',
+      blockedFor: 'P2', blockedUntil: state.tick + ITEM_DROP_BLOCK_TICKS }]);
   });
 });
 

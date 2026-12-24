@@ -1,6 +1,8 @@
 # M12: throwable objects and the chaos layer
 
 **Status:** Design spec, 2026-11-06. Owner chose this direction after asking why bots never throw. Not implemented.
+**Update 2026-12-24:** the bottle slice was implemented; its pickup button and rules were then replaced by
+[ITEM_RULES.md](ITEM_RULES.md).
 **Related:** [ADR 0004](adr/0004-objects-in-snapshot.md) (proposed), [GAME_DESIGN.md](GAME_DESIGN.md) object system, [LONG_TERM_PLAN.md](LONG_TERM_PLAN.md) M12.
 
 ## 1. Why

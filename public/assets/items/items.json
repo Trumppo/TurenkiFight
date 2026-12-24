@@ -545,6 +545,552 @@
     "x": 24,
     "y": 24
    }
+  },
+  {
+   "filename": "items (racket:held) 0",
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 1",
+   "frame": {
+    "x": 48,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 2",
+   "frame": {
+    "x": 96,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 3",
+   "frame": {
+    "x": 144,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 4",
+   "frame": {
+    "x": 192,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 5",
+   "frame": {
+    "x": 240,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 6",
+   "frame": {
+    "x": 288,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:held) 7",
+   "frame": {
+    "x": 336,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 0",
+   "frame": {
+    "x": 0,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 1",
+   "frame": {
+    "x": 48,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 2",
+   "frame": {
+    "x": 96,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 3",
+   "frame": {
+    "x": 144,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 4",
+   "frame": {
+    "x": 192,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 5",
+   "frame": {
+    "x": 240,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 6",
+   "frame": {
+    "x": 288,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:spin) 7",
+   "frame": {
+    "x": 336,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 50,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:ground) 0",
+   "frame": {
+    "x": 0,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 100,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:break) 0",
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 80,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:break) 1",
+   "frame": {
+    "x": 48,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 80,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:break) 2",
+   "frame": {
+    "x": 96,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 80,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (racket:break) 3",
+   "frame": {
+    "x": 144,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 80,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
   }
  ],
  "meta": {
@@ -554,7 +1100,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 384,
-   "h": 192
+   "h": 384
   },
   "scale": "1",
   "frameTags": [
@@ -580,6 +1126,30 @@
     "name": "bottle:break",
     "from": 17,
     "to": 20,
+    "direction": "forward"
+   },
+   {
+    "name": "racket:held",
+    "from": 21,
+    "to": 28,
+    "direction": "forward"
+   },
+   {
+    "name": "racket:spin",
+    "from": 29,
+    "to": 36,
+    "direction": "forward"
+   },
+   {
+    "name": "racket:ground",
+    "from": 37,
+    "to": 37,
+    "direction": "forward"
+   },
+   {
+    "name": "racket:break",
+    "from": 38,
+    "to": 41,
     "direction": "forward"
    }
   ]

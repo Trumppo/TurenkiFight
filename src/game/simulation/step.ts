@@ -12,6 +12,10 @@ import {
   STANDING_THROW_RELEASE_Z, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS, STANDING_THROW_VZ,
   advanceStandingThrows, breakGuard, isGuardRooted, isGuarding, standingTarget,
 } from './closeCombat';
+import {
+  ITEM_DROP_BLOCK_TICKS, ITEM_LIFETIME_TICKS, ITEM_RULES, SWING_HITSTUN_TICKS, canTakeItem, isItemInReach,
+  isUsingItem, itemDeadline,
+} from './items';
 export { MATCH_TICKS } from './modes';
 export { MODE_RULES, aliveCount, compareTieBreak, modeMetric, modeRules, modeWinner, WAVE_RULES, MATCH_DURATION_MINUTES, matchDurationTicks } from './modes';
 export type { ArenaId, EndReason, ModeId, ModeRules, RespawnPolicy, Team, TieBreakCriterion, WaveRules, WaveState } from './types';
@@ -55,6 +59,11 @@ export const MOVES: Record<Move, { startup: number; active: number; recovery: nu
   // A thrown bottle is a projectile hit, not a fighter attack: the startup,
   // active, recovery and reach fields are unused by the shared hit pipeline.
   throw: { startup: 0, active: 0, recovery: 0, damage: 20, points: 200, reach: 0, depth: 0, height: 0 },
+  // The racket: a longer, slower strike than the kick.
+  swing: { startup: 8, active: 5, recovery: 20, damage: 16, points: 160, reach: 48, depth: 18, height: 24 },
+  // Throwing the held item: it leaves the hand when the startup ends, which is
+  // long enough for a guard or throw chord to take the press back.
+  toss: { startup: 6, active: 1, recovery: 14, damage: 0, points: 0, reach: 0, depth: 0, height: 0 },
 };
 /**
  * Arcade-feel constants (M11). All of them advance with the fixed tick; none
@@ -73,7 +82,7 @@ export const MOVES: Record<Move, { startup: number; active: number; recovery: nu
 export const HIT_STOP_TICKS = 3;
 export const KO_HIT_STOP_TICKS = 5;
 export const HITSTUN_TICKS = 8;
-export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3 };
+export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3, swing: 8, toss: 0 };
 /**
  * Knockdown (slice 1 of the approved design, 2026-12-24). A surviving target of
  * a move marked here falls; there is no roll and no random critical hit.
@@ -85,20 +94,22 @@ export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4,
  * - `KNOCKDOWN_PROTECTION_TICKS`: the ordinary respawn-style `protection` given
  *   on standing up (0.5 s, lost by attacking), so knockdowns cannot be chained.
  */
-export const KNOCKDOWN_MOVES: Readonly<Record<Move, boolean>> = { punch: false, kick: false, jumpkick: true, throw: true };
+export const KNOCKDOWN_MOVES: Readonly<Record<Move, boolean>> =
+  { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false };
 export const KNOCKDOWN_TICKS = 72;
 export const KNOCKDOWN_PROTECTION_TICKS = 30;
 /**
- * M12 object layer. One bottle type, one deterministic spawn table. Nothing
+ * M12 object layer. One deterministic spawn table; what spawns is arena data
+ * (`arenas.ts`) and how each kind behaves is item data (`items.ts`). Nothing
  * here reads wall time or `Math.random`; the tick and the input edge are the
  * only inputs.
  *
- * - `intervalTicks`: a bottle spawns on every simulation tick divisible by 600
+ * - `intervalTicks`: an item spawns on every simulation tick divisible by 600
  *   (10 s at 60 Hz) while the phase is `fighting` and fewer than `maxUnbroken`
  *   objects are unbroken.
  * - `points`: fixed table, used in order and cycled by spawn tick. All points
  *   are inside `ARENA_BOUNDS`.
- * - Pickup reach and throw physics are fixed values, not per-object tuning.
+ * - Throw physics are fixed values, not per-object tuning.
  * - A broken object is removed in the same tick's cleanup pass, so a valid
  *   simulation state never carries `state: 'broken'`; the wire still accepts
  *   and validates it for forward compatibility.
@@ -112,8 +123,6 @@ export const OBJECT_SPAWN_TABLE = {
     { x: 192, y: 176 },
   ],
 } as const;
-export const OBJECT_PICKUP_REACH_X = 18;
-export const OBJECT_PICKUP_REACH_Y = 14;
 /** Logical height of a held item. */
 export const HELD_OBJECT_Z = 12;
 export const THROW_SPEED_X = 3;
@@ -155,8 +164,8 @@ function nextObjectId(objects: readonly SimObject[]): string {
 }
 const unbrokenCount = (objects: readonly SimObject[]): number =>
   objects.reduce((count, object) => count + (object.state === 'broken' ? 0 : 1), 0);
-/** A dropped bottle lands at its holder's current position and loses flight state. */
-function dropObject(object: SimObject, holder?: Fighter): void {
+/** A dropped item lands at its holder's current position and loses flight state. */
+function dropObject(object: SimObject, tick: number, holder?: Fighter): void {
   object.state = 'ground';
   object.z = 0;
   if (holder) {
@@ -164,6 +173,9 @@ function dropObject(object: SimObject, holder?: Fighter): void {
     // follow position, so a KO'd holder drops the bottle where it stood.
     object.x = clampX(holder.x);
     object.y = clampY(holder.y);
+    // No immediate re-pickup by the one who lost it.
+    object.blockedFor = holder.id;
+    object.blockedUntil = tick + ITEM_DROP_BLOCK_TICKS;
   }
   delete object.holder;
   delete object.vx;
@@ -196,6 +208,21 @@ function spawn(index: number, count: number): { x: number; y: number } {
 function waveEnemyCount(wave: WaveRules, index: number, enemySlots: number): number {
   return Math.min(enemySlots, wave.firstWaveEnemies + index);
 }
+/** The moves the punch button starts, with and without an item. */
+const isPunchMove = (move: Move): boolean => move === 'punch' || move === 'swing' || move === 'toss';
+/** Live ticks since the current attack started. */
+function attackElapsed(fighter: Fighter): number {
+  const profile = MOVES[fighter.attackMove!];
+  return profile.startup + profile.active + profile.recovery - fighter.attackFrames;
+}
+function startAttack(fighter: Fighter, move: Move): void {
+  const profile = MOVES[move];
+  fighter.attackMove = move;
+  fighter.attackFrames = profile.startup + profile.active + profile.recovery;
+  fighter.attackCooldown = fighter.attackFrames;
+  fighter.hitTargets = [];
+  fighter.protection = 0;
+}
 /**
  * Punch and kick count as one throw input when both are held and they were
  * pressed together, or the second followed within `THROW_CHORD_TICKS` while the
@@ -206,10 +233,8 @@ function isThrowChord(fighter: Fighter, pressed: readonly string[]): boolean {
   if (!held.includes('punch') || !held.includes('kick')) return false;
   const move = fighter.attackMove;
   if (move === null) return pressed.includes('punch') && pressed.includes('kick');
-  if (move !== 'punch' && move !== 'kick') return false;
-  const profile = MOVES[move];
-  const elapsed = profile.startup + profile.active + profile.recovery - fighter.attackFrames;
-  return elapsed <= THROW_CHORD_TICKS && pressed.includes(move === 'punch' ? 'kick' : 'punch');
+  if (move !== 'kick' && !isPunchMove(move)) return false;
+  return attackElapsed(fighter) <= THROW_CHORD_TICKS && pressed.includes(move === 'kick' ? 'punch' : 'kick');
 }
 /**
  * Punch and jump ask for a guard the same way: pressed together, or the second
@@ -222,9 +247,8 @@ function isGuardChord(fighter: Fighter, pressed: readonly string[]): boolean {
   const move = fighter.attackMove;
   if (fighter.z === 0 && fighter.vz === 0) {
     if (move === null) return pressed.includes('punch') && pressed.includes('jump');
-    if (move !== 'punch') return false;
-    const elapsed = MOVES.punch.startup + MOVES.punch.active + MOVES.punch.recovery - fighter.attackFrames;
-    return elapsed <= GUARD_CHORD_TICKS && pressed.includes('jump');
+    if (!isPunchMove(move)) return false;
+    return attackElapsed(fighter) <= GUARD_CHORD_TICKS && pressed.includes('jump');
   }
   const sinceJump = Math.round((JUMP_VZ - fighter.vz) / FIGHTER_GRAVITY);
   return move === null && fighter.vz > 0 && sinceJump <= GUARD_CHORD_TICKS && pressed.includes('punch');
@@ -387,7 +411,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   };
   /** The stagger and push of a hit that does not knock out. */
   const stagger = (target: Fighter, move: Move, facing: Direction) => {
-    target.hitstun = Math.max(target.hitstun, HITSTUN_TICKS);
+    target.hitstun = Math.max(target.hitstun, move === 'swing' ? SWING_HITSTUN_TICKS : HITSTUN_TICKS);
     const pending = (target.knockback ?? 0) + KNOCKBACK_PX[move] * facing;
     if (pending === 0) delete target.knockback; else target.knockback = pending;
   };
@@ -438,6 +462,12 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       // Any hit interrupts a throw, drops a carried body and opens a guard.
       cancelThrow(target, fighters);
       breakGuard(target);
+      // A hit during the wind-up keeps the item in the hand.
+      if (target.attackMove === 'toss') {
+        target.attackMove = null;
+        target.attackFrames = 0;
+        target.attackCooldown = 0;
+      }
       if (KNOCKDOWN_MOVES[move]) knockDown(target);
       next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
     }
@@ -465,8 +495,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (remaining > 0) next.hitStopTicks = remaining;
     else delete next.hitStopTicks;
   }
-  /** Fighters whose `grab` input produced a press edge on this tick. */
-  const grabPressed = new Set<PlayerId>();
+  const heldBy = (id: PlayerId): SimObject | undefined =>
+    objects.find(object => object.state === 'held' && object.holder === id);
   /** Fighters whose punch and kick formed a throw chord on this tick. */
   const chorded = new Set<PlayerId>();
   for (const f of fighters) {
@@ -476,7 +506,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     let pressed: string[] = [];
     let jumpPressed = false;
     if (!frozen) {
-      const buttons: string[] = i ? [...(['punch','kick','jumpkick'] as const).filter(m => i[m] || (m === 'punch' && i.attack)), ...(i.jump ? ['jump'] : []), ...(i.grab ? ['grab'] : [])] : [];
+      const buttons: string[] = i ? [...(['punch','kick','jumpkick'] as const).filter(m => i[m] || (m === 'punch' && i.attack)), ...(i.jump ? ['jump'] : [])] : [];
       pressed = buttons.filter(b => !f.previousButtons.includes(b));
       jumpPressed = buttons.includes('jump') && !f.previousButtons.includes('jump');
       f.previousButtons = buttons;
@@ -538,16 +568,12 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         if (jumpPressed && f.z === 0 && !f.attackMove) f.vz = JUMP_VZ;
         if (f.z === 0 && f.vz === 0 && isThrowChord(f, pressed)) chorded.add(f.id);
         if (!f.attackMove) {
-          // `grab` is an action, not a move: only the three fighter attacks may
-          // seed `attackMove`.
           const move = pressed.find((m): m is 'punch' | 'kick' | 'jumpkick' =>
             (m === 'punch' || m === 'kick' || m === 'jumpkick') && (m === 'jumpkick' ? f.z > 0 : f.z === 0));
-          if (move) { f.attackMove=move; const d=MOVES[move]; f.attackFrames=d.startup+d.active+d.recovery; f.attackCooldown=f.attackFrames; f.hitTargets=[]; f.protection=0; }
+          // With an item in the hand the punch button uses it.
+          const item = move === 'punch' ? heldBy(f.id) : undefined;
+          if (move) startAttack(f, item ? ITEM_RULES[item.kind].use : move);
         }
-        // Grab is processed after combat so it sees this tick's final position
-        // and knockout state. A press is consumed by one action only: pickup
-        // when empty-handed, throw when already holding.
-        if (pressed.includes('grab')) grabPressed.add(f.id);
       }
     }
     if (isBodyInHands(f)) continue;
@@ -562,13 +588,16 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     }
   }
   // Throws start before the hit scan, so a chord never also lands its first
-  // button's strike. A standing opponent comes before a downed body; with
-  // neither in reach the attack simply carries on.
+  // button's strike. An item in hand is what gets thrown and rules out every
+  // fighter throw. With free hands a standing opponent comes before a downed
+  // body; with neither in reach the attack simply carries on.
   const lifting = new Set<PlayerId>();
   const gripping = new Set<PlayerId>();
   for (const f of fighters.filter(f => chorded.has(f.id)).sort((a, b) => a.id.localeCompare(b.id))) {
-    // An item in hand rules out every fighter throw.
-    if (objects.some(object => object.state === 'held' && object.holder === f.id)) continue;
+    if (heldBy(f.id)) {
+      if (f.attackMove !== 'toss') startAttack(f, 'toss');
+      continue;
+    }
     const foe = standingTarget(f, fighters);
     const body = foe ? undefined : liftTarget(f, fighters);
     if (!foe && !body) continue;
@@ -576,7 +605,6 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     f.attackFrames = 0;
     f.attackCooldown = 0;
     f.protection = 0;
-    grabPressed.delete(f.id);
     if (foe) {
       f.grabFrames = STANDING_THROW_TICKS;
       f.grabTarget = foe.id;
@@ -638,17 +666,16 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   });
   /*
    * M12 object stage. Fixed per-tick order, after movement and combat and
-   * before match timers (see `docs/M12_OBJECTS.md` and `tests/m12-items.test.ts`):
+   * before match timers (see `docs/M12_OBJECTS.md`, `docs/ITEM_RULES.md` and
+   * `tests/m12-items.test.ts`):
    *
-   *   spawn -> drop/pickup -> throw -> flight -> impact/break -> cleanup
+   *   drop -> expiry -> spawn -> pickup -> release -> flight -> impact/break -> cleanup
    *
-   * Spawn runs first on its tick schedule. Drop and pickup are part of the
-   * interaction stage so a KO'd holder releases its bottle before anyone else
-   * can pick it up, and a bottle that appears can be grabbed on the same tick.
-   * While hit stop is active the whole interaction/physics stage is frozen
-   * exactly like fighter movement (drop, pickup, throw, flight and impact do
-   * not advance); only the tick-scheduled spawn still runs, so the cadence
-   * stays a pure function of the match tick.
+   * Drop comes first so a knocked down or KO'd holder releases the item before
+   * anyone else can pick it up. Expiry and spawn are tick schedules and run even
+   * during hit stop; an item that spawns can be picked up on the same tick.
+   * While hit stop is active the rest of the stage is frozen exactly like
+   * fighter movement.
    */
   const canHandleObjects = (fighter: Fighter): boolean =>
     !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0 && !fighter.downTicks;
@@ -657,25 +684,33 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     for (const object of objects) {
       if (object.state !== 'held') continue;
       const holder = fighters.find(fighter => fighter.id === object.holder);
-      if (!holder || !canHandleObjects(holder)) dropObject(object, holder);
+      if (!holder || !canHandleObjects(holder)) dropObject(object, next.tick, holder);
     }
   };
   // Drop first: an object held by a fighter knocked out in the combat stage
   // must not stay attached or keep a spawn slot occupied.
   if (!frozen) dropInvalidHeld();
-  // One bottle per 600 fighting ticks, at the next point in the fixed table,
-  // while the unbroken cap has room. Both conditions are pure functions of the
-  // match tick and the state.
+  // A timer that ran out removes the item without a break. A swing or a throw
+  // already started keeps it until the move ends; a flight ends on impact.
+  for (let index = objects.length - 1; index >= 0; index--) {
+    const object = objects[index];
+    const deadline = itemDeadline(object);
+    if (deadline === undefined || deadline > next.tick) continue;
+    const holder = object.state === 'held' ? fighters.find(fighter => fighter.id === object.holder) : undefined;
+    if (!holder || !isUsingItem(holder)) objects.splice(index, 1);
+  }
+  // One item per 600 fighting ticks, at the next point in the fixed table and
+  // of the arena's next kind, while the unbroken cap has room. Both conditions
+  // are pure functions of the match tick and the state.
   if (now > 0 && now % OBJECT_SPAWN_TABLE.intervalTicks === 0 &&
       unbrokenCount(objects) < OBJECT_SPAWN_TABLE.maxUnbroken) {
     const spawnIndex = Math.floor(now / OBJECT_SPAWN_TABLE.intervalTicks) - 1;
     const point = OBJECT_SPAWN_TABLE.points[spawnIndex % OBJECT_SPAWN_TABLE.points.length];
-    objects.push({ id: nextObjectId(objects), kind: 'bottle', x: point.x, y: point.y, z: 0,
+    objects.push({ id: nextObjectId(objects), kind: arena.items[spawnIndex % arena.items.length], x: point.x, y: point.y, z: 0,
       state: 'ground', spawnTick: next.tick });
   }
   if (!frozen) {
-    // Held objects follow their holder. A press while already holding is not
-    // consumed by pickup; the throw stage below turns the same edge into a throw.
+    // Held objects follow their holder.
     for (const object of objects) {
       if (object.state !== 'held') continue;
       const holder = fighters.find(fighter => fighter.id === object.holder);
@@ -684,42 +719,36 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       object.y = holder.y;
       object.z = HELD_OBJECT_Z;
     }
-    const grabbedFighters = fighters.filter(fighter => grabPressed.has(fighter.id) && canHandleObjects(fighter))
-      .sort((a, b) => a.id.localeCompare(b.id));
-    const pickedUp = new Set<PlayerId>();
-    for (const fighter of grabbedFighters) {
-      if (objects.some(object => object.state === 'held' && object.holder === fighter.id)) continue;
-      // The bottle must be in front of the fighter: the half-plane along
-      // `facing`. A bottle exactly underfoot is allowed (dx * facing === 0).
-      const candidates = objects.filter(object => object.state === 'ground' &&
-        (object.x - fighter.x) * fighter.facing >= 0 &&
-        Math.abs(object.x - fighter.x) <= OBJECT_PICKUP_REACH_X &&
-        Math.abs(object.y - fighter.y) <= OBJECT_PICKUP_REACH_Y);
-      candidates.sort((a, b) =>
-        (Math.abs(a.x - fighter.x) + Math.abs(a.y - fighter.y)) -
-        (Math.abs(b.x - fighter.x) + Math.abs(b.y - fighter.y)) ||
-        objectNumber(a.id) - objectNumber(b.id));
-      const target = candidates[0];
+    // Walking over an item picks it up: one per fighter, nearest first, and the
+    // lower fighter id wins a tie.
+    for (const fighter of [...fighters].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (!canTakeItem(fighter) || heldBy(fighter.id)) continue;
+      const distance = (object: SimObject) => Math.abs(object.x - fighter.x) + Math.abs(object.y - fighter.y);
+      const target = objects.filter(object => isItemInReach(fighter, object, next.tick))
+        .sort((a, b) => distance(a) - distance(b) || objectNumber(a.id) - objectNumber(b.id))[0];
       if (!target) continue;
       target.state = 'held';
       target.holder = fighter.id;
+      target.x = fighter.x;
+      target.y = fighter.y;
       target.z = HELD_OBJECT_Z;
+      target.expiresAt ??= next.tick + ITEM_LIFETIME_TICKS;
+      delete target.blockedFor;
+      delete target.blockedUntil;
       delete target.vx;
       delete target.vz;
-      pickedUp.add(fighter.id);
     }
-    // Throw: the same grab edge, but only for a fighter that was already holding
-    // at the start of this stage (not one that just picked a bottle up).
-    for (const fighter of grabbedFighters) {
-      if (pickedUp.has(fighter.id)) continue;
-      const held = objects.find(object => object.state === 'held' && object.holder === fighter.id);
-      if (!held) continue;
-      held.state = 'airborne';
-      held.x = fighter.x;
-      held.y = fighter.y;
-      held.z = THROW_START_Z;
-      held.vx = fighter.facing * THROW_SPEED_X;
-      held.vz = THROW_START_VZ;
+    // A wound-up throw lets go of the item.
+    for (const object of objects) {
+      if (object.state !== 'held') continue;
+      const holder = fighters.find(fighter => fighter.id === object.holder);
+      if (holder?.attackMove !== 'toss' || attackElapsed(holder) < MOVES.toss.startup) continue;
+      object.state = 'airborne';
+      object.x = holder.x;
+      object.y = holder.y;
+      object.z = THROW_START_Z;
+      object.vx = holder.facing * THROW_SPEED_X;
+      object.vz = THROW_START_VZ;
     }
     // Flight: advance every airborne object exactly once. Held objects already
     // followed their holder; ground and broken objects do not move.
@@ -729,7 +758,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       object.z += object.vz ?? 0;
       object.vz = (object.vz ?? 0) - OBJECT_GRAVITY;
     }
-    // Impact: a thrown bottle breaks on the first opposing fighter in range, or
+    // Impact: a thrown item breaks on the first opposing fighter in range, or
     // on the ground/arena edge. Impacts are resolved in object-id order so the
     // event stream is replay-stable.
     const airborne = objects.filter(object => object.state === 'airborne')
@@ -748,8 +777,11 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       const target = targets[0];
       if (target) {
         const direction = (object.vx ?? THROW_SPEED_X) < 0 ? -1 : 1;
+        const rule = ITEM_RULES[object.kind];
         if (isGuarding(target)) block(target, direction);
-        else if (thrower) applyHit(thrower, target, 'throw', direction);
+        else if (thrower) {
+          applyHit(thrower, target, 'throw', direction, { damage: rule.throwDamage, points: rule.throwPoints });
+        }
         object.state = 'broken';
         delete object.holder;
         delete object.vx;
@@ -766,9 +798,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       }
     }
     // An impact can knock out a holder after the pickup pass; release in cleanup
-    // so no snapshot shows a KO'd fighter holding a bottle.
+    // so no snapshot shows a KO'd fighter holding an item.
     dropInvalidHeld();
-    // Cleanup: a broken bottle is gone before the snapshot is taken, so the
+    // Cleanup: a broken item is gone before the snapshot is taken, so the
     // unbroken cap and the wire payload are bounded by OBJECT_SPAWN_TABLE.maxUnbroken.
     for (let index = objects.length - 1; index >= 0; index--) {
       if (objects[index].state === 'broken') objects.splice(index, 1);

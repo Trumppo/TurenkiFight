@@ -230,7 +230,10 @@ describe('M8 bot match determinism', () => {
     // Standing throw and guard (2026-12-24) pins before this one:
     // state d6801959af643afa8efba9072a71539c4f633a1414af8cfb6c5d9a1e3bacce5c,
     // events 9280f1854621bc708a0eae8209316ee6f7717752cb6692a1c6fdb7ec98ecd192.
-    expect(hash(run.state)).toBe('99a0bd17caea77927f79c1c788378743bb582a8fdd7cb98624841f503681f787');
-    expect(hash(run.events)).toBe('855cdf962d74918f338fe39420dfb6a9d0afe8ec1451487c0e8933bce5a4541f');
+    // Item rules (2026-12-24) pins before this one:
+    // state 99a0bd17caea77927f79c1c788378743bb582a8fdd7cb98624841f503681f787,
+    // events 855cdf962d74918f338fe39420dfb6a9d0afe8ec1451487c0e8933bce5a4541f.
+    expect(hash(run.state)).toBe('42c7a6508eb2cf329e280751d7aa6de148cf60a4a626fb574c79417c0c38b424');
+    expect(hash(run.events)).toBe('8a5e561b7bcdf42c2c7ac0b6654e272376fe21355f6c0cc29798479b5398d5b5');
   });
 });

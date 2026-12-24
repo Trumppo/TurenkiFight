@@ -2852,7 +2852,10 @@ tasks:
   - id: ITEM-RULES-MELEE
     title: Approved item rules, then a melee item (combat slice 4)
     assigned_role: coder-session
-    status: backlog
+    session_id: coder-session-20261224-knockdown
+    status: review
+    branch: logic/item-rules-melee
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/246"
     priority: P2
     specification: docs/GAME_DESIGN_DECISIONS.md
     depends_on: [FIGHTER-THROW-GUARD]

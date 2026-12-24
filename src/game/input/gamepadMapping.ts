@@ -6,17 +6,14 @@ import { axis } from './keyboardMapping';
  * labels vary by controller, so the guide names both the index and the common
  * Xbox-style label.
  *
- * The four face buttons 0-3 already carry jump and the three attacks, and 8/9
- * are join/start. `grab` therefore uses the left shoulder (button 4 / LB): it
- * is unused, reachable without moving the thumb off the attack buttons, and a
- * conventional pickup/throw placement in beat-em-ups.
+ * The four face buttons 0-3 carry jump and the three attacks, and 8/9 are
+ * join/start. Items need no button of their own.
  */
 export const GAMEPAD_BUTTONS = {
   jump: 0,
   kick: 1,
   punch: 2,
   jumpkick: 3,
-  grab: 4,
   join: 8,
   start: 9,
 } as const;
@@ -48,7 +45,6 @@ export function withGamepads(base: PlayerInput, pads: ReadonlyArray<GamepadLike 
       punch: input.punch || next.punch,
       kick: input.kick || next.kick,
       jumpkick: input.jumpkick || next.jumpkick,
-      grab: input.grab || next.grab,
     };
   }, base);
 }
@@ -65,6 +61,5 @@ export function gamepadPlayerInput(playerId: string, pad: GamepadLike): PlayerIn
     punch: down(pad, GAMEPAD_BUTTONS.punch),
     kick: down(pad, GAMEPAD_BUTTONS.kick),
     jumpkick: down(pad, GAMEPAD_BUTTONS.jumpkick),
-    grab: down(pad, GAMEPAD_BUTTONS.grab),
   };
 }

@@ -89,7 +89,7 @@ describe('online combat cues from sparse snapshots', () => {
 
 describe('gamepad input online', () => {
   const idle: PlayerInput = {
-    playerId: 'P3', moveX: 0, moveY: 0, jump: false, punch: false, kick: false, jumpkick: false, grab: false,
+    playerId: 'P3', moveX: 0, moveY: 0, jump: false, punch: false, kick: false, jumpkick: false,
   };
   const pad = (axes: number[], ...down: number[]) => ({
     axes, buttons: Array.from({ length: 10 }, (_, index) => ({ pressed: down.includes(index) })),

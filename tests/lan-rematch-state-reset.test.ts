@@ -57,7 +57,10 @@ function relative(state: GameState, start: number): string {
     startTick: undefined,
     tick: state.tick - start,
     events: state.events.map(event => ({ ...event, tick: event.tick - start })),
-    objects: state.objects?.map(object => ({ ...object, spawnTick: object.spawnTick! - start })),
+    // An item's timers are ticks of the same clock.
+    objects: state.objects?.map(object => ({ ...object, spawnTick: object.spawnTick! - start,
+      expiresAt: object.expiresAt === undefined ? undefined : object.expiresAt - start,
+      blockedUntil: object.blockedUntil === undefined ? undefined : object.blockedUntil - start })),
   });
 }
 

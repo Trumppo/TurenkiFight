@@ -8,7 +8,6 @@ export type KeyboardLayout = {
   readonly punch: string;
   readonly kick: string;
   readonly jumpkick: string;
-  readonly grab: string;
 };
 
 export const KEYBOARD_LAYOUTS: Readonly<Record<'P1' | 'P2', KeyboardLayout>> = {
@@ -19,7 +18,6 @@ export const KEYBOARD_LAYOUTS: Readonly<Record<'P1' | 'P2', KeyboardLayout>> = {
     punch: 'KeyF',
     kick: 'KeyG',
     jumpkick: 'KeyH',
-    grab: 'KeyT',
   },
   P2: {
     moveX: ['ArrowLeft', 'ArrowRight'],
@@ -28,7 +26,6 @@ export const KEYBOARD_LAYOUTS: Readonly<Record<'P1' | 'P2', KeyboardLayout>> = {
     punch: 'KeyL',
     kick: 'KeyJ',
     jumpkick: 'KeyU',
-    grab: 'KeyI',
   },
 };
 
@@ -38,7 +35,7 @@ export const KEYBOARD_SLOTS: readonly KeyboardSlot[] = ['P1', 'P2', 'P3', 'P4'];
 /** A single physical-key position. Axis directions are distinct positions. */
 export const KEYBOARD_BINDINGS = [
   'moveXNegative', 'moveXPositive', 'moveYNegative', 'moveYPositive',
-  'jump', 'punch', 'kick', 'jumpkick', 'grab',
+  'jump', 'punch', 'kick', 'jumpkick',
 ] as const;
 export type KeyboardBinding = typeof KEYBOARD_BINDINGS[number];
 
@@ -54,7 +51,7 @@ export type KeyboardBindingResult = { readonly ok: true } | { readonly ok: false
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function emptyLayout(): KeyboardLayout {
-  return { moveX: ['', ''], moveY: ['', ''], jump: '', punch: '', kick: '', jumpkick: '', grab: '' };
+  return { moveX: ['', ''], moveY: ['', ''], jump: '', punch: '', kick: '', jumpkick: '' };
 }
 
 function defaultLayout(slot: KeyboardSlot): KeyboardLayout {
@@ -63,10 +60,10 @@ function defaultLayout(slot: KeyboardSlot): KeyboardLayout {
   return emptyLayout();
 }
 
-function mutableLayout(layout: KeyboardLayout): { moveX: [string, string]; moveY: [string, string]; jump: string; punch: string; kick: string; jumpkick: string; grab: string } {
+function mutableLayout(layout: KeyboardLayout): { moveX: [string, string]; moveY: [string, string]; jump: string; punch: string; kick: string; jumpkick: string } {
   return {
     moveX: [layout.moveX[0], layout.moveX[1]], moveY: [layout.moveY[0], layout.moveY[1]],
-    jump: layout.jump, punch: layout.punch, kick: layout.kick, jumpkick: layout.jumpkick, grab: layout.grab,
+    jump: layout.jump, punch: layout.punch, kick: layout.kick, jumpkick: layout.jumpkick,
   };
 }
 
@@ -116,7 +113,7 @@ export class KeyboardMappingStore {
 
   hasKeyboardBindings(slot: KeyboardSlot): boolean {
     const layout = this.layoutFor(slot);
-    return [...layout.moveX, ...layout.moveY, layout.jump, layout.punch, layout.kick, layout.jumpkick, layout.grab].some(Boolean);
+    return [...layout.moveX, ...layout.moveY, layout.jump, layout.punch, layout.kick, layout.jumpkick].some(Boolean);
   }
 
   setBinding(slot: KeyboardSlot, binding: KeyboardBinding, code: string): KeyboardBindingResult {
@@ -182,6 +179,9 @@ export class KeyboardMappingStore {
       const actions = candidate[slot];
       if (!actions) continue;
       if (typeof actions !== 'object' || Array.isArray(actions)) return false;
+      // `grab` was a binding before items were picked up by walking over them;
+      // an old saved mapping keeps its other keys.
+      delete (actions as Record<string, unknown>).grab;
       if (Object.keys(actions).some(binding => !KEYBOARD_BINDINGS.includes(binding as KeyboardBinding))) return false;
       const layout = mutableLayout(defaultLayout(slot));
       for (const binding of KEYBOARD_BINDINGS) {
@@ -227,7 +227,7 @@ export function bindingLabel(binding: KeyboardBinding): string {
   const labels: Record<KeyboardBinding, string> = {
     moveXNegative: 'MOVE LEFT', moveXPositive: 'MOVE RIGHT',
     moveYNegative: 'MOVE UP', moveYPositive: 'MOVE DOWN',
-    jump: 'JUMP', punch: 'PUNCH', kick: 'KICK', jumpkick: 'JUMPKICK', grab: 'GRAB',
+    jump: 'JUMP', punch: 'PUNCH', kick: 'KICK', jumpkick: 'JUMPKICK',
   };
   return labels[binding];
 }
@@ -250,7 +250,6 @@ export function keyboardPlayerInput(
     punch: !!layout.punch && isDown(layout.punch),
     kick: !!layout.kick && isDown(layout.kick),
     jumpkick: !!layout.jumpkick && isDown(layout.jumpkick),
-    grab: !!layout.grab && isDown(layout.grab),
   };
 }
 

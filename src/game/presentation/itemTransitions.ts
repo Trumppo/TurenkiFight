@@ -50,6 +50,8 @@ export function itemTransitions(previous: ItemMemory | null, state: GameState): 
   for (const [id, before] of previous.objects) {
     // A knocked out holder drops the item (it stays), so only a hit or a landing removes one.
     if (present.has(id) || (before.state !== 'airborne' && before.state !== 'held')) continue;
+    // A held item whose time ran out just goes.
+    if (before.state === 'held' && before.expiresAt !== undefined && state.tick >= before.expiresAt) continue;
     // Thrown at point blank: held in one observation, already broken in the next.
     if (before.state === 'held' && before.holder) events.push({ type: 'throw', fighter: before.holder });
     events.push({ type: 'break', kind: before.kind, x: before.x, y: before.y, z: before.z });

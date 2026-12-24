@@ -23,13 +23,14 @@ export const GAME_EVENT_TYPES: readonly GameEvent['type'][] = [
   'MatchStarted',
   'MatchEnded',
 ];
-export const COMBAT_MOVES: readonly Move[] = ['punch', 'kick', 'jumpkick'];
+/** Every fighter `attackMove`; `toss` winds up an item throw and never hits by itself. */
+export const COMBAT_MOVES: readonly Move[] = ['punch', 'kick', 'jumpkick', 'swing', 'toss'];
 /**
  * Moves a `HitLanded` event may carry. `throw` is a projectile hit resolved by
  * the same pipeline; fighter `attackMove` validation deliberately keeps using
  * `COMBAT_MOVES` so a thrown object can never become a fighter attack state.
  */
-export const HIT_MOVES: readonly Move[] = ['punch', 'kick', 'jumpkick', 'throw'];
+export const HIT_MOVES: readonly Move[] = ['punch', 'kick', 'jumpkick', 'swing', 'throw'];
 /** End reasons the simulation can attach to `MatchEnded`. */
 export const END_REASONS: readonly EndReason[] = ['elimination', 'frag-limit', 'time', 'waves-cleared'];
 

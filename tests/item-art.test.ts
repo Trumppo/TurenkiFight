@@ -5,6 +5,7 @@ import { itemTransitions, rememberItems } from '../src/game/presentation/itemTra
 import { localFighterHand } from '../src/game/presentation/localFighterArt';
 import { ITEM_STATES } from '../src/game/presentation/objectPresentation';
 import { parseSpriteSheet, type SpriteSheet } from '../src/game/presentation/spriteSheet';
+import { ITEM_KINDS } from '../src/game/simulation/items';
 import { createState, step } from '../src/game/simulation/step';
 import type { GameState, PlayerInput, SimObject } from '../src/game/simulation/types';
 // @ts-expect-error The art tools are plain JavaScript without declarations.
@@ -78,10 +79,12 @@ describe('fighter sheet anchors', () => {
 });
 
 describe('item sheet', () => {
-  it('has every bottle state with a grip inside the cell', () => {
-    for (const state of ITEM_STATES) expect(items.tags.get(`bottle:${state}`)?.length, state).toBeGreaterThan(0);
-    expect(items.tags.get('bottle:held')).toHaveLength(8);
-    expect(items.tags.get('bottle:spin')).toHaveLength(8);
+  it('has every state of every item with a grip inside the cell', () => {
+    for (const kind of ITEM_KINDS) {
+      for (const state of ITEM_STATES) expect(items.tags.get(`${kind}:${state}`)?.length, `${kind}:${state}`).toBeGreaterThan(0);
+      expect(items.tags.get(`${kind}:held`)).toHaveLength(8);
+      expect(items.tags.get(`${kind}:spin`)).toHaveLength(8);
+    }
     for (const run of items.tags.values()) {
       for (const frame of run) {
         expect(frame.grip!.x).toBeLessThan(frame.w);
@@ -91,7 +94,7 @@ describe('item sheet', () => {
   });
 });
 
-const press = (playerId: string, grab: boolean): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false, grab });
+const press = (playerId: string, punch: boolean): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false, punch });
 const bottle = (over: Partial<SimObject> = {}): SimObject => ({ id: 'O1', kind: 'bottle', x: 108, y: 190, z: 0, state: 'ground', ...over });
 
 /** A fight with P1 standing over a bottle. */
@@ -104,12 +107,12 @@ function scene(): GameState {
 }
 
 /** Steps the real rules and reports what each observation of them says. */
-function play(grabs: boolean[], every: number) {
+function play(punches: boolean[], every: number) {
   let state = scene();
   let memory = rememberItems(state);
   const seen: string[] = [];
-  grabs.forEach((grab, index) => {
-    state = step(state, [press('P1', grab), press('P2', false)]);
+  punches.forEach((punch, index) => {
+    state = step(state, [press('P1', punch), press('P2', false)]);
     if ((index + 1) % every) return;
     for (const event of itemTransitions(memory, state)) {
       seen.push(event.type === 'break' ? 'break' : `${event.type}:${event.fighter}`);
@@ -120,7 +123,8 @@ function play(grabs: boolean[], every: number) {
 }
 
 describe('item transitions', () => {
-  const pickThenThrow = [true, false, false, true, ...Array(120).fill(false)];
+  // The first tick picks the bottle up by itself; the punch throws it.
+  const pickThenThrow = [false, false, false, true, ...Array(120).fill(false)];
 
   it('reads pickup, throw and break from the real rules, every tick and at snapshot rate', () => {
     for (const every of [1, 3]) expect(play(pickThenThrow, every), `every ${every}`).toEqual(['pickup:P1', 'throw:P1', 'break']);

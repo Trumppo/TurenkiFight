@@ -10,7 +10,7 @@ import { enterLocalGame, pauseLocalScene } from './titleFlow';
  * the code-drawn stand-in stays covered.
  */
 
-const input = (playerId: string, grab = false): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false, grab });
+const input = (playerId: string, punch = false): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false, punch });
 
 function story(): GameState[] {
   let state = createState(['P1', 'P2'], 'fighting');
@@ -21,11 +21,11 @@ function story(): GameState[] {
     { id: 'O2', kind: 'bottle', x: 202, y: 190, z: 0, state: 'ground' },
   ];
   const states = [state];
-  const run = (grab = false) => {
-    state = step(state, [input('P1', grab), input('P2', grab)]);
+  const run = (punch = false) => {
+    state = step(state, [input('P1', punch), input('P2', punch)]);
     states.push(state);
   };
-  run(true);
+  // The first tick picks the bottles up by itself; the punch throws them.
   run();
   run(true);
   for (let i = 0; i < 40 && !state.fighters.every(f => f.downTicks); i++) run();
