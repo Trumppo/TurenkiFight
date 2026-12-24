@@ -2738,7 +2738,7 @@ tasks:
     session_id: coder-session-20261224-art-arena-pipeline
     status: review
     branch: graphics/art-arena-pipeline
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/238"
     priority: P2
     specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
     depends_on: [ART-PILOT-PIXEL]
