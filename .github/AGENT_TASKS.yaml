@@ -2838,9 +2838,9 @@ tasks:
     title: Turengin työväentalo as a fourth playable arena
     assigned_role: coder-session
     session_id: coder-session-20261224-art-arena-pipeline
-    status: in_progress
+    status: review
     branch: graphics/arena-tyovaentalo
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/241"
     priority: P2
     specification: docs/ARENA_TYOVAENTALO.md
     depends_on: [ART-ARENA-PIPELINE]
