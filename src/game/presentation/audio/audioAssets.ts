@@ -43,6 +43,11 @@ export const PLACEHOLDER_CUE_ASSETS: Readonly<Record<AudioCue, AudioVoiceAsset>>
   'item-pickup': { kind: 'synth', shape: { frequency: 740, duration: 0.055, waveform: 'triangle', peak: 0.075, attack: 0.002, release: 0.02 } },
   'item-throw': { kind: 'synth', shape: { frequency: 430, duration: 0.085, waveform: 'square', peak: 0.09, pitchDrop: 0.68, noise: 0.025, noiseDuration: 0.035 } },
   'item-break': { kind: 'synth', shape: { frequency: 185, duration: 0.12, waveform: 'triangle', peak: 0.105, pitchDrop: 0.52, noise: 0.08, noiseDuration: 0.07 } },
+  // Original procedural effects made for this project (CC0, see LICENSE-ASSETS).
+  // A racket: a bright, short "pock" of strings, above every body hit.
+  'racket-hit': { kind: 'synth', shape: { frequency: 880, duration: 0.075, waveform: 'triangle', peak: 0.15, attack: 0.003, release: 0.05, sustain: 0.18, pitchDrop: 0.66, noise: 0.05, noiseDuration: 0.02, noiseRate: 14000 } },
+  // An item whose time ran out: a soft falling puff.
+  'item-expire': { kind: 'synth', shape: { frequency: 520, duration: 0.2, waveform: 'triangle', peak: 0.06, attack: 0.02, release: 0.13, pitchDrop: 0.32, noise: 0.03, noiseDuration: 0.15, noiseRate: 4200 } },
   'shop-bell': {
     kind: 'synth',
     shape: { frequency: 784, duration: 0.15, waveform: 'triangle', peak: 0.07, attack: 0.004, release: 0.07 },

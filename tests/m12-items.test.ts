@@ -4,6 +4,7 @@ import {
   HELD_OBJECT_Z, MOVES, OBJECT_SPAWN_TABLE, THROW_HIT_RADIUS,
   THROW_SPEED_X, THROW_START_VZ, THROW_START_Z, createState, step,
 } from '../src/game/simulation/step';
+import { ARENA_RULES } from '../src/game/simulation/arenas';
 import { ITEM_DROP_BLOCK_TICKS, ITEM_REACH_X, ITEM_REACH_Y, ITEM_RULES } from '../src/game/simulation/items';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../src/game/simulation/types';
 import { parseGameEvent } from '../src/game/protocol/gameEvent';
@@ -68,7 +69,7 @@ describe('M12 object spawn schedule', () => {
     state = step(state, []);
     expect(state.tick).toBe(600);
     expect(state.objects).toEqual([{
-      id: 'O1', kind: 'bottle', x: OBJECT_SPAWN_TABLE.points[0].x, y: OBJECT_SPAWN_TABLE.points[0].y,
+      id: 'O1', kind: 'bottle', x: ARENA_RULES.station.spawnPoints[0].x, y: ARENA_RULES.station.spawnPoints[0].y,
       z: 0, state: 'ground', spawnTick: 600,
     }]);
 
@@ -101,17 +102,18 @@ describe('M12 object spawn schedule', () => {
 
     const countdown = run(createState(['P1', 'P2'], 'countdown'), 300);
     expect(countdown.phase).toBe('fighting');
-    // 180 countdown ticks + 120 fighting ticks: the first spawn is still ahead.
-    expect(countdown.objects).toBeUndefined();
+    // 180 countdown ticks + 120 fighting ticks: only the stage's own item is
+    // there, and the first spawn is still ahead.
+    expect(countdown.objects?.map(object => [object.id, object.spawnTick])).toEqual([['O1', 180]]);
     const crossed = step(countdown, []);
-    expect(crossed.objects).toBeUndefined();
+    expect(crossed.objects?.map(object => object.id)).toEqual(['O1']);
   });
 
   it('frees a spawn slot only after the bottle breaks and is cleaned up', () => {
     let state = run(createState(['P1', 'P2'], 'fighting'), 1800);
     expect(state.objects).toHaveLength(3);
     // Move P1 onto O1 and keep P2 out of the throw line.
-    state = withFighter(state, 'P1', { x: OBJECT_SPAWN_TABLE.points[0].x, y: OBJECT_SPAWN_TABLE.points[0].y, facing: 1 });
+    state = withFighter(state, 'P1', { x: ARENA_RULES.station.spawnPoints[0].x, y: ARENA_RULES.station.spawnPoints[0].y, facing: 1 });
     state = withFighter(state, 'P2', { x: 368, y: 134 });
     state = step(state, [neutral('P1'), neutral('P2')]);
     expect(state.objects?.find(object => object.id === 'O1')?.state).toBe('held');
@@ -125,7 +127,7 @@ describe('M12 object spawn schedule', () => {
     state = run(state, 2400 - state.tick);
     expect(state.tick).toBe(2400);
     expect(state.objects?.map(object => object.id)).toEqual(['O2', 'O3', 'O4']);
-    expect(state.objects?.at(-1)).toMatchObject({ spawnTick: 2400, x: OBJECT_SPAWN_TABLE.points[0].x });
+    expect(state.objects?.at(-1)).toMatchObject({ spawnTick: 2400, x: ARENA_RULES.station.spawnPoints[0].x });
   });
 });
 
@@ -146,7 +148,7 @@ describe('M12 per-tick order', () => {
     // point before the pickup pass, so a fighter standing there can take it on
     // the same tick.
     let spawn = run(createState(['P1', 'P2'], 'fighting'), 599);
-    spawn = withFighter(spawn, 'P1', { x: OBJECT_SPAWN_TABLE.points[0].x, y: OBJECT_SPAWN_TABLE.points[0].y });
+    spawn = withFighter(spawn, 'P1', { x: ARENA_RULES.station.spawnPoints[0].x, y: ARENA_RULES.station.spawnPoints[0].y });
     spawn = step(spawn, [neutral('P1'), neutral('P2')]);
     expect(spawn.tick).toBe(600);
     expect(spawn.remainingTicks).toBe(7200 - 600);

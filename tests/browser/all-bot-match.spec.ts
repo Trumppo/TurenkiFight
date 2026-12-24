@@ -77,8 +77,10 @@ test('ALL BOTS starts a visibly bot-driven P1-P8 match, finishes unattended, and
   // outlasts two bottle spawns (still unused). Was tick 663, 0ff703eb, 72 events.
   // Item rules (2026-12-24): walking over an item picks it up. Was tick 1272,
   // 2726cdb0, 76 events.
-  expect(finalState.tick).toBe(1215);
-  expect(browserRun).toEqual({ fingerprint: '7b9abcbb', eventCount: 74 });
+  // Stage items (2026-12-24): a racket lies on the station from the start. Was
+  // tick 1215, 7b9abcbb, 74 events.
+  expect(finalState.tick).toBe(721);
+  expect(browserRun).toEqual({ fingerprint: 'e039333c', eventCount: 67 });
   expect(errors).toEqual([]);
 
   await expect(page.locator('#reset-match')).toHaveAttribute('aria-label', /human P1 and no bots/i);

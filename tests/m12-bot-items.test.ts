@@ -314,34 +314,38 @@ describe('M12 bot item fixtures', () => {
     // Item rules (2026-12-24) re-pin. Before: 8 pickups, 3 throws, 3 thrown
     // hits, 325 hits (125/144/33), 397 events, 3 objects left, throws by P1, P2
     // and P5.
+    // Stage items (2026-12-24) re-pin: a racket lies on the station from the
+    // start. Before: 18 pickups, 3 throws, 2 thrown hits, 323 hits (113/132/45),
+    // 400 events, throws by P2, P3 and P5.
     expect(run.phase).toBe('fighting');
-    expect(run.pickups).toBe(18);
-    expect(run.throws).toBe(3);
-    expect(run.thrownHits).toBe(2);
-    expect(run.totalHits).toBe(323);
-    expect(run.punches).toBe(113);
-    expect(run.kicks).toBe(132);
-    expect(run.jumpkicks).toBe(45);
-    expect(run.eventCount).toBe(400);
+    expect(run.pickups).toBe(19);
+    expect(run.throws).toBe(5);
+    expect(run.thrownHits).toBe(5);
+    expect(run.totalHits).toBe(334);
+    expect(run.punches).toBe(100);
+    expect(run.kicks).toBe(165);
+    expect(run.jumpkicks).toBe(27);
+    expect(run.eventCount).toBe(412);
     expect(run.holders).toEqual([]);
     expect(run.objectsLeft).toBe(1);
-    expect(run.throwsByBot).toEqual({ P2: 1, P3: 1, P5: 1 });
+    expect(run.throwsByBot).toEqual({ P2: 1, P5: 2, P6: 1, P7: 1 });
     for (const id of BOT_IDS) {
       expect(run.throwsByBot[id] ?? 0, id).toBeLessThanOrEqual(run.pickupsByBot[id] ?? 0);
     }
   });
 
-  it('picks up one item and throws none in the short last-man-standing fixture', () => {
+  it('picks up two items and throws none in the short last-man-standing fixture', () => {
     const run = runEightBotFixture('last-man-standing', COUNTDOWN_TICKS + MATCH_TICKS + 10);
     // Item rules (2026-12-24) re-pin. Before: 1272 ticks, no pickups, 67 hits,
     // 76 events.
-    expect(run.ticks).toBe(1215);
+    // Stage items re-pin. Before: 1215 ticks, 1 pickup, 65 hits, 74 events.
+    expect(run.ticks).toBe(721);
     expect(run.phase).toBe('results');
-    expect(run.pickups).toBe(1);
+    expect(run.pickups).toBe(2);
     expect(run.throws).toBe(0);
     expect(run.thrownHits).toBe(0);
-    expect(run.totalHits).toBe(65);
-    expect(run.eventCount).toBe(74);
+    expect(run.totalHits).toBe(58);
+    expect(run.eventCount).toBe(67);
     expect(run.holders).toEqual([]);
   });
 

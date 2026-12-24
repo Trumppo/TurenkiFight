@@ -351,12 +351,14 @@ describe('M12 bot mobility fixtures', () => {
     // P6, 2 jumpkick hits, none from a jump-in.
     // Item rules (2026-12-24) re-pin: walking over an item picks it up. Before:
     // 1272 ticks, 6 jumps (P1, P2, P6 2, P8 2), 8 jumpkick hits, 4 from a jump-in.
-    expect(run.ticks).toBe(1215);
-    expect(run.jumpsByBot).toEqual({ P2: 1, P6: 2, P8: 1 });
-    expect(run.totalJumps).toBe(4);
-    expect(run.jumpkickHits).toBe(7);
-    expect(run.jumpInJumpkickHits).toBe(5);
-    expect(run.jumpkickAttackers).toEqual(['P2', 'P6', 'P8']);
+    // Stage items re-pin. Before: 1215 ticks, 4 jumps (P2, P6 2, P8), 7 jumpkick
+    // hits, 5 from a jump-in, by P2, P6 and P8.
+    expect(run.ticks).toBe(721);
+    expect(run.jumpsByBot).toEqual({ P1: 1, P2: 1, P3: 1 });
+    expect(run.totalJumps).toBe(3);
+    expect(run.jumpkickHits).toBe(3);
+    expect(run.jumpInJumpkickHits).toBe(3);
+    expect(run.jumpkickAttackers).toEqual(['P2', 'P3']);
     expect(run.events.some(event => event.type === 'HitLanded' && event.move === 'jumpkick')).toBe(true);
     expect(run.state.phase).toBe('results');
   });
@@ -381,16 +383,18 @@ describe('M12 bot mobility fixtures', () => {
     // Item rules (2026-12-24) re-pin: no tick is spent on a pickup press and a
     // held bottle keeps the punch back. Before: 25 jumps (3.07), 33 jumpkick
     // hits, jumpkicks by P1, P2, P4, P6, P7 and P8.
+    // Stage items re-pin. Before: 45 jumpkick hits by all eight, and all eight
+    // jumped. Now P5 does not jump in this minute.
     const run = runEightBotFixture('score-brawl', 3660);
     expect(run.totalJumps).toBe(31);
     expect(run.jumpsPerBotMinute).toBeCloseTo(3.81, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(45);
-    expect(run.jumpkickAttackers).toEqual(BOT_IDS);
+    expect(run.jumpkickHits).toBe(27);
+    expect(run.jumpkickAttackers).toEqual(['P1', 'P2', 'P3', 'P4', 'P6', 'P7', 'P8']);
     expect(run.airbornePct).toBeLessThan(20);
-    // Item actions take some ticks, but all eight bots still jump in this
-    // minute. Retune approach/evasive chances after playtest if that feels calm.
-    expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toHaveLength(8);
+    // Item actions take some ticks, but seven of the eight bots still jump in
+    // this minute. Retune approach/evasive chances after playtest if that feels calm.
+    expect(BOT_IDS.filter(id => (run.jumpsByBot[id] ?? 0) > 0)).toEqual(BOT_IDS.filter(id => id !== 'P5'));
     expect(Math.max(...BOT_IDS.map(id => run.jumpsByBot[id] ?? 0))).toBeGreaterThanOrEqual(3);
   });
 

@@ -33,7 +33,6 @@
           <div class="hud-toolbar">
             <strong id="match-timer" aria-label="Match time">02:00</strong>
             <span id="match-status" aria-live="polite">LOBBY P1:KEY · SHIFT/PAD SELECT: JOIN</span>
-            <div id="object-hint" class="object-hint" aria-live="polite" hidden>WALK = PICK UP · F+G = THROW</div>
             <!-- Gameplay-owned controls (M9-RESET-CONTROL). Graphics may restyle
                  `.hud-actions`/`.hud-reset`; keep the `reset-match` id and its
                  reset behaviour. -->
@@ -77,6 +76,8 @@
             <div class="hud-player" data-player="P8"><strong class="hud-name">P8</strong><label class="hud-character-choice"><span class="sr-only">P8 character</span><select class="hud-character-select" aria-label="P8 character"><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option><option value="P4">P4</option><option value="P5">P5</option><option value="P6">P6</option><option value="P7">P7</option><option value="P8">P8</option></select></label><span class="hud-score" aria-label="Score">—</span><span class="hud-health">HP —</span><button class="hud-slot-action" type="button"></button><input class="hud-alias" type="text" autocomplete="off" spellcheck="false" aria-label="P8 display name" placeholder="P8 name"><button type="button" class="hud-ready" aria-label="P8 ready" aria-pressed="false">READY?</button></div>
           </div>
         </section>
+        <!-- Below the fighters, not in the HUD: the scoreboard band has no spare row. -->
+        <div id="object-hint" class="object-hint" aria-live="polite" hidden>WALK = PICK UP · F+G = THROW</div>
         <details id="keyboard-editor" class="keyboard-editor" aria-label="Local keyboard bindings">
           <summary>KEYS</summary>
           <div class="keyboard-editor-panel">

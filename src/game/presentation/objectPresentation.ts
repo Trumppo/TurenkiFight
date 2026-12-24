@@ -33,6 +33,9 @@ const DATA_KEY = 'item-sheet-data';
 export const ITEM_STATES = ['held', 'spin', 'ground', 'break'] as const;
 type ItemState = (typeof ITEM_STATES)[number];
 const itemKey = (kind: SimObject['kind'], state: ItemState, frame: number) => `item-${kind}-${state}-${frame}`;
+/** The puff of an item whose time ran out; the same for every kind. */
+const VANISH_TAG = 'vanish';
+const vanishKey = (frame: number) => `item-vanish-${frame}`;
 /** Fingers: this many texels around the hand are redrawn over a held item. */
 const FIST_RADIUS = 5;
 
@@ -53,11 +56,11 @@ function createItemSheet(scene: Phaser.Scene): SpriteSheet | undefined {
     if (!scene.textures.exists(SOURCE_KEY)) throw new Error('image not loaded');
     const sheet = parseSpriteSheet(scene.cache.json.get(DATA_KEY));
     const source = scene.textures.get(SOURCE_KEY).getSourceImage() as HTMLImageElement;
-    for (const kind of ITEM_KINDS) for (const state of ITEM_STATES) {
-      const run = sheet.tags.get(`${kind}:${state}`);
-      if (!run?.length) throw new Error(`missing tag ${kind}:${state}`);
+    const cut = (tag: string, keyOf: (index: number) => string) => {
+      const run = sheet.tags.get(tag);
+      if (!run?.length) throw new Error(`missing tag ${tag}`);
       run.forEach((frame, index) => {
-        const key = itemKey(kind, state, index);
+        const key = keyOf(index);
         if (frame.x + frame.w > source.width || frame.y + frame.h > source.height) throw new Error('frame outside the image');
         if (scene.textures.exists(key)) return;
         const texture = scene.textures.createCanvas(key, frame.w, frame.h);
@@ -65,7 +68,11 @@ function createItemSheet(scene: Phaser.Scene): SpriteSheet | undefined {
         texture.context.drawImage(source, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
         texture.refresh();
       });
+    };
+    for (const kind of ITEM_KINDS) for (const state of ITEM_STATES) {
+      cut(`${kind}:${state}`, index => itemKey(kind, state, index));
     }
+    cut(VANISH_TAG, vanishKey);
     sheets.set(scene.textures, sheet);
     return sheet;
   } catch (error) {
@@ -117,6 +124,7 @@ export class ObjectPresentation {
     if (this.memory && state.tick < this.memory.tick) this.clearBreaks();
     for (const event of itemTransitions(this.memory, state)) {
       if (event.type === 'break') this.shatter(event.kind, event.x, event.y, event.z);
+      else if (event.type === 'expire') this.vanish(event.x, event.y, event.z);
       else this.fighterArt?.play(event.fighter, event.type, state.tick);
     }
     this.memory = rememberItems(state);
@@ -268,18 +276,34 @@ export class ObjectPresentation {
   private shatter(kind: SimObject['kind'], x: number, y: number, z: number): void {
     const run = this.sheet?.tags.get(`${kind}:break`);
     if (!run) return;
+    this.playOnce('item-break', run, x, y, z, (image, index) => this.use(image, kind, 'break', index));
+  }
+
+  private vanish(x: number, y: number, z: number): void {
+    const run = this.sheet?.tags.get(VANISH_TAG);
+    if (!run) return;
+    this.playOnce('item-expire', run, x, y, z, (image, index) => {
+      const frame = run[index]!;
+      const grip = frame.grip ?? { x: frame.w / 2, y: frame.h / 2 };
+      image.setTexture(vanishKey(index)).setOrigin(grip.x / frame.w, grip.y / frame.h).setScale(SHEET_SCALE);
+    });
+  }
+
+  /** Plays an effect where an item was, then removes it. */
+  private playOnce(name: string, run: readonly SheetFrame[], x: number, y: number, z: number,
+    show: (image: Phaser.GameObjects.Image, index: number) => void): void {
     const image = this.scene.add.image(Math.round(x), Math.round(y - z), TEXTURE_RETRO)
-      .setDepth(Math.round(y) + 0.35).setName('item-break');
+      .setDepth(Math.round(y) + 0.35).setName(name);
     let index = 0;
-    this.use(image, kind, 'break', index);
+    show(image, index);
     const effect = {
       image,
       timer: this.scene.time.addEvent({
-        delay: run[0].duration,
+        delay: run[0]!.duration,
         repeat: run.length - 1,
         callback: () => {
           if (++index < run.length) {
-            this.use(image, kind, 'break', index);
+            show(image, index);
             return;
           }
           image.destroy();

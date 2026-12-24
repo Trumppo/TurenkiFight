@@ -1091,6 +1091,110 @@
     "x": 24,
     "y": 24
    }
+  },
+  {
+   "filename": "items (vanish) 0",
+   "frame": {
+    "x": 0,
+    "y": 384,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 70,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (vanish) 1",
+   "frame": {
+    "x": 48,
+    "y": 384,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 70,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (vanish) 2",
+   "frame": {
+    "x": 96,
+    "y": 384,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 70,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
+  },
+  {
+   "filename": "items (vanish) 3",
+   "frame": {
+    "x": 144,
+    "y": 384,
+    "w": 48,
+    "h": 48
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 48
+   },
+   "duration": 70,
+   "grip": {
+    "x": 24,
+    "y": 24
+   }
   }
  ],
  "meta": {
@@ -1100,7 +1204,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 384,
-   "h": 384
+   "h": 432
   },
   "scale": "1",
   "frameTags": [
@@ -1150,6 +1254,12 @@
     "name": "racket:break",
     "from": 38,
     "to": 41,
+    "direction": "forward"
+   },
+   {
+    "name": "vanish",
+    "from": 42,
+    "to": 45,
     "direction": "forward"
    }
   ]

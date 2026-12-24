@@ -79,6 +79,10 @@ describe('fighter sheet anchors', () => {
 });
 
 describe('item sheet', () => {
+  it('has the puff of an item whose time ran out', () => {
+    expect(items.tags.get('vanish')).toHaveLength(4);
+  });
+
   it('has every state of every item with a grip inside the cell', () => {
     for (const kind of ITEM_KINDS) {
       for (const state of ITEM_STATES) expect(items.tags.get(`${kind}:${state}`)?.length, `${kind}:${state}`).toBeGreaterThan(0);
@@ -115,7 +119,7 @@ function play(punches: boolean[], every: number) {
     state = step(state, [press('P1', punch), press('P2', false)]);
     if ((index + 1) % every) return;
     for (const event of itemTransitions(memory, state)) {
-      seen.push(event.type === 'break' ? 'break' : `${event.type}:${event.fighter}`);
+      seen.push('fighter' in event ? `${event.type}:${event.fighter}` : event.type);
     }
     memory = rememberItems(state);
   });

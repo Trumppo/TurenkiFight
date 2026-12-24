@@ -4,6 +4,7 @@
  * objects themselves; this works for a local tick and a 20 Hz snapshot alike.
  * Read-only and pure: no Phaser, DOM or stepping.
  */
+import { itemDeadline } from '../simulation/items';
 import type { GameState, PlayerId, SimObject } from '../simulation/types';
 
 /** Ticks without an observation after which the old picture is meaningless. */
@@ -14,19 +15,25 @@ export type ItemMemory = {
   readonly tick: number;
   readonly phase: GameState['phase'];
   readonly objects: ReadonlyMap<string, Readonly<SimObject>>;
+  /** Fighters winding up a throw: what leaves their hand was thrown, not timed out. */
+  readonly tossing: ReadonlySet<PlayerId>;
 };
+
+type ItemPlaceSeen = { readonly kind: SimObject['kind']; readonly x: number; readonly y: number; readonly z: number };
 
 export type ItemEvent =
   | { readonly type: 'pickup'; readonly fighter: PlayerId }
   | { readonly type: 'throw'; readonly fighter: PlayerId }
-  /** Last observed place of an item that shattered. */
-  | { readonly type: 'break'; readonly kind: SimObject['kind']; readonly x: number; readonly y: number; readonly z: number };
+  /** Last observed place of an item that shattered, or whose time ran out. */
+  | ({ readonly type: 'break' } & ItemPlaceSeen)
+  | ({ readonly type: 'expire' } & ItemPlaceSeen);
 
 export function rememberItems(state: GameState): ItemMemory {
   return {
     tick: state.tick,
     phase: state.phase,
     objects: new Map((state.objects ?? []).map(object => [object.id, { ...object }])),
+    tossing: new Set(state.fighters.filter(fighter => fighter.attackMove === 'toss').map(fighter => fighter.id)),
   };
 }
 
@@ -45,16 +52,24 @@ export function itemTransitions(previous: ItemMemory | null, state: GameState): 
       events.push({ type: 'throw', fighter: object.holder });
     }
   }
-  // Only a fight breaks items; a new match or a return to the lobby just clears them.
+  // Only a fight removes items; a new match or a return to the lobby just clears them.
   if (previous.phase !== 'fighting' || (state.phase !== 'fighting' && state.phase !== 'results')) return events;
   for (const [id, before] of previous.objects) {
+    if (present.has(id)) continue;
+    const place = { kind: before.kind, x: before.x, y: before.y, z: before.z };
+    // On the floor or in the hand, an item past its deadline has timed out. A
+    // flight has no deadline, and a wound-up throw always lets go first.
+    const deadline = itemDeadline(before);
+    const throwing = before.state === 'held' && !!before.holder && previous.tossing.has(before.holder);
+    if (deadline !== undefined && state.tick >= deadline && !throwing) {
+      events.push({ type: 'expire', ...place });
+      continue;
+    }
     // A knocked out holder drops the item (it stays), so only a hit or a landing removes one.
-    if (present.has(id) || (before.state !== 'airborne' && before.state !== 'held')) continue;
-    // A held item whose time ran out just goes.
-    if (before.state === 'held' && before.expiresAt !== undefined && state.tick >= before.expiresAt) continue;
+    if (before.state !== 'airborne' && before.state !== 'held') continue;
     // Thrown at point blank: held in one observation, already broken in the next.
     if (before.state === 'held' && before.holder) events.push({ type: 'throw', fighter: before.holder });
-    events.push({ type: 'break', kind: before.kind, x: before.x, y: before.y, z: before.z });
+    events.push({ type: 'break', ...place });
   }
   return events;
 }

@@ -175,6 +175,28 @@ function splinter(step) {
   });
 }
 
+/** An item whose time ran out: a puff of dust that rises, thins and is gone. */
+const DUST = ['#c9c2d6', '#e6e1ee', '#ffffff'];
+function puff(step) {
+  return frame(img => {
+    const spread = [3, 7, 11, 14][step], radius = [4, 3.4, 2.4, 1.3][step];
+    const clouds = [[-1, 0.2], [1, 0.1], [0.1, -0.9], [-0.55, -0.6], [0.6, -0.65]];
+    clouds.forEach(([dx, dy], i) => {
+      if (step === 3 && i % 2) return;
+      const cx = CENTRE.x + dx * spread, cy = CENTRE.y + dy * spread - step * 2;
+      for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d <= radius) img.put(x, y, DUST[y + 0.5 < cy - radius / 3 ? 2 : d < radius * 0.6 ? 1 : 0], step < 2 ? 1 : 0.75);
+      }
+    });
+    if (step < 3) for (const [dx, dy] of [[-1, -1], [1, -1], [0, 1]]) {
+      const x = Math.round(CENTRE.x + dx * (spread + 4)), y = Math.round(CENTRE.y + dy * (spread + 2) - step * 2);
+      img.put(x, y, '#fff1b7');
+      if (step === 1) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) img.put(x + ox, y + oy, '#fff1b7');
+    }
+  });
+}
+
 export const TAGS = [
   { name: 'bottle:held', frames: held, ms: 100 },
   { name: 'bottle:spin', frames: spin, ms: 50 },
@@ -184,6 +206,7 @@ export const TAGS = [
   { name: 'racket:spin', frames: racketSpin, ms: 50 },
   { name: 'racket:ground', frames: racketGround, ms: 100 },
   { name: 'racket:break', frames: [0, 1, 2, 3].map(splinter), ms: 80 },
+  { name: 'vanish', frames: [0, 1, 2, 3].map(puff), ms: 70 },
 ];
 
 export function buildSheet() {

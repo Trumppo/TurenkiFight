@@ -66,7 +66,7 @@ p { color: #c2cbd2; }
 .wave-status strong { color: #f4d38d; }
 #wave-countdown { color: #ffcf86; }
 #wave-countdown[hidden] { display: none; }
-.object-hint { padding: 1px 2px; color: #b9eee0; font-size: 14px; font-weight: 800; line-height: 1.15; letter-spacing: .04em; }
+.object-hint { position: absolute; z-index: 2; right: 4px; bottom: 0; padding: 0 4px; background: rgba(16, 24, 38, .78); color: #b9eee0; font-size: 14px; font-weight: 800; line-height: 1.15; letter-spacing: .04em; white-space: nowrap; pointer-events: none; }
 .object-hint[hidden] { display: none; }
 #match-timer { font-size: clamp(16px, 2vw, 28px); line-height: 1.1; letter-spacing: .04em; white-space: nowrap; }
 #match-status { min-width: 0; overflow-wrap: anywhere; }
@@ -218,17 +218,12 @@ p { color: #c2cbd2; }
   .hud-toolbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; }
   #match-timer { grid-column: 1; grid-row: 1; }
   #match-status { grid-column: 1 / -1; grid-row: 2; white-space: normal; line-height: 1.2; }
-  /* Keep the key hint on the status row so it never collides with the mode
-     label, and let the status text use the remaining width. */
-  #match-status { grid-column: 1 / -1; grid-row: 2; }
-  .hud-toolbar .object-hint { position: static; grid-column: 1 / -1; grid-row: 3; justify-self: end; white-space: nowrap; }
   .hud-actions { grid-column: 2; grid-row: 1; }
   .scale-control { grid-column: 3; grid-row: 1; }
 }
 
 @media (min-width: 1024px) {
   .hud-toolbar { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
-  .hud-toolbar .object-hint { grid-column: 5; grid-row: 1; padding: 0 2px; white-space: nowrap; }
   #player-hud:not(:has(.is-lobby-slot)) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 
@@ -392,7 +387,8 @@ body.integer-scale-2 .hud-player { min-height: 22px; padding: 1px 6px; }
   #fight-hud { position: static; padding: 7px; border: 1px solid #c7a76a; font-size: 14px; }
   .hud-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; }
   #match-status { grid-column: 1 / -1; grid-row: 3; white-space: normal; line-height: 1.25; }
-  .hud-toolbar .object-hint { position: static; grid-column: 1 / -1; grid-row: 5; padding: 1px 2px; white-space: normal; }
+  /* A narrow canvas is too short to cover: the hint sits between the HUD and it. */
+  .object-hint { position: static; padding: 1px 2px; white-space: normal; }
   .mode-control { grid-column: 1; grid-row: 2; justify-self: start; }
   .hud-actions { grid-column: 2; grid-row: 2; justify-self: end; }
   .mode-control select { max-width: 180px; }
@@ -632,7 +628,6 @@ body.integer-scale-2 .credits { display: none; }
   #match-status { grid-column: 2; grid-row: 1; white-space: nowrap; line-height: 16px; }
   #match-status.is-results, #match-status.is-paused { grid-column: 2; grid-row: 1; white-space: nowrap; line-height: 16px; }
   #match-status.is-wave-lobby { grid-column: 2; grid-row: 1; white-space: nowrap; }
-  .hud-toolbar .object-hint { position: static; grid-column: 1 / -1; grid-row: 2; justify-self: end; padding: 0 1px; white-space: nowrap; }
   .hud-actions { grid-column: 4; grid-row: 1; gap: 3px; }
   #player-hud { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 1px; margin-top: 0; }
   .hud-player { min-height: 15px; line-height: 15px; }

@@ -31,7 +31,8 @@ mapping that contains it keeps its other keys.
 
 ## Values
 
-Items: `src/game/simulation/items.ts`. Moves: `MOVES` in `step.ts`. Which items an arena spawns: `arenas.ts`.
+Items: `src/game/simulation/items.ts`. Moves: `MOVES` in `step.ts`. What an arena spawns, where, and what lies there from
+the start: `arenas.ts`.
 
 | Value | Setting |
 | --- | --- |
@@ -40,7 +41,7 @@ Items: `src/game/simulation/items.ts`. Moves: `MOVES` in `step.ts`. Which items 
 | Ground despawn, never picked up | 1800 ticks (30 s) |
 | Dropper cannot retake | 150 ticks (2.5 s) |
 | Pickup reach (x, depth) | 14, 10 px |
-| Spawning (unchanged) | every 600 ticks, at most 3 unbroken, 3 fixed points |
+| Spawning | every 600 ticks, at most 3 unbroken (stage items count), 3 points per arena |
 | Bottle thrown | 20 HP, 200 points |
 | Racket thrown | 14 HP, 140 points |
 | Racket swing: startup / active / recovery | 8 / 5 / 20 ticks |
@@ -51,12 +52,20 @@ Items: `src/game/simulation/items.ts`. Moves: `MOVES` in `step.ts`. Which items 
 
 Spawn order, repeated from the start:
 
-| Arena | Items |
-| --- | --- |
-| Station | bottle, racket |
-| Työväentalo | bottle, racket (it plays like the station) |
-| Mesku | bottle, bottle, racket |
-| K-kauppa | bottle, racket |
+| Arena | Items | Spawn points (x, depth), in order | On the stage from the start |
+| --- | --- | --- | --- |
+| Station | bottle, racket | (110, 190), (274, 138), (192, 176) | racket (192, 166) |
+| Työväentalo | as the station (it plays like the station) | as the station | as the station |
+| Mesku | bottle, bottle, racket | (120, 140), (264, 188), (192, 138) | bottles (128, 166), (256, 166) |
+| K-kauppa | bottle, racket | (120, 188), (264, 188), (192, 196) | bottle (192, 166) |
+
+## Stage items
+
+- They lie there from the countdown on, once per match: a new wave adds none.
+- The 30 s ground timer starts when the fight starts. From then on they follow the rules above.
+- No fighter starts within pickup reach of one.
+- Every place is inside the shrinking zone until its fifth stage, and K-kauppa's are below the shelf's band.
+- A state created straight into `fighting` (tests, benchmarks) has none.
 
 ## Bots
 
@@ -66,7 +75,14 @@ when its time is nearly up. With a bottle they kick up close and throw with punc
 ## Presentation
 
 The racket is drawn in the item sheet (`scripts/art/items.mjs`: held, spin, ground, break). Swing and throw use the
-`swing` and `throw` frames of a fighter sheet; a fighter without them shows the punch. A swing hit uses the kick sound.
+`swing` and `throw` frames of a fighter sheet; a fighter without them shows the punch.
+
+An item whose time runs out, on the floor or in the hand, leaves a short puff (`vanish` in the same sheet) and plays
+`item-expire`. A swing hit, and a thrown racket ending its flight, play `racket-hit`. Both sounds are original
+synthesizer definitions in `audioAssets.ts` (no samples), released as in [LICENSE-ASSETS](../LICENSE-ASSETS).
+
+The key hint shows while an item is in a fight. It sits in the bottom corner of the game, below the fighters (between the
+HUD and the canvas on narrow screens), so it takes no row in the scoreboard.
 
 ## Snapshot
 
@@ -75,8 +91,5 @@ Objects may carry `expiresAt`, `blockedFor` and `blockedUntil`; `kind` may be `r
 
 ## Not in this slice
 
-- Items placed on a stage from the start (the design asks for fixed and spawned items; only spawning exists).
-- Per-arena spawn points; every arena uses the same three.
-- An effect or sound for an item whose time runs out.
-- A separate racket sound.
+- A spawn interval per arena: every arena uses 600 ticks.
 - Balance: nothing here has been playtested by people.
