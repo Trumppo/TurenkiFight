@@ -82,7 +82,7 @@ test('ALL BOTS starts a visibly bot-driven P1-P8 match, finishes unattended, and
   // Lively bots (2026-12-24): was tick 721, e039333c, 67 events.
   // Fighter types (N2): each costume has one. Was tick 954, 89de5d05, 67 events.
   expect(finalState.tick).toBe(983);
-  expect(browserRun).toEqual({ fingerprint: '00000000', eventCount: 0 });
+  expect(browserRun).toEqual({ fingerprint: '5b807689', eventCount: 67 });
   expect(errors).toEqual([]);
 
   await expect(page.locator('#reset-match')).toHaveAttribute('aria-label', /human P1 and no bots/i);
