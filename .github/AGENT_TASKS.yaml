@@ -1902,7 +1902,9 @@ tasks:
   - id: GRAPHICS-TEAM-FIELD-MARKS
     title: Show each fighter's team on the field in team modes
     assigned_role: coder-session
+    session_id: coder-session-20261224-team-field-markers
     status: review
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/248"
     branch: graphics/team-field-markers
     priority: P1
     specification: docs/M13_WAVE_UI.md
