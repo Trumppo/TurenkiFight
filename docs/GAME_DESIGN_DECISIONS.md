@@ -90,6 +90,16 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - Visual review uses desktop sizes (640x360 logical canvas, 1280x720). Phone-sized captures are not required.
 - Status: owner-stated decision.
 
+## Owner approval 2026-12-24: implement the combat design in slices
+
+- The owner approved (2026-12-24, "kyllä") implementing the approved design above in separate slices:
+  1. knockdown and get-up;
+  2. picking up and throwing a downed fighter;
+  3. standing throw and guard;
+  4. item rules (automatic pickup, punch uses the item, punch+kick throws it, 15 s lifetime blinking for the last 3 s), then a melee item.
+- Slice 1 values are in [KNOCKDOWN.md](KNOCKDOWN.md). They are implementer choices within this design, still open to playtest tuning.
+- Status: owner approval to implement. Implementation status is tracked in `.github/AGENT_TASKS.yaml`.
+
 ## Owner direction 2026-11-12: start-to-lobby onboarding
 
 - On browser load, show a retro title/start screen; any user button press leads

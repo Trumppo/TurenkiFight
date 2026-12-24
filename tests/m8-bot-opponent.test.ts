@@ -129,16 +129,19 @@ describe('M8 bots fight in the simulation', () => {
     let state = createState({ ids: ['P1', 'P2'], phase: 'fighting' });
     const start = state.fighters.find(f => f.id === 'P2')!;
     const hitTicks: number[] = [];
+    // A knocked out human respawns at full health, so read the lowest value.
+    let lowestHealth = 100;
     for (let tick = 0; tick < 1200 && state.phase !== 'results'; tick++) {
       state = step(state, [neutral('P1'), botInput(state, 'P2', BOT_SEED)]);
       hitTicks.push(...state.events.filter(event => event.type === 'HitLanded' && event.attacker === 'P2').map(event => event.tick));
+      lowestHealth = Math.min(lowestHealth, state.fighters.find(f => f.id === 'P1')!.health);
     }
     const bot = state.fighters.find(f => f.id === 'P2')!;
     const human = state.fighters.find(f => f.id === 'P1')!;
     expect(hitTicks.length).toBeGreaterThan(0);
     expect(hitTicks[0]).toBeLessThan(600);
     expect(human.hitsReceived).toBeGreaterThan(0);
-    expect(human.health).toBeLessThan(100);
+    expect(lowestHealth).toBeLessThan(100);
     expect(bot.x).not.toBe(start.x);
   });
 
@@ -218,7 +221,10 @@ describe('M8 bot match determinism', () => {
     // Earlier M12-mobility state pin: 8c11ffb1c40ffd06645f8490aa40f6f6c3ec1646d9696a07899492af98cb42ce.
     // Hit-stop-only pins: state 27349f211dcf44de2d24454004d9fd9e872caa5213252617caf82e42194643cc,
     // events 0cc6d12cdde9d33716d7eb3aff0fbd143da17ad9155cd6d8210d183420d12064.
-    expect(hash(run.state)).toBe('cf5a6bae199cd9a97dccd09da94301c61794541bb60adcc459cd5f50bf88d344');
-    expect(hash(run.events)).toBe('d852a29d91e7ebde701bd9d3c7cfea58e34d394a8f659a2cdcd21222f0918d09');
+    // Knockdown (2026-12-24) pins before this one:
+    // state cf5a6bae199cd9a97dccd09da94301c61794541bb60adcc459cd5f50bf88d344,
+    // events d852a29d91e7ebde701bd9d3c7cfea58e34d394a8f659a2cdcd21222f0918d09.
+    expect(hash(run.state)).toBe('ad7cbce0effe7b5f31705eecc1cacbc38f33fb78f02dcdd68ec77dd4c7e790b0');
+    expect(hash(run.events)).toBe('d07a9348daaff0bd231ef7849125c44df07cb8869f26ab4d160652cf5a8c73c1');
   });
 });

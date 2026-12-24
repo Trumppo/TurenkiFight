@@ -414,21 +414,24 @@ describe('M12 bot item fixtures', () => {
     // Four pickups and four throws from the fixed bottle schedule. Every throw
     // hit, and total hits rose from 437 before item use to 457, so fighting was
     // not replaced by item play.
+    // Knockdown (2026-12-24) re-pin: a jump kick or a bottle now puts the target
+    // on the ground, where it cannot be hit and drops its bottle. Before: 4
+    // pickups, 457 hits (171/261/21), 567 events.
     expect(run.phase).toBe('fighting');
-    expect(run.pickups).toBe(4);
+    expect(run.pickups).toBe(6);
     expect(run.throws).toBe(4);
     expect(run.thrownHits).toBe(4);
-    expect(run.totalHits).toBe(457);
-    expect(run.punches).toBe(171);
-    expect(run.kicks).toBe(261);
-    expect(run.jumpkicks).toBe(21);
-    expect(run.eventCount).toBe(567);
+    expect(run.totalHits).toBe(405);
+    expect(run.punches).toBe(146);
+    expect(run.kicks).toBe(220);
+    expect(run.jumpkicks).toBe(35);
+    expect(run.eventCount).toBe(504);
     expect(run.holders).toEqual([]);
     expect(run.objectsLeft).toBe(2);
-    // The minimum gap between any two grab presses is the throw cadence; the
-    // pickup cadence is longer, so neither item action can run every tick.
-    expect(run.minGrabGap).toBe(BOT_TUNING.throwDecisionPeriod);
-    expect(run.throwsByBot).toEqual({ P7: 1, P2: 2, P5: 1 });
+    // Neither item action can run every tick: in this match the closest two grab
+    // presses are one pickup period apart (one throw period before knockdown).
+    expect(run.minGrabGap).toBe(BOT_TUNING.itemDecisionPeriod);
+    expect(run.throwsByBot).toEqual({ P3: 2, P5: 1, P7: 1 });
     for (const id of BOT_IDS) {
       expect(run.throwsByBot[id] ?? 0, id).toBeLessThanOrEqual(run.pickupsByBot[id] ?? 0);
     }
