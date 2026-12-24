@@ -2741,13 +2741,14 @@ tasks:
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/237"
     priority: P1
     specification: docs/art/README.md
-    depends_on: [ART-PILOT-PIXEL]
-    scope: [scripts/art, public/assets/fighters, public/assets/items, src/game/presentation, tests/item-art.test.ts, tests/browser, docs/art, .github/AGENT_TASKS.yaml]
+    depends_on: [ART-PILOT-PIXEL, KNOCKDOWN-GETUP]
+    scope: [docs/KNOCKDOWN.md, tests/knockdown-art.test.ts, scripts/art, public/assets/fighters, public/assets/items, src/game/presentation, tests/item-art.test.ts, tests/browser, docs/art, .github/AGENT_TASKS.yaml]
     acceptance:
       - Every fighter sheet frame has a hand anchor and the bottle sits in the drawn hand in both facings, locally and online
       - The bottle has held, spinning, ground and shattering art; P2-P8 code art holds it at its hand
       - P1 pickup and throw poses follow item state changes; swing is drawn only
       - The sheet format names knockdown, fighter throw and guard tags and a carry anchor, with a fallback for every missing tag
+      - The whole knockdown sequence plays from knockdownTag() and a downed fighter is told apart from a knocked out one, for P1 and the code art
       - Presentation only; no simulation, protocol, server or hitbox change
     out_of_scope: [simulation-changes, protocol, server, item-rules, fighter-throw-rules, guard-rules, p2-p8-art, paid-image-generation]
     notes: "Plan: docs/ITEMS_AND_ANIMATION_PLAN.md (PR #236). Do not merge without the owner."

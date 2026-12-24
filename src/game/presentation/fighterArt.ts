@@ -10,6 +10,7 @@ import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
 import type { Fighter } from '../simulation/types';
 import { POSES, type FighterPose } from './fighterSprites';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, type KnockdownTag } from './knockdownPose';
 import { localFighterHand, localFighterKey, LOCAL_FIGHTER_SCALE } from './localFighterArt';
 import { frameAt, parseSpriteSheet, type SheetAnchor, type SheetFrame, type SpriteSheet } from './spriteSheet';
 import { publicAssetUrl } from './visualAssets';
@@ -22,9 +23,9 @@ export const FIGHTER_SHEETS: Readonly<Record<string, { image: string; data: stri
 export const SHEET_TAGS = ['idle', 'walk', 'jump', 'punch', 'kick', 'jumpkick', 'hit', 'ko'] as const;
 export type SheetTag = (typeof SHEET_TAGS)[number];
 /**
- * Optional tags on top of the required ones. Items use `pickup` and `throw`; the
- * rest are drawn ahead of the approved rules (melee, knockdown, fighter throws,
- * guard) and nothing triggers them yet.
+ * Optional tags on top of the required ones. Items use `pickup` and `throw`, a
+ * knocked down fighter `knockdown`, `down` and `getup`; the rest are drawn ahead
+ * of the approved rules (melee, fighter throws, guard) and nothing triggers them.
  */
 export const ACTION_TAGS = [
   'pickup', 'throw', 'swing', 'knockdown', 'down', 'getup', 'grab', 'lift', 'throw-body', 'carried', 'thrown', 'guard',
@@ -32,7 +33,7 @@ export const ACTION_TAGS = [
 export type ActionTag = (typeof ACTION_TAGS)[number];
 /** What a look without a tag shows instead; every chain ends in a required tag. */
 export const TAG_FALLBACK: Readonly<Record<ActionTag, ActionTag | SheetTag>> = {
-  pickup: 'idle', throw: 'punch', swing: 'punch', knockdown: 'hit', down: 'ko', getup: 'idle',
+  pickup: 'idle', throw: 'punch', swing: 'punch', knockdown: 'hit', down: 'ko', getup: 'hit',
   grab: 'punch', lift: 'idle', 'throw-body': 'throw', carried: 'hit', thrown: 'hit', guard: 'idle',
 };
 const isAction = (tag: string): tag is ActionTag => (ACTION_TAGS as readonly string[]).includes(tag);
@@ -160,6 +161,22 @@ function pivotOf(sheet: SpriteSheet): { x: number; y: number } {
   return sheet.slices.get('pivot') ?? { x: cell.w / 2, y: cell.h };
 }
 
+/** Where the dizzy stars circle when a sheet names no `down-head`: above the pivot. */
+const DEFAULT_DOWN_HEAD = { x: -20, y: -15 };
+/** Head of the lying code-drawn fighter (the KO pose), from the feet anchor. */
+const CODE_DOWN_HEAD = { x: 16, y: -8 };
+const STAR_KEY = 'knockdown-star';
+const STAR_PIXELS = [
+  '....k....', '...kwk...', '...kyk...', 'kkkkykkkk', 'kwyyyyyyk', '.kkyyykk.', '..kyyyk..', '..kykyk..', '..kk.kk..',
+];
+const STAR_COLOURS: Readonly<Record<string, string>> = { k: '#3a1c2c', w: '#fffaec', y: '#ffd84a' };
+
+/** A downed fighter sees stars; a knocked out one never does. */
+function knockdownFrame(run: readonly SheetFrame[], down: KnockdownTag, fighter: Fighter, tick: number): number {
+  if (down === 'down') return frameAt(run, tick * 1000 / TICK_RATE, true);
+  return Math.max(0, Math.min(run.length - 1, Math.floor(knockdownProgress(fighter) * run.length)));
+}
+
 /** Code-drawn fighters have no action art; this is how long their stand-in shows. */
 const STAND_IN_MS = 250;
 /** Cell anchor used when a sheet lost its `hand` fields (an Aseprite re-export). */
@@ -176,13 +193,15 @@ type Grip = {
 export type HandPlacement = Omit<Grip, 'dx' | 'dy'> & { x: number; y: number };
 
 /**
- * Remembers when each fighter entered its pose, for the one-shot runs, and where
- * the drawn hand is, for held items.
+ * Remembers when each fighter entered its pose, for the one-shot runs, where
+ * the drawn hand is, for held items, and whose head the knockdown stars circle.
  */
 export class FighterArt {
   private readonly started = new Map<string, { tag: SheetTag; tick: number }>();
   private readonly actions = new Map<string, { tag: ActionTag; tick: number }>();
   private readonly grips = new Map<string, Grip>();
+  private readonly dizzy = new Map<string, { sprite: Phaser.GameObjects.Image; dx: number; dy: number }>();
+  private readonly stars = new Map<string, Phaser.GameObjects.Image[]>();
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -204,8 +223,11 @@ export class FighterArt {
     tick: number, backwards = false): void {
     const sheet = sheets.get(this.scene.textures)?.get(look);
     const side = fighter.facing < 0 ? -1 : 1;
-    const busy = pose === 'punch' || pose === 'kick' || pose === 'jumpkick' || pose === 'hit' || pose === 'ko';
-    let action = this.actions.get(fighter.id);
+    // The knockdown sequence comes from the state itself, so no hit flash or
+    // fallback pose of the scene cuts it short. A knockout ends it.
+    const down = fighter.eliminated || fighter.koTimer ? undefined : knockdownTag(fighter);
+    if (down !== 'down') this.dizzy.delete(fighter.id);
+    const busy = !!down || pose === 'punch' || pose === 'kick' || pose === 'jumpkick' || pose === 'hit' || pose === 'ko';    let action = this.actions.get(fighter.id);
     let elapsed = 0;
     if (action) {
       const duration = sheet ? tagRun(sheet, action.tag).reduce((sum, frame) => sum + frame.duration, 0) : STAND_IN_MS;
@@ -221,9 +243,15 @@ export class FighterArt {
       ? action.tag : undefined;
 
     if (!sheet) {
-      const drawn = shown ? baseTagFor(shown) : pose;
-      const frame = shown ? Math.min(3, Math.floor(elapsed / STAND_IN_MS * 4))
+      const drawn = down ? KNOCKDOWN_FALLBACK_POSE[down] : shown ? baseTagFor(shown) : pose;
+      // Lying still on the settled KO frame; the fall and get-up run once.
+      const frame = down === 'down' ? 3
+        : down ? Math.min(3, Math.floor(knockdownProgress(fighter) * 4))
+        : shown ? Math.min(3, Math.floor(elapsed / STAND_IN_MS * 4))
         : Math.floor(tick / (pose === 'idle' ? 15 : 6)) % 4;
+      if (down === 'down') {
+        this.dizzy.set(fighter.id, { sprite, dx: CODE_DOWN_HEAD.x * side, dy: CODE_DOWN_HEAD.y });
+      }
       const texture = localFighterKey(look, drawn, frame);
       sprite.setTexture(texture).setOrigin(0.5, 1).setScale(LOCAL_FIGHTER_SCALE);
       const hand = localFighterHand(drawn, frame);
@@ -244,12 +272,17 @@ export class FighterArt {
       start = { tag, tick };
       this.started.set(fighter.id, start);
     }
-    const run = shown ? tagRun(sheet, shown) : sheet.tags.get(tag)!;
-    const index = shown ? frameAt(run, elapsed, false)
+    const run = down ? tagRun(sheet, down) : shown ? tagRun(sheet, shown) : sheet.tags.get(tag)!;
+    const index = down ? knockdownFrame(run, down, fighter, tick) : shown ? frameAt(run, elapsed, false)
       : sheetFrameIndex(run, tag, fighter, tick, tick - start.tick, backwards);
     const pivot = pivotOf(sheet);
     const x = pivot.x / run[index].w;
-    const texture = sheetFighterKey(look, shown ?? pose, index);
+    const texture = sheetFighterKey(look, down ?? shown ?? pose, index);
+    if (down === 'down') {
+      const head = sheet.slices.get('down-head');
+      const offset = head ? { x: head.x - pivot.x, y: head.y - pivot.y } : DEFAULT_DOWN_HEAD;
+      this.dizzy.set(fighter.id, { sprite, dx: offset.x * SHEET_SCALE * side, dy: offset.y * SHEET_SCALE });
+    }
     sprite.setTexture(texture)
       // Phaser mirrors inside the frame, so an off-centre anchor mirrors too.
       .setOrigin(fighter.facing < 0 ? 1 - x : x, pivot.y / run[index].h)
@@ -261,7 +294,50 @@ export class FighterArt {
     });
   }
 
+  /**
+   * Stars circling over every downed fighter, which is what tells them apart
+   * from a knocked out one. Call once all fighters are placed. They move with
+   * the match tick, and stand still under reduced motion.
+   */
+  drawStars(tick: number, reducedMotion: boolean): void {
+    for (const [id, stars] of this.stars) {
+      if (this.dizzy.has(id)) continue;
+      for (const star of stars) star.destroy();
+      this.stars.delete(id);
+    }
+    for (const [id, { sprite, dx, dy }] of this.dizzy) {
+      let stars = this.stars.get(id);
+      // A scene restart destroys the images but keeps this object.
+      if (!stars || !stars[0]!.scene) {
+        this.createStarTexture();
+        stars = [0, 1, 2].map(() => this.scene.add.image(0, 0, STAR_KEY).setScale(SHEET_SCALE).setName(`knockdown-star-${id}`));
+        this.stars.set(id, stars);
+      }
+      stars.forEach((star, index) => {
+        const angle = (reducedMotion ? 0 : tick * 0.12) + index * Math.PI * 2 / 3;
+        // Above the head, clear of the lying body.
+        star.setPosition(sprite.x + dx + Math.cos(angle) * 11, sprite.y + dy - 8 + Math.sin(angle) * 3)
+          .setDepth(sprite.depth + 0.5);
+      });
+    }
+  }
+
+  private createStarTexture(): void {
+    if (this.scene.textures.exists(STAR_KEY)) return;
+    const texture = this.scene.textures.createCanvas(STAR_KEY, 9, 9);
+    if (!texture) return;
+    STAR_PIXELS.forEach((row, y) => [...row].forEach((code, x) => {
+      if (code === '.') return;
+      texture.context.fillStyle = STAR_COLOURS[code]!;
+      texture.context.fillRect(x, y, 1, 1);
+    }));
+    texture.refresh();
+  }
+
   forget(id: string): void {
+    this.dizzy.delete(id);
+    for (const star of this.stars.get(id) ?? []) star.destroy();
+    this.stars.delete(id);
     this.started.delete(id);
     this.actions.delete(id);
     this.grips.delete(id);

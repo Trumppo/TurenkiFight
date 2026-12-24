@@ -67,11 +67,14 @@ Optional fighter tags and what shows when a sheet lacks one:
 | Tag | Use | Fallback |
 | --- | --- | --- |
 | `pickup`, `throw` | **in use**: played when an item's state changes, locally and online | `idle` (nothing), `punch` |
+| `knockdown`, `down`, `getup` | **in use**: follow `knockdownTag()`, fall and get-up stretched over the state's own ticks | `hit`, `ko`, `hit` |
 | `swing` | melee items, drawn only | `punch` |
-| `knockdown`, `down`, `getup` | knockdown, drawn only | `hit`, `ko`, `idle` |
 | `grab`, `lift`, `throw-body` | throwing another fighter, drawn only | `punch`, `idle`, `throw` |
 | `carried`, `thrown` | the fighter being thrown, drawn only | `hit` |
 | `guard` | drawn only | `idle` |
+
+A knocked down fighter has three stars circling its head while lying, which a knocked out one never does;
+this works for the code-drawn art too. The `down-head` slice says where P1's lying head is.
 
 "Drawn only" means no rule triggers it yet. Items are planned to last by time and blink in their
 last seconds; that is rules work and nothing here counts hits.
@@ -93,6 +96,13 @@ P1 poses at 1x (top: before, bottom: after):
 At 4x:
 
 ![P1 poses 4x](pilot-pixel/before-after-p1-4x.png)
+
+## Knockdown in the game
+
+Online snapshots from the real rules, left to right and top to bottom: falling, down, getting up, up
+again and, for comparison, knocked out.
+
+![Knockdown](items/knockdown-in-game.png)
 
 ## Items in the game
 

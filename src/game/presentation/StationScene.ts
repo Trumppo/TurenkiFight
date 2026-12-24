@@ -899,6 +899,7 @@ export class StationScene extends Phaser.Scene {
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
+    this.fighterArt.drawStars(this.state.tick, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);
     this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);

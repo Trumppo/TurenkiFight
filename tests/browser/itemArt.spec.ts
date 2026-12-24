@@ -1,7 +1,7 @@
-import { mkdir, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { createState, step } from '../../src/game/simulation/step';
 import type { GameState, PlayerInput } from '../../src/game/simulation/types';
+import { shot } from './canvasShot';
 import { handOffset } from './handAnchor';
 import { enterLocalGame } from './titleFlow';
 
@@ -64,21 +64,11 @@ function expectInHand(drawn: Look, id: 'P1' | 'P2', facing: 1 | -1) {
   expect(item.texture, id).toBe(`item-bottle-held-${facing > 0 ? 1 : 7}`);
 }
 
-/** The rendered backbuffer itself, so no overlay or page layout gets into the picture. */
-async function shot(page: Page, hook: 'local' | 'online', name: string): Promise<void> {
-  const data = await page.evaluate(kind => new Promise<string>(resolve => {
-    const game = kind === 'local' ? (window as any).__turenkiGame : (window as any).__turenkiOnlineScene.game;
-    game.renderer.snapshot((image: HTMLImageElement) => resolve(image.src));
-  }), hook);
-  await mkdir('artifacts/items', { recursive: true });
-  await writeFile(`artifacts/items/${hook}-${name}.png`, Buffer.from(data.split(',')[1]!, 'base64'));
-}
-
 async function tellStory(page: Page, hook: 'local' | 'online', present: (state: GameState) => Promise<void>): Promise<void> {
   const s = story();
   const see = async (state: GameState, name?: string) => {
     await present(state);
-    if (name) await shot(page, hook, name);
+    if (name) await shot(page, hook, 'items', name);
     return look(page, hook, state);
   };
 

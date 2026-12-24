@@ -415,6 +415,7 @@ export class OnlineScene extends Phaser.Scene {
       this.hitUntil.delete(id);
       this.fighterArt.forget(id);
     }
+    this.fighterArt.drawStars(state?.tick ?? 0, reducedMotion);
     this.itemPresentation?.draw(state);
   }
 

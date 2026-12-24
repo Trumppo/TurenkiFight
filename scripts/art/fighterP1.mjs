@@ -526,7 +526,7 @@ const knockdown = [
   pose({ p: [80, 96], c: [63, 93], neck: [52, 92], ns: [62, 95], fs: [64, 89], nh: [40, 101], nb: -1, nfist: 'open', fh: [80, 76], ffist: 'open', na: [120, 94], fa: [110, 80], nf: [0.3, -1], ff: [0.6, -0.8], face: 'hurt', headTurn: 1, beltSway: 2 }),
 ];
 
-// Lying, breathing, eyes open: not the knockout.
+// Lying, breathing, eyes open: the game adds circling stars to tell it from a knockout.
 const down = [0, 1].map(f => pose({
   p: [80, 97], c: [63, 96 - f], neck: [52, 96 - f], ns: [62, 97], fs: [64, 92 - f], nh: [84, 101], nb: -1, nfist: 'open',
   fh: [78, 90 - f * 2], na: [121, 101], fa: [103, 90], nf: [0.25, -1], ff: [0.9, 0.2], face: 'hurt', headTurn: 1, beltSway: 0,
@@ -688,6 +688,8 @@ export function buildSheet() {
         slice('pivot', { x: PIVOT.x, y: PIVOT.y, w: 1, h: 1 }),
         slice('portrait', { x: 46, y: 14, w: 76, h: 95 }),
         slice('ko-marker', { x: 46, y: 68, w: 1, h: 1 }),
+        // Head of the lying fighter, where the knockdown stars circle.
+        slice('down-head', { x: 43, y: 93, w: 1, h: 1 }),
       ],
     },
   };
