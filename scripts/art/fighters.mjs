@@ -1,4 +1,4 @@
-// The eight fighters: one posed 2D skeleton, dressed and sized per look
+// The eight fighters: one posed 2D skeleton, built, dressed and moved per look
 // (looks.mjs). Original art, CC0 (see LICENSE-ASSETS).
 //
 // Body parts are shaded like volumes, quantised to a small palette and
@@ -22,20 +22,19 @@ export const COLUMNS = 8;
 const INK = '#1a1022';
 
 // The look being drawn. Set by `wear` before any drawing or anchor maths.
-let L, RAMP, LINE;
+let L, RAMP, LINE, B;
 function wear(look) {
   L = look;
   RAMP = look.ramp;
   LINE = look.line;
+  B = look.body;
 }
-const thick = r => r * L.bulk;
 // ---------------------------------------------------------------- volumes
 const LIGHT = (() => { const v = [0.5, -0.66, 0.56]; const n = Math.hypot(...v); return v.map(c => c / n); })();
 
-// Thick looks press against the floor instead of running out of the cell. The
-// pilot's own proportions are left alone, so its approved frames do not change.
+// Lying bodies press against the floor instead of running out of the cell.
 const FLOOR = 110.5;
-const grounded = (p, r) => (L.bulk > 1 && p[1] + r > FLOOR ? [p[0], FLOOR - r] : p);
+const grounded = (p, r) => (p[1] + r > FLOOR ? [p[0], FLOOR - r] : p);
 const cap = (a, b, ra, rb = ra) => ({ a: grounded(a, ra), b: grounded(b, rb), ra, rb });
 
 /** Highest point of the capsule union at (x, y): its surface normal, or null outside. */
@@ -89,18 +88,6 @@ function part(img, material, caps, { dim = 0, details } = {}) {
 
 // ---------------------------------------------------------------- pixel maps
 // Facing right. The neck joint sits under column 11, row 20.
-const HEAD_TOP = [
-  '.........kk.kk........',
-  '.....kk.kjJkjJk.kk....',
-  '....kHJkjjJJjJJkjJk...',
-  '....kHHjjjjJJJJJJjk...',
-  '..kkhHHHjjjjjJJJJjkk..',
-  '.kHHhHHHHHjjjjjjjjHjk.',
-  '..khhhHHHHHHHjjjHHHHk.',
-  '.kvvvvvvvvvvvvvvvvvvk.',
-  '.kwwwwwwwwwwwwwwwwwwk.',
-  '.kWWWWWWWwwwwwwwwwwWk.',
-];
 const HEAD_FACE = {
   normal: [
     '.khhhhHhkssssllllsk...',
@@ -190,6 +177,11 @@ const FIST = {
     '..kkkkk...',
   ],
 };
+/** The hulk's hands are a size up: every second row and column twice. */
+const grow = rows => rows.flatMap((row, y) => {
+  const wide = [...row].map((c, x) => (x % 3 === 1 ? c + c : c)).join('');
+  return y % 3 === 1 ? [wide, wide] : [wide];
+});
 
 function stamp(img, rows, x, y, { turn = 0, dim = false } = {}) {
   let map = rows.map(r => r.split(''));
@@ -225,57 +217,61 @@ function ik(root, target, a, b, bend) {
 
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+const isLying = pose => pose.headTurn === 1
+  || Math.abs(pose.chest[0] - pose.pelvis[0]) > Math.abs(pose.chest[1] - pose.pelvis[1]);
 
 const ARM = [15, 14];
 const LEG = [22, 21];
-const reachOf = lengths => lengths.map(v => v * L.sy);
 
 function solveArm(spec) {
-  const { mid: elbow, end: wrist } = ik(spec.shoulder, spec.hand, ...reachOf(ARM), spec.bend ?? 1);
+  const { mid: elbow, end: wrist } = ik(spec.shoulder, spec.hand, ...ARM.map(v => v * B.arm), spec.bend ?? 1);
   const [ux, uy] = unit(elbow, wrist);
-  return { elbow, wrist, ux, uy, fist: [wrist[0] + ux * 3.5, wrist[1] + uy * 3.5] };
+  const reach = L.fists === 'big' ? 5 : 3.5;
+  return { elbow, wrist, ux, uy, fist: [wrist[0] + ux * reach, wrist[1] + uy * reach] };
 }
 
 function solveLeg(pose, side) {
   const spec = pose[side === 'near' ? 'nearLeg' : 'farLeg'];
   const hip = add(pose.pelvis, side === 'near' ? -4 : 4, 1);
-  const { mid: knee, end: ankle } = ik(hip, spec.ankle, ...reachOf(LEG), spec.bend ?? -1);
+  const { mid: knee, end: ankle } = ik(hip, spec.ankle, ...LEG.map(v => v * B.legs), spec.bend ?? -1);
   return { spec, hip, knee, ankle };
 }
 
 function drawArm(img, pose, side) {
   const spec = pose[side], dim = side === 'far' ? 1 : 0;
   const { elbow, wrist, ux, uy, fist } = solveArm(spec);
-  const cuff = lerp(elbow, wrist, 0.28);
-  part(img, 'skin', [cap(lerp(elbow, wrist, 0.1), wrist, thick(4.4), thick(3.1))], { dim });
-  if (L.sleeves) {
-    part(img, 'gi', [cap(spec.shoulder, elbow, thick(6.4), thick(5.2)), cap(elbow, cuff, thick(5.2), thick(4.8))], {
+  const [upper, mid, end] = B.sleeve, [fore, thin] = B.forearm;
+  const cuff = lerp(elbow, wrist, 0.3);
+  part(img, 'skin', [cap(lerp(elbow, wrist, 0.1), wrist, fore, thin)], { dim });
+  if (L.bareArms) {
+    // Bare arms with the muscle picked out.
+    part(img, 'skin', [cap(spec.shoulder, elbow, upper * 0.9, mid * 0.85), cap(lerp(spec.shoulder, elbow, 0.35), lerp(spec.shoulder, elbow, 0.55), upper),
+      cap(elbow, lerp(elbow, wrist, 0.45), fore, fore * 0.9)], { dim, details: ({ line }) => line(elbow[0] - 2, elbow[1] - 2, elbow[0] + 2, elbow[1] + 1, LINE.skin) });
+  } else {
+    part(img, 'gi', [cap(spec.shoulder, elbow, upper, mid), cap(elbow, cuff, mid, end)], {
       dim,
       details: ({ line }) => {
-        // Cuff trim and the fold inside the elbow.
-        const wide = thick(6);
-        line(cuff[0] - uy * wide, cuff[1] + ux * wide, cuff[0] + uy * wide, cuff[1] - ux * wide, RAMP.white[dim ? 1 : 2]);
+        line(cuff[0] - uy * 6, cuff[1] + ux * 6, cuff[0] + uy * 6, cuff[1] - ux * 6, RAMP.white[dim ? 1 : 2]);
         line(elbow[0] - 1, elbow[1] - 2, elbow[0] + 2, elbow[1] + 1, LINE.gi);
+        if (L.sleeveStripe) line(spec.shoulder[0], spec.shoulder[1] - 3, elbow[0], elbow[1] - 2, RAMP.white[dim ? 1 : 3]);
       },
     });
-  } else {
-    // Bare upper arm under the vest, with the muscle picked out.
-    part(img, 'skin', [cap(spec.shoulder, elbow, thick(6), thick(4.6)), cap(lerp(spec.shoulder, elbow, 0.35), lerp(spec.shoulder, elbow, 0.55), thick(6.2)),
-      cap(elbow, cuff, thick(4.6), thick(4.2))], { dim, details: ({ line }) => line(elbow[0] - 2, elbow[1] - 2, elbow[0] + 2, elbow[1] + 1, LINE.skin) });
   }
-  const wrap = lerp(elbow, wrist, 0.76);
-  if (L.wraps) part(img, 'white', [cap(wrap, wrist, 3.5, 3.3)], { dim });
-  if (L.gloves) {
-    part(img, 'white', [cap(wrap, wrist, thick(3.3))], { dim });
-    part(img, 'gi', [cap([wrist[0] + ux * 1.5, wrist[1] + uy * 1.5], [wrist[0] + ux * 5, wrist[1] + uy * 5], 5.6, 6.4)], {
-      dim: spec.fist === 'open' ? dim + 1 : dim,
-      details: ({ line }) => line(fist[0] - uy * 5 - ux, fist[1] + ux * 5 - uy, fist[0] - ux * 3, fist[1] - uy * 3, LINE.gi),
-    });
-    return;
-  }
-  const map = FIST[spec.fist ?? 'guard'];
+  if (L.wraps) part(img, 'white', [cap(lerp(elbow, wrist, 0.68), wrist, thin + 0.6, thin + 0.3)], { dim });
+  const open = spec.fist ?? 'guard';
+  const map = L.fists === 'big' ? grow(FIST[open]) : FIST[open];
   stamp(img, map, Math.round(fist[0] - map[0].length / 2), Math.round(fist[1] - map.length / 2), { dim: !!dim });
 }
+
+const SHOES = {
+  shoes: { r: [3.6, 3.2, 2.4], sole: false },
+  boots: { r: [5.8, 5.2, 4], shaft: 0.7, sole: true },
+  tallboots: { r: [4.4, 4, 2.8], shaft: 0.25, sole: false },
+  feltboots: { r: [6, 5.4, 4.2], shaft: 0.35, sole: false },
+  sneakers: { r: [4.6, 4.4, 3.4], sole: true, sock: true },
+  chunky: { r: [5.4, 5.4, 4.2], sole: true },
+  slippers: { r: [3.8, 3.8, 3], sole: false },
+};
 
 function drawLeg(img, pose, side) {
   const dim = side === 'far' ? 1 : 0;
@@ -283,240 +279,166 @@ function drawLeg(img, pose, side) {
   const [fx, fy] = spec.foot ?? [1, 0];
   const n = Math.hypot(fx, fy);
   const toe = add(ankle, fx / n * 10, fy / n * 10 + 1.5);
-  const hem = lerp(knee, ankle, 0.82);
-  if (L.shoes) {
-    part(img, 'boot', [cap(add(ankle, 0, -1), add(lerp(ankle, toe, 0.55), 0, 0.5), 4.6, 4.2), cap(lerp(ankle, toe, 0.55), toe, 4, 3)], {
-      dim,
-      details: ({ line }) => line(ankle[0] - 2, ankle[1] + 3, toe[0], toe[1] + 2, RAMP.white[1]),
+  const [thigh, joint, hemR] = B.thigh;
+  const shoe = SHOES[L.footwear];
+  const stripe = (line, a, b) => line(a[0], a[1], b[0], b[1], RAMP.white[dim ? 1 : 2]);
+  if (L.legwear === 'shorts') {
+    part(img, 'skin', [cap(knee, ankle, joint * 0.95, 3.2)], { dim });
+    part(img, 'pants', [cap(hip, lerp(hip, knee, 0.82), thigh, joint * 1.15)], {
+      dim, details: ({ line }) => stripe(line, add(hip, 0, 3), lerp(hip, knee, 0.82)),
     });
+  } else if (L.legwear === 'skirt') {
+    part(img, 'skin', [cap(hip, knee, thigh, joint), cap(knee, ankle, joint, hemR)], { dim });
   } else {
-    part(img, 'skin', [cap(add(ankle, 0, 1), add(lerp(ankle, toe, 0.55), 0, 0.5), 4, 3.6), cap(lerp(ankle, toe, 0.55), toe, 3.4, 2.5)], {
+    const hem = lerp(knee, ankle, 0.82);
+    part(img, 'pants', [cap(hip, knee, thigh, joint), cap(knee, hem, joint, hemR)], {
       dim,
-      details: ({ put }) => { put(toe[0] - 2, toe[1], LINE.skin); },
+      details: ({ line }) => {
+        const [ux, uy] = unit(knee, hem);
+        line(knee[0] - 3, knee[1] - 3, knee[0] + 2, knee[1] + 1, RAMP.pants[0]);
+        line(knee[0] + ux * 7 - 3, knee[1] + uy * 7 - 1, knee[0] + ux * 9 + 2, knee[1] + uy * 9, RAMP.pants[0]);
+        if (L.stripe) {
+          stripe(line, add(hip, 0, 3), knee);
+          stripe(line, knee, hem);
+        }
+      },
     });
   }
-  if (L.wraps) part(img, 'white', [cap(lerp(knee, ankle, 0.76), ankle, 3.5, 3.1)], { dim });
-  part(img, 'pants', [cap(hip, knee, thick(8.2), thick(6.4)), cap(knee, hem, thick(6.2), thick(5.6))], {
+  if (shoe.shaft !== undefined) {
+    const top = lerp(knee, ankle, shoe.shaft);
+    part(img, 'boot', [cap(top, ankle, hemR + 1, shoe.r[0])], { dim, details: ({ line }) => line(top[0] - 7, top[1] + 1, top[0] + 7, top[1] + 1, RAMP.boot[dim ? 2 : 3]) });
+  }
+  if (shoe.sock) part(img, 'white', [cap(lerp(knee, ankle, 0.66), ankle, 3.8, 3.4)], { dim });
+  part(img, 'boot', [cap(add(ankle, 0, -0.5), add(lerp(ankle, toe, 0.55), 0, 0.5), shoe.r[0], shoe.r[1]), cap(lerp(ankle, toe, 0.55), toe, shoe.r[1], shoe.r[2])], {
     dim,
-    details: ({ line }) => {
-      const [ux, uy] = unit(knee, hem);
-      // Creases behind the knee and above the hem sell the loose cloth.
-      line(knee[0] - 3, knee[1] - 3, knee[0] + 2, knee[1] + 1, RAMP.pants[0]);
-      line(knee[0] + ux * 7 - 3, knee[1] + uy * 7 - 1, knee[0] + ux * 9 + 2, knee[1] + uy * 9, RAMP.pants[0]);
-      line(hem[0] - uy * 6 - ux * 2, hem[1] + ux * 6 - uy * 2, hem[0] + uy * 6 - ux * 2, hem[1] - ux * 6 - uy * 2, RAMP.pants[0]);
-      // Track trousers carry a side stripe.
-      if (L.stripe) {
-        line(hip[0], hip[1] + 3, knee[0], knee[1], RAMP.white[dim ? 1 : 2]);
-        line(knee[0], knee[1], hem[0], hem[1], RAMP.white[dim ? 1 : 2]);
-      }
-    },
+    details: ({ line }) => { if (shoe.sole) line(ankle[0] - 3, ankle[1] + shoe.r[0] - 2, toe[0] + 2, toe[1] + shoe.r[2] - 2, shoe.sock ? RAMP.gi[2] : RAMP.boot[0]); },
   });
+  if (L.ankleBands) part(img, 'white', [cap(lerp(knee, ankle, 0.8), lerp(knee, ankle, 0.9), hemR + 0.6)], { dim });
 }
 
 /** Torso frame: `up` runs from the pelvis to the chest, so leaning turns the details too. */
 function torsoFrame(pose) {
   const up = unit(pose.pelvis, pose.chest), right = [-up[1], up[0]];
   const waist = lerp(pose.pelvis, pose.chest, 0.3);
-  const at = (base, side, rise) => [base[0] + right[0] * side * L.bulk + up[0] * rise, base[1] + right[1] * side * L.bulk + up[1] * rise];
+  const wide = B.chest / 10.6;
+  const at = (base, side, rise) => [base[0] + right[0] * side * wide + up[0] * rise, base[1] + right[1] * side * wide + up[1] * rise];
   return { up, right, waist, at };
 }
 
-/** Fills the triangle a-b-c of an already painted part. */
-function triangle(img, has, put, a, b, c, color) {
-  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
-    if (!has(x, y)) continue;
-    const inside = (p, q) => (q[0] - p[0]) * (y + 0.5 - p[1]) - (q[1] - p[1]) * (x + 0.5 - p[0]);
-    const d1 = inside(a, b), d2 = inside(b, c), d3 = inside(c, a);
-    if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) put(x, y, color(d3));
-  }
+/** What a look's own hooks get to draw with. */
+function kit(img, pose) {
+  const frame = torsoFrame(pose);
+  return {
+    ...frame, img, pose, L, cap, lerp, add, lying: isLying(pose),
+    part: (material, caps, options) => part(img, material, caps, options),
+  };
 }
-
-/** What each costume paints on its torso. */
-const TORSO = {
-  gi(img, { put, line, has }, { at, waist }, pose) {
-    const throat = at(pose.chest, 3, 9), point = at(waist, 4, 3);
-    const left = at(pose.chest, -3, 9), right = at(pose.chest, 8, 8);
-    // Open collar: bare chest, then the two cream lapels of the gi.
-    triangle(img, has, put, left, right, point, d3 => RAMP.skin[d3 * d3 < 90 ? 1 : 2]);
-    const mid = lerp(left, right, 0.5);
-    const chestMid = lerp(mid, point, 0.45);
-    line(mid[0], mid[1] + 2, chestMid[0], chestMid[1], RAMP.skin[1]);
-    for (const [from, color] of [[left, RAMP.white[2]], [right, RAMP.white[3]]]) {
-      line(from[0], from[1], point[0], point[1], color);
-      line(from[0] + 1, from[1], point[0] + 1, point[1], RAMP.white[1]);
-      line(from[0] - 1, from[1], point[0] - 1, point[1], LINE.gi);
-    }
-    // Skirt split and side fold.
-    line(point[0], point[1], at(pose.pelvis, 1, -9)[0], at(pose.pelvis, 1, -9)[1], LINE.gi);
-    line(...at(pose.chest, -8, -3), ...at(waist, -4, 3), RAMP.gi[0]);
-  },
-  jacket(img, { line }, { at, waist }, pose) {
-    // Yellow diagonal across the chest, a zip and a stand-up collar.
-    for (const [rise, color] of [[0, RAMP.white[3]], [-1, RAMP.white[2]], [-2, RAMP.white[2]], [-3, RAMP.white[1]]]) {
-      line(...at(pose.chest, -9, rise - 4), ...at(pose.chest, 10, rise + 6), color);
-    }
-    line(...at(pose.chest, 3, 9), ...at(waist, 3, -4), RAMP.gi[3]);
-    line(...at(pose.chest, 2, 9), ...at(waist, 2, -4), LINE.gi);
-    line(...at(pose.chest, -3, 10), ...at(pose.chest, 7, 10), RAMP.white[2]);
-    line(...at(waist, -8, -2), ...at(waist, 9, -2), RAMP.gi[0]);
-  },
-  vest(img, { put, line, has }, { at, waist }, pose) {
-    triangle(img, has, put, at(pose.chest, -2, 10), at(pose.chest, 8, 10), at(waist, 3, 2), () => RAMP.white[2]);
-    line(...at(pose.chest, -2, 9), ...at(waist, 3, 2), RAMP.white[1]);
-    line(...at(pose.chest, 8, 9), ...at(waist, 3, 2), RAMP.white[3]);
-    line(...at(pose.chest, -7, 7), ...at(waist, -6, 0), RAMP.gi[3]);
-    line(...at(pose.chest, -10, 4), ...at(waist, -9, 1), RAMP.gi[0]);
-    // Cream piping round the armhole and the hem keeps the vest apart from bare skin.
-    line(...at(pose.chest, -5, 9), ...at(pose.chest, -9, 1), RAMP.white[2]);
-    line(...at(pose.chest, -9, 1), ...at(pose.chest, -6, -4), RAMP.white[1]);
-    line(...at(pose.pelvis, -11, -5), ...at(pose.pelvis, 11, -5), RAMP.white[2]);
-  },
-  longcoat(img, { put, line, has }, { at, waist }, pose) {
-    triangle(img, has, put, at(pose.chest, -2, 10), at(pose.chest, 8, 10), at(pose.chest, 3, -3), () => RAMP.white[2]);
-    for (const [side, color] of [[-4, RAMP.white[2]], [8, RAMP.white[3]]]) {
-      line(...at(pose.chest, side, 9), ...at(waist, 3, 4), color);
-      line(...at(pose.chest, side + 1, 9), ...at(waist, 4, 4), RAMP.white[1]);
-    }
-    line(...at(waist, 3, 4), ...at(pose.pelvis, 3, -12), LINE.gi);
-    for (const rise of [0, -5]) {
-      const button = at(waist, 6, rise + 2);
-      put(Math.floor(button[0]), Math.floor(button[1]), RAMP.white[3]);
-    }
-    line(...at(pose.chest, -8, -3), ...at(waist, -5, 2), RAMP.gi[0]);
-  },
-  hoodie(img, { line }, { at, waist }, pose) {
-    // Kangaroo pocket and drawstrings.
-    line(...at(waist, -5, 3), ...at(waist, 8, 3), RAMP.gi[0]);
-    line(...at(waist, -5, 3), ...at(waist, -7, -4), RAMP.gi[0]);
-    line(...at(waist, 8, 3), ...at(waist, 10, -4), RAMP.gi[0]);
-    line(...at(pose.chest, 1, 7), ...at(pose.chest, 2, -3), RAMP.white[2]);
-    line(...at(pose.chest, 6, 7), ...at(pose.chest, 7, -2), RAMP.white[2]);
-  },
-  workcoat(img, { put, line, has }, { at, waist }, pose) {
-    for (const [rise, color] of [[0, RAMP.white[3]], [-1, RAMP.white[2]], [-2, RAMP.white[2]], [-3, RAMP.white[1]]]) {
-      line(...at(pose.chest, -11, rise - 1), ...at(pose.chest, 11, rise - 1), color);
-    }
-    line(...at(pose.chest, 3, 10), ...at(waist, 3, -5), LINE.gi);
-    triangle(img, has, put, at(waist, -7, 4), at(waist, -1, 4), at(waist, -4, -2), () => RAMP.gi[0]);
-    line(...at(waist, -7, 4), ...at(waist, -1, 4), RAMP.white[1]);
-  },
-  tunic(img, { line }, { at, waist }, pose) {
-    // Coral edge running from the shoulder to the hip.
-    for (const [shift, color] of [[0, RAMP.white[2]], [1, RAMP.white[3]], [-1, RAMP.white[1]]]) {
-      line(...at(pose.chest, -5 + shift, 9), ...at(waist, 8 + shift, 1), color);
-    }
-    line(...at(pose.chest, 8, 8), ...at(pose.chest, 4, 3), RAMP.white[2]);
-    line(...at(pose.pelvis, 0, -2), ...at(pose.pelvis, 1, -11), LINE.gi);
-  },
-  waistcoat(img, { put, line, has }, { at, waist }, pose) {
-    triangle(img, has, put, at(pose.chest, -5, 10), at(pose.chest, 10, 10), at(waist, 3, 1), () => RAMP.white[2]);
-    line(...at(pose.chest, -5, 10), ...at(waist, 3, 1), RAMP.gi[3]);
-    line(...at(pose.chest, 10, 9), ...at(waist, 3, 1), RAMP.gi[3]);
-    // Tie.
-    line(...at(pose.chest, 3, 8), ...at(waist, 3, 4), LINE.gi);
-    line(...at(pose.chest, 4, 8), ...at(waist, 4, 4), RAMP.gi[1]);
-    for (const rise of [-1, -4]) {
-      const button = at(waist, 3, rise);
-      put(Math.floor(button[0]), Math.floor(button[1]), RAMP.white[3]);
-    }
-  },
-};
 
 /**
- * Coat or tunic skirt. A short one is a flap along each thigh, so it swings with
- * the legs. A long coat hangs from the hips instead: flaps that followed bent
- * thighs looked like an extra pair of legs.
+ * Coat or skirt. It hangs from the hips rather than following the thighs, which
+ * would read as an extra pair of legs. Lying down it only covers the hips.
  */
 function skirtOf(pose) {
+  const spec = L.coat ?? L.skirt;
+  if (!spec) return undefined;
   const { at } = torsoFrame(pose);
   const legs = ['far', 'near'].map(side => solveLeg(pose, side));
-  const lying = Math.abs(pose.chest[0] - pose.pelvis[0]) > Math.abs(pose.chest[1] - pose.pelvis[1]);
-  if (L.long && !lying) {
-    const [px, py] = pose.pelvis;
-    const knees = legs.map(leg => leg.knee[0]);
-    const bottom = Math.min(py + 19 * L.sy, Math.max(...legs.map(leg => leg.knee[1])) + 4);
-    const back = [px + Math.min(-7, (Math.min(...knees) - px) * 0.8), bottom - 1];
-    const front = [px + Math.max(7, (Math.max(...knees) - px) * 0.6), bottom];
-    const caps = [back, lerp(back, front, 0.5), front]
-      .map((end, i) => cap(at(pose.pelvis, (i - 1) * 5, 2), end, thick(7), thick(5)));
-    // One edge, just inside the rounded bottom.
-    return { caps, edges: [[add(back, 0, 2), add(front, 0, 2)]] };
+  const [px, py] = pose.pelvis;
+  if (isLying(pose)) {
+    const caps = legs.map(({ hip, knee }, i) => cap(at(pose.pelvis, i ? -4 : 4, 2), lerp(hip, knee, 0.45), B.hips * 0.7, B.hips * 0.6));
+    return { caps, edge: undefined };
   }
-  const length = lying ? Math.min(L.skirt, 0.55) : L.skirt;
-  const ends = legs.map(({ hip, knee }, i) => add(lerp(hip, knee, length), i ? -1 : 1, 0));
-  const edges = ends.map(end => {
-    const [ux, uy] = unit(pose.pelvis, end), wide = thick(6.5);
-    const x = end[0] + ux * thick(2.2), y = end[1] + uy * thick(2.2);
-    return [[x - uy * wide, y + ux * wide], [x + uy * wide, y - ux * wide]];
-  });
-  return { caps: ends.map((end, i) => cap(at(pose.pelvis, i ? -4 : 4, 2), end, thick(6.5), thick(5.4))), edges };
-}
-
-/** Edge along the bottom, so the garment ends visibly. */
-function hem(line, { edges }) {
-  const color = L.hem ? RAMP.white[2] : LINE.gi;
-  for (const [a, b] of edges) for (const drop of [0, 1]) line(a[0], a[1] + drop, b[0], b[1] + drop, color);
+  const knees = legs.map(leg => leg.knee[0]);
+  const flare = spec.flare ?? spec.spread ?? 1;
+  const bottom = Math.min(py + spec.bottom * B.legs, 100);
+  const back = [px + Math.min(-B.hips * 0.8, (Math.min(...knees) - px) * flare - 3), bottom - 1];
+  const front = [px + Math.max(B.hips * 0.8, (Math.max(...knees) - px) * flare * 0.8), bottom];
+  if (spec.tail) {
+    // The back of a long coat flies out behind.
+    const lift = pose.tail?.lift ?? 0;
+    back[0] -= 4 + lift * 4;
+    back[1] -= lift * 4;
+  }
+  const caps = [back, lerp(back, front, 0.5), front]
+    .map((end, i) => cap(at(pose.pelvis, (i - 1) * 4, 2), end, B.hips * 0.75, B.hips * 0.5));
+  return { caps, edge: [add(back, 0, 1), add(front, 0, 1)], split: spec.split };
 }
 
 function drawTorso(img, pose) {
   const frame = torsoFrame(pose);
   const { at, waist } = frame;
+  const { chest, waist: mid, hips, shoulder } = B;
   const caps = [
-    cap(at(pose.chest, -7, 3), at(pose.chest, 7, 3), thick(8.2)),
-    cap(pose.chest, waist, thick(10.6), thick(8.2)),
-    cap(waist, pose.pelvis, thick(8.2), thick(9)),
-    cap(at(pose.pelvis, -4, 1), at(pose.pelvis, -7, -6), thick(5.5), thick(4.4)),
-    cap(at(pose.pelvis, 4, 1), at(pose.pelvis, 7, -6), thick(5.5), thick(4.4)),
+    cap(at(pose.chest, -shoulder, 3), at(pose.chest, shoulder, 3), chest * 0.77),
+    cap(pose.chest, waist, chest, mid),
+    cap(waist, pose.pelvis, mid, hips),
+    cap(at(pose.pelvis, -4, 1), at(pose.pelvis, -7, -6), hips * 0.6, hips * 0.48),
+    cap(at(pose.pelvis, 4, 1), at(pose.pelvis, 7, -6), hips * 0.6, hips * 0.48),
+    ...(B.belly ? [cap(at(waist, 3, 4), at(waist, 4, -3), B.belly)] : []),
   ];
-  const skirt = L.skirt ? skirtOf(pose) : undefined;
-  if (skirt) caps.push(...skirt.caps);
+  const skirt = skirtOf(pose);
+  // A skirt of another cloth is its own part, under the top.
+  if (skirt && L.skirt) part(img, 'pants', skirt.caps, { details: ({ line }) => { if (skirt.edge) line(...skirt.edge[0], ...skirt.edge[1], RAMP.pants[0]); } });
+  else if (skirt) caps.push(...skirt.caps);
   part(img, 'gi', caps, {
     details: tools => {
-      TORSO[L.torso](img, tools, frame, pose);
-      if (skirt) hem(tools.line, skirt);
+      L.torso(tools, kit(img, pose));
+      if (skirt && !L.skirt && skirt.edge) {
+        const [a, b] = skirt.edge;
+        tools.line(a[0], a[1], b[0], b[1], LINE.gi);
+        tools.line(a[0], a[1] - 1, b[0], b[1] - 1, RAMP.gi[3]);
+        if (skirt.split) tools.line(...at(waist, 3, -2), ...lerp(a, b, 0.6), LINE.gi);
+      }
     },
   });
 }
 
-function drawBelt(img, pose) {
-  if (L.belt === 'none') return;
-  const { at, waist } = torsoFrame(pose);
-  const material = L.belt === 'sash' ? 'white' : 'belt';
-  const a = at(waist, -8.5, 0), b = at(waist, 9, 0);
-  part(img, material, [cap(a, b, L.belt === 'sash' ? 3 : 2.7)]);
-  const knot = at(waist, 4, -0.5);
-  const sway = pose.beltSway ?? 0;
-  if (L.belt === 'buckle') {
-    img.rect(Math.round(knot[0]) - 2, Math.round(knot[1]) - 1, 5, 3, RAMP.white[2]);
-    img.put(Math.round(knot[0]), Math.round(knot[1]), LINE.belt);
+/** Where the head map's neck cell sits: the look can push its head forward or down. */
+const headOrigin = pose => [Math.round(pose.neck[0] - 11), Math.round(pose.neck[1] - 19)];
+/** Room around the 22x21 head map for hats, tails and beards. */
+const PAD = { x: 7, y: 9, w: 36, h: 40 };
+
+/** The whole head as one map, so a lying fighter turns hat, beard and all. */
+function headMap(face) {
+  const grid = Array.from({ length: PAD.h }, () => Array(PAD.w).fill('.'));
+  const lay = (dx, dy, rows) => rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.' || ch === ' ') return;
+    const gy = y + dy + PAD.y, gx = x + dx + PAD.x;
+    if (gy >= 0 && gy < PAD.h && gx >= 0 && gx < PAD.w) grid[gy][gx] = ch;
+  }));
+  const rows = HEAD_FACE[face];
+  lay(0, 10, L.head.face ? L.head.face(rows) : rows);
+  lay(...L.head.hat);
+  for (const feature of L.head.features) lay(...feature);
+  return grid.map(row => row.join(''));
+}
+
+function drawHead(img, pose) {
+  const map = headMap(pose.face ?? 'normal');
+  if (pose.headTurn === 1) {
+    // Lying on the back: crown to the left, face to the sky.
+    const height = PAD.w;
+    const y = Math.round(pose.neck[1] - (PAD.w - 1 - (11 + PAD.x)) - 3);
+    let last = 0;
+    map.forEach(row => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') last = Math.max(last, height - 1 - x); });
+    const first = Math.min(...map.flatMap(row => [...row].map((c, x) => (c === '.' ? height : height - 1 - x))));
+    // Keep a big hat or beard on the floor instead of under it.
+    const lowest = Math.max(...map.flatMap(row => [...row].map((c, x) => (c === '.' ? 0 : height - 1 - x))));
+    stamp(img, map, Math.round(pose.neck[0] - 19 - PAD.y), Math.max(1 - first, Math.min(y, 110 - lowest)), { turn: 1 });
     return;
   }
-  part(img, material, [cap(knot, add(knot, -2 + sway, 12), 1.8, 1.5)]);
-  part(img, material, [cap(knot, add(knot, 4 + sway, 10), 1.8, 1.5)]);
-  part(img, material, [cap(add(knot, -1, 0), add(knot, 1, 0), 3)]);
-  if (L.belt !== 'knot') return;
-  img.put(Math.round(knot[0] + 4 + sway), Math.round(knot[1] + 9), '#e8b64a');
-  img.put(Math.round(knot[0] - 2 + sway), Math.round(knot[1] + 11), '#e8b64a');
+  const [x, y] = headOrigin(pose);
+  const top = map.findIndex(row => /[^.]/.test(row));
+  stamp(img, map, x - PAD.x, Math.max(1 - top, y - PAD.y));
 }
 
-function headOrigin(pose) {
-  const neck = pose.neck;
-  return [Math.round(neck[0] - 11), Math.round(neck[1] - 19)];
-}
-
-/** Headband ribbons, a long scarf or a ponytail: whatever trails behind the look. */
-const TRAILS = {
-  headband: { material: 'white', from: (lying, hx, hy) => [hx + 3, hy + 9], strands: [[0, 7, 0.9, 1.6, 1.1], [1.4, 6, 3.6, 1.6, 1.1]] },
-  scarf: { material: 'white', from: (lying, hx, hy) => [hx + 7, hy + 21], strands: [[0, 7, 1.4, 3, 2.1], [1.8, 5, 4.2, 2.6, 1.8]] },
-  ponytail: { material: 'hair', from: (lying, hx, hy) => [hx + 5, hy + 4], strands: [[0.6, 6, 3.4, 3.4, 1.2]] },
-};
-
-function drawTails(img, pose) {
-  const trail = TRAILS[L.tails];
+/** Ponytails and other things that trail behind the head. */
+function drawTrail(img, pose) {
+  const trail = L.trail;
   if (!trail) return;
   const lying = pose.headTurn === 1;
   const [hx, hy] = headOrigin(pose);
-  const knot = lying ? [pose.neck[0] - 10, pose.neck[1] + 4] : trail.from(lying, hx, hy);
+  const knot = lying ? [pose.neck[0] - 10, pose.neck[1] + 4] : [hx + trail.from[0], hy + trail.from[1]];
   const tail = pose.tail ?? { phase: 0, lift: 0 };
   trail.strands.forEach(([offset, length, drop, width, tip], strand) => {
     let from = knot;
@@ -524,27 +446,14 @@ function drawTails(img, pose) {
     for (let k = 1; k <= length; k++) {
       const to = lying
         ? [knot[0] - k * 3, Math.min(105, knot[1] + k * 1.2 + offset)]
-        : [knot[0] - k * 3.2, knot[1] + k * (drop - tail.lift * 0.8) + Math.sin(tail.phase + offset + k * 0.95) * 1.3];
-      // The ponytail swells and tapers; ribbons stay even.
-      const radius = L.tails === 'ponytail' ? Math.max(tip, width - Math.abs(k - 2) * 0.55) : k < length ? width : tip;
+        : [knot[0] - k * 2.6, knot[1] + k * (drop - tail.lift * 0.8) + Math.sin(tail.phase + offset + k * 0.95) * 1.3];
+      const radius = trail.taper ? Math.max(tip, width - Math.abs(k - 3) * 0.4) : k < length ? width : tip;
       ribbon.push(cap(from, to, radius));
       from = to;
     }
     // One part per ribbon, so no rim splits it into beads.
     part(img, trail.material, ribbon, { dim: strand ? 1 : 0 });
   });
-}
-
-function drawHead(img, pose) {
-  const face = HEAD_FACE[pose.face ?? 'normal'];
-  const rows = [...(L.headTop ?? HEAD_TOP), ...(L.face ? L.face(face) : face)].map(row => row.padEnd(22, '.'));
-  if (pose.headTurn === 1) {
-    // Lying on the back: crown to the left, face to the sky.
-    stamp(img, rows, Math.round(pose.neck[0] - 19), Math.round(pose.neck[1] - 13), { turn: 1 });
-    return;
-  }
-  const [x, y] = headOrigin(pose);
-  stamp(img, rows, x, y);
 }
 
 function outline(img) {
@@ -556,14 +465,29 @@ function outline(img) {
   for (const [x, y] of rim) img.put(x, y, INK);
 }
 
-/** Stretches a pose around the feet to the look's height and width. */
+/**
+ * Fits a pose to the look's build: legs and trunk stretch separately, the stance
+ * widens, and a hunch (or a puffed chest) moves the shoulders and head.
+ */
 function sized(pose) {
-  if (L.sx === 1 && L.sy === 1) return pose;
-  const at = p => [PIVOT.x + (p[0] - PIVOT.x) * L.sx, PIVOT.y + (p[1] - PIVOT.y) * L.sy];
-  const arm = a => ({ ...a, shoulder: at(a.shoulder), hand: at(a.hand) });
+  const [px, py] = pose.pelvis;
+  const lying = isLying(pose);
+  const hipY = PIVOT.y - (PIVOT.y - py) * B.legs;
+  const hipX = PIVOT.x + (px - PIVOT.x) * B.width;
+  const at = lying
+    ? p => [hipX + (p[0] - px) * (p[0] > px ? B.legs : B.torso), p[1]]
+    : p => [PIVOT.x + (p[0] - PIVOT.x) * B.width, p[1] > py ? PIVOT.y - (PIVOT.y - p[1]) * B.legs : hipY - (py - p[1]) * B.torso];
+  const pelvis = lying ? [hipX, py] : at(pose.pelvis);
+  const lean = (p, share = 1) => {
+    if (lying) return p;
+    const rise = Math.max(0, pelvis[1] - p[1]) / 30 * share;
+    return [p[0] + B.hunch * rise, Math.max(8, p[1] + Math.max(0, B.hunch) * 0.35 * rise)];
+  };
+  const [headX, headY] = lying ? [0, 0] : B.head ?? [0, 0];
+  const arm = a => ({ ...a, shoulder: lean(at(a.shoulder)), hand: lean(at(a.hand), 0.5) });
   const leg = l => ({ ...l, ankle: at(l.ankle) });
   return {
-    ...pose, pelvis: at(pose.pelvis), chest: at(pose.chest), neck: at(pose.neck),
+    ...pose, pelvis, chest: lean(at(pose.chest)), neck: add(lean(at(pose.neck)), headX, headY),
     near: arm(pose.near), far: arm(pose.far), nearLeg: leg(pose.nearLeg), farLeg: leg(pose.farLeg),
   };
 }
@@ -573,14 +497,14 @@ export function renderPose(spec, look = LOOKS.P1) {
   const pose = sized(spec);
   const img = new Img(CELL.w, CELL.h);
   drawArm(img, pose, 'far');
+  L.behind?.(kit(img, pose));
   drawLeg(img, pose, 'far');
-  drawTails(img, pose);
+  drawTrail(img, pose);
   if (!pose.kickFront) drawLeg(img, pose, 'near');
   drawTorso(img, pose);
-  drawBelt(img, pose);
+  L.front?.(kit(img, pose));
   if (pose.kickFront) drawLeg(img, pose, 'near');
-  part(img, 'skin', [cap(lerp(pose.chest, pose.neck, 0.55), pose.neck, thick(5), thick(4.4))], { dim: 1 });
-  if (L.tails === 'scarf') part(img, 'white', [cap(add(pose.neck, -5, 1), add(pose.neck, 5, 2), 3.2)]);
+  part(img, 'skin', [cap(lerp(pose.chest, pose.neck, 0.55), pose.neck, B.neck ?? B.chest * 0.45, (B.neck ?? B.chest * 0.45) * 0.9)], { dim: 1 });
   drawHead(img, pose);
   drawArm(img, pose, 'near');
   outline(img);
@@ -814,7 +738,7 @@ export function bodyGrip(spec, tag, look = LOOKS.P1) {
   wear(look);
   const pose = sized(spec);
   const [x, y] = lerp(pose.pelvis, pose.chest, 0.5);
-  return { x: Math.round(x), y: Math.round(y + thick(GRIP[tag])) };
+  return { x: Math.round(x), y: Math.round(y + GRIP[tag] * B.chest / 10.6) };
 }
 
 /** Durations in ms. Attack tags add up to the simulation's startup, active and recovery ticks. */
@@ -858,7 +782,9 @@ export function buildSheet(look = LOOKS.P1) {
   const frames = [], frameTags = [], images = new Map();
   for (const tag of TAGS) {
     frameTags.push({ name: tag.name, from: frames.length, to: frames.length + tag.frames.length - 1, direction: 'forward' });
-    tag.frames.forEach((spec, column) => {
+    tag.frames.forEach((base, column) => {
+      // Each look stands and walks in its own way; every other action is shared.
+      const spec = look.motion?.[tag.name]?.(base, column) ?? base;
       const x = frames.length % COLUMNS * CELL.w, y = Math.floor(frames.length / COLUMNS) * CELL.h;
       const image = renderPose(spec, look);
       images.set(`${tag.name}-${column}`, image);
@@ -883,8 +809,7 @@ export function buildSheet(look = LOOKS.P1) {
   wear(look);
   const head = sized(down[0]).neck;
   const standing = bounds(images.get('idle-0'));
-  const portrait = look.id === 'P1' ? { x: 46, y: 14, w: 76, h: 95 }
-    : { x: Math.round((standing.left + standing.right) / 2 - 38), y: Math.max(0, standing.top - 3), w: 76, h: 95 };
+  const portrait = { x: Math.round((standing.left + standing.right) / 2 - 38), y: Math.max(0, Math.min(CELL.h - 95, standing.top - 3)), w: 76, h: 95 };
   const json = {
     frames,
     meta: {

@@ -83,24 +83,35 @@ last seconds; that is rules work and nothing here counts hits.
 
 ## The eight looks
 
-One skeleton and one set of poses (`fighters.mjs`), dressed and sized by `looks.mjs`. Colours and gear
-follow the earlier code-drawn wardrobe. Size differences are drawing only: reach and hitboxes belong
-to the rules and are the same for everyone.
+One skeleton and one set of actions (`fighters.mjs`); `looks.mjs` gives every fighter its own build,
+head, costume, gear, colour and way of standing and walking, matching the name in `LOOK_NAMES`. Size
+and posture are drawing only: reach and hitboxes belong to the rules and are the same for everyone.
 
-| Look | Costume | Build |
-| --- | --- | --- |
-| P1 | red gi, headband, black belt, bare feet | pilot proportions |
-| P2 | blue track jacket, billed cap, striped trousers | slightly slimmer |
-| P3 | boxing vest, gloves, beard | tallest and widest of the heavies |
-| P4 | long green coat, beret | tall and narrow |
-| P5 | purple hoodie, teal scarf | a little shorter |
-| P6 | brown work coat, knit cap | short and stocky |
-| P7 | teal tunic, high ponytail, coral sash | smallest and slimmest |
-| P8 | waistcoat, tie, flat cap | broad |
+| Look | Who | Build and head | Costume and gear | Stands and walks |
+| --- | --- | --- | --- | --- |
+| P1 | red coat | tall, long legs, platinum ponytail | long flaring red coat, high collar, tall boots | side on, low open lead hand |
+| P2 | blue jacket | athletic, broad shoulders, backwards cap | blue jacket, shorts, white sneakers | bounces, jogs with high knees |
+| P3 | red hood | hunched hulk, huge bare arms, pointed hood | charcoal vest, red cape, hand wraps, big fists | arms hang low, rolls side to side |
+| P4 | green coat | stooped, fur hat, long white beard | green greatcoat, felt boots | slow sway, short steps |
+| P5 | station master | tallest, chest out, walrus moustache | red-crowned cap, cream tunic, navy striped trousers | hand behind back, stiff march |
+| P6 | kiosk vendor | shortest and round, grey bun, glasses | yellow cardigan, striped apron, red slippers | open palms, waddles |
+| P7 | hooded student | thin and slouched, headphones | lavender hoodie, teal backpack, chunky shoes | hands hang loose, shuffles |
+| P8 | commuter | lanky, bike helmet, ginger beard | orange rain jacket, reflective bands, messenger bag | palm out, long brisk steps |
 
 ![All eight looks](fighters/roster.png)
 
 ![Poses of all eight](fighters/roster-poses.png)
+
+The redesign against the earlier sheets (top: before, bottom: after), in colour and as silhouettes at
+game pixel size:
+
+![Before and after](fighters/redesign-before-after.png)
+
+![Silhouettes before and after](fighters/redesign-silhouettes.png)
+
+The main coat colours were chosen so that no two come closer than CIE76 17 under simulated protan,
+deutan or tritan vision (Machado 2009); the closest red-green pair is 25. Costumes never show the
+team: in Wave mode that is in the HUD and the lobby only.
 
 To change a look, edit its entry in `looks.mjs` and rerun the generator for that look only. Sheets are
 listed in `FIGHTER_SHEETS` in `src/game/presentation/fighterArt.ts`.
@@ -114,13 +125,13 @@ knocked out):
 
 ### Cost
 
-The eight sheets are about 690 KB of PNG and 250 KB of JSON (15 KB gzipped). All are loaded at the
+The eight sheets are about 700 KB of PNG and 250 KB of JSON (15 KB gzipped). All are loaded at the
 start, about 39 MB of decoded pixels. A frame becomes a texture of its own only the first time it is
 shown, so the lobby has 6 frame textures and 8 portraits instead of several hundred.
 
-## Before and after
+## The pilot: before and after
 
-Real game renders, `?art=classic` against the new art.
+Real game renders from the pilot, `?art=classic` against the first P1 sheet (P1 has since been redrawn).
 
 ![Match before and after](pilot-pixel/before-after-match.png)
 
