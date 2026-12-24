@@ -12,7 +12,9 @@ function struck(target: Fighter, before: ReadonlyMap<string, Fighter>, fighters:
   return fighters.some(attacker => {
     if (!attacker.hitTargets.includes(target.id)) return false;
     const old = before.get(attacker.id);
-    return !old?.hitTargets.includes(target.id) || old.attackMove !== attacker.attackMove;
+    // The list outlives the attack, so a move that merely ends is not a new strike.
+    return !old?.hitTargets.includes(target.id) ||
+      (attacker.attackMove !== null && old.attackMove !== attacker.attackMove);
   });
 }
 

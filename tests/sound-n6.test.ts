@@ -108,6 +108,11 @@ describe('throws, knockdown and guard', () => {
     expect(times(cues, 'hit')).toBe(0);
   });
 
+  it.each([1, 2])('sounds an early blocked punch once, also when it ends inside the guard (tick %i)', at => {
+    const inputs = (tick: number) => tick === 0 ? [guard] : tick === at ? [input('P1', { punch: true })] : [];
+    expect(times(hear(run(duel(), GUARD_TICKS, inputs)), 'block')).toBe(1);
+  });
+
   it('sounds a block at the arena edge, where nothing can be pushed back', () => {
     const edge = duel();
     edge.fighters[0]!.x = 348;

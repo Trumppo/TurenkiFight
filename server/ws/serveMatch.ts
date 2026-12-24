@@ -10,6 +10,7 @@ import {
   type MatchStartFailureReason,
   type MatchTlsMaterial,
 } from './matchServer';
+import { assertPortFree } from './portCheck';
 
 /**
  * CLI entry for `npm run serve:match`.
@@ -85,6 +86,14 @@ export async function runServeMatch(argv: readonly string[]): Promise<void> {
       process.exitCode = 1;
       return;
     }
+  }
+
+  try {
+    await assertPortFree(options.host, options.port, 'npm run serve:match -- --port=9000');
+  } catch (error) {
+    status(errorText(error));
+    process.exitCode = 1;
+    return;
   }
 
   let handle: MatchServerHandle;
