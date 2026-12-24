@@ -720,6 +720,9 @@ body.integer-scale-2 #lobby-actions { width: min(96vw, 960px); }
 .hud-costume[hidden] { display: none; }
 .is-lobby-slot .hud-name { grid-area: slot; }
 .is-lobby-slot .hud-character-choice { grid-area: character; }
+/* The list is grouped by fighter type; without a set width the group indent would
+   widen the closed field and clip the slot name. */
+.is-lobby-slot .hud-character-select { width: calc(2ch + 26px); }
 .is-lobby-slot .hud-slot-action { grid-area: bot; }
 .is-lobby-slot .hud-alias { grid-area: alias; }
 .is-lobby-slot .hud-ready { grid-area: ready; }
