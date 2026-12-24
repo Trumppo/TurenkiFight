@@ -25,7 +25,7 @@ Owner feedback (2026-12-24): bots should move far more, use the whole move set, 
 - **Moves:** punch, kick, jump kick, guard, standing throw, picking up and throwing a downed fighter, swinging and throwing items.
 - **Items:** walks to them, leaves a far one to a fighter standing much closer, and skips those on dangerous ground.
 - **Reactions:** after `reactionTicks` it may guard a strike, or step or hop out of the way of a strike, a thrown item or a thrown body.
-- **Danger:** leaves an arena event's band (see `ARENA_EVENTS.md`) during the warning and stays inside the Deathmatch zone, including the next stage.
+- **Danger:** leaves an arena event's band (see `ARENA_EVENTS.md`) during the warning, does not start a grab or a lift whose walk would end in or cross it, and stays inside the Deathmatch zone, including the next stage.
 - **Not too good:** it hesitates (`aggression`), misjudges distance (`mistakeChance`) and notices things late.
 
 ## Personalities
@@ -84,7 +84,7 @@ Distances are logical px, times are ticks (60 per second).
 | Targets and crowds | `targetPeriod` 120, `targetSpread` 48, `crowdX/Y` 20/10, `protectedBackOff` 20 |
 | Strikes | `attackWindow` 10, `mistakeReach` 12 |
 | Jumps | `jumpDecisionPeriod` 40, `jumpInReachFactor` 1.5, `hurtHealthThreshold` 40, `cornerMargin` 32, `dodgeJumpShare` 0.5 |
-| Items | `throwDecisionPeriod` 24, `throwMaxDistance` 48, `throwDepth` 10, `throwStance` 42, `itemGrabRadius` 32, `itemDecisionPeriod` 90, `itemRivalMargin` 24 |
+| Items | `throwDecisionPeriod` 24, `itemGrabRadius` 32, `itemDecisionPeriod` 90, `itemRivalMargin` 24; throw range, depth, stance and strike share per item are in `ITEM_RULES` (`items.ts`) |
 | Danger | `dodgeRange` 64, `dodgeDepth` 14, `hazardMargin` 6, `zoneMargin` 10, `zoneLookaheadTicks` 120 |
 | Grabs | `grabDecisionPeriod` 60, `grabTimeMargin` 6, `standingGrabApproach` 40, `standingGrabPeriod` 24, `guardedGrabChance` 0.8 |
 

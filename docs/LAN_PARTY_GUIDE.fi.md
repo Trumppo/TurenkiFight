@@ -29,7 +29,7 @@ Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai F
 | --- | --- | --- |
 | Liiku | W A S D | vasen sauva (ei ristiohjain) |
 | Hyppy | Välilyönti | A / risti |
-| Lyönti; esine kädessä: käytä sitä (maila lyö, pullo lentää) | F | X / neliö |
+| Lyönti; esine kädessä: käytä sitä (maila, sateenvarjo ja harja lyövät; pullo, tuoli ja maitokori lentävät) | F | X / neliö |
 | Potku | G | B / ympyrä |
 | Hyppypotku | H | Y / kolmio |
 | Poimi esine | kävele sen yli | kävele sen yli |

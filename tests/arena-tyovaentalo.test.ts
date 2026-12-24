@@ -14,10 +14,13 @@ import type { GameState, ModeId } from '../src/game/simulation/types';
 const IDS = ['P1', 'P2', 'P3', 'P4'] as const;
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
 
-/** Events off, so only the arenas' own differences could show. */
+/**
+ * Items and events off: the hall has its own selection (N5) and event (N4), and otherwise plays like the
+ * station.
+ */
 function botMatch(mode: ModeId, arena: 'tyovaentalo' | undefined, ticks: number): GameState {
   let state = createState({
-    ids: [...IDS], phase: 'fighting', mode, ...(arena ? { arena } : {}), hazards: false,
+    ids: [...IDS], phase: 'fighting', mode, items: false, hazards: false, ...(arena ? { arena } : {}),
     ...(mode === 'wave' ? { teams: { P1: 'players', P2: 'enemies', P3: 'enemies', P4: 'enemies' } } : {}),
   });
   for (let i = 0; i < ticks && state.phase === 'fighting'; i++) state = step(state, botInputs(state, [...IDS], 7));
@@ -31,8 +34,15 @@ describe('Turengin työväentalo arena', { timeout: 30_000 }, () => {
     expect(resolveArenaSelection('?arena=tyovaentalo')).toMatchObject({ notice: null, backdropPath: 'assets/tyovaentalo/backdrop.png' });
   });
 
+  it('uses the station item places with a selection of its own', () => {
+    const hall = arenaRules('tyovaentalo');
+    expect(hall.spawnPoints).toEqual(arenaRules(undefined).spawnPoints);
+    expect(hall.items).toEqual(['chair', 'bottle', 'broom']);
+    expect(hall.stageItems).toEqual([{ kind: 'chair', x: 192, y: 166 }]);
+  });
+
   it.each(['score-brawl', 'last-man-standing', 'deathmatch', 'wave'] as const)(
-    'plays %s with events off exactly like the station, and keeps its id on the wire', mode => {
+    'plays %s with bots, no items and events off exactly like the station, and keeps its id on the wire', mode => {
       const here = botMatch(mode, 'tyovaentalo', 600);
       const { arena, ...rest } = here;
       expect(arena).toBe('tyovaentalo');

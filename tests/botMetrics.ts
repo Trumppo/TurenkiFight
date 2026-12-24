@@ -60,6 +60,9 @@ export function botMatchState(setup: BotMatchSetup): { state: GameState; ids: st
     ids, phase: 'countdown', mode: setup.mode,
     ...(setup.arena ? { arena: setup.arena } : {}),
     ...(teams ? { teams } : {}),
+    // The baseline these matches are compared with had the K-kauppa shelf only, so the later events
+    // stay off (ARENA-EVENTS-N4). tests/arena-events.test.ts checks how bots handle those.
+    ...(setup.arena === 'kkauppa' ? {} : { hazards: false }),
   });
   return { state, ids };
 }
@@ -94,7 +97,7 @@ export function measureBots(setups: readonly BotMatchSetup[], personalityOf?: Pe
           const input = inputs[index]!;
           const mine = tally(state, after.id, setup.seed);
           if (!before.attackMove && after.attackMove) {
-            if (after.attackMove === 'toss') mine.throws++;
+            if (after.attackMove === 'toss' || after.attackMove === 'heave') mine.throws++;
             else mine.strikes++;
           }
           if (before.z === 0 && after.z > 0 && !after.carriedBy && !after.thrownBy) mine.jumps++;
@@ -105,8 +108,8 @@ export function measureBots(setups: readonly BotMatchSetup[], personalityOf?: Pe
             if (after.attackMove === 'punch') total.punches++;
             else if (after.attackMove === 'kick') total.kicks++;
             else if (after.attackMove === 'jumpkick') total.jumpkicks++;
-            else if (after.attackMove === 'swing') total.swings++;
-            else if (after.attackMove === 'toss') total.itemThrows++;
+            else if (after.attackMove === 'swing' || after.attackMove === 'poke' || after.attackMove === 'sweep') total.swings++;
+            else if (after.attackMove === 'toss' || after.attackMove === 'heave') total.itemThrows++;
           }
           if (before.z === 0 && after.z > 0 && !after.carriedBy && !after.thrownBy) total.jumps++;
           if (!before.guardFrames && after.guardFrames) total.guards++;

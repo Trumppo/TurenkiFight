@@ -7,7 +7,7 @@ import type { OnlineMatchController } from '../networking/onlineMatchController'
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT, cameraScale } from './viewport';
 import { type FighterPose } from './fighterSprites';
-import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
+import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPose';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
@@ -466,9 +466,9 @@ export class OnlineScene extends Phaser.Scene {
     if (down) return KNOCKDOWN_FALLBACK_POSE[down];
     if (fighter.protection > 0) return 'respawn';
     if ((this.hitUntil.get(fighter.id) ?? 0) > tick) return 'hit';
-    // The racket swing and the item throw are posed by `knockdownTag` above.
-    const move = fighter.attackMove;
-    if (move === 'punch' || move === 'kick' || move === 'jumpkick') return move;
+    // Item swings and throws are posed by `knockdownTag` above.
+    const strike = strikePose(fighter.attackMove);
+    if (strike) return strike;
     if (fighter.z > 0.01) return 'jump';
     if (previous && Math.abs(previous.x - fighter.x) > 0.05) return 'walk';
     if (previous && Math.abs(previous.y - fighter.y) > 0.05) return 'depth';

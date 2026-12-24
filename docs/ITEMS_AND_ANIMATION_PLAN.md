@@ -1,7 +1,7 @@
 # Items and animation plan
 
 **Date:** 2026-12-24. Owner request: items on the stage (bottles, tennis rackets and more), some swung and some thrown, and the new pixel art must support them. Plan only; nothing here is implemented by this document.
-The state of the item rules and the racket (I4, I5) is in [ITEM_RULES.md](ITEM_RULES.md).
+The state of the item rules and of the items (I4, I5, and the four further items of N5) is in [ITEM_RULES.md](ITEM_RULES.md).
 
 ## State on main
 

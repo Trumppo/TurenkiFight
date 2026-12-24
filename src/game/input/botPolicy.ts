@@ -1,4 +1,4 @@
-import { ITEM_BLINK_TICKS, ITEM_RULES, itemDeadline } from '../simulation/items';
+import { ITEM_BLINK_TICKS, ITEM_RULES, isThrowMove, itemDeadline } from '../simulation/items';
 import { MOVES } from '../simulation/step';
 import { archetypeStats, reachBonus } from '../simulation/archetypes';
 import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
@@ -142,7 +142,8 @@ function canAct(self: Fighter): boolean {
 
 /** How far this bot's best strike reaches with what it holds. */
 function strikeReach(self: Fighter, held: SimObject | undefined): number {
-  const base = held && ITEM_RULES[held.kind].use === 'swing' ? MOVES.swing.reach : BOT_TUNING.maxAttackDistance;
+  const rule = held && ITEM_RULES[held.kind];
+  const base = rule?.use === 'swing' ? MOVES[rule.move].reach : BOT_TUNING.maxAttackDistance;
   return base + archetypeStats(self).reachPx;
 }
 
@@ -153,15 +154,14 @@ function isAttackable(self: Fighter, target: Fighter, held: SimObject | undefine
     && Math.abs(dx) <= strikeReach(self, held) + extraReach;
 }
 
-/** The target is close enough and aligned enough for a throw. */
-function canThrow(self: Fighter, target: Fighter): boolean {
+/** The target is close enough and aligned enough to throw this item at. */
+function canThrow(self: Fighter, target: Fighter, held: SimObject): boolean {
   const dx = target.x - self.x;
-  return dx * self.facing >= 0
-    && Math.abs(dx) <= BOT_TUNING.throwMaxDistance
-    && Math.abs(target.y - self.y) <= BOT_TUNING.throwDepth;
+  const { throwRange, throwDepth } = ITEM_RULES[held.kind].aim;
+  return dx * self.facing >= 0 && Math.abs(dx) <= throwRange && Math.abs(target.y - self.y) <= throwDepth;
 }
 
-/** A bottle goes whenever it can hit; a racket only when it would vanish soon anyway. */
+/** A thing made for throwing goes whenever it can hit; a weapon only when it would vanish soon anyway. */
 function wantsToThrow(state: GameState, held: SimObject): boolean {
   if (ITEM_RULES[held.kind].use === 'toss') return true;
   const deadline = itemDeadline(held);
@@ -205,7 +205,7 @@ function itemIntent(state: GameState, self: Fighter, target: Fighter | undefined
   const held = heldObject(state, self.id);
   if (held) {
     if (!target || !isThrowDecisionTick(seed, self.id, matchTick(state)) || !released(self, 'punch', 'kick')) return null;
-    return wantsToThrow(state, held) && canThrow(self, target) ? { action: 'throw', objectId: held.id } : null;
+    return wantsToThrow(state, held) && canThrow(self, target, held) ? { action: 'throw', objectId: held.id } : null;
   }
   const profile = botProfile(state, self.id, seed);
   const item = fetchCandidate(state, self, profile, seed, botDanger(state, profile));
@@ -220,6 +220,15 @@ function itemIntent(state: GameState, self: Fighter, target: Fighter | undefined
 export function botItemIntent(state: GameState, playerId: string, seed: number): BotItemIntent | null {
   const view = perspective(state, playerId, seed);
   return view ? itemIntent(state, view.self, view.target, seed) : null;
+}
+
+/**
+ * True when walking from the bot to 	o would end in or cross an arena event's
+ * band. The walk to a grab does not steer around danger, so it is not started.
+ */
+function leadsIntoBand(from: Fighter, to: Fighter, { band }: BotDanger): boolean {
+  return !!band && Math.min(from.y, to.y) <= band.maxY + BOT_TUNING.hazardMargin
+    && Math.max(from.y, to.y) >= band.minY - BOT_TUNING.hazardMargin;
 }
 
 /**
@@ -238,6 +247,7 @@ function bodyToLift(state: GameState, self: Fighter, target: Fighter | undefined
   const danger = botDanger(state, profile);
   return state.fighters
     .filter(body => canLift(self, body) && manhattan(body, self) <= profile.bodyGrabRadius && !isUnsafe(body, danger)
+      && !leadsIntoBand(self, body, danger)
       && body.downTicks! > BODY_PICKUP_TICKS + BOT_TUNING.grabTimeMargin)
     .sort((a, b) => manhattan(a, self) - manhattan(b, self) || a.id.localeCompare(b.id))[0];
 }
@@ -261,7 +271,7 @@ function guardInput(state: GameState, self: Fighter, seed: number): PlayerInput 
 
 /** A strike winding up at the bot that it has had time to notice. */
 function incomingStrike(self: Fighter, attacker: Fighter, profile: BotProfile): { elapsed: number } | undefined {
-  if (!attacker.attackMove || attacker.attackMove === 'toss' || !isTargetable(attacker) || !isOpponent(self, attacker)) return undefined;
+  if (!attacker.attackMove || isThrowMove(attacker.attackMove) || !isTargetable(attacker) || !isOpponent(self, attacker)) return undefined;
   const move = MOVES[attacker.attackMove];
   const elapsed = move.startup + move.active + move.recovery - attacker.attackFrames;
   const dx = (self.x - attacker.x) * attacker.facing;
@@ -319,6 +329,7 @@ function wantsStandingGrab(state: GameState, self: Fighter, target: Fighter, see
   if (Math.abs(target.x - self.x) > BOT_TUNING.standingGrabApproach || Math.abs(target.y - self.y) > BOT_TUNING.attackDepth) {
     return false;
   }
+  if (leadsIntoBand(self, target, botDanger(state, botProfile(state, self.id, seed)))) return false;
   const window = Math.floor(matchTick(state) / BOT_TUNING.standingGrabPeriod);
   const chance = isGuardRooted(target) ? BOT_TUNING.guardedGrabChance : botProfile(state, self.id, seed).standingGrabChance;
   return noise(seed, self.id, window, 11) < chance;
@@ -390,12 +401,13 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   const danger = botDanger(state, profile);
   const tick = matchTick(state);
   const held = heldObject(state, playerId);
-  const use = held ? ITEM_RULES[held.kind].use : undefined;
+  const rule = held ? ITEM_RULES[held.kind] : undefined;
+  const use = rule?.use;
   const intent = itemIntent(state, self, target, seed);
   const throwing = intent?.action === 'throw';
   // While a throw would hit, the bot waits for its throw tick instead of tying
   // itself up with a strike or a jump.
-  const readyToThrow = held !== undefined && wantsToThrow(state, held) && canThrow(self, target);
+  const readyToThrow = held !== undefined && wantsToThrow(state, held) && canThrow(self, target, held);
   const fetched = intent?.action === 'fetch' ? state.objects!.find(object => object.id === intent.objectId) : undefined;
 
   // Attack decisions hold for a few ticks: a bot hesitates and misjudges.
@@ -411,12 +423,15 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
       }
     } else if (eager && isAttackable(self, target, held, misjudged ? BOT_TUNING.mistakeReach : 0)) {
       const draw = noise(seed, playerId, tick, 2);
-      // The racket outreaches the kick; a kick now and then keeps it varied.
-      if (use === 'swing') {
-        if (Math.abs(target.x - self.x) > strikeReach(self, undefined) || draw < 0.75) attack.punch = true;
-        else attack.kick = true;
+      // A weapon outreaches the kick; a kick now and then keeps it varied, and
+      // covers the depth a thin weapon misses.
+      if (rule?.use === 'swing') {
+        const kickable = Math.abs(target.x - self.x) <= strikeReach(self, undefined);
+        if ((!kickable || draw < rule.aim.strikeShare) && Math.abs(target.y - self.y) <= MOVES[rule.move].depth) {
+          attack.punch = true;
+        } else if (kickable) attack.kick = true;
       } else if (use === 'toss') {
-        // Punch would throw the bottle away at once.
+        // Punch would throw it away at once.
         attack.kick = true;
       } else if (Math.abs(target.x - self.x) <= MOVES.punch.reach + archetypeStats(self).reachPx && draw < 0.5) {
         attack.punch = true;
@@ -447,11 +462,11 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
     if (fetched) {
       steer = walkTo(self, fetched);
     } else {
-      const holdingBottle = use === 'toss';
-      let tactic: BotTactic = holdingBottle ? 'press' : botTactic(seed, playerId, tick, profile);
+      const holdingThrowable = use === 'toss';
+      let tactic: BotTactic = holdingThrowable ? 'press' : botTactic(seed, playerId, tick, profile);
       if (target.protection > BOT_TUNING.protectedBackOff) tactic = 'space';
       steer = footwork(self, target, seed, tick, tactic,
-        holdingBottle ? BOT_TUNING.throwStance : BOT_TUNING.standoffDistance + archetypeStats(self).reachPx,
+        holdingThrowable ? rule!.aim.stance : (rule?.aim.stance ?? BOT_TUNING.standoffDistance) + archetypeStats(self).reachPx,
         state.fighters.filter(other => isOpponent(self, other) && isTargetable(other)));
       const crowd = attack.punch || attack.kick || attack.jumpkick ? 0 : crowdEscape(state, self, seed, tick);
       if (crowd) steer = { ...steer, moveY: crowd };
@@ -472,7 +487,7 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
 
   const input: PlayerInput = { playerId, ...steer, jump, ...attack };
   if (throwing) {
-    // Punch throws a bottle; anything else goes with punch and kick together.
+    // Punch throws a throwable; a weapon goes with punch and kick together.
     input.punch = true;
     if (use === 'swing') input.kick = true;
   }

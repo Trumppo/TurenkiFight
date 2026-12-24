@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { GameState, SimObject } from '../simulation/types';
+import type { Fighter, GameState, SimObject } from '../simulation/types';
 import { ITEM_BLINK_TICKS, ITEM_KINDS, itemDeadline } from '../simulation/items';
 import { TICK_RATE } from '../simulation/step';
 import { pixelArtEnabled, SHEET_SCALE, type FighterArt, type HandPlacement } from './fighterArt';
@@ -9,7 +9,21 @@ import { publicAssetUrl } from './visualAssets';
 
 const TEXTURE_RETRO = 'm12-bottle-retro';
 const RACKET_FALLBACK = 'racket-retro';
-const fallbackTexture = (kind: SimObject['kind']) => kind === 'racket' ? RACKET_FALLBACK : TEXTURE_RETRO;
+const fallbackKey = (kind: SimObject['kind']) =>
+  kind === 'bottle' ? TEXTURE_RETRO : kind === 'racket' ? RACKET_FALLBACK : `${kind}-retro`;
+/** Stand-ins for a missing sheet, as filled rectangles: `[x, y, width, height, colour]` in a 20x20 cell. */
+const FALLBACK_BLOCKS: Readonly<Record<Exclude<SimObject['kind'], 'bottle' | 'racket'>, readonly (readonly number[])[]>> = {
+  umbrella: [[9, 1, 2, 2, 0xaab4c0], [7, 3, 6, 10, 0x31439a], [9, 13, 2, 5, 0xc78b1f], [11, 17, 3, 2, 0xc78b1f]],
+  broom: [[9, 1, 2, 13, 0xc78b1f], [3, 13, 14, 3, 0xc9503f], [2, 16, 16, 3, 0xe2b64c]],
+  chair: [[4, 1, 3, 18, 0xa5632a], [4, 2, 8, 3, 0xd69446], [4, 10, 13, 3, 0xd69446], [14, 13, 3, 6, 0xa5632a]],
+  crate: [[4, 3, 4, 5, 0xeef3f7], [11, 3, 4, 5, 0xeef3f7], [2, 8, 16, 11, 0xb93038], [4, 12, 3, 5, 0x7c1f2b],
+    [9, 12, 3, 5, 0x7c1f2b], [14, 12, 3, 5, 0x7c1f2b]],
+};
+/** Heavy things hang upright from the hand instead of turning with the wrist. */
+const HELD_UPRIGHT: ReadonlySet<SimObject['kind']> = new Set(['chair', 'crate']);
+/** Floor shadow width per item, times the bottle's. */
+const SHADOW_WIDTH: Readonly<Record<SimObject['kind'], number>> =
+  { bottle: 1, racket: 1.2, umbrella: 1.7, broom: 2, chair: 1.6, crate: 1.8 };
 /** Blink half period in ticks for the last, middle and first second of the warning. */
 const BLINK_HALF_TICKS = [4, 8, 15] as const;
 
@@ -107,6 +121,7 @@ export class ObjectPresentation {
     this.sheet = createItemSheet(scene);
     if (!scene.textures.exists(TEXTURE_RETRO)) this.createBottleTexture();
     if (!scene.textures.exists(RACKET_FALLBACK)) this.createRacketTexture();
+    this.createBlockTextures();
     this.hint = document.getElementById('object-hint') ?? undefined;
     if (this.hint) this.hint.hidden = true;
   }
@@ -156,11 +171,13 @@ export class ObjectPresentation {
       const floorY = Math.round(object.y);
       const holder = object.state === 'held' ? state?.fighters.find(fighter => fighter.id === object.holder) : undefined;
       this.fists.get(object.id)?.setVisible(false);
+      sprite.setFlipX(false);
 
       if (object.state === 'held' && holder) {
         shadow.setVisible(false);
         const hand = this.sheet ? this.fighterArt?.hand(holder.id) : undefined;
-        if (hand) this.drawInHand(object, sprite, hand);
+        // A thrust points the umbrella straight ahead, whatever the punch frame's wrist does.
+        if (hand) this.drawInHand(object, sprite, hand, holder);
         else {
           // Built-in bottle: a fixed offset in front of the holder's torso.
           this.use(sprite, object.kind, 'held', holder.facing < 0 ? 7 : 1);
@@ -183,7 +200,8 @@ export class ObjectPresentation {
         this.use(sprite, object.kind, 'ground', 0);
         if (!this.sheet) sprite.setAngle(90);
         sprite.setPosition(floorX, floorY - 2).setDepth(floorY + 0.25);
-        shadow.setPosition(floorX, floorY + 1).setScale(1, 0.75).setDepth(floorY - 0.25).setVisible(true);
+        shadow.setPosition(floorX, floorY + 1).setScale(SHADOW_WIDTH[object.kind], 0.75)
+          .setDepth(floorY - 0.25).setVisible(true);
       }
       const shown = itemShown(object, state!.tick);
       sprite.setVisible(shown);
@@ -224,7 +242,7 @@ export class ObjectPresentation {
   private use(image: Phaser.GameObjects.Image, kind: SimObject['kind'], state: ItemState, index: number): void {
     const frame = this.frame(kind, state, index);
     if (!frame) {
-      image.setTexture(fallbackTexture(kind)).setOrigin(0.5, 0.5).setScale(1).setAngle(0);
+      image.setTexture(fallbackKey(kind)).setOrigin(0.5, 0.5).setScale(1).setAngle(0);
       return;
     }
     const grip = frame.grip ?? { x: frame.w / 2, y: frame.h / 2 };
@@ -232,10 +250,15 @@ export class ObjectPresentation {
       .setScale(SHEET_SCALE).setAngle(0);
   }
 
-  private drawInHand(object: SimObject, sprite: Phaser.GameObjects.Image, hand: HandPlacement): void {
+  private drawInHand(object: SimObject, sprite: Phaser.GameObjects.Image, hand: HandPlacement,
+    holder: Pick<Fighter, 'facing' | 'attackMove'>): void {
     // The rotations are drawn, so the light stays on the same side in both facings.
     const turns = this.sheet!.tags.get(`${object.kind}:held`)!.length;
-    this.use(sprite, object.kind, 'held', ((Math.round(hand.angle / (360 / turns)) % turns) + turns) % turns);
+    const upright = HELD_UPRIGHT.has(object.kind);
+    const angle = upright ? 0 : holder.attackMove === 'poke' ? holder.facing * 90 : hand.angle;
+    this.use(sprite, object.kind, 'held', ((Math.round(angle / (360 / turns)) % turns) + turns) % turns);
+    // An upright item is mirrored, so a chair's back stays on the holder's side.
+    sprite.setFlipX(upright && holder.facing < 0);
     const fighter = hand.sprite;
     sprite.setPosition(hand.x, hand.y).setDepth(fighter.depth + (hand.front ? 0.25 : -0.1));
     if (!hand.front) return;
@@ -320,6 +343,18 @@ export class ObjectPresentation {
       image.destroy();
     }
     this.breaks.clear();
+  }
+
+  private createBlockTextures(): void {
+    for (const [kind, blocks] of Object.entries(FALLBACK_BLOCKS) as [SimObject['kind'], readonly (readonly number[])[]][]) {
+      if (this.scene.textures.exists(fallbackKey(kind))) continue;
+      const graphics = this.scene.make.graphics({ x: 0, y: 0 });
+      // A dark outline first, then the colours on top.
+      for (const [x, y, w, h] of blocks) graphics.fillStyle(0x182b31, 1).fillRect(x! - 1, y! - 1, w! + 2, h! + 2);
+      for (const [x, y, w, h, colour] of blocks) graphics.fillStyle(colour!, 1).fillRect(x!, y!, w!, h!);
+      graphics.generateTexture(fallbackKey(kind), 20, 20);
+      graphics.destroy();
+    }
   }
 
   /** Stand-in for a missing sheet: a strung oval on a handle. */

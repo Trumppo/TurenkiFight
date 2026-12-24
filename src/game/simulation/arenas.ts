@@ -73,12 +73,8 @@ export type ArenaRules = {
  */
 export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo'];
 
-/** The station's item places, shared by the work hall. */
-const STATION_ITEMS = {
-  items: ['bottle', 'racket'],
-  spawnPoints: [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }],
-  stageItems: [{ kind: 'racket', x: 192, y: 166 }],
-} as const satisfies Pick<ArenaRules, 'items' | 'spawnPoints' | 'stageItems'>;
+/** The station's item places. The work hall has the station's floor plan, so it shares the points. */
+const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }];
 
 /**
  * The arena table. Every arena has one fixed event; Deathmatch's shrinking zone
@@ -104,7 +100,10 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
       damagePerTick: 2,
       damageEveryTicks: 12,
     },
-    ...STATION_ITEMS,
+    // Someone forgot an umbrella on the platform.
+    items: ['bottle', 'racket', 'umbrella'],
+    spawnPoints: STATION_POINTS,
+    stageItems: [{ kind: 'racket', x: 192, y: 166 }],
   },
   mesku: {
     id: 'mesku',
@@ -116,7 +115,7 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
       damagePerTick: 2,
       damageEveryTicks: 12,
     },
-    items: ['bottle', 'bottle', 'racket'],
+    items: ['bottle', 'umbrella', 'racket', 'crate'],
     spawnPoints: [{ x: 120, y: 140 }, { x: 264, y: 188 }, { x: 192, y: 138 }],
     stageItems: [{ kind: 'bottle', x: 128, y: 166 }, { kind: 'bottle', x: 256, y: 166 }],
   },
@@ -130,14 +129,16 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
       damagePerTick: 2,
       damageEveryTicks: 15,
     },
-    ...STATION_ITEMS,
+    items: ['chair', 'bottle', 'broom'],
+    spawnPoints: STATION_POINTS,
+    stageItems: [{ kind: 'chair', x: 192, y: 166 }],
   },
   kkauppa: {
     id: 'kkauppa',
-    items: ['bottle', 'racket'],
+    items: ['crate', 'bottle', 'broom'],
     // All below the shelf hazard's band.
     spawnPoints: [{ x: 120, y: 188 }, { x: 264, y: 188 }, { x: 192, y: 196 }],
-    stageItems: [{ kind: 'bottle', x: 192, y: 166 }],
+    stageItems: [{ kind: 'crate', x: 192, y: 166 }],
     hazard: {
       periodTicks: 2700,
       warningTicks: 180,

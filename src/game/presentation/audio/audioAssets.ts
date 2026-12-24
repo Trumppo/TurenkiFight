@@ -70,6 +70,25 @@ export const PLACEHOLDER_CUE_ASSETS: Readonly<Record<AudioCue, AudioVoiceAsset>>
   },
   // A racket: a bright, short "pock" of strings, above every body hit.
   'racket-hit': { kind: 'synth', shape: { frequency: 880, duration: 0.075, waveform: 'triangle', peak: 0.15, attack: 0.003, release: 0.05, sustain: 0.18, pitchDrop: 0.66, noise: 0.05, noiseDuration: 0.02, noiseRate: 14000 } },
+  // A rolled umbrella: a soft, muffled "fwap" of cloth.
+  'umbrella-hit': { kind: 'synth', shape: { frequency: 210, duration: 0.09, waveform: 'sine', peak: 0.13, attack: 0.01, release: 0.05, sustain: 0.4, pitchDrop: 0.75, noise: 0.075, noiseDuration: 0.065, noiseRate: 3600 } },
+  // A broom: a long scratchy swish that ends in a wooden knock.
+  'broom-hit': {
+    kind: 'synth',
+    shape: { frequency: 140, duration: 0.17, waveform: 'triangle', peak: 0.14, attack: 0.03, release: 0.09, sustain: 0.45, pitchDrop: 0.8, noise: 0.085, noiseDuration: 0.15, noiseRate: 7000 },
+  },
+  // A wooden chair coming apart: a low crack and two rattling pieces.
+  'chair-crash': {
+    kind: 'synth',
+    shape: { frequency: 155, duration: 0.11, waveform: 'square', peak: 0.14, attack: 0.002, release: 0.07, sustain: 0.25, pitchDrop: 0.5, noise: 0.085, noiseDuration: 0.09, noiseRate: 3000 },
+    notes: [{ frequency: 155, offset: 0 }, { frequency: 220, offset: 0.08 }, { frequency: 120, offset: 0.17 }],
+  },
+  // A plastic crate and its bottles bouncing: high, hollow and quick.
+  'crate-clatter': {
+    kind: 'synth',
+    shape: { frequency: 610, duration: 0.055, waveform: 'square', peak: 0.085, attack: 0.002, release: 0.035, sustain: 0.2, pitchDrop: 0.85, noise: 0.05, noiseDuration: 0.03, noiseRate: 10000 },
+    notes: [{ frequency: 610, offset: 0 }, { frequency: 780, offset: 0.06 }, { frequency: 540, offset: 0.13 }, { frequency: 690, offset: 0.21 }],
+  },
   // An item whose time ran out: a soft falling puff.
   'item-expire': { kind: 'synth', shape: { frequency: 520, duration: 0.2, waveform: 'triangle', peak: 0.06, attack: 0.02, release: 0.13, pitchDrop: 0.32, noise: 0.03, noiseDuration: 0.15, noiseRate: 4200 } },
   'shop-bell': {

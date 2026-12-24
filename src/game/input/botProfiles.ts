@@ -80,13 +80,6 @@ export const BOT_TUNING = {
 
   /** A held item is thrown only on a per-bot seeded tick, once per this many. */
   throwDecisionPeriod: 24,
-  /** Inside the real flight range of the fixed arc in `step.ts` (about 51 px). */
-  throwMaxDistance: 48,
-  /** Throw only when the target is roughly on the same depth line. */
-  throwDepth: 10,
-  /** Where a bot with a bottle stops to throw it. */
-  throwStance: 42,
-
   /** An item this close is always worth taking. */
   itemGrabRadius: 32,
   /** Ticks per decision about going for a farther item. */

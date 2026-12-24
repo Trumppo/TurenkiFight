@@ -4,9 +4,9 @@ import type { ChosenBotDifficulty } from './matchOptions';
 export type Direction = -1 | 1;
 export type PlayerId = string;
 /** `throw` is a projectile hit, not a fighter attack; `MOVES.throw` carries only hit values. */
-export type Move = 'punch' | 'kick' | 'jumpkick' | 'throw' | /** Racket swing. */ 'swing' | /** Wind-up of throwing the held item. */ 'toss';
-/** The first playable object type. More kinds stay out of the M12 first slice. */
-export type ObjectKind = 'bottle' | 'racket';
+export type Move = 'punch' | 'kick' | 'jumpkick' | 'throw' | /** Racket swing. */ 'swing' | /** Umbrella thrust. */ 'poke' | /** Broom sweep. */ 'sweep' | /** Heavy wind-up of the chair. */ 'heave' | /** Wind-up of throwing the held item. */ 'toss';
+/** Arena items. Their values are one row each in `items.ts`. */
+export type ObjectKind = 'bottle' | 'racket' | 'umbrella' | 'broom' | 'chair' | 'crate';
 export type ObjectState = 'ground' | 'held' | 'airborne' | 'broken';
 /**
  * Deterministic non-fighter entity. `id` is stable while the object exists

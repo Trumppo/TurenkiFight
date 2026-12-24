@@ -240,7 +240,10 @@ function zoneFixture(): { initial: GameState; inputs: PlayerInput[][] } {
 // is unchanged from the pre-M11 pin. M12 adds the object layer: a bottle spawns
 // at tick 3000, so the state hash moved deliberately from
 // a319d1d23937207e625dcc9f7e5c539a4bd286cc8f408370bf526ac481684098 to the value below.
-const ZONE_FINAL_STATE_SHA256 = 'c146f10a54c09ee6d3b1d7702f15a6e8c579c7bf0f8a9820d21918305368044c';
+// More items (N5): the station's third timed item is an umbrella, not a second
+// bottle. With the old station list this code still gives the earlier pins
+// (state c146f10a..., events c6b4da09...).
+const ZONE_FINAL_STATE_SHA256 = 'f8e31b829a777517a190ea2125b130edbdf915f49e52d74894c94dca25cc51d6';
 const ZONE_ORDERED_EVENTS_SHA256 = 'c6b4da098c34788d3a9e18a5694f990b244d7b6cbeffb48bcd976158a6eb9594';
 
 describe('M10 Deathmatch zone determinism and ranking', () => {

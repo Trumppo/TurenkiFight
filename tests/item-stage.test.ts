@@ -33,8 +33,8 @@ describe('arena item data', () => {
     expect(Object.fromEntries(ARENA_RULE_IDS.map(id => [id, ARENA_RULES[id].stageItems]))).toEqual({
       station: [{ kind: 'racket', x: 192, y: 166 }],
       mesku: [{ kind: 'bottle', x: 128, y: 166 }, { kind: 'bottle', x: 256, y: 166 }],
-      kkauppa: [{ kind: 'bottle', x: 192, y: 166 }],
-      tyovaentalo: [{ kind: 'racket', x: 192, y: 166 }],
+      kkauppa: [{ kind: 'crate', x: 192, y: 166 }],
+      tyovaentalo: [{ kind: 'chair', x: 192, y: 166 }],
     });
     expect(Object.fromEntries(ARENA_RULE_IDS.map(id => [id, ARENA_RULES[id].spawnPoints]))).toEqual({
       // The points every arena used before.

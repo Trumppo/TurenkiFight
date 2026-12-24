@@ -31,9 +31,8 @@ and a knockout by an event credits nobody and counts as a death.
 
 ## Bots
 
-Bots already treat a hazard band as ground to leave (`botDanger`), after their reaction time. Measured
-over 20 seeds of two-minute Score Brawl matches, a bot loses on average 0.00-0.13 HP per event, against
-20 HP for standing still.
+Bots already treat a hazard band as ground to leave (`botDanger`), after their reaction time. Nor do they start a grab or a lift whose walk would end in or cross the band.
+Whole bot matches are tested to lose under 2.5 HP per bot per event, against 20 HP for standing still.
 
 ## Switching events off
 

@@ -5,8 +5,8 @@ Task `ARENA-TYOVAENTALO`. Fourth selectable arena, approved by the owner on 2026
 
 ## Rules
 
-No mode rule of its own. Its items are the station's; its event is the dance line in the middle of the
-yard ([ARENA_EVENTS.md](ARENA_EVENTS.md)). With events off a match there plays exactly like one at the
+No mode rule of its own. It has the station's item places with its own selection ([ITEM_RULES.md](ITEM_RULES.md)); its event is the dance line in the middle of the
+yard ([ARENA_EVENTS.md](ARENA_EVENTS.md)). With events and items off a match there plays exactly like one at the
 station, in every mode, with bots, locally and online.
 
 **Compatibility.** The id is a new value of the existing `arena` field; the protocol version is unchanged.
