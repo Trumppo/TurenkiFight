@@ -2817,6 +2817,7 @@ tasks:
     session_id: coder-session-20261224-knockdown
     status: review
     branch: logic/standing-throw-guard
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/244"
     priority: P2
     specification: docs/STANDING_THROW_GUARD.md
     depends_on: [FIGHTER-THROW-DOWNED]
