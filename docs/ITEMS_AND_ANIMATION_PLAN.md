@@ -21,12 +21,29 @@
 
 I1 comes before I3 so seven fighters are not redrawn twice. A new item after I5 should need one table row and one sheet row.
 
-## Proposed rules for I4 and I5 (designer proposal, tune in playtest)
+## Rules for items (already owner-approved)
 
-- One item per fighter. `grab` picks up, or throws what is held.
-- With a melee item held, punch becomes the swing: longer reach, more damage, slightly slower. Kick is unchanged.
-- The racket breaks after 5 hits. A knockout drops the item.
-- Items are fictionalised, with no brands.
+[GAME_DESIGN_DECISIONS.md](GAME_DESIGN_DECISIONS.md) (2026-10-30) governs I4 and I5. An earlier proposal here (5-hit racket, `grab` throws) contradicted it and is withdrawn.
+
+- Walking over an item picks it up; there is no pickup button. Exactly one item is carried.
+- Punch uses the item, kick stays normal, punch+kick throws the item. A knockdown drops it.
+- Items last by time, not hits: provisionally 15 s from first pickup, blinking during the last 3 s. Thrown items disappear on impact.
+
+The implemented bottle differs: it uses a `grab` button (`T`/`LB`) and has no lifetime. I4 has to reconcile this.
+
+## Fighter throws (approved design, not implemented)
+
+- Punch+kick with free hands throws a nearby **standing** fighter: displacement and knockdown rather than large damage.
+- A **knocked down** fighter (not KO) lies for about 1.2 s, takes no damage, and can be picked up and thrown. The thrown body knocks down standing fighters; none of this costs HP.
+- Punch+jump is a short guard. Attacks interrupt throw startup; throw beats guard.
+- Throwing a KO body was not approved (default: no).
+- Open: standing throw damage, regrab protection, knockdown duration.
+
+Order: knockdown and get-up first, then throwing a downed fighter, then standing throw and guard. Each is its own deterministic slice with tests.
+
+## Graphics needed for fighter throws
+
+Tags per fighter: `knockdown`, `down`, `getup`, `grab`, `lift`, `throw-body`, `carried`, `thrown`, `guard`. The thrower needs a `carry` anchor for the other fighter, like the `hand` anchor for items. P2-P8 (I3) are drawn only after this list is in the sheet contract and proven on P1.
 
 ## Acceptance
 
