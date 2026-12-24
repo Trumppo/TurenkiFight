@@ -8,7 +8,7 @@ import {
 } from './localFighterArt';
 import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
 import { preloadStationLayers, StationLayers } from './stationLayers';
-import { LOOK_NAMES } from '../session/playerIdentity';
+import { isLookId, lookArchetypes, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownTag } from './knockdownPose';
 import { createRetroP1Textures } from './retroPrototype';
@@ -564,6 +564,8 @@ export class StationScene extends Phaser.Scene {
     const ids = this.state.fighters.map(f => f.id);
     this.state = createState(ids, 'countdown', {
       mode: this.selectedMode,
+      // The costume decides the fighter type for the whole match.
+      archetypes: lookArchetypes(ids, id => this.characterFor(id)),
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
     });
@@ -634,8 +636,8 @@ export class StationScene extends Phaser.Scene {
     if (!roster.includes('P1')) roster.unshift('P1');
     const arena = this.simulationArenaId();
     const arenaSetup = arena ? { arena } : {};
-    // Character selection is presentation-only (locked per GATE_PLANS.md recommendation).
-    // Roster uses stable P1-P8 IDs only. No character mapping leaks into simulation state.
+    // Roster uses stable P1-P8 IDs only. The chosen costumes reach the simulation
+    // at match start, as fighter types (see startLocalMatch).
     if (this.selectedMode !== 'wave') return createState({ ids: roster, phase: 'lobby', mode: this.selectedMode, ...arenaSetup });
     if (!this.waveRosterReady(roster)) return createState({ ids: roster, phase: 'lobby', ...arenaSetup });
     return createState({ ids: roster, phase: 'lobby', mode: 'wave', teams: this.waveTeams(roster), ...arenaSetup });
@@ -666,9 +668,8 @@ export class StationScene extends Phaser.Scene {
     } catch { /* Invalid persisted choices fall back to identity. */ }
   }
 
-  // Locked recommendation (per designer 2026-11-11, following GATE_PLANS.md):
-  // Character selection is presentation-only. It must never affect simulation state, bots, or hashes.
-  // Graphics/polish deferred post-Gate G. Use existing assets for now.
+  // The character id never enters the simulation state; its fighter type does,
+  // once, when a match starts (stage N2).
 
   private characterFor(slotId: string): string {
     return this.characterSelections.get(slotId) ?? slotId;
@@ -1276,10 +1277,13 @@ export class StationScene extends Phaser.Scene {
       const characterChoice = nodes.character.parentElement as HTMLElement | null;
       if (characterChoice) characterChoice.hidden = this.state.phase !== 'lobby' || !slotActive;
       nodes.character.disabled = this.state.phase !== 'lobby' || !slotActive;
-      nodes.character.title = this.characterName(characterId);
-      nodes.character.setAttribute('aria-label', `${id} character: ${this.characterName(characterId)}`);
+      const typed = isLookId(characterId) ? `, ${lookTypeLabel(characterId)} type` : '';
+      nodes.character.title = isLookId(characterId)
+        ? `${this.characterName(characterId)}: ${lookTypeSummary(characterId)}` : this.characterName(characterId);
+      nodes.character.setAttribute('aria-label', `${id} character: ${this.characterName(characterId)}${typed}`);
       for (const option of Array.from(nodes.character.options)) {
-        option.textContent = option.value;
+        const label = isLookId(option.value) ? `${option.value} ${lookTypeLabel(option.value)}` : option.value;
+        if (option.textContent !== label) option.textContent = label;
       }
       const slotNumber = Number(id.slice(1));
       nodes.name.textContent = this.state.phase === 'lobby'

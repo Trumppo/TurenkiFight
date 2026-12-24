@@ -12,7 +12,7 @@ import { GAMEPAD_BUTTONS, withGamepads } from './game/input/gamepadMapping';
 import { VIEWPORT } from './game/presentation/viewport';
 import { arenaBackdropTextureKey, resolveArenaSelection } from './game/presentation/arenaVisuals';
 import {
-  cleanDisplayName, DISPLAY_NAME_MAX_CODE_POINTS, isLookId, LOOK_IDS, LOOK_NAMES,
+  cleanDisplayName, DISPLAY_NAME_MAX_CODE_POINTS, isLookId, LOOK_IDS, LOOK_NAMES, lookTypeLabel, lookTypeSummary,
 } from './game/session/playerIdentity';
 
 /**
@@ -225,7 +225,11 @@ const identityPanel = document.getElementById('online-identity') as HTMLElement;
 const identityName = document.getElementById('identity-name') as HTMLInputElement;
 const identityLook = document.getElementById('identity-look') as HTMLSelectElement;
 const IDENTITY_STORAGE_KEY = 'turenkifight.online.identity';
-for (const look of LOOK_IDS) identityLook.add(new Option(LOOK_NAMES[look], look));
+for (const look of LOOK_IDS) {
+  const option = new Option(`${LOOK_NAMES[look]} · ${lookTypeLabel(look)}`, look);
+  option.title = lookTypeSummary(look);
+  identityLook.add(option);
+}
 try {
   const stored = JSON.parse(window.localStorage.getItem(IDENTITY_STORAGE_KEY) ?? '{}') as { name?: unknown; look?: unknown };
   if (typeof stored.name === 'string') identityName.value = cleanDisplayName(stored.name);
@@ -613,7 +617,7 @@ function updatePanel(): void {
       const you = autoSlot && playerId === controller.playerId ? ' (YOU)' : '';
       const name = identity?.name ? `${identity.name} · ` : '';
       const look = identity?.look ?? (isLookId(playerId) ? playerId : null);
-      const fighter = connectedSet.has(playerId) && look ? ` · ${LOOK_NAMES[look]}` : '';
+      const fighter = connectedSet.has(playerId) && look ? ` · ${LOOK_NAMES[look]} (${lookTypeLabel(look)})` : '';
       return `${name}${playerId}${botSet.has(playerId) ? ' BOT' : ''}${you} ${status}${playerId === lobby.hostPlayerId ? ' · HOST' : ''}${fighter}`;
     });
     setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY` +

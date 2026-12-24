@@ -3,6 +3,7 @@ import { aliveCount, modeRules, modeWinner, matchDurationTicks, type MatchDurati
 import { arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
 import { isZoneDamageTick, zoneRangeAt, ZONE_DAMAGE_HP } from './zone';
 import { matchTick } from './matchTick';
+import { archetypeStats, isArchetypeId, isStrike, reachBonus, type ArchetypeId } from './archetypes';
 import {
   BODY_THROW_TICKS, GRAB_IMMUNITY_TICKS, THROW_CHORD_TICKS, advanceThrows, cancelThrow, isBodyInHands,
   liftTarget, sameTeam, throwPhase,
@@ -17,6 +18,7 @@ import {
   isUsingItem, itemDeadline,
 } from './items';
 export { MATCH_TICKS } from './modes';
+export type { ArchetypeId } from './archetypes';
 export { MODE_RULES, aliveCount, compareTieBreak, modeMetric, modeRules, modeWinner, WAVE_RULES, MATCH_DURATION_MINUTES, matchDurationTicks } from './modes';
 export type { ArenaId, EndReason, ModeId, ModeRules, RespawnPolicy, Team, TieBreakCriterion, WaveRules, WaveState } from './types';
 export type MatchSetup = {
@@ -37,6 +39,8 @@ export type MatchSetup = {
    * optional elsewhere: an omitted team keeps the historical free-for-all.
    */
   teams?: Readonly<Record<PlayerId, Team>>;
+  /** Fighter types (stage N2); an omitted fighter is balanced. */
+  archetypes?: Readonly<Record<PlayerId, ArchetypeId>>;
 };
 export const TICK_RATE = 60;
 export const COUNTDOWN_TICKS = 180;
@@ -286,6 +290,14 @@ export function createState(
       if (team !== 'players' && team !== 'enemies') throw new Error('Invalid team');
     }
   }
+  const archetypes = setup.archetypes;
+  if (archetypes) {
+    const roster = new Set(ids);
+    for (const [id, archetype] of Object.entries(archetypes)) {
+      if (!roster.has(id)) throw new Error('Archetype assignment contains an unknown player');
+      if (!isArchetypeId(archetype)) throw new Error('Invalid archetype');
+    }
+  }
   const wave = rules.wave;
   if (wave) {
     if (!teams) throw new Error('Wave mode requires a team assignment');
@@ -305,6 +317,7 @@ export function createState(
     health: 100, score: 0, koCount: 0, hitsReceived: 0, attackCooldown: 0, attackFrames: 0, attackMove: null,
     hitTargets: [], hitstun: 0, koTimer: 0, protection: 0, previousButtons: [], ...extras,
     ...(teams?.[id] ? { team: teams[id] } : {}),
+    ...(archetypes?.[id] && archetypes[id] !== 'balanced' ? { archetype: archetypes[id] } : {}),
   }));
   let waveState: WaveState | undefined;
   if (wave) {
@@ -413,7 +426,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   /** The stagger and push of a hit that does not knock out. */
   const stagger = (target: Fighter, move: Move, facing: Direction) => {
     target.hitstun = Math.max(target.hitstun, move === 'swing' ? SWING_HITSTUN_TICKS : HITSTUN_TICKS);
-    const pending = (target.knockback ?? 0) + KNOCKBACK_PX[move] * facing;
+    const push = KNOCKBACK_PX[move] * archetypeStats(target).knockbackPct / 100;
+    const pending = (target.knockback ?? 0) + push * facing;
     if (pending === 0) delete target.knockback; else target.knockback = pending;
   };
   const knockDown = (target: Fighter) => {
@@ -441,10 +455,12 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   const applyHit = (attacker: Fighter, target: Fighter, move: Move, facing: Direction = attacker.facing,
     profile: { damage: number; points: number } = MOVES[move]): void => {
     if (sameTeam(attacker, target)) return;
+    const damage = isStrike(move)
+      ? Math.round(profile.damage * archetypeStats(attacker).damagePct / 100) : profile.damage;
     if (rules.hitScoring && scores(attacker)) attacker.score += profile.points;
-    if (rules.trackDamage) attacker.damageDealt = (attacker.damageDealt ?? 0) + profile.damage;
+    if (rules.trackDamage) attacker.damageDealt = (attacker.damageDealt ?? 0) + damage;
     target.hitsReceived++;
-    target.health = Math.max(0, target.health - profile.damage);
+    target.health = Math.max(0, target.health - damage);
     event('HitLanded', { attacker: attacker.id, target: target.id, move });
     if (target.health === 0 && !target.koTimer) {
       if (rules.koScoring && scores(attacker)) { attacker.score += 500; target.score -= 200; }
@@ -558,8 +574,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       if (throwPhase(f) === 'carry' && i.moveX) f.facing = i.moveX;
     } else if (i && !stunned && !down && !f.grabFrames && !isGuardRooted(f)) {
       const scale = i.moveX && i.moveY ? Math.SQRT1_2 : 1;
-      f.x = clampX(f.x + i.moveX * FIGHTER_SPEED * scale);
-      f.y = clampY(f.y + i.moveY * FIGHTER_SPEED * scale);
+      const speed = FIGHTER_SPEED * (archetypeStats(f).speedPct / 100);
+      f.x = clampX(f.x + i.moveX * speed * scale);
+      f.y = clampY(f.y + i.moveY * speed * scale);
       if (i.moveX) f.facing = i.moveX;
       if (isGuardChord(f, pressed)) {
         // A guard replaces whatever its first button had started.
@@ -630,7 +647,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       // A teammate is never a target, so no auto-target and no friendly fire.
       if (sameTeam(a, t)) continue;
       const dx=(t.x-a.x)*a.facing;
-      if (dx > 0 && dx <= m.reach && Math.abs(t.y-a.y) <= m.depth && Math.abs(t.z-a.z) <= m.height) hits.push({attacker:a,target:t,move:a.attackMove});
+      if (dx > 0 && dx <= m.reach + reachBonus(a, a.attackMove) && Math.abs(t.y-a.y) <= m.depth && Math.abs(t.z-a.z) <= m.height) hits.push({attacker:a,target:t,move:a.attackMove});
     }
   }
   hits.sort((a,b)=>a.attacker.id.localeCompare(b.attacker.id)||a.target.id.localeCompare(b.target.id));
