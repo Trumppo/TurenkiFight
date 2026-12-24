@@ -96,7 +96,7 @@ Small samples mislead: with 288 eight-player matches the previous values read 19
 
 History: the first values (heavy 115 % damage, 70 % push; fast 90 % damage, 120 % push) gave heavy 67 % of its duels.
 The second (fast 115 % speed, 110 % push; heavy 90 % speed, 104 % damage, 80 % push) left heavy at 28 % of
-eight-player wins. `tests/fighter-balance.test.ts` repeats a small sample with wide bounds in CI.
+eight-player wins. `tests/fighter-balance.test.ts` repeats a small eight-player and duel sample with wide bounds in CI.
 
 ## Limitations
 
