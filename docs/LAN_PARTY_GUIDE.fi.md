@@ -40,6 +40,8 @@ Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai F
 
 Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Ohjain ei toimi, kun nimikenttä tai valikko on valittuna. Huoneeseen liitytään hiirellä tai näppäimistöllä.
 
+**Areenan vaarat:** asemalla ohittaa juna, työväentalon pihan poikki tanssii letka, Meskun kadulla ajaa mopoletka ja K-kaupassa hylly romahtaa. Lattiaan syttyy varoituskaista ennen kuin vaara satuttaa: siirry pois siitä. Vaarat saa pois käynnistämällä isännän `.\host-lan.cmd --no-hazards`.
+
 ## Seuraava ottelu
 
 **Sivua ei tarvitse ladata uudelleen.** Tulosruudussa on kaksi nappia:

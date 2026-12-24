@@ -62,6 +62,12 @@ type ArenaRules = {
 - The first slice implements one hazard in one arena. More hazards are data, not new branches.
 - The presentation slice must show the danger band and warning; without it the hazard is unfair and must not ship.
 
+## Update (ARENA-EVENTS-N4, 2026-12-24)
+
+Every arena now has an event row, the station's `hazard` included; `GameState.arena` also knows
+`tyovaentalo`. A match can be created with events off (`hazards: false` in the state). The rules of
+this decision are unchanged. Values and presentation: [ARENA_EVENTS.md](../ARENA_EVENTS.md).
+
 ## Alternatives rejected
 
 - **Presentation-only hazard.** Would keep the telegraph but never hurt, which is what the current K-kauppa slice

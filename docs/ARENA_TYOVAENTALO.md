@@ -5,8 +5,9 @@ Task `ARENA-TYOVAENTALO`. Fourth selectable arena, approved by the owner on 2026
 
 ## Rules
 
-No hazard and no rule of its own: a match there plays exactly like one at the station, in every mode, with
-bots, locally and online. The simulation only gains the id (`ArenaId`, `ARENA_RULES`).
+No mode rule of its own. Its items are the station's; its event is the dance line in the middle of the
+yard ([ARENA_EVENTS.md](ARENA_EVENTS.md)). With events off a match there plays exactly like one at the
+station, in every mode, with bots, locally and online.
 
 **Compatibility.** The id is a new value of the existing `arena` field; the protocol version is unchanged.
 A client or server built before this arena rejects a room or snapshot that names it, so host and players
