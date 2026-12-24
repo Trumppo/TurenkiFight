@@ -143,6 +143,8 @@ export type WsSessionOptions = {
    * references do. Default true: the costume decides the fighter type.
    */
   fighterTypes?: boolean;
+  /** False plays every arena without its event. Default true. */
+  hazards?: boolean;
   /**
    * Opt-in repeatable session. When false (the default), a `rematch` is denied
    * with `rematch-disabled` and the historical one-match lifecycle is intact.
@@ -223,6 +225,8 @@ export class AuthoritativeWsSession {
   /** Presentation only, by slot; never read by the simulation or the result. */
   private readonly identities = new Map<string, PlayerIdentity>();
   private readonly fighterTypes: boolean;
+  /** Arena events for every match of this room (N4); a lobby setting can assign it. */
+  private hazards: boolean;
   private identitiesAnnounced = false;
   private readonly eventLog: GameEvent[] = [];
   private state: GameState;
@@ -285,6 +289,7 @@ export class AuthoritativeWsSession {
     this.openingPhase = options.openingCountdown === false ? 'fighting' : 'countdown';
     this.allowRematch = options.allowRematch === true;
     this.fighterTypes = options.fighterTypes !== false;
+    this.hazards = options.hazards !== false;
     const rejoinWindowMs = options.rejoinWindowMs ?? 0;
     if (!Number.isSafeInteger(rejoinWindowMs) || rejoinWindowMs < 0 || rejoinWindowMs > MAX_REJOIN_WINDOW_MS) {
       throw new Error('Invalid rejoin window');
@@ -311,8 +316,8 @@ export class AuthoritativeWsSession {
     // `beginMatch` once the human claims are frozen. Every match replaces this
     // placeholder and opens with the countdown.
     this.state = mode === 'wave'
-      ? createState({ ids: [...this.playerIds], phase: 'lobby' })
-      : createState({ ids: [...this.playerIds], phase: 'fighting', mode });
+      ? createState({ ids: [...this.playerIds], phase: 'lobby', hazards: this.hazards })
+      : createState({ ids: [...this.playerIds], phase: 'fighting', mode, hazards: this.hazards });
   }
 
   get roomIdValue(): string { return this.roomId; }
@@ -704,13 +709,13 @@ export class AuthoritativeWsSession {
       this.waveTeams = teams;
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: 'wave', teams, startTick,
-        archetypes: this.archetypesFor(this.playerIds),
+        archetypes: this.archetypesFor(this.playerIds), hazards: this.hazards,
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     } else {
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: this.mode, startTick,
-        archetypes: this.archetypesFor(this.playerIds),
+        archetypes: this.archetypesFor(this.playerIds), hazards: this.hazards,
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
       });
     }
@@ -766,6 +771,7 @@ export class AuthoritativeWsSession {
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
       ...(this.arena === 'station' ? {} : { arena: this.arena }),
+      hazards: this.hazards,
       durationMinutes: this.durationMinutes,
       startTick,
     });
@@ -1224,6 +1230,7 @@ export class AuthoritativeWsSession {
       phase: 'lobby',
       ...(this.mode === 'wave' ? {} : { mode: this.mode }),
       ...(this.arena === 'station' ? {} : { arena: this.arena }),
+      hazards: this.hazards,
       durationMinutes: this.durationMinutes,
     });
   }

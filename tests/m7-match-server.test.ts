@@ -330,6 +330,7 @@ describe('M7 serve:match command surface', () => {
       cert: null,
       key: null,
       rematch: false,
+      hazards: true,
       help: false,
     });
     expect(parseServeMatchArgs([
@@ -350,6 +351,7 @@ describe('M7 serve:match command surface', () => {
       cert: null,
       key: null,
       rematch: false,
+      hazards: true,
       help: false,
     });
     expect(parseServeMatchArgs(['--rematch']).rematch).toBe(true);

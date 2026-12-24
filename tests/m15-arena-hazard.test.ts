@@ -107,9 +107,9 @@ describe('M15 K-kauppa shelf hazard cycle', () => {
     }
   });
 
-  it('never damages on the station or in Mesku, whose rules are hazard-free', () => {
-    for (const arena of [undefined, 'mesku'] as const) {
-      const state = place(fighting(arena, ACTIVE_START - 1), {
+  it('does not put the shelf hazard on any other arena', () => {
+    for (const arena of [undefined, 'mesku', 'tyovaentalo'] as const) {
+      const state = place({ ...fighting(arena, ACTIVE_START - 1), hazards: false }, {
         P1: { x: 192, y: 140 },
         P2: { x: 192, y: 183 },
       });
@@ -118,8 +118,8 @@ describe('M15 K-kauppa shelf hazard cycle', () => {
     }
   });
 
-  it('runs Mesku identically to the station; only the arena id is added', () => {
-    const fixture = () => place(fighting(undefined, 2479), {
+  it('runs Mesku with events off identically to the station; only the arena id is added', () => {
+    const fixture = () => place({ ...fighting(undefined, 2479), hazards: false as const }, {
       P1: { x: 192, y: 140 },
       P2: { x: 192, y: 183 },
     });

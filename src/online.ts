@@ -853,7 +853,7 @@ if (import.meta.env.DEV) {
     arenaHazardDiagnostics() {
       const scene = game.scene.getScene('OnlineScene') as OnlineScene | null;
       return scene?.debugArenaHazard() ?? {
-        active: false, phase: 'idle', bandVisible: false, warningStart: 0, cueCount: 0, damageFeedback: false,
+        active: false, phase: 'idle', bandVisible: false, warningStart: 0, cueCount: 0, damageFeedback: false, art: null,
       };
     },
     hudFontSize(): string {

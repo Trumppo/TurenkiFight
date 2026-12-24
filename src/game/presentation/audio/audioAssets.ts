@@ -82,4 +82,41 @@ export const PLACEHOLDER_CUE_ASSETS: Readonly<Record<AudioCue, AudioVoiceAsset>>
     shape: { frequency: 392, duration: 0.24, waveform: 'triangle', peak: 0.055, attack: 0.012, release: 0.12 },
     notes: [{ frequency: 392, offset: 0 }, { frequency: 523.25, offset: 0.15 }],
   },
+  // Arena events (N4): original procedural effects and phrases, CC0.
+  // A locomotive's two-tone horn, far off and then again.
+  'train-horn': {
+    kind: 'synth',
+    shape: { frequency: 311.13, duration: 0.34, waveform: 'sawtooth', peak: 0.09, attack: 0.03, release: 0.1 },
+    notes: [{ frequency: 311.13, offset: 0 }, { frequency: 246.94, offset: 0.36 }, { frequency: 311.13, offset: 0.85 }, { frequency: 246.94, offset: 1.21 }],
+  },
+  // Wheels over rail joints: low, dark noise knocking in pairs.
+  'train-pass': {
+    kind: 'synth',
+    shape: { frequency: 62, duration: 0.2, waveform: 'square', peak: 0.075, attack: 0.008, release: 0.1, sustain: 0.4, noise: 0.085, noiseDuration: 0.18, noiseRate: 1300 },
+    notes: [0, 0.14, 0.45, 0.59, 0.9, 1.04, 1.35, 1.49].map(offset => ({ frequency: 62, offset })),
+  },
+  // An accordion calling the line together.
+  'letka-call': {
+    kind: 'synth',
+    shape: { frequency: 440, duration: 0.17, waveform: 'sawtooth', peak: 0.075, attack: 0.02, release: 0.05 },
+    notes: [{ frequency: 440, offset: 0 }, { frequency: 554.37, offset: 0.18 }, { frequency: 659.25, offset: 0.36 }, { frequency: 554.37, offset: 0.72 }, { frequency: 739.99, offset: 0.9 }],
+  },
+  // Many feet hopping in step.
+  'letka-stomp': {
+    kind: 'synth',
+    shape: { frequency: 110, duration: 0.14, waveform: 'triangle', peak: 0.1, attack: 0.004, release: 0.08, sustain: 0.2, pitchDrop: 0.6, noise: 0.06, noiseDuration: 0.08, noiseRate: 1500 },
+    notes: [0, 0.27, 0.54, 0.81, 1.08, 1.35, 1.62, 1.89].map((offset, i) => ({ frequency: i % 4 === 3 ? 165 : 110, offset })),
+  },
+  // Two-stroke engines revving behind the corner.
+  'moped-buzz': {
+    kind: 'synth',
+    shape: { frequency: 140, duration: 0.3, waveform: 'sawtooth', peak: 0.075, attack: 0.02, release: 0.08, pitchDrop: 1.9, noise: 0.02, noiseDuration: 0.25, noiseRate: 3500 },
+    notes: [{ frequency: 140, offset: 0 }, { frequency: 165, offset: 0.34 }, { frequency: 190, offset: 0.68 }],
+  },
+  // The convoy going by: the pitch drops as it passes.
+  'moped-pass': {
+    kind: 'synth',
+    shape: { frequency: 330, duration: 0.38, waveform: 'sawtooth', peak: 0.07, attack: 0.05, release: 0.14, pitchDrop: 0.55, noise: 0.03, noiseDuration: 0.3, noiseRate: 4000 },
+    notes: [{ frequency: 330, offset: 0 }, { frequency: 370, offset: 0.3 }, { frequency: 311, offset: 0.62 }, { frequency: 350, offset: 0.94 }, { frequency: 294, offset: 1.28 }],
+  },
 };

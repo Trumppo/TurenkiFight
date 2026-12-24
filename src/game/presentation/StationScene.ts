@@ -36,6 +36,7 @@ import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePrese
 import { countdownStatus } from './countdownStatus';
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
+import { localHazards } from './localHazards';
 import { StationEventPresentation } from './stationEvent';
 import { CombatFeedbackState } from './combatFeedback';
 
@@ -593,6 +594,7 @@ export class StationScene extends Phaser.Scene {
       // The costume decides the fighter type for the whole match.
       archetypes: lookArchetypes(ids, id => this.characterFor(id)),
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
+      hazards: localHazards(window.location.search),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
     });
     this.paused = false;
@@ -661,7 +663,7 @@ export class StationScene extends Phaser.Scene {
     const roster = Array.from(new Set(ids)).filter(id => allowed.has(id));
     if (!roster.includes('P1')) roster.unshift('P1');
     const arena = this.simulationArenaId();
-    const arenaSetup = arena ? { arena } : {};
+    const arenaSetup = { ...(arena ? { arena } : {}), hazards: localHazards(window.location.search) };
     // Roster uses stable P1-P8 IDs only. The chosen costumes reach the simulation
     // at match start, as fighter types (see startLocalMatch).
     if (this.selectedMode !== 'wave') return createState({ ids: roster, phase: 'lobby', mode: this.selectedMode, ...arenaSetup });
@@ -873,8 +875,9 @@ export class StationScene extends Phaser.Scene {
     this.itemPresentation?.observe(this.state);
     const reducedMotion = this.reducedMotionQuery?.matches ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const arena = this.state.arena;
-    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);
-    this.stationEvent?.update(this.state.tick, this.state.phase === 'fighting');
+    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
+    // With events off the station keeps its harmless platform lights.
+    this.stationEvent?.update(this.state.tick, this.state.phase === 'fighting' && this.state.hazards === false);
     drawZoneGraphics(this.zoneGraphics!, zonePresentation(this.state, reducedMotion), this.state.tick);
     const liveIds = new Set(this.state.fighters.map(fighter => fighter.id));
     for (const [id, sprite] of this.fighterSprites) {
@@ -911,7 +914,7 @@ export class StationScene extends Phaser.Scene {
       if (prev && f.health < prev.health) this.hitFlash.set(f.id, this.state.tick + 12);
       if (prev && this.lastHazardFeedbackTick !== this.state.tick && !hazardDamagePreemptedByKnockout(this.state, f) && observedHazardDamage(
         this.lastDrawTick ?? this.state.tick - 1, this.state.tick, arena, this.state.phase === 'fighting',
-        prev.health, f.health, prev.y, f.y,
+        prev.health, f.health, prev.y, f.y, this.state.hazards,
       )) {
         this.lastHazardFeedbackTick = this.state.tick;
         this.arenaTelegraph?.notifyDamage(this.state.tick);
@@ -943,7 +946,7 @@ export class StationScene extends Phaser.Scene {
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);
-    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);
+    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
     this.itemPresentation?.draw(this.state);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
     this.renderDomHud();

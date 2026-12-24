@@ -169,6 +169,8 @@ export type MatchServerOptions = {
    * historical one-match lifecycle and every existing runbook unchanged.
    */
   allowRematch?: boolean;
+  /** False plays every arena without its event; see `docs/ARENA_EVENTS.md`. */
+  hazards?: boolean;
   /**
    * Mid-match rejoin window in milliseconds; defaults to 30 s. `0` restores
    * immediate slot revocation. Rejoin uses the room code plus player id only;
@@ -210,6 +212,8 @@ export type ServeMatchCliOptions = {
   key: string | null;
   /** Opt in to repeated matches in one process (default false). */
   rematch: boolean;
+  /** Arena events; `--no-hazards` switches them off. */
+  hazards: boolean;
   help: boolean;
 };
 
@@ -339,6 +343,7 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
   let cert: string | null = null;
   let key: string | null = null;
   let rematch = false;
+  let hazards = true;
   let help = false;
 
   for (let index = 0; index < argv.length; index++) {
@@ -349,6 +354,10 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
     }
     if (arg === '--rematch') {
       rematch = true;
+      continue;
+    }
+    if (arg === '--no-hazards') {
+      hazards = false;
       continue;
     }
     if (!arg.startsWith('--')) throw new Error(`Unexpected argument: ${arg}`);
@@ -416,6 +425,7 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
     cert,
     key,
     rematch,
+    hazards,
     help,
   };
 }
@@ -442,6 +452,7 @@ export function serveMatchUsage(): string {
     '  --rematch            Allow a results-phase rematch in this process, and joining',
     '                       a free slot on the results screen (default off: one match',
     '                       per process)',
+    '  --no-hazards         Play every arena without its event',
     '  --help               Show this text',
     '',
     'Per-connection policy (fixed, not measured):',
@@ -637,6 +648,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     snapshotHz,
     startMode,
     allowRematch: options.allowRematch === true,
+    hazards: options.hazards !== false,
     rejoinWindowMs,
     heartbeatMs: options.heartbeatMs ?? DEFAULT_MATCH_HEARTBEAT_MS,
     startDelayMs: options.startDelayMs,

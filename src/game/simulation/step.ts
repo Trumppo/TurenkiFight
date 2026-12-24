@@ -1,6 +1,6 @@
 import type { ArenaId, Direction, Fighter, GameState, PlayerInput, Move, GameEvent, ModeId, EndReason, PlayerId, SimObject, Team, WaveRules, WaveState } from './types';
 import { aliveCount, modeRules, modeWinner, matchDurationTicks, type MatchDurationMinutes } from './modes';
-import { arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
+import { activeHazard, arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
 import { isZoneDamageTick, zoneRangeAt, ZONE_DAMAGE_HP } from './zone';
 import { matchTick } from './matchTick';
 import { archetypeStats, isArchetypeId, isStrike, reachBonus, type ArchetypeId } from './archetypes';
@@ -30,6 +30,8 @@ export type MatchSetup = {
    * historical setup keeps its exact canonical state.
    */
   arena?: ArenaId;
+  /** `false` switches the arena's event off (N4). Omitted or `true` keeps it. */
+  hazards?: boolean;
   /** Supported room timer in minutes; omitted preserves the two-minute baseline. */
   durationMinutes?: MatchDurationMinutes;
   /** Tick the match is created at; omitted or 0 except for a later online match. */
@@ -343,6 +345,7 @@ export function createState(
     ...(mode ? { mode } : {}),
     ...(waveState ? { wave: waveState } : {}),
     ...(arena === undefined ? {} : { arena }),
+    ...(setup.hazards === false ? { hazards: false as const } : {}),
     ...(stageItems.length ? { objects: stageItems } : {}),
     fighters };
 }
@@ -872,7 +875,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   // Respawn protection blocks the hazard exactly as it blocks a combat hit.
   // Like the zone, a hazard knockout credits no attacker, emits no player
   // `Knockout` event and records only the death (`deaths`/`koTimer`).
-  const hazard = arena.hazard;
+  const hazard = activeHazard(state);
   if (hazard && isHazardDamageTick(now, hazard)) {
     for (const f of fighters) {
       if (f.eliminated || f.koTimer > 0 || f.protection > 0 || f.downTicks) continue;

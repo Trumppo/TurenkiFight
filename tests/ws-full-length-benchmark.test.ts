@@ -45,8 +45,13 @@ const FIXTURE_SHA256 = '7fddf007fc1910d9944d409864fad101e70d0956d864f60a700135f6
 // ground item is removed after 30 s. State before:
 //   9274db62d5d6e026ec4aa2f1d6fc514bc76356992639cafd82e1e76409035412
 //   6ff3fcf4899aaeb9e3dfe9514b20396b984232ae8f56b637cdad34c642486846 (events)
-const FULL_FINAL_STATE_SHA256 = 'f0798f665c08396323a79589912bce5537062d53d2d5dc2e5358a45220435d80';
-const FULL_ORDERED_EVENTS_SHA256 = '89f69d592d5707990c55404328552d0cd6c3edecb5197e94bdc26488a4618ef5';
+// Arena events (N4): the express at the station now takes health from the
+// fixture's fighters on the back edge. State before:
+//   f0798f665c08396323a79589912bce5537062d53d2d5dc2e5358a45220435d80
+const FULL_FINAL_STATE_SHA256 = '216c632765bf45b0af087e588848afe51c2bebf79f41a499055fbbc500c2709c';
+// Events before arena events (N4):
+//   89f69d592d5707990c55404328552d0cd6c3edecb5197e94bdc26488a4618ef5
+const FULL_ORDERED_EVENTS_SHA256 = 'c4018caff3e00979bd2a19d1ddd77109941900ccf1c84ac9ffc4ac7c24c2cb56';
 const EMPTY_EVENTS_SHA256 = sha256('[]');
 
 type Deferred<T> = {

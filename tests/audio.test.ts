@@ -88,6 +88,7 @@ describe('audio cue bridge', () => {
       'confirm', 'hit', 'jump', 'kick', 'ko', 'land', 'join', 'match-end', 'match-start', 'respawn', 'time-warning', 'victory',
       'item-break', 'item-expire', 'item-pickup', 'item-throw', 'racket-hit', 'shop-bell', 'station-train',
       'heavy-hit', 'grab', 'body-throw', 'body-land', 'knockdown', 'guard', 'block', 'defeat',
+      'train-horn', 'train-pass', 'letka-call', 'letka-stomp', 'moped-buzz', 'moped-pass',
     ].sort());
     for (const asset of Object.values(PLACEHOLDER_CUE_ASSETS)) {
       expect(asset.kind).toBe('synth');

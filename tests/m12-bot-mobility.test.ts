@@ -88,7 +88,8 @@ interface FixtureRun {
  * A thrown or carried body also leaves the floor; that is not a jump.
  */
 function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): FixtureRun {
-  let state = createState(BOT_IDS, 'countdown', { mode });
+  // Events off: these fixtures record bot habits; the station's train has its own tests.
+  let state = createState(BOT_IDS, 'countdown', { mode, hazards: false });
   const events: GameEvent[] = [];
   const jumpsByBot: Record<string, number> = {};
   const airborne: Record<string, number> = {};

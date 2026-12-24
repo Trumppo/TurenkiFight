@@ -117,7 +117,8 @@ export type GameEvent = { tick: number; type: 'HitLanded' | 'Knockout' | 'Respaw
  * rules-driven modes.
  * `arena` is absent for the station and present only for arenas with their own
  * gameplay data, so station snapshots keep their historical bytes.
+ * `hazards` is present only, as `false`, in a match with arena events switched off.
  * `startTick` is the tick the match was created at; absent means 0 and it is
  * omitted, so only a later online match carries it (see `matchTick`).
  */
-export type GameState = { tick: number; startTick?: number; fighters: Fighter[]; /** Present only while at least one object exists; canonically omitted when empty. */ objects?: SimObject[]; phase: Phase; countdownTicks: number; remainingTicks: number; hitStopTicks?: number; events: GameEvent[]; mode?: ModeId; /** Present only in wave mode; canonically omitted everywhere else. */ wave?: WaveState; /** Present only outside the station; canonically omitted for the default arena. */ arena?: ArenaId };
+export type GameState = { tick: number; startTick?: number; fighters: Fighter[]; /** Present only while at least one object exists; canonically omitted when empty. */ objects?: SimObject[]; phase: Phase; countdownTicks: number; remainingTicks: number; hitStopTicks?: number; events: GameEvent[]; mode?: ModeId; /** Present only in wave mode; canonically omitted everywhere else. */ wave?: WaveState; /** Present only outside the station; canonically omitted for the default arena. */ arena?: ArenaId; /** Present only when arena events are switched off. */ hazards?: false };
