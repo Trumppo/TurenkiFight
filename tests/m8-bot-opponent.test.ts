@@ -239,7 +239,10 @@ describe('M8 bot match determinism', () => {
     // Stage items (2026-12-24) pins before this one:
     // state 42c7a6508eb2cf329e280751d7aa6de148cf60a4a626fb574c79417c0c38b424,
     // events 8a5e561b7bcdf42c2c7ac0b6654e272376fe21355f6c0cc29798479b5398d5b5.
-    expect(hash(run.state)).toBe('42934739b4f32a66ff44409ef880ab1b8c3ca153d7134ad01c78dd474b4f0d2a');
-    expect(hash(run.events)).toBe('142c8df493b9c7c6fe63ac923c1be45d00a101d1aa0c8fc7ba8bb2cd726b2374');
+    // Lively bots (2026-12-24) pins before this one:
+    // state 42934739b4f32a66ff44409ef880ab1b8c3ca153d7134ad01c78dd474b4f0d2a,
+    // events 142c8df493b9c7c6fe63ac923c1be45d00a101d1aa0c8fc7ba8bb2cd726b2374.
+    expect(hash(run.state)).toBe('f91a6dc490dd82eca62f9c9bd80e17b71319be16d6539cc9f883e77c71439aa2');
+    expect(hash(run.events)).toBe('ccaca83cbe926e69217ff5958148b5295dbb3dff3c0b152aa03da5640088f4ca');
   });
 });

@@ -423,9 +423,15 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   // A jump-in, evasive hop or bounce replaces the ground attack that tick.
   const preemptsAttack = reason !== null && reason !== 'approach';
   if (preemptsAttack) { attack.punch = false; attack.kick = false; }
-  const striking = attack.punch || attack.kick || attack.jumpkick;
   // A punch still held would turn the jump into a guard.
-  let jump = reason !== null && !striking && released(self, 'punch');
+  let jump = reason !== null && !(attack.punch || attack.kick || attack.jumpkick) && released(self, 'punch');
+
+  // About to reach an item: an attack or a hop now would only delay the pickup.
+  if (fetched && manhattan(fetched, self) <= BOT_TUNING.itemGrabRadius) {
+    attack.punch = false;
+    attack.kick = false;
+    jump = false;
+  }
 
   let steer: Steer;
   if (throwing) {
@@ -440,7 +446,7 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
     steer = footwork(self, target, seed, tick, tactic,
       holdingBottle ? BOT_TUNING.throwStance : BOT_TUNING.standoffDistance,
       state.fighters.filter(other => isOpponent(self, other) && isTargetable(other)));
-    const crowd = striking ? 0 : crowdEscape(state, self, seed, tick);
+    const crowd = attack.punch || attack.kick || attack.jumpkick ? 0 : crowdEscape(state, self, seed, tick);
     if (crowd) steer = { ...steer, moveY: crowd };
     const escape = dodge(state, self, seed, profile);
     if (escape) {

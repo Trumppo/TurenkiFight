@@ -46,8 +46,9 @@ const wave = (phase: GameState['phase'] = 'fighting'): GameState =>
  * deliberately with the old and new value in the PR notes.
  * Knockdown (2026-12-24): was 3d978e84. Body throws (same day): was cd422d94.
  * Standing throw and guard (same day): was 961191ba.
+ * Lively bots (same day): was 010fbe5b.
  */
-const WAVE_MATCH_FINGERPRINT = '010fbe5b';
+const WAVE_MATCH_FINGERPRINT = '0ff8e56e';
 
 const fighter = (state: GameState, id: string): Fighter => {
   const found = state.fighters.find(item => item.id === id);

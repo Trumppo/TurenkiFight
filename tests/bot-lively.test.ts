@@ -15,13 +15,13 @@ import { botMatchState, comparisonSetups, measureBots, type BotMetrics } from '.
  *
  * BEFORE holds the previous policy measured by `botMetrics.ts` on the same
  * sixteen matches (all four modes on all four arenas, four or eight bots) at
- * main 9717678. The bounds below are deliberately looser than what the new
+ * main 96a2a08, with stage items. The bounds below are deliberately looser than what the new
  * policy measures, so tuning a profile does not mean re-pinning this file.
  */
 const BEFORE = {
-  ticks: 68943, jumps: 569, punches: 1337, kicks: 1842, jumpkicks: 425, itemPickups: 260, hits: 4395,
-  movingPct: 36.8, depthPct: 14.4, retreatPct: 4.2, crowdedPct: 17.4, longestIdle: 175, environmentDamage: 487,
-  lastManStandingTicks: 3129, waveTicks: 8214,
+  ticks: 68217, jumps: 541, punches: 1345, kicks: 1702, jumpkicks: 395, itemPickups: 373, hits: 4434,
+  movingPct: 35.8, depthPct: 15, retreatPct: 4.4, crowdedPct: 21.4, longestIdle: 175, environmentDamage: 514,
+  lastManStandingTicks: 2897, waveTicks: 7720,
 } as const;
 
 const SEED = 0x5eed;
