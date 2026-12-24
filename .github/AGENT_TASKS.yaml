@@ -3026,6 +3026,7 @@ tasks:
     session_id: ses_d571dac91ffe5ajmElh9HoYNit
     status: review
     branch: logic/more-items-n5
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/259"
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
