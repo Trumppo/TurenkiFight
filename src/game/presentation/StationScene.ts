@@ -1093,11 +1093,11 @@ export class StationScene extends Phaser.Scene {
       ['moveXNegative', layout.moveX[0]], ['moveXPositive', layout.moveX[1]],
       ['moveYNegative', layout.moveY[0]], ['moveYPositive', layout.moveY[1]],
       ['jump', layout.jump], ['punch', layout.punch], ['kick', layout.kick],
-      ['jumpkick', layout.jumpkick], ['grab', layout.grab],
+      ['jumpkick', layout.jumpkick],
     ]);
     const compactLabel: Record<KeyboardBinding, string> = {
       moveXNegative: 'LEFT', moveXPositive: 'RIGHT', moveYNegative: 'UP', moveYPositive: 'DOWN',
-      jump: 'JUMP', punch: 'PUNCH', kick: 'KICK', jumpkick: 'J.KICK', grab: 'GRAB',
+      jump: 'JUMP', punch: 'PUNCH', kick: 'KICK', jumpkick: 'J.KICK',
     };
     const fragment = document.createDocumentFragment();
     for (const binding of KEYBOARD_BINDINGS) {
@@ -1131,7 +1131,8 @@ export class StationScene extends Phaser.Scene {
         header.insertBefore(cell, header.cells[3] ?? null);
       }
       const rows = Array.from(table.tBodies[0]?.rows ?? []);
-      for (const row of rows.slice(0, 6)) {
+      // The key rows and the two chord rows have a column per keyboard player.
+      for (const row of rows.slice(0, 7)) {
         row.insertCell(3);
         row.insertCell(4);
       }
@@ -1139,16 +1140,17 @@ export class StationScene extends Phaser.Scene {
       const summary = guide.querySelector('summary');
       if (summary) summary.textContent = 'Keyboard P1-P4 · P3/P4 keyboard after assignment · gamepad P1-P8';
       const note = guide.querySelector<HTMLElement>('.controls-note');
-      if (note) note.textContent = 'P3/P4 remain gamepad slots until keys are assigned in the lobby KEYS panel; assigning a key joins that keyboard player. This table updates to current persisted bindings. Gamepad buttons apply to all pad-controlled slots. Pause: P or HUD button. Grab: LB (button 4).';
+      if (note) note.textContent = 'P3/P4 remain gamepad slots until keys are assigned in the lobby KEYS panel; assigning a key joins that keyboard player. This table updates to current persisted bindings. Gamepad buttons apply to all pad-controlled slots. Pause: P or HUD button. Walk over an item to pick it up.';
     }
     const rows = Array.from(table?.tBodies[0]?.rows ?? []);
     for (const slot of KEYBOARD_SLOTS) {
       const layout = this.keyboardStore.layoutFor(slot);
       const column = slot === 'P1' ? 1 : slot === 'P2' ? 2 : slot === 'P3' ? 3 : 4;
+      const chord = (a: string, b: string) => a && b ? `${displayKey(a)} + ${displayKey(b)}` : '—';
       const values = [
         [layout.moveY[0], layout.moveX[0], layout.moveY[1], layout.moveX[1]].filter(Boolean).map(displayKey).join(' / ') || '—',
         displayKey(layout.jump) || '—', displayKey(layout.punch) || '—', displayKey(layout.kick) || '—',
-        displayKey(layout.jumpkick) || '—', displayKey(layout.grab) || '—',
+        displayKey(layout.jumpkick) || '—', chord(layout.punch, layout.kick), chord(layout.punch, layout.jump),
       ];
       values.forEach((value, index) => {
         const cell = rows[index]?.cells[column];
@@ -1543,7 +1545,8 @@ export class StationScene extends Phaser.Scene {
     if (down) return KNOCKDOWN_FALLBACK_POSE[down];
     if (f.protection > 0) return 'respawn';
     if ((this.hitFlash.get(f.id) ?? 0) > this.state.tick) return 'hit';
-    if (f.attackMove && f.attackMove !== 'throw') return f.attackMove;
+    // The racket swing and the item throw are posed by `knockdownTag` above.
+    if (f.attackMove === 'punch' || f.attackMove === 'kick' || f.attackMove === 'jumpkick') return f.attackMove;
     if (f.z > 0) return 'jump';
     if (prev && Math.abs(prev.x - f.x) > 0.05) return 'walk';
     if (prev && Math.abs(prev.y - f.y) > 0.05) return 'depth';

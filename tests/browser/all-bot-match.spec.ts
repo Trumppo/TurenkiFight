@@ -75,8 +75,10 @@ test('ALL BOTS starts a visibly bot-driven P1-P8 match, finishes unattended, and
   // 1.3 px/tick). These counts are recorded, not a trend claim.
   // Standing throw and guard (2026-12-24): bots guard and throw, so the match
   // outlasts two bottle spawns (still unused). Was tick 663, 0ff703eb, 72 events.
-  expect(finalState.tick).toBe(1272);
-  expect(browserRun).toEqual({ fingerprint: '2726cdb0', eventCount: 76 });
+  // Item rules (2026-12-24): walking over an item picks it up. Was tick 1272,
+  // 2726cdb0, 76 events.
+  expect(finalState.tick).toBe(1215);
+  expect(browserRun).toEqual({ fingerprint: '7b9abcbb', eventCount: 74 });
   expect(errors).toEqual([]);
 
   await expect(page.locator('#reset-match')).toHaveAttribute('aria-label', /human P1 and no bots/i);

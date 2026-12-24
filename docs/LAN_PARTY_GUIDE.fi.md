@@ -29,11 +29,11 @@ Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai F
 | --- | --- | --- |
 | Liiku | W A S D | vasen sauva (ei ristiohjain) |
 | Hyppy | Välilyönti | A / risti |
-| Lyönti | F | X / neliö |
+| Lyönti; esine kädessä: käytä sitä (maila lyö, pullo lentää) | F | X / neliö |
 | Potku | G | B / ympyrä |
 | Hyppypotku | H | Y / kolmio |
-| Poimi / heitä | T | LB / L1 |
-| Heitä lähellä edessä oleva vastustaja (vapain käsin); kaatunut nostetaan ja heitetään | F + G yhtä aikaa | X + B / neliö + ympyrä |
+| Poimi esine | kävele sen yli | kävele sen yli |
+| Heitä esine kädestä; vapain käsin heitä lähellä edessä oleva vastustaja (kaatunut nostetaan) | F + G yhtä aikaa | X + B / neliö + ympyrä |
 | Torjunta: lyhyt, suojaa joka suunnasta iskuilta ja esineiltä, ei heitoilta | F + välilyönti yhtä aikaa | X + A / neliö + risti |
 | READY, HOST START, PELAA UUDESTAAN | hiirellä (PELAA UUDESTAAN myös Enter) | Start / Options |
 | TAKAISIN AULAAN (huoneen luoja) | hiirellä tai Esc | Back / Share |

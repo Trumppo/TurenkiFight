@@ -1,8 +1,5 @@
-import {
-  MOVES,
-  OBJECT_PICKUP_REACH_X,
-  OBJECT_PICKUP_REACH_Y,
-} from '../simulation/step';
+import { ITEM_BLINK_TICKS, ITEM_RULES, itemDeadline } from '../simulation/items';
+import { MOVES } from '../simulation/step';
 import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
 import {
   canGrabStanding, isGuardRooted,
@@ -19,25 +16,17 @@ import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/t
  * player id and tick, so replaying the same match produces the same inputs.
  *
  * Behaviour is intentionally small: walk toward the nearest opponent that is
- * still in the match and on their feet, attack when in reach, jump, and use the M12 object layer
- * with the same `grab` action as a human. Items are opportunistic, never a
- * chase:
+ * still in the match and on their feet, attack when in reach, jump, and use items
+ * with the same buttons as a human. Items are opportunistic, never a chase:
  *
- * - **Pickup** only when the bot is already within the simulation's pickup
- *   reach of a ground bottle and that bottle is close to the bot's current
- *   target. A short detour is allowed for a bottle within `pickupInterestRadius`
- *   while the target is not in an attackable position; farther bottles are
- *   ignored so a bot never abandons a fight to fetch one across the arena.
- * - **Throw** only at the nearest targetable opponent when it is roughly in
- *   front and inside the bottle's actual flight range. Otherwise the bot keeps
- *   fighting or closes distance while holding.
- * - **Bounds without bot memory:** pickup and throw each have a seeded decision
- *   cadence derived from one phase. The pickup cadence bounds hoarding, the
- *   throw cadence bounds throw rate, and the throw phase is aligned with the
- *   pickup residue so the next pickup after a throw is at least one throw
- *   period away. The simulation itself allows one holder per object and one
- *   object per holder. Together that caps the item behaviour without adding any
- *   field to the simulation state.
+ * - **Fetch:** an item is picked up by walking over it, so the bot makes a short
+ *   detour for one within `pickupInterestRadius` while the target is not in an
+ *   attackable position. Farther items are ignored.
+ * - **Use:** a racket is swung with punch at its longer reach. A bottle is
+ *   thrown with punch, so the bot only kicks while holding one.
+ * - **Throw** only when the target is roughly in front and inside the flight
+ *   range, on a seeded cadence. A racket is thrown only when its time is nearly
+ *   up.
  *
  * Jumps serve three purposes:
  *
@@ -116,37 +105,23 @@ export const BOT_TUNING = {
   /** Horizontal gaps at or below this are treated as exactly overlapping. */
   minHorizontalDistance: 1,
   /**
-   * Pickup decisions run on a per-bot seeded cadence. This is the
-   * deterministic equivalent of a pickup cooldown without storing bot memory in
-   * the simulation state: the next pickup attempt is at least this many ticks
-   * after the previous one, which bounds hoarding. At 60 Hz this is one attempt
-   * per 0.8 s.
-   */
-  itemDecisionPeriod: 48,
-  /**
-   * Throws get their own, shorter cadence. A bottle is consumed by the throw,
-   * so supply (not this cooldown) usually limits the real throw count; the
-   * cadence bounds the maximum rate to one per 0.4 s. It divides
-   * `itemDecisionPeriod` and shares its phase, so every throw tick lies on the
-   * pickup residue class modulo this period: after a throw the next pickup
-   * opportunity is at least this many ticks away. That is what makes "no
-   * re-pickup right after a throw" a property of the cadence rather than bot
-   * memory.
+   * A held item is thrown only on a per-bot seeded tick, once per 0.4 s, so a
+   * bot does not let go the moment anything comes into range.
    */
   throwDecisionPeriod: 24,
   /**
-   * A ground bottle is only worth a short detour while the bot's target is not
-   * in an attackable position. Bottles farther than this from the bot are
+   * A ground item is only worth a short detour while the bot's target is not
+   * in an attackable position. Items farther than this from the bot are
    * ignored, so a bot never abandons a fight to fetch one across the arena.
    */
   pickupInterestRadius: 56,
   /**
-   * The bottle must also be near the bot's current target. This is what makes a
+   * The item must also be near the bot's current target. This is what makes a
    * pickup "on the way" rather than a detour to an unrelated corner.
    */
   pickupTargetRadius: 110,
   /**
-   * Throw only inside the bottle's real flight range. The fixed arc from
+   * Throw only inside an item's real flight range. The fixed arc from
    * `step.ts` lands after about 17 ticks and 51 px, so a farther throw would
    * always hit the floor first. Keeping a little margin also makes the throw
    * readable rather than a guaranteed miss.
@@ -183,7 +158,7 @@ export type BotJumpReason = 'jump-in' | 'approach' | 'evasive';
  * reconstructing them from a noisy match.
  */
 export type BotItemIntent =
-  | { readonly action: 'pickup'; readonly objectId: string }
+  | { readonly action: 'fetch'; readonly objectId: string }
   | { readonly action: 'throw'; readonly objectId: string };
 
 /** Input used whenever a bot has nothing to do (not fighting, KO, eliminated). */
@@ -312,42 +287,20 @@ export function botJumpReason(state: GameState, playerId: string, seed: number):
 }
 
 /**
- * The per-bot pickup phase. All item cadences derive from this one seeded
- * offset so their phases stay aligned as described in `BOT_TUNING`.
- */
-function itemOffset(seed: number, playerId: string): number {
-  return Math.floor(noise(seed, playerId, 0, 8) * BOT_TUNING.itemDecisionPeriod);
-}
-
-/**
- * True on the ticks where this bot is allowed to start a pickup. Like
- * `isJumpDecisionTick`, the phase offset spreads bots out so a whole roster
- * does not grab in lockstep. This cadence is the memory-free bound that stops a
- * re-pickup right after a throw.
- */
-export function isItemDecisionTick(seed: number, playerId: string, tick: number): boolean {
-  const period = BOT_TUNING.itemDecisionPeriod;
-  return (tick + itemOffset(seed, playerId)) % period === 0;
-}
-
-/**
- * Throw-only cadence. It reuses the pickup phase modulo the shorter throw
- * period, so throw ticks always lie on the pickup residue class: the next
- * pickup after a throw is at least `throwDecisionPeriod` ticks away even though
- * the bot stores no memory. The bottle supply is the real throw rate limit.
+ * True on the ticks where this bot is allowed to throw what it holds. The phase
+ * offset spreads bots out so a whole roster does not throw in lockstep.
  */
 export function isThrowDecisionTick(seed: number, playerId: string, tick: number): boolean {
   const period = BOT_TUNING.throwDecisionPeriod;
-  const offset = itemOffset(seed, playerId) % period;
-  return (tick + offset) % period === 0;
+  return (tick + Math.floor(noise(seed, playerId, 0, 8) * period)) % period === 0;
 }
 
-/** The bottle this bot is holding, if any. */
+/** The item this bot is holding, if any. */
 function heldObject(state: GameState, playerId: string): SimObject | undefined {
   return (state.objects ?? []).find(object => object.state === 'held' && object.holder === playerId);
 }
 
-/** The bot is able to take an item action this tick. */
+/** The bot is able to start an action this tick. */
 function canAct(self: Fighter): boolean {
   return !self.eliminated && self.koTimer === 0 && self.health > 0 && self.z === 0
     && self.attackMove === null && self.hitstun === 0 && !isBusy(self);
@@ -355,19 +308,6 @@ function canAct(self: Fighter): boolean {
 
 const manhattan = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-
-/**
- * Mirrors the simulation's pickup geometry: a ground bottle in front of the
- * fighter and inside the fixed reach. Keeping the rule here means a bot never
- * presses `grab` for a pickup the simulation would reject, so the press edge is
- * not wasted.
- */
-function canPickUp(object: SimObject, self: Fighter): boolean {
-  return object.state === 'ground'
-    && (object.x - self.x) * self.facing >= 0
-    && Math.abs(object.x - self.x) <= OBJECT_PICKUP_REACH_X
-    && Math.abs(object.y - self.y) <= OBJECT_PICKUP_REACH_Y;
-}
 
 /** Nearest candidate by Manhattan distance; ties break by stable object id. */
 function closestObject(objects: readonly SimObject[], from: Fighter): SimObject | undefined {
@@ -385,27 +325,17 @@ function closestObject(objects: readonly SimObject[], from: Fighter): SimObject 
 }
 
 /**
- * A bottle the bot can pick up now. Besides the simulation's reach the bottle
- * must be near the bot's current target, so a pickup never pulls the bot out of
- * the fight it is already in.
- */
-function pickupCandidate(state: GameState, self: Fighter, target: Fighter): SimObject | undefined {
-  const bottles = (state.objects ?? []).filter(object =>
-    canPickUp(object, self) && manhattan(object, target) <= BOT_TUNING.pickupTargetRadius);
-  return closestObject(bottles, self);
-}
-
-/**
- * A nearby bottle worth a short detour while the target is not attackable. The
- * bottle must be near both the bot and the target; this is deliberately a
- * detour, not a fetch across the arena.
+ * A nearby item worth a short detour while the target is not attackable. It must
+ * be near both the bot and the target; this is deliberately a detour, not a
+ * fetch across the arena. An item the bot has just dropped is left alone.
  */
 function detourCandidate(state: GameState, self: Fighter, target: Fighter): SimObject | undefined {
-  const bottles = (state.objects ?? []).filter(object =>
+  const items = (state.objects ?? []).filter(object =>
     object.state === 'ground'
+    && !(object.blockedFor === self.id && state.tick < object.blockedUntil!)
     && manhattan(object, self) <= BOT_TUNING.pickupInterestRadius
     && manhattan(object, target) <= BOT_TUNING.pickupTargetRadius);
-  return closestObject(bottles, self);
+  return closestObject(items, self);
 }
 
 /** The nearest opponent is close enough and aligned enough for a throw. */
@@ -416,43 +346,39 @@ function canThrow(self: Fighter, target: Fighter): boolean {
     && Math.abs(target.y - self.y) <= BOT_TUNING.throwDepth;
 }
 
-/**
- * True when the fighter is past the active frames of its current attack. A
- * throw is allowed in this window so a holding bot can replace the recovery of
- * a melee attack with the throw instead of waiting for a fully idle tick. That
- * keeps the throw rate useful without punching and throwing on the same active
- * frame.
- */
-function inAttackRecovery(self: Fighter): boolean {
-  if (!self.attackMove || self.attackMove === 'throw') return true;
-  const move = MOVES[self.attackMove];
-  const elapsed = move.startup + move.active + move.recovery - self.attackFrames;
-  return elapsed >= move.startup + move.active;
+/** How far the bot's best strike reaches with what it holds. */
+function strikeReach(held: SimObject | undefined): number {
+  return held && ITEM_RULES[held.kind].use === 'swing' ? MOVES.swing.reach : BOT_TUNING.maxAttackDistance;
 }
 
-/** A throw needs a grounded, unstunned holder but tolerates attack recovery. */
-function canThrowNow(self: Fighter): boolean {
-  return !self.eliminated && self.koTimer === 0 && self.health > 0 && self.z === 0
-    && self.hitstun === 0 && !isBusy(self) && inAttackRecovery(self);
+/** True while the target stands where a strike started now could hit. */
+function isAttackable(self: Fighter, target: Fighter, held: SimObject | undefined): boolean {
+  const dx = target.x - self.x;
+  return Math.abs(target.y - self.y) <= BOT_TUNING.attackDepth && dx * self.facing > 0
+    && Math.abs(dx) <= strikeReach(held);
+}
+
+/** A bottle goes whenever it can hit; a racket only when it would vanish soon anyway. */
+function wantsToThrow(state: GameState, held: SimObject): boolean {
+  if (ITEM_RULES[held.kind].use === 'toss') return true;
+  const deadline = itemDeadline(held);
+  return deadline !== undefined && deadline - state.tick <= ITEM_BLINK_TICKS;
 }
 
 /**
- * Resolve the item action behind the pickup/throw cadences. The simulation
- * still owns the actual pickup/throw; this only decides whether to press
- * `grab` on this tick.
+ * The item action behind this tick. The simulation still owns the actual pickup
+ * and throw; this only decides where to walk and which buttons to press.
  */
 function itemIntent(state: GameState, self: Fighter, target: Fighter, seed: number): BotItemIntent | null {
+  if (!canAct(self)) return null;
   const held = heldObject(state, self.id);
   if (held) {
-    if (!isThrowDecisionTick(seed, self.id, matchTick(state))) return null;
-    return canThrowNow(self) && canThrow(self, target)
-      ? { action: 'throw', objectId: held.id }
-      : null;
+    if (!isThrowDecisionTick(seed, self.id, matchTick(state)) || !released(self, 'punch', 'kick')) return null;
+    return wantsToThrow(state, held) && canThrow(self, target) ? { action: 'throw', objectId: held.id } : null;
   }
-  if (!isItemDecisionTick(seed, self.id, matchTick(state))) return null;
-  if (!canAct(self)) return null;
-  const bottle = pickupCandidate(state, self, target);
-  return bottle ? { action: 'pickup', objectId: bottle.id } : null;
+  if (isAttackable(self, target, held)) return null;
+  const item = detourCandidate(state, self, target);
+  return item ? { action: 'fetch', objectId: item.id } : null;
 }
 
 /**
@@ -576,18 +502,16 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   const tick = matchTick(state);
 
   const distance = Math.abs(dx);
-  const inDepth = Math.abs(dy) <= BOT_TUNING.attackDepth;
   const inFront = dx * self.facing > 0;
-  const attackable = inDepth && inFront && distance <= BOT_TUNING.maxAttackDistance;
+  const held = heldObject(state, playerId);
+  const attackable = isAttackable(self, target, held);
   const canAttackNow = self.attackMove === null && self.hitstun === 0;
   const item = itemIntent(state, self, target, seed);
-  const holding = heldObject(state, playerId) !== undefined;
-
-  // Only detour to a bottle when the target is not in an attackable position.
-  // A nearby bottle then reads as "on the way", not as abandoning a fight.
-  const detour = !item && !holding && canAct(self) && !attackable
-    ? detourCandidate(state, self, target)
-    : undefined;
+  const throwing = item?.action === 'throw';
+  // While a throw would hit, the bot waits for its throw tick instead of tying
+  // itself up with a strike or a jump.
+  const readyToThrow = held !== undefined && wantsToThrow(state, held) && canThrow(self, target);
+  const detour = item?.action === 'fetch' ? state.objects!.find(object => object.id === item.objectId) : undefined;
 
   let moveX: -1 | 0 | 1 = 0;
   if (distance > BOT_TUNING.standoffDistance || (!inFront && distance > BOT_TUNING.minHorizontalDistance)) {
@@ -601,13 +525,12 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   let moveY: -1 | 0 | 1 = 0;
   if (Math.abs(dy) > BOT_TUNING.depthTolerance) moveY = dy > 0 ? 1 : -1;
 
-  if (item) {
-    // Stand still on the action tick. The simulation resolves movement before
-    // pickup/throw, so a stable facing makes the grab press reliable.
+  if (throwing) {
+    // Stand still on the action tick, so the facing stays where the throw aims.
     moveX = 0;
     moveY = 0;
   } else if (detour) {
-    // Walk to the nearby bottle, turning toward it if it is behind. The target
+    // Walk to the nearby item, turning toward it if it is behind. The target
     // is outside attack reach, so this is not abandoning an active exchange.
     const bottleDx = detour.x - self.x;
     const bottleDy = detour.y - self.y;
@@ -620,11 +543,19 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   }
 
   const attack = { punch: false, kick: false, jumpkick: false };
-  if (!item && canAttackNow && attackable) {
+  const use = held ? ITEM_RULES[held.kind].use : undefined;
+  if (!throwing && !readyToThrow && canAttackNow && attackable) {
     if (self.z > 0) {
       // Jump variants can only start while airborne. Press on the way down so
       // the jumpkick active frames line up with the landing, not the ascent.
       if (self.vz < 0 && Math.abs(target.z - self.z) <= MOVES.jumpkick.height) attack.jumpkick = true;
+    } else if (use === 'swing') {
+      // The racket outreaches the kick; a kick now and then keeps it varied.
+      if (distance > BOT_TUNING.maxAttackDistance || noise(seed, playerId, tick, 1) < 0.75) attack.punch = true;
+      else attack.kick = true;
+    } else if (use === 'toss') {
+      // Punch would throw the bottle away at once.
+      attack.kick = true;
     } else if (distance <= MOVES.punch.reach) {
       // Within both punch and kick reach: the seed picks a move so two bots
       // approaching the same target do not look like clones.
@@ -635,10 +566,9 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
     }
   }
 
-  // An item action owns the tick: a pickup or throw must never be preempted by
-  // a jump. A detour does not suppress jumps, so a bot that is merely walking
-  // toward a nearby bottle keeps its normal mobility and combat timing.
-  const reason = item ? null : jumpReason(state, self, target, seed);
+  // A throw owns the tick and must never be preempted by a jump. A detour does
+  // not suppress jumps, so a bot walking to an item keeps its normal mobility.
+  const reason = throwing || readyToThrow ? null : jumpReason(state, self, target, seed);
   // A jump-in or evasive hop replaces the ground attack that tick: that is what
   // makes the jumpkick part of a jump-in instead of a cosmetic hop. Approach
   // jumps only happen outside attack reach, so they never compete with an attack.
@@ -651,7 +581,11 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   const jump = reason !== null && (preemptsAttack || (!attack.punch && !attack.kick && !attack.jumpkick));
 
   const input: PlayerInput = { playerId, moveX, moveY, jump, ...attack };
-  if (item) input.grab = true;
+  if (throwing) {
+    // Punch throws a bottle; anything else goes with punch and kick together.
+    input.punch = true;
+    if (use === 'swing') input.kick = true;
+  }
   return input;
 }
 

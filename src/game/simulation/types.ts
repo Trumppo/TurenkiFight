@@ -1,9 +1,9 @@
 export type Direction = -1 | 1;
 export type PlayerId = string;
 /** `throw` is a projectile hit, not a fighter attack; `MOVES.throw` carries only hit values. */
-export type Move = 'punch' | 'kick' | 'jumpkick' | 'throw';
+export type Move = 'punch' | 'kick' | 'jumpkick' | 'throw' | /** Racket swing. */ 'swing' | /** Wind-up of throwing the held item. */ 'toss';
 /** The first playable object type. More kinds stay out of the M12 first slice. */
-export type ObjectKind = 'bottle';
+export type ObjectKind = 'bottle' | 'racket';
 export type ObjectState = 'ground' | 'held' | 'airborne' | 'broken';
 /**
  * Deterministic non-fighter entity. `id` is stable while the object exists
@@ -25,6 +25,11 @@ export type SimObject = {
   vx?: number;
   /** Airborne only: vertical px per tick. */
   vz?: number;
+  /** Tick the item goes; set at the first pickup and never reset. */
+  expiresAt?: number;
+  /** The fighter who dropped it and may not take it back before `blockedUntil`. */
+  blockedFor?: PlayerId;
+  blockedUntil?: number;
 };
 export type Phase = 'lobby' | 'countdown' | 'fighting' | 'results';
 /**
@@ -93,7 +98,7 @@ export type WaveRules = {
   /** Only attacks from this team write score, as Score Brawl does. */
   scoringTeam: Team;
 };
-export type PlayerInput = { playerId: PlayerId; moveX: -1 | 0 | 1; moveY: -1 | 0 | 1; jump: boolean; punch?: boolean; kick?: boolean; jumpkick?: boolean; attack?: boolean; /** Pick up a nearby ground object, or throw the held one. */ grab?: boolean };
+export type PlayerInput = { playerId: PlayerId; moveX: -1 | 0 | 1; moveY: -1 | 0 | 1; jump: boolean; punch?: boolean; kick?: boolean; jumpkick?: boolean; attack?: boolean; /** Accepted on the wire for old clients; the rules ignore it since items are picked up automatically. */ grab?: boolean };
 /**
  * Mode-specific fields are optional so a Score Brawl fighter keeps its exact
  * historical JSON shape. Last Man Standing adds `eliminated`/`damageDealt`;

@@ -6,6 +6,7 @@ import { ARENA_RULES, type ArenaRuleId } from '../simulation/arenas';
 import {
   GUARD_COOLDOWN_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS,
 } from '../simulation/closeCombat';
+import { ITEM_DROP_BLOCK_TICKS, ITEM_KINDS, ITEM_LIFETIME_TICKS } from '../simulation/items';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
 import { MAX_PLAYERS } from './players';
 
@@ -84,8 +85,8 @@ const stateKeys = [...requiredStateKeys, 'mode', ...optionalStateKeys];
 const snapshotArenas: readonly ArenaId[] =
   (Object.keys(ARENA_RULES) as ArenaRuleId[]).filter((id): id is ArenaId => id !== 'station');
 /** Object fields emitted by the simulation; unknown keys are rejected. */
-const objectKeys = ['id', 'kind', 'x', 'y', 'z', 'state', 'holder', 'spawnTick', 'vx', 'vz'];
-const objectKinds: readonly ObjectKind[] = ['bottle'];
+const objectKeys = ['id', 'kind', 'x', 'y', 'z', 'state', 'holder', 'spawnTick', 'vx', 'vz', 'expiresAt', 'blockedFor', 'blockedUntil'];
+const objectKinds: readonly ObjectKind[] = ITEM_KINDS;
 const objectStates: readonly ObjectState[] = ['ground', 'held', 'airborne', 'broken'];
 /** Stable generated id: `O1`, `O2`, ... (no random or external sequence). */
 const objectIdPattern = /^O[1-9][0-9]*$/;
@@ -120,10 +121,10 @@ const MAX_ATTACK_TICKS = Math.max(...COMBAT_MOVES.map(totalAttackTicks));
 
 /**
  * Every label `step()` can write into `previousButtons`: the enabled combat
- * moves in fixed order, plus `jump` and `grab`. The simulator never records any
- * other string, so the codec rejects unknown labels instead of passing them through.
+ * moves in fixed order, plus `jump`. The simulator never records any other
+ * string, so the codec rejects unknown labels instead of passing them through.
  */
-export const BUTTON_LABELS = ['punch', 'kick', 'jumpkick', 'jump', 'grab'] as const;
+export const BUTTON_LABELS = ['punch', 'kick', 'jumpkick', 'jump'] as const;
 
 /**
  * Labels are unique by construction in `step()`, so the whitelist alone caps
@@ -309,7 +310,12 @@ function parseObject(value: unknown, roster: ReadonlySet<string>, tick: number):
   if (has(value, 'spawnTick') && (!nonnegative(value.spawnTick) || (value.spawnTick as number) > tick)) return null;
   const holder = value.holder;
   if (holder !== undefined && (typeof holder !== 'string' || !roster.has(holder))) return null;
-  const state = value.state as ObjectState;
+  // Item timers: an expiry may lie in the past only while a move still holds
+  // the item, so only the upper bound is fixed. The pickup block comes whole.
+  if (has(value, 'expiresAt') && (!nonnegative(value.expiresAt) || value.expiresAt > tick + ITEM_LIFETIME_TICKS)) return null;
+  if (has(value, 'blockedFor') !== has(value, 'blockedUntil')) return null;
+  if (has(value, 'blockedFor') && (typeof value.blockedFor !== 'string' || !roster.has(value.blockedFor) ||
+      !nonnegative(value.blockedUntil) || value.blockedUntil > tick + ITEM_DROP_BLOCK_TICKS)) return null;  const state = value.state as ObjectState;
   const hasMotion = has(value, 'vx') || has(value, 'vz');
   switch (state) {
     case 'ground':
@@ -328,12 +334,15 @@ function parseObject(value: unknown, roster: ReadonlySet<string>, tick: number):
   }
   return {
     id: value.id,
-    kind: 'bottle',
+    kind: value.kind as ObjectKind,
     x, y, z,
     state,
     ...(holder !== undefined ? { holder: holder as string } : {}),
     ...(has(value, 'spawnTick') ? { spawnTick: value.spawnTick as number } : {}),
     ...(state === 'airborne' ? { vx: value.vx as number, vz: value.vz as number } : {}),
+    ...(has(value, 'expiresAt') ? { expiresAt: value.expiresAt as number } : {}),
+    ...(has(value, 'blockedFor')
+      ? { blockedFor: value.blockedFor as string, blockedUntil: value.blockedUntil as number } : {}),
   };
 }
 

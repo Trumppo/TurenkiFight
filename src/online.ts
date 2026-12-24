@@ -117,7 +117,7 @@ let renderedResultKey = '';
 
 const trackedCodes = new Set<string>();
 for (const layout of Object.values(KEYBOARD_LAYOUTS)) {
-  for (const code of [...layout.moveX, ...layout.moveY, layout.jump, layout.punch, layout.kick, layout.jumpkick, layout.grab]) {
+  for (const code of [...layout.moveX, ...layout.moveY, layout.jump, layout.punch, layout.kick, layout.jumpkick]) {
     trackedCodes.add(code);
   }
 }
@@ -275,16 +275,16 @@ function setDataState(element: HTMLElement, state: string): void {
 
 function layoutText(playerId: string): string {
   if (autoSlot) {
-    const keys = 'WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard';
+    const keys = 'WASD move · Space jump · F punch/use item · G kick · H jump kick · F+G throw · F+Space guard';
     return playerId ? `You are ${playerId} · ${keys}` : keys;
   }
   if (playerId === 'P2') {
-    return 'P2 layout: arrow keys move · K jump · L punch · J kick · U jump kick · I pick up/throw · L+J throw · L+K guard';
+    return 'P2 layout: arrow keys move · K jump · L punch/use item · J kick · U jump kick · L+J throw · L+K guard';
   }
   if (/^P[3-8]$/.test(playerId)) {
-    return `${playerId} uses the P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard`;
+    return `${playerId} uses the P1 layout: WASD move · Space jump · F punch/use item · G kick · H jump kick · F+G throw · F+Space guard`;
   }
-  return 'P1 layout: WASD move · Space jump · F punch · G kick · H jump kick · T pick up/throw · F+G throw · F+Space guard';
+  return 'P1 layout: WASD move · Space jump · F punch/use item · G kick · H jump kick · F+G throw · F+Space guard';
 }
 
 function showError(message: string | null): void {

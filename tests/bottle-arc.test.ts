@@ -8,7 +8,7 @@ import type { Fighter, GameState, PlayerInput } from '../src/game/simulation/typ
  * Owner feedback 2026-12-24: a bottle released at knee height looked like it
  * was rolling. It now leaves at chest height on a flat arc.
  */
-const grab: PlayerInput = { playerId: 'P1', moveX: 0, moveY: 0, jump: false, grab: true };
+const punch: PlayerInput = { playerId: 'P1', moveX: 0, moveY: 0, jump: false, punch: true };
 
 function thrown(target: Partial<Fighter>): GameState {
   const base = createState(['P1', 'P2'], 'fighting');
@@ -24,7 +24,11 @@ function thrown(target: Partial<Fighter>): GameState {
 
 /** The bottle's path until it is gone, with the final health of the target. */
 function fly(target: Partial<Fighter>): { heights: number[]; reach: number; health: number } {
-  let state = step(thrown(target), [grab]);
+  // The punch winds up; the bottle leaves the hand a few ticks later.
+  let state = step(thrown(target), [punch]);
+  for (let tick = 0; tick < 10 && state.objects?.[0]?.state === 'held'; tick++) state = step(state, []);
+  // A target right in front is hit on the release tick, so nothing may be left.
+  expect(state.objects?.[0]?.state ?? 'broken').not.toBe('held');
   const heights: number[] = [];
   let reach = 0;
   for (let tick = 0; tick < 60 && state.objects?.length; tick++) {

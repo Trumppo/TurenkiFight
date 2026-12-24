@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
-  HELD_OBJECT_Z, MOVES, OBJECT_PICKUP_REACH_X, OBJECT_PICKUP_REACH_Y,
-  OBJECT_SPAWN_TABLE, THROW_HIT_RADIUS,
+  HELD_OBJECT_Z, MOVES, OBJECT_SPAWN_TABLE, THROW_HIT_RADIUS,
   THROW_SPEED_X, THROW_START_VZ, THROW_START_Z, createState, step,
 } from '../src/game/simulation/step';
+import { ITEM_DROP_BLOCK_TICKS, ITEM_REACH_X, ITEM_REACH_Y, ITEM_RULES } from '../src/game/simulation/items';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../src/game/simulation/types';
 import { parseGameEvent } from '../src/game/protocol/gameEvent';
 import { decodeInputFrame, encodeInputFrame, type InputFrame } from '../src/game/protocol/inputFrame';
@@ -15,7 +15,7 @@ import {
 } from '../src/game/protocol/stateSnapshot';
 
 const neutral = (playerId: string): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false });
-const grab = (playerId: string): PlayerInput => ({ ...neutral(playerId), grab: true });
+const punch = (playerId: string): PlayerInput => ({ ...neutral(playerId), punch: true });
 const hash = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const byteLength = (value: string): number => new TextEncoder().encode(value).byteLength;
 
@@ -35,6 +35,15 @@ function run(state: GameState, ticks: number, inputs: (tick: number, current: Ga
 
 function heldBy(objectId: string, holder: string, x: number, y: number): SimObject {
   return { id: objectId, kind: 'bottle', x, y, z: HELD_OBJECT_Z, state: 'held', holder };
+}
+
+/** Punches with the held bottle and runs out the wind-up; the last tick run is the release. */
+function throwBottle(state: GameState): GameState {
+  let next = step(state, [punch('P1')]);
+  const holding = () => next.objects?.some(object => object.state === 'held' && object.holder === 'P1');
+  for (let tick = 0; tick < MOVES.toss.startup + 1 && holding(); tick++) next = step(next, []);
+  expect(holding()).toBeFalsy();
+  return next;
 }
 
 function parseEnvelope(state: GameState) {
@@ -73,10 +82,14 @@ describe('M12 object spawn schedule', () => {
     expect(state.objects).toHaveLength(OBJECT_SPAWN_TABLE.maxUnbroken);
     expect(state.objects?.at(-1)).toMatchObject({ id: 'O3', x: 192, y: 176, spawnTick: 1800 });
 
-    state = run(state, OBJECT_SPAWN_TABLE.intervalTicks);
+    expect(state.objects?.map(object => object.kind)).toEqual(['bottle', 'racket', 'bottle']);
+
+    state = run(state, OBJECT_SPAWN_TABLE.intervalTicks - 1);
+    expect(state.objects?.map(object => object.id)).toEqual(['O1', 'O2', 'O3']);
+    // O1 has lain for 30 s: it goes, and the freed slot is filled the same tick.
+    state = step(state, []);
     expect(state.tick).toBe(2400);
-    expect(state.objects).toHaveLength(OBJECT_SPAWN_TABLE.maxUnbroken);
-    expect(state.objects?.some(object => object.spawnTick === 2400)).toBe(false);
+    expect(state.objects?.map(object => [object.id, object.kind])).toEqual([['O2', 'racket'], ['O3', 'bottle'], ['O4', 'racket']]);
   });
 
   it('replays the same object list byte for byte and never spawns outside fighting', () => {
@@ -100,10 +113,9 @@ describe('M12 object spawn schedule', () => {
     // Move P1 onto O1 and keep P2 out of the throw line.
     state = withFighter(state, 'P1', { x: OBJECT_SPAWN_TABLE.points[0].x, y: OBJECT_SPAWN_TABLE.points[0].y, facing: 1 });
     state = withFighter(state, 'P2', { x: 368, y: 134 });
-    state = step(state, [grab('P1'), neutral('P2')]);
-    expect(state.objects?.find(object => object.id === 'O1')?.state).toBe('held');
     state = step(state, [neutral('P1'), neutral('P2')]);
-    state = step(state, [grab('P1'), neutral('P2')]);
+    expect(state.objects?.find(object => object.id === 'O1')?.state).toBe('held');
+    state = throwBottle(state);
     expect(state.objects?.find(object => object.id === 'O1')?.state).toBe('airborne');
     // The throw arcs to the ground and breaks; cleanup removes it.
     state = run(state, 24);
@@ -119,15 +131,15 @@ describe('M12 object spawn schedule', () => {
 
 describe('M12 per-tick order', () => {
   it('runs movement before pickup, spawn before pickup, and timers after objects', () => {
-    // Movement first: P1 starts 19 px away from O1 (outside the 18 px reach).
-    // One 1.56 px step closes the gap, so the grab succeeds only if movement
+    // Movement first: P1 starts 15 px away from O1 (outside the 14 px reach).
+    // One 1.56 px step closes the gap, so the pickup succeeds only if movement
     // has already run this tick.
     let state = withObjects(createState(['P1', 'P2'], 'fighting'), [{
       id: 'O1', kind: 'bottle', x: 100, y: 150, z: 0, state: 'ground', spawnTick: 5,
     }]);
-    state = withFighter(state, 'P1', { x: 81, y: 150 });
-    state = step(state, [{ ...neutral('P1'), moveX: 1, grab: true }, neutral('P2')]);
-    expect(state.fighters[0].x).toBeCloseTo(82.56, 10);
+    state = withFighter(state, 'P1', { x: 85, y: 150 });
+    state = step(state, [{ ...neutral('P1'), moveX: 1 }, neutral('P2')]);
+    expect(state.fighters[0].x).toBeCloseTo(86.56, 10);
     expect(state.objects?.[0]).toMatchObject({ state: 'held', holder: 'P1' });
 
     // Spawn before pickup: at tick 600 the new bottle appears at the table
@@ -135,7 +147,7 @@ describe('M12 per-tick order', () => {
     // the same tick.
     let spawn = run(createState(['P1', 'P2'], 'fighting'), 599);
     spawn = withFighter(spawn, 'P1', { x: OBJECT_SPAWN_TABLE.points[0].x, y: OBJECT_SPAWN_TABLE.points[0].y });
-    spawn = step(spawn, [grab('P1'), neutral('P2')]);
+    spawn = step(spawn, [neutral('P1'), neutral('P2')]);
     expect(spawn.tick).toBe(600);
     expect(spawn.remainingTicks).toBe(7200 - 600);
     expect(spawn.objects?.[0]).toMatchObject({ id: 'O1', state: 'held', holder: 'P1', spawnTick: 600 });
@@ -148,9 +160,9 @@ describe('M12 per-tick order', () => {
     let state = withObjects(createState(['P1', 'P2'], 'fighting'), [heldBy('O1', 'P1', 100, 150)]);
     state = withFighter(state, 'P1', { x: 100, y: 150, facing: 1 });
     state = withFighter(state, 'P2', { x: 108, y: 150, health: 100 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     expect(state.events.filter(event => event.type === 'HitLanded')).toEqual([
-      { tick: 1, type: 'HitLanded', attacker: 'P1', target: 'P2', move: 'throw' },
+      { tick: state.tick, type: 'HitLanded', attacker: 'P1', target: 'P2', move: 'throw' },
     ]);
     expect(state.fighters[1].health).toBe(80);
     expect(state.objects).toBeUndefined();
@@ -176,15 +188,15 @@ describe('M12 per-tick order', () => {
     expect(frozenImpact.fighters[1].health).toBe(100);
     expect(frozenImpact.events).toEqual([]);
 
-    // Pickup also pauses: the grab edge is not consumed and the bottle stays
-    // on the ground while the freeze runs.
+    // Pickup also pauses: the bottle stays on the ground while the freeze runs,
+    // and a button edge is not consumed.
     const ground = withObjects(createState(['P1', 'P2'], 'fighting'), [{
       id: 'O2', kind: 'bottle', x: 100, y: 150, z: 0, state: 'ground', spawnTick: 5,
     }]);
     const frozenPickup = step({
       ...withFighter(ground, 'P1', { x: 99, y: 150, facing: 1 }),
       hitStopTicks: 3,
-    }, [grab('P1')]);
+    }, [punch('P1')]);
     expect(frozenPickup.objects?.[0].state).toBe('ground');
     expect(frozenPickup.fighters[0].previousButtons).toEqual([]);
 
@@ -198,68 +210,41 @@ describe('M12 per-tick order', () => {
 });
 
 describe('M12 pickup, hold and drop', () => {
-  it('picks up a ground bottle at the exact reach boundary in front and refuses one pixel beyond it', () => {
+  it('picks up a ground bottle at the exact reach boundary and not one pixel beyond it', () => {
     const base = () => withObjects(createState(['P1', 'P2'], 'fighting'), [{
       id: 'O1', kind: 'bottle', x: 100, y: 150, z: 0, state: 'ground', spawnTick: 5,
     }]);
-    const atBoundary = step(withFighter(base(), 'P1', {
-      x: 100 - OBJECT_PICKUP_REACH_X, y: 150, facing: 1,
-    }), [grab('P1')]);
-    expect(atBoundary.objects?.[0]).toMatchObject({ state: 'held', holder: 'P1', z: HELD_OBJECT_Z });
-
-    const beyond = step(withFighter(base(), 'P1', {
-      x: 100 - OBJECT_PICKUP_REACH_X - 1, y: 150, facing: 1,
-    }), [grab('P1')]);
-    expect(beyond.objects?.[0].state).toBe('ground');
-
-    const atDepth = step(withFighter(base(), 'P1', {
-      x: 99, y: 150 + OBJECT_PICKUP_REACH_Y, facing: 1,
-    }), [grab('P1')]);
-    expect(atDepth.objects?.[0]).toMatchObject({ state: 'held', holder: 'P1' });
-
-    const beyondDepth = step(withFighter(base(), 'P1', {
-      x: 99, y: 150 + OBJECT_PICKUP_REACH_Y + 1, facing: 1,
-    }), [grab('P1')]);
-    expect(beyondDepth.objects?.[0].state).toBe('ground');
+    const at = (x: number, y: number, facing: 1 | -1 = 1) =>
+      step(withFighter(base(), 'P1', { x, y, facing }), []).objects?.[0];
+    expect(at(100 - ITEM_REACH_X, 150)).toMatchObject({ state: 'held', holder: 'P1', z: HELD_OBJECT_Z });
+    expect(at(100 - ITEM_REACH_X - 1, 150)?.state).toBe('ground');
+    expect(at(99, 150 + ITEM_REACH_Y)).toMatchObject({ state: 'held', holder: 'P1' });
+    expect(at(99, 150 + ITEM_REACH_Y + 1)?.state).toBe('ground');
+    // Walking over it is enough: the side and the facing do not matter.
+    for (const [x, facing] of [[105, 1], [105, -1], [95, 1], [95, -1]] as const) {
+      expect(at(x, 150, facing)).toMatchObject({ state: 'held', holder: 'P1' });
+    }
   });
 
-  it('requires the bottle to be in front of the fighter in both directions', () => {
-    const base = () => withObjects(createState(['P1', 'P2'], 'fighting'), [{
-      id: 'O1', kind: 'bottle', x: 100, y: 150, z: 0, state: 'ground', spawnTick: 5,
-    }]);
-    // Facing right: a bottle at 100 is behind a fighter at 105.
-    const behindRight = step(withFighter(base(), 'P1', { x: 105, y: 150, facing: 1 }), [grab('P1')]);
-    expect(behindRight.objects?.[0].state).toBe('ground');
-    // Facing left: the same bottle is in front.
-    const frontLeft = step(withFighter(base(), 'P1', { x: 105, y: 150, facing: -1 }), [grab('P1')]);
-    expect(frontLeft.objects?.[0]).toMatchObject({ state: 'held', holder: 'P1' });
-    // Facing left: a bottle at 100 is behind a fighter at 95.
-    const behindLeft = step(withFighter(base(), 'P1', { x: 95, y: 150, facing: -1 }), [grab('P1')]);
-    expect(behindLeft.objects?.[0].state).toBe('ground');
-    // Facing right: the same bottle is in front.
-    const frontRight = step(withFighter(base(), 'P1', { x: 95, y: 150, facing: 1 }), [grab('P1')]);
-    expect(frontRight.objects?.[0]).toMatchObject({ state: 'held', holder: 'P1' });
-  });
-
-  it('resolves simultaneous grab inputs deterministically by fighter id', () => {
+  it('gives an item two fighters reach at once to the lower fighter id', () => {
     const state = withObjects(createState(['P1', 'P2'], 'fighting'), [{
       id: 'O1', kind: 'bottle', x: 100, y: 150, z: 0, state: 'ground', spawnTick: 5,
     }]);
     const next = step(
       withFighter(withFighter(state, 'P1', { x: 95, y: 150 }), 'P2', { x: 105, y: 150 }),
-      [grab('P1'), grab('P2')],
+      [],
     );
     expect(next.objects?.[0]).toMatchObject({ state: 'held', holder: 'P1' });
     expect(next.objects?.some(object => object.holder === 'P2')).toBe(false);
   });
 
-  it('cannot pick up a second bottle while holding; the same grab edge throws the held one', () => {
+  it('does not take a second bottle while holding one or while throwing it', () => {
     let state = withObjects(createState(['P1', 'P2'], 'fighting'), [
       heldBy('O1', 'P1', 100, 150),
       { id: 'O2', kind: 'bottle', x: 104, y: 150, z: 0, state: 'ground', spawnTick: 5 },
     ]);
     state = withFighter(state, 'P1', { x: 100, y: 150, facing: 1 });
-    state = step(state, [grab('P1')]);
+    state = throwBottle(state);
     expect(state.objects?.find(object => object.id === 'O1')?.state).toBe('airborne');
     expect(state.objects?.find(object => object.id === 'O2')?.state).toBe('ground');
     expect(state.objects?.filter(object => object.state === 'held')).toEqual([]);
@@ -286,6 +271,7 @@ describe('M12 pickup, hold and drop', () => {
     expect(next.fighters.find(fighter => fighter.id === 'P1')).toMatchObject({ health: 0, koTimer: 180 });
     expect(next.objects).toEqual([{
       id: 'O2', kind: 'bottle', x: 100, y: 150, z: 0, state: 'ground',
+      blockedFor: 'P1', blockedUntil: next.tick + ITEM_DROP_BLOCK_TICKS,
     }]);
   });
 
@@ -323,6 +309,7 @@ describe('M12 pickup, hold and drop', () => {
     expect(scoreBrawl.fighters.find(fighter => fighter.id === 'P1')?.koTimer).toBe(180);
     expect(scoreBrawl.objects?.[0]).toEqual({
       id: 'O1', kind: 'bottle', x: 120, y: 150, z: 0, state: 'ground',
+      blockedFor: 'P1', blockedUntil: scoreBrawl.tick + ITEM_DROP_BLOCK_TICKS,
     });
 
     const lms = armed('last-man-standing');
@@ -343,7 +330,7 @@ describe('M12 throw arc, impact and damage', () => {
   };
 
   it('throws in the facing direction with the documented initial arc state', () => {
-    const state = step(throwState({ x: 368, y: 134 }), [grab('P1'), neutral('P2')]);
+    const state = throwBottle(throwState({ x: 368, y: 134 }));
     expect(state.objects?.[0]).toEqual({
       id: 'O1', kind: 'bottle', x: 100 + THROW_SPEED_X, y: 150, z: THROW_START_Z + THROW_START_VZ,
       state: 'airborne', holder: 'P1', vx: THROW_SPEED_X, vz: THROW_START_VZ - 0.35,
@@ -355,7 +342,7 @@ describe('M12 throw arc, impact and damage', () => {
     let state = withObjects(createState(['P1', 'P2'], 'fighting'), [heldBy('O1', 'P1', 300, 150)]);
     state = withFighter(state, 'P1', { x: 300, y: 150, facing: -1 });
     state = withFighter(state, 'P2', { x: 270, y: 150, health: 100 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     expect(state.objects?.[0]).toMatchObject({ state: 'airborne', vx: -THROW_SPEED_X, x: 300 - THROW_SPEED_X });
     for (let tick = 0; tick < 30 && state.objects?.length; tick++) state = step(state, []);
     expect(state.fighters[1].health).toBe(80);
@@ -364,7 +351,7 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('follows a gravity arc, breaks on the ground and is removed in the same tick', () => {
     let state = throwState({ x: 368, y: 134 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     const heights: number[] = [];
     let ticks = 0;
     while (state.objects?.length && ticks < 60) {
@@ -380,7 +367,7 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('hits the first opposing fighter for 20, emits throw, and breaks', () => {
     let state = throwState({ x: 140, y: 150, health: 100 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     let events = [...state.events];
     for (let tick = 0; tick < 30 && !events.some(event => event.type === 'HitLanded'); tick++) {
       state = step(state, []);
@@ -399,7 +386,7 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('does not tunnel past a fighter at the throw speed and breaks on a low target only once', () => {
     let state = throwState({ x: 108, y: 150, health: 100 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     // 100 -> 103 is already within the 8 px radius of 108 on the first frame.
     expect(state.events.filter(event => event.type === 'HitLanded')).toHaveLength(1);
     expect(state.fighters[1].health).toBe(80);
@@ -413,7 +400,7 @@ describe('M12 throw arc, impact and damage', () => {
     state = withFighter(state, 'P1', { x: 100, y: 150, facing: 1 });
     state = withFighter(state, 'P2', { x: 140, y: 150, health: 100 });
     state = withFighter(state, 'P3', { x: 120, y: 150, health: 100 });
-    state = step(state, [grab('P1'), neutral('P2'), neutral('P3')]);
+    state = throwBottle(state);
     for (let tick = 0; tick < 30 && state.objects?.length; tick++) {
       state = step(state, [neutral('P1'), neutral('P2'), neutral('P3')]);
     }
@@ -423,10 +410,10 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('credits Score Brawl hit points and the bottle knockout', () => {
     let state = throwState({ x: 140, y: 150, health: 20 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     for (let tick = 0; tick < 30 && state.fighters[0].koCount === 0; tick++) state = step(state, []);
     const attacker = state.fighters[0];
-    expect(attacker.score).toBe(MOVES.throw.points + 500);
+    expect(attacker.score).toBe(ITEM_RULES.bottle.throwPoints + 500);
     expect(attacker.koCount).toBe(1);
     expect(state.fighters[1]).toMatchObject({ health: 0, hitsReceived: 1, koTimer: 180, score: -200 });
     expect(state.events.map(event => event.type)).toEqual(['HitLanded', 'Knockout']);
@@ -434,7 +421,7 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('credits a Deathmatch frag and the KO count to the thrower', () => {
     let state = throwState({ x: 140, y: 150, health: 20 }, 'deathmatch');
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     for (let tick = 0; tick < 30 && state.fighters[0].koCount === 0; tick++) state = step(state, []);
     expect(state.fighters[0]).toMatchObject({ frags: 1, koCount: 1 });
     expect(state.fighters[1]).toMatchObject({ deaths: 1, koTimer: 180 });
@@ -442,9 +429,9 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('eliminates in Last Man Standing and credits damage through the shared pipeline', () => {
     let state = throwState({ x: 140, y: 150, health: 20 }, 'last-man-standing');
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = throwBottle(state);
     for (let tick = 0; tick < 30 && state.phase !== 'results'; tick++) state = step(state, []);
-    expect(state.fighters[0]).toMatchObject({ koCount: 1, damageDealt: MOVES.throw.damage });
+    expect(state.fighters[0]).toMatchObject({ koCount: 1, damageDealt: ITEM_RULES.bottle.throwDamage });
     expect(state.fighters[1]).toMatchObject({ eliminated: true, health: 0 });
     expect(state.events.find(event => event.type === 'MatchEnded'))
       .toMatchObject({ reason: 'elimination', winner: 'P1' });
@@ -452,12 +439,12 @@ describe('M12 throw arc, impact and damage', () => {
 
   it('keeps the hit radius and height bounds tight', () => {
     const nearMiss = throwState({ x: 140, y: 150 + THROW_HIT_RADIUS + 1, health: 100 });
-    let state = step(nearMiss, [grab('P1'), neutral('P2')]);
+    let state = throwBottle(nearMiss);
     for (let tick = 0; tick < 40 && state.objects?.length; tick++) state = step(state, []);
     expect(state.fighters[1].health).toBe(100);
 
-    const high = throwState({ x: 140, y: 150, health: 100, z: 100 });
-    state = step(high, [grab('P1'), neutral('P2')]);
+    // The target goes up as the bottle leaves, so it is still high when it passes.
+    state = withFighter(throwBottle(throwState({ x: 368, y: 134 })), 'P2', { x: 140, y: 150, health: 100, z: 100 });
     for (let tick = 0; tick < 40 && state.objects?.length; tick++) state = step(state, []);
     expect(state.fighters[1].health).toBe(100);
   });
@@ -477,7 +464,7 @@ describe('M12 replay parity', () => {
       { x: 140, y: 150 },
     );
     const inputsFor = (tick: number): PlayerInput[] =>
-      tick === 0 || tick === 2 ? [grab('P1'), neutral('P2')] : [neutral('P1'), neutral('P2')];
+      tick === 2 ? [punch('P1'), neutral('P2')] : [neutral('P1'), neutral('P2')];
     let state = initial;
     const frames: InputFrame[] = [];
     const checkpoints = [{ tick: state.tick, fingerprint: stateSnapshotFingerprint({ version: 1, state }) }];
@@ -506,7 +493,7 @@ describe('M12 object wire codec', () => {
   it('carries objects through a snapshot round-trip and omits the field when empty', () => {
     let state = run(createState(['P1', 'P2'], 'fighting'), 1800);
     state = withFighter(state, 'P1', { x: 110, y: 190, facing: 1 });
-    state = step(state, [grab('P1'), neutral('P2')]);
+    state = step(state, [neutral('P1'), neutral('P2')]);
     expect(state.objects?.[0]).toMatchObject({ id: 'O1', state: 'held', holder: 'P1' });
     const encoded = parseEnvelope(state);
     const decoded = decodeStateSnapshot(encoded);
@@ -575,17 +562,20 @@ describe('M12 object wire codec', () => {
   it('measures the maximum-object snapshot bytes', () => {
     const base = { ...createState(['P1', 'P2'], 'fighting'), tick: 600 };
     const objects: SimObject[] = [
-      { id: 'O1', kind: 'bottle', x: 110, y: 190, z: 0, state: 'ground', spawnTick: 600 },
-      { id: 'O2', kind: 'bottle', x: 100, y: 150, z: HELD_OBJECT_Z, state: 'held', holder: 'P1', spawnTick: 600 },
-      { id: 'O3', kind: 'bottle', x: 160, y: 150, z: 14, state: 'airborne', holder: 'P2', spawnTick: 600, vx: -3, vz: 1.65 },
+      { id: 'O1', kind: 'racket', x: 110, y: 190, z: 0, state: 'ground', spawnTick: 600, expiresAt: 1500,
+        blockedFor: 'P1', blockedUntil: 750 },
+      { id: 'O2', kind: 'racket', x: 100, y: 150, z: HELD_OBJECT_Z, state: 'held', holder: 'P1', spawnTick: 600, expiresAt: 1500 },
+      { id: 'O3', kind: 'racket', x: 160, y: 150, z: 14, state: 'airborne', holder: 'P2', spawnTick: 600, expiresAt: 1500,
+        vx: -3, vz: 1.65 },
     ];
     const withoutObjects = byteLength(parseEnvelope(base));
     const withMaxObjects = byteLength(parseEnvelope({ ...base, objects }));
-    // Measured, not estimated: 589 -> 898 bytes, 309 bytes for three objects
+    // Measured, not estimated: 589 -> 986 bytes, 397 bytes for three objects
     // in their worst-case field sets (ground + held + airborne, all with
-    // spawnTick and the airborne pair with vx/vz), i.e. 103 bytes per object.
+    // spawnTick and expiresAt, the dropped one with its pickup block and the
+    // airborne one with vx/vz), i.e. about 132 bytes per object.
     expect(withoutObjects).toBe(589);
-    expect(withMaxObjects - withoutObjects).toBe(309);
+    expect(withMaxObjects - withoutObjects).toBe(397);
     expect(encodeStateSnapshot({ version: 1, state: { ...base, objects } }).length).toBeGreaterThan(0);
   });
 });

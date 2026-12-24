@@ -23,7 +23,7 @@
  *
  * This module must stay presentation-free and deterministic.
  */
-import type { ArenaId } from './types';
+import type { ArenaId, ObjectKind } from './types';
 
 /** Arena ids that carry gameplay rules. `station` is the default (absent id). */
 export type ArenaRuleId = 'station' | ArenaId;
@@ -50,6 +50,8 @@ export type ArenaRules = {
   readonly id: ArenaRuleId;
   /** `null` means the arena has no hazard of its own. */
   readonly hazard: ArenaHazard | null;
+  /** Item kinds spawned here, in order and cycled (see `OBJECT_SPAWN_TABLE`). */
+  readonly items: readonly ObjectKind[];
 };
 
 /**
@@ -69,11 +71,13 @@ export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkau
  * 1 HP every 6 ticks (20 HP for a fighter that never leaves the band).
  */
 export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
-  station: { id: 'station', hazard: null },
-  mesku: { id: 'mesku', hazard: null },
-  tyovaentalo: { id: 'tyovaentalo', hazard: null },
+  station: { id: 'station', hazard: null, items: ['bottle', 'racket'] },
+  mesku: { id: 'mesku', hazard: null, items: ['bottle', 'bottle', 'racket'] },
+  // Plays like the station, so it has the station's items.
+  tyovaentalo: { id: 'tyovaentalo', hazard: null, items: ['bottle', 'racket'] },
   kkauppa: {
     id: 'kkauppa',
+    items: ['bottle', 'racket'],
     hazard: {
       periodTicks: 2700,
       warningTicks: 180,

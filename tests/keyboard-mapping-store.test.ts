@@ -14,9 +14,9 @@ const KEY = 'turenkifight.keyboard-bindings';
 describe('local keyboard mapping overrides', () => {
   it('keeps P1/P2 defaults exact and P3/P4 unassigned', () => {
     const store = new KeyboardMappingStore(new MemoryStorage());
-    expect(store.layoutFor('P1')).toEqual({ moveX: ['KeyA', 'KeyD'], moveY: ['KeyW', 'KeyS'], jump: 'Space', punch: 'KeyF', kick: 'KeyG', jumpkick: 'KeyH', grab: 'KeyT' });
-    expect(store.layoutFor('P2')).toEqual({ moveX: ['ArrowLeft', 'ArrowRight'], moveY: ['ArrowUp', 'ArrowDown'], jump: 'KeyK', punch: 'KeyL', kick: 'KeyJ', jumpkick: 'KeyU', grab: 'KeyI' });
-    expect(store.layoutFor('P3')).toEqual({ moveX: ['', ''], moveY: ['', ''], jump: '', punch: '', kick: '', jumpkick: '', grab: '' });
+    expect(store.layoutFor('P1')).toEqual({ moveX: ['KeyA', 'KeyD'], moveY: ['KeyW', 'KeyS'], jump: 'Space', punch: 'KeyF', kick: 'KeyG', jumpkick: 'KeyH' });
+    expect(store.layoutFor('P2')).toEqual({ moveX: ['ArrowLeft', 'ArrowRight'], moveY: ['ArrowUp', 'ArrowDown'], jump: 'KeyK', punch: 'KeyL', kick: 'KeyJ', jumpkick: 'KeyU' });
+    expect(store.layoutFor('P3')).toEqual({ moveX: ['', ''], moveY: ['', ''], jump: '', punch: '', kick: '', jumpkick: '' });
     expect(store.hasKeyboardBindings('P3')).toBe(false);
   });
 

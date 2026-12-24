@@ -26,12 +26,16 @@ function story() {
     return state;
   };
   const ground = state;
-  const picked = run(1, { grab: true }, { grab: true });
+  // Standing over a bottle is enough to pick it up.
+  const picked = run(1);
   const held = run(20);
   run(1, { moveX: -1 }, { moveX: 1 });
   const turned = run(2);
   const settled = run(2);
-  const thrown = run(1, { grab: true }, { grab: true });
+  // A punch winds up and then lets go; this is the tick of the release.
+  run(1, { punch: true }, { punch: true });
+  while (state.objects?.some(object => object.state === 'held')) run(1);
+  const thrown = state;
   const flying = run(4);
   let broken = flying;
   while (broken.objects?.length) broken = run(1);

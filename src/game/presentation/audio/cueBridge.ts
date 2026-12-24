@@ -5,9 +5,11 @@ export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'jo
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
   'item-pickup' | 'item-throw' | 'item-break' | 'shop-bell' | 'station-train';
 
+const isHeavy = (move: GameEvent['move'] | null): boolean => move === 'kick' || move === 'jumpkick' || move === 'swing';
+
 export function cueForGameEvent(event: GameEvent): AudioCue | null {
   switch (event.type) {
-    case 'HitLanded': return event.move === 'kick' || event.move === 'jumpkick' ? 'kick' : 'hit';
+    case 'HitLanded': return isHeavy(event.move) ? 'kick' : 'hit';
     case 'Knockout': return 'ko';
     case 'Respawned': return 'respawn';
     case 'MatchStarted': return 'match-start';
@@ -33,7 +35,7 @@ export class CueBridge {
     if (this.sparseEvents && previous) {
       for (const transition of snapshotTransitions(previous, state)) {
         if (transition.type === 'hit') {
-          this.emit(transition.move === 'kick' || transition.move === 'jumpkick' ? 'kick' : 'hit');
+          this.emit(isHeavy(transition.move) ? 'kick' : 'hit');
         } else if (transition.type === 'knockout') this.emit('ko');
         else if (transition.type === 'respawn') this.emit('respawn');
         else this.emit('match-start');

@@ -22,32 +22,27 @@ test('keyboard guide labels keyboard, gamepad and bot slots without obscuring th
   await guide.locator('summary').click();
   await expect(guide).toHaveAttribute('open', '');
   const rows = guide.locator('tbody tr');
-  await expect(rows).toHaveCount(12);
+  await expect(rows).toHaveCount(11);
   await expect(rows.nth(1)).toContainText('Hyppy');
   await expect(rows.nth(1)).toContainText('SPACE');
   await expect(rows.nth(1)).toContainText('K');
+  await expect(rows.nth(2)).toContainText('käytä esinettä');
   await expect(rows.nth(4)).toContainText('Hyppypotku');
   await expect(rows.nth(4)).toContainText('H');
   await expect(rows.nth(4)).toContainText('U');
-  // The M12 grab action is documented for both keyboard players.
-  await expect(rows.nth(5)).toContainText('T');
-  await expect(rows.nth(5)).toContainText('I');
-  await expect(rows.nth(5)).toContainText('Poimi / heitä');
-  // The two chords: standing throw and guard.
-  await expect(rows.nth(6)).toContainText('Heitä vastustaja');
-  await expect(rows.nth(6)).toContainText('F + G');
-  await expect(rows.nth(6)).toContainText('L + J');
-  await expect(rows.nth(7)).toContainText('Torjunta');
-  await expect(rows.nth(7)).toContainText('F + välilyönti');
-  await expect(rows.nth(7)).toContainText('L + K');
-  await expect(rows.nth(8)).toContainText('Shift');
-  await expect(rows.nth(9)).toContainText('Enter');
-  await expect(rows.nth(10)).toContainText('Tauko / jatka');
-  await expect(rows.nth(10)).toContainText('P');
+  // The two chords, each in its own keyboard player's column; there is no pickup key.
+  await expect(rows.nth(5)).toContainText('Heitä esine');
+  await expect(rows.nth(5).locator('td')).toHaveText(['F + G', 'L + J', '—', '—', 'X + B / button 2 + 1']);
+  await expect(rows.nth(6)).toContainText('Torjunta');
+  await expect(rows.nth(6).locator('td')).toHaveText(['F + SPACE', 'L + K', '—', '—', 'X + A / button 2 + 0']);
+  await expect(rows.nth(7)).toContainText('Shift');
+  await expect(rows.nth(8)).toContainText('Enter');
+  await expect(rows.nth(9)).toContainText('Tauko / jatka');
+  await expect(rows.nth(9)).toContainText('P');
   // The reset shortcut is documented with the other bindings.
-  await expect(rows.nth(11)).toContainText('Esc');
-  await expect(rows.nth(11)).toContainText('RESET');
-  await expect(guide.locator('.controls-note')).toContainText('LB (button 4)');
+  await expect(rows.nth(10)).toContainText('Esc');
+  await expect(rows.nth(10)).toContainText('RESET');
+  await expect(guide.locator('.controls-note')).toContainText('Walk over an item');
   const guideLayout = await page.evaluate(() => {
     const canvas = document.querySelector('#game canvas')!.getBoundingClientRect();
     const guide = document.querySelector('details.controls')!.getBoundingClientRect();

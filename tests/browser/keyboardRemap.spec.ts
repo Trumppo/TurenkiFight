@@ -63,7 +63,7 @@ test('local P1-P4 keyboard bindings remap, join, persist and reset without movin
     fitsWidth: button.scrollWidth <= button.clientWidth,
     fitsHeight: button.scrollHeight <= button.clientHeight,
   })));
-  expect(mobileBindings).toHaveLength(9);
+  expect(mobileBindings).toHaveLength(8);
   expect(mobileBindings.filter(binding => !binding.fitsWidth || !binding.fitsHeight),
     `all remap labels must fit at 390x844: ${JSON.stringify(mobileBindings)}`).toEqual([]);
 

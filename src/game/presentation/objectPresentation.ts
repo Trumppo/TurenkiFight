@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { GameState, SimObject } from '../simulation/types';
+import { ITEM_BLINK_TICKS, ITEM_KINDS, itemDeadline } from '../simulation/items';
 import { TICK_RATE } from '../simulation/step';
 import { pixelArtEnabled, SHEET_SCALE, type FighterArt, type HandPlacement } from './fighterArt';
 import { itemTransitions, rememberItems, type ItemMemory } from './itemTransitions';
@@ -7,6 +8,24 @@ import { frameAt, parseSpriteSheet, type SheetFrame, type SpriteSheet } from './
 import { publicAssetUrl } from './visualAssets';
 
 const TEXTURE_RETRO = 'm12-bottle-retro';
+const RACKET_FALLBACK = 'racket-retro';
+const fallbackTexture = (kind: SimObject['kind']) => kind === 'racket' ? RACKET_FALLBACK : TEXTURE_RETRO;
+/** Blink half period in ticks for the last, middle and first second of the warning. */
+const BLINK_HALF_TICKS = [4, 8, 15] as const;
+
+/**
+ * False on the dark half of a blink. An item warns for three seconds before its
+ * timer runs out, faster each second; read from the tick alone, so it looks the
+ * same online and locally.
+ */
+export function itemShown(object: Pick<SimObject, 'state' | 'expiresAt' | 'spawnTick'>, tick: number): boolean {
+  const deadline = itemDeadline(object);
+  if (deadline === undefined) return true;
+  const left = deadline - tick;
+  if (left > ITEM_BLINK_TICKS) return true;
+  const half = BLINK_HALF_TICKS[Math.max(0, Math.min(2, Math.floor((left - 1) / (ITEM_BLINK_TICKS / 3))))]!;
+  return Math.floor(Math.max(0, left) / half) % 2 === 0;
+}
 const ITEM_SHEET = { image: 'assets/items/items.png', data: 'assets/items/items.json' } as const;
 const SOURCE_KEY = 'item-sheet-source';
 const DATA_KEY = 'item-sheet-data';
@@ -34,11 +53,11 @@ function createItemSheet(scene: Phaser.Scene): SpriteSheet | undefined {
     if (!scene.textures.exists(SOURCE_KEY)) throw new Error('image not loaded');
     const sheet = parseSpriteSheet(scene.cache.json.get(DATA_KEY));
     const source = scene.textures.get(SOURCE_KEY).getSourceImage() as HTMLImageElement;
-    for (const state of ITEM_STATES) {
-      const run = sheet.tags.get(`bottle:${state}`);
-      if (!run?.length) throw new Error(`missing tag bottle:${state}`);
+    for (const kind of ITEM_KINDS) for (const state of ITEM_STATES) {
+      const run = sheet.tags.get(`${kind}:${state}`);
+      if (!run?.length) throw new Error(`missing tag ${kind}:${state}`);
       run.forEach((frame, index) => {
-        const key = itemKey('bottle', state, index);
+        const key = itemKey(kind, state, index);
         if (frame.x + frame.w > source.width || frame.y + frame.h > source.height) throw new Error('frame outside the image');
         if (scene.textures.exists(key)) return;
         const texture = scene.textures.createCanvas(key, frame.w, frame.h);
@@ -80,6 +99,7 @@ export class ObjectPresentation {
   constructor(private readonly scene: Phaser.Scene, private readonly fighterArt?: FighterArt) {
     this.sheet = createItemSheet(scene);
     if (!scene.textures.exists(TEXTURE_RETRO)) this.createBottleTexture();
+    if (!scene.textures.exists(RACKET_FALLBACK)) this.createRacketTexture();
     this.hint = document.getElementById('object-hint') ?? undefined;
     if (this.hint) this.hint.hidden = true;
   }
@@ -157,7 +177,9 @@ export class ObjectPresentation {
         sprite.setPosition(floorX, floorY - 2).setDepth(floorY + 0.25);
         shadow.setPosition(floorX, floorY + 1).setScale(1, 0.75).setDepth(floorY - 0.25).setVisible(true);
       }
-      sprite.setVisible(true);
+      const shown = itemShown(object, state!.tick);
+      sprite.setVisible(shown);
+      if (!shown) this.fists.get(object.id)?.setVisible(false);
     }
 
     if (this.hint) this.hint.hidden = !objects.length || state?.phase !== 'fighting';
@@ -194,7 +216,7 @@ export class ObjectPresentation {
   private use(image: Phaser.GameObjects.Image, kind: SimObject['kind'], state: ItemState, index: number): void {
     const frame = this.frame(kind, state, index);
     if (!frame) {
-      image.setTexture(TEXTURE_RETRO).setOrigin(0.5, 0.5).setScale(1).setAngle(0);
+      image.setTexture(fallbackTexture(kind)).setOrigin(0.5, 0.5).setScale(1).setAngle(0);
       return;
     }
     const grip = frame.grip ?? { x: frame.w / 2, y: frame.h / 2 };
@@ -274,6 +296,17 @@ export class ObjectPresentation {
       image.destroy();
     }
     this.breaks.clear();
+  }
+
+  /** Stand-in for a missing sheet: a strung oval on a handle. */
+  private createRacketTexture(): void {
+    const graphics = this.scene.make.graphics({ x: 0, y: 0 });
+    graphics.fillStyle(0x182b31, 1).fillEllipse(10, 7, 14, 14).fillRect(8, 12, 4, 8);
+    graphics.fillStyle(0xf17358, 1).fillEllipse(10, 7, 11, 11).fillRect(9, 13, 2, 6);
+    graphics.fillStyle(0xfff4cf, 1).fillEllipse(10, 7, 8, 8);
+    graphics.lineStyle(1, 0x6f8a8a, 1).lineBetween(8, 4, 8, 10).lineBetween(12, 4, 12, 10).lineBetween(7, 7, 13, 7);
+    graphics.generateTexture(RACKET_FALLBACK, 20, 20);
+    graphics.destroy();
   }
 
   private createBottleTexture(): void {

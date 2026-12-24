@@ -41,8 +41,12 @@ const FIXTURE_SHA256 = '7fddf007fc1910d9944d409864fad101e70d0956d864f60a700135f6
 // guards and standing throws. Before:
 //   20fec6d5ece19281e87107a01edcca7cfee827510db8cf2a26daba9fcdb6d15e
 //   da9978ac286c429d8d1b3845075427e105ffba8bafd3b08b9a6d8b699e2ee34d
-const FULL_FINAL_STATE_SHA256 = '9274db62d5d6e026ec4aa2f1d6fc514bc76356992639cafd82e1e76409035412';
-const FULL_ORDERED_EVENTS_SHA256 = '6ff3fcf4899aaeb9e3dfe9514b20396b984232ae8f56b637cdad34c642486846';
+// Item rules (2026-12-24): items alternate between bottle and racket and a
+// ground item is removed after 30 s. State before:
+//   9274db62d5d6e026ec4aa2f1d6fc514bc76356992639cafd82e1e76409035412
+//   6ff3fcf4899aaeb9e3dfe9514b20396b984232ae8f56b637cdad34c642486846 (events)
+const FULL_FINAL_STATE_SHA256 = 'f0798f665c08396323a79589912bce5537062d53d2d5dc2e5358a45220435d80';
+const FULL_ORDERED_EVENTS_SHA256 = '89f69d592d5707990c55404328552d0cd6c3edecb5197e94bdc26488a4618ef5';
 const EMPTY_EVENTS_SHA256 = sha256('[]');
 
 type Deferred<T> = {
