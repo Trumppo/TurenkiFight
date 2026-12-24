@@ -405,12 +405,13 @@ describe('presentation', () => {
     expect([...Array(60)].every((_, i) => itemShown(item('bottle', { state: 'airborne', expiresAt: 60 }), i))).toBe(true);
   });
 
-  it('lets an item run out quietly, without a break effect', () => {
+  it('lets an item run out without a break effect', () => {
     const state = { ...scene([held('racket', { expiresAt: 100 })]), tick: 99 };
-    expect(itemTransitions(rememberItems(state), { ...state, tick: 100, objects: undefined })).toEqual([]);
+    expect(itemTransitions(rememberItems(state), { ...state, tick: 100, objects: undefined }).map(event => event.type))
+      .toEqual(['expire']);
   });
 
-  it('sounds a swing as a heavy hit', () => {
-    expect(cueForGameEvent({ tick: 1, type: 'HitLanded', move: 'swing' })).toBe('kick');
+  it('gives a racket swing its own sound', () => {
+    expect(cueForGameEvent({ tick: 1, type: 'HitLanded', move: 'swing' })).toBe('racket-hit');
   });
 });

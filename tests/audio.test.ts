@@ -86,7 +86,7 @@ describe('audio cue bridge', () => {
   it('defines every cue as a non-silent generic placeholder', () => {
     expect(Object.keys(PLACEHOLDER_CUE_ASSETS).sort()).toEqual([
       'confirm', 'hit', 'jump', 'kick', 'ko', 'land', 'join', 'match-end', 'match-start', 'respawn', 'time-warning', 'victory',
-      'item-break', 'item-pickup', 'item-throw', 'shop-bell', 'station-train',
+      'item-break', 'item-expire', 'item-pickup', 'item-throw', 'racket-hit', 'shop-bell', 'station-train',
     ].sort());
     for (const asset of Object.values(PLACEHOLDER_CUE_ASSETS)) {
       expect(asset.kind).toBe('synth');

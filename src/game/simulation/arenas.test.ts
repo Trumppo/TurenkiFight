@@ -12,7 +12,8 @@ describe('M15 arena rule table', () => {
   it('resolves the station for an absent id and opens only known ids', () => {
     expect(arenaRules()).toBe(ARENA_RULES.station);
     expect(arenaRules(undefined)).toBe(ARENA_RULES.station);
-    expect(arenaRules('mesku')).toEqual({ id: 'mesku', hazard: null, items: ['bottle', 'bottle', 'racket'] });
+    expect(arenaRules('mesku')).toBe(ARENA_RULES.mesku);
+    expect(arenaRules('mesku').hazard).toBeNull();
     expect(arenaRules('kkauppa')).toBe(ARENA_RULES.kkauppa);
     expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
     // Runtime junk must not silently fall back to the station.
@@ -85,7 +86,7 @@ describe('M15 arena rule table', () => {
   });
 
   it('rejects a mistuned rule instead of shipping an unescapable hazard', () => {
-    expect(() => validateArenaRules({ id: 'missing' as never, hazard: null, items: ['bottle'] }))
+    expect(() => validateArenaRules({ ...ARENA_RULES.station, id: 'missing' as never }))
       .toThrow(/Unknown arena rule id/);
     expect(() => validateArenaRules(fromHazard({ periodTicks: 0 }))).toThrow(/periodTicks/);
     expect(() => validateArenaRules(fromHazard({ periodTicks: 2.5 }))).toThrow(/periodTicks/);

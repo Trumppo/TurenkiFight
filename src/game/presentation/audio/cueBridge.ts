@@ -1,15 +1,19 @@
 import type { GameEvent, GameState } from '../../simulation/types';
+import { itemTransitions, rememberItems } from '../itemTransitions';
 import { snapshotTransitions } from '../snapshotTransitions';
 
 export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'join' |
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
-  'item-pickup' | 'item-throw' | 'item-break' | 'shop-bell' | 'station-train';
+  'item-pickup' | 'item-throw' | 'item-break' | 'item-expire' | 'racket-hit' | 'shop-bell' | 'station-train';
 
-const isHeavy = (move: GameEvent['move'] | null): boolean => move === 'kick' || move === 'jumpkick' || move === 'swing';
+const hitCue = (move: GameEvent['move'] | null): AudioCue =>
+  move === 'swing' ? 'racket-hit' : move === 'kick' || move === 'jumpkick' ? 'kick' : 'hit';
+/** What a thrown item of each kind sounds like when it lands or hits. */
+const BREAK_CUES = { bottle: 'item-break', racket: 'racket-hit' } as const;
 
 export function cueForGameEvent(event: GameEvent): AudioCue | null {
   switch (event.type) {
-    case 'HitLanded': return isHeavy(event.move) ? 'kick' : 'hit';
+    case 'HitLanded': return hitCue(event.move);
     case 'Knockout': return 'ko';
     case 'Respawned': return 'respawn';
     case 'MatchStarted': return 'match-start';
@@ -35,7 +39,7 @@ export class CueBridge {
     if (this.sparseEvents && previous) {
       for (const transition of snapshotTransitions(previous, state)) {
         if (transition.type === 'hit') {
-          this.emit(isHeavy(transition.move) ? 'kick' : 'hit');
+          this.emit(hitCue(transition.move));
         } else if (transition.type === 'knockout') this.emit('ko');
         else if (transition.type === 'respawn') this.emit('respawn');
         else this.emit('match-start');
@@ -66,8 +70,11 @@ export class CueBridge {
       // only advance-time removals during a match count, not an initial/reset frame.
       if (state.tick > previous.tick && state.phase !== 'lobby' && previous.phase !== 'results') {
         for (const object of oldObjects.values()) {
-          if (object.state === 'airborne' && !currentObjects.has(object.id)) this.emit('item-break');
+          if (object.state === 'airborne' && !currentObjects.has(object.id)) this.emit(BREAK_CUES[object.kind]);
         }
+      }
+      for (const item of itemTransitions(rememberItems(previous), state)) {
+        if (item.type === 'expire') this.emit('item-expire');
       }
       const oldFighters = new Map(previous.fighters.map(fighter => [fighter.id, fighter]));
       for (const fighter of state.fighters) {

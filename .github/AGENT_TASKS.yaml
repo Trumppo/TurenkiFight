@@ -2906,6 +2906,23 @@ tasks:
       - An item lasts 15 s from first pickup and blinks faster during the last 3 s without cancelling a committed attack
       - A melee item works as data plus art, causing strong stagger and no automatic knockdown
 
+  - id: ITEM-STAGE-AND-FEEDBACK
+    title: Stage items from the start, spawn points per arena, and feedback for expiry and the racket
+    assigned_role: coder-session
+    session_id: coder-session-20261224-knockdown
+    status: review
+    branch: logic/item-stage-and-effects
+    pull_request: ""
+    priority: P2
+    specification: docs/ITEM_RULES.md
+    depends_on: [ITEM-RULES-MELEE]
+    scope: [src/game/simulation, src/game/presentation, scripts/art, public/assets/items, tests, docs]
+    acceptance:
+      - Every arena has items lying on the stage from the start, out of reach of the starting fighters, as data
+      - Timed items appear at the arena's own points
+      - An item that runs out shows an effect and plays a sound, locally and online
+      - The racket has its own sound, with its license recorded
+
   - id: TEST-INFRA-SPEED
     title: Shard the browser suite in CI and make the known flaky tests deterministic
     assigned_role: coder-session

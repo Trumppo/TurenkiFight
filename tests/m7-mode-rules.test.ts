@@ -81,7 +81,9 @@ describe('M7 mode selection', () => {
   it('omits the mode field for Score Brawl so historical state bytes are unchanged', () => {
     for (const state of [createState(), createState(['P1', 'P2'], 'fighting'), createState({ mode: 'score-brawl' })]) {
       expect('mode' in state).toBe(false);
-      expect(Object.keys(state)).toEqual(['tick', 'phase', 'countdownTicks', 'remainingTicks', 'events', 'fighters']);
+      // A countdown also holds the stage's own items; that is not a mode field.
+      expect(Object.keys(state).filter(key => key !== 'objects'))
+        .toEqual(['tick', 'phase', 'countdownTicks', 'remainingTicks', 'events', 'fighters']);
       expect(Object.keys(state.fighters[0])).toEqual([
         'id', 'x', 'y', 'z', 'vz', 'facing', 'health', 'score', 'koCount', 'hitsReceived',
         'attackCooldown', 'attackFrames', 'attackMove', 'hitTargets', 'hitstun', 'koTimer',
