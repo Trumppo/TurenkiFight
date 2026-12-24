@@ -28,6 +28,7 @@ import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } fro
 import { TeamFieldMarks } from './teamMarker';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
+import { resultCue } from './audio/resultCue';
 import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
@@ -1450,7 +1451,7 @@ export class StationScene extends Phaser.Scene {
       const endKey = `${end.tick}:${end.reason ?? ''}:${end.winner ?? ''}`;
       if (this.victoryCueEndKey !== endKey) {
         this.victoryCueEndKey = endKey;
-        this.playAudioCue('victory');
+        this.playAudioCue(resultCue(this.state.mode, this.lastResult?.reason));
       }
     }
     panel.hidden = false;

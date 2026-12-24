@@ -87,6 +87,7 @@ describe('audio cue bridge', () => {
     expect(Object.keys(PLACEHOLDER_CUE_ASSETS).sort()).toEqual([
       'confirm', 'hit', 'jump', 'kick', 'ko', 'land', 'join', 'match-end', 'match-start', 'respawn', 'time-warning', 'victory',
       'item-break', 'item-expire', 'item-pickup', 'item-throw', 'racket-hit', 'shop-bell', 'station-train',
+      'heavy-hit', 'grab', 'body-throw', 'body-land', 'knockdown', 'guard', 'block', 'defeat',
     ].sort());
     for (const asset of Object.values(PLACEHOLDER_CUE_ASSETS)) {
       expect(asset.kind).toBe('synth');
@@ -107,7 +108,7 @@ describe('audio cue bridge', () => {
       { tick: 9, type: 'MatchStarted' },
       { tick: 10, type: 'MatchEnded' },
     ];
-    expect(events.map(cueForGameEvent)).toEqual(['hit', 'kick', 'kick', 'ko', 'respawn', 'match-start', 'match-end']);
+    expect(events.map(cueForGameEvent)).toEqual(['hit', 'kick', 'heavy-hit', 'ko', 'respawn', 'match-start', 'match-end']);
   });
 
   it('emits the shared match-end cue for Score Brawl, Last Man Standing and Deathmatch', () => {
