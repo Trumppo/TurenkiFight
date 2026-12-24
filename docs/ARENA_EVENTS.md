@@ -34,6 +34,28 @@ and a knockout by an event credits nobody and counts as a death.
 Bots already treat a hazard band as ground to leave (`botDanger`), after their reaction time. Nor do they start a grab or a lift whose walk would end in or cross the band.
 Whole bot matches are tested to lose under 2.5 HP per bot per event, against 20 HP for standing still.
 
+Events do not make the bots measurably weaker. Measured on 2026-12-24 with the same script on `main`
+(`988bb46`, no new events) and on this change with events on:
+
+| Measure | Sample | `main` | Events on |
+| --- | --- | --- | --- |
+| Item pickups per 16 comparison matches | 20 sets of seeds | 371.6 | 373.0 (+0.4 % ± 0.6) |
+| Hard bot score / normal bot score, 1 min duels | 240 seeds, 4 arenas, both sides | 1.194 ± 0.009 | 1.196 ± 0.009 |
+
+Small samples scatter past the bounds of the older tests on `main` too: 11 of 20 sets of matches were
+at or under the 373 pickups `bot-lively` asks for, and 10 of 40 sets of 24 duel seeds under the 1.15
+`match-options` asks for. Those two tests therefore keep the conditions their numbers come from (the
+new events off), and `tests/arena-events-bots.test.ts` checks the same things with events on over more
+matches: the same 1.15 for the hard bot, and at least 97 % of the pickups of the same matches without
+events.
+
+## Tests
+
+- `arena-events.test.ts`: rules, switch, wire and room (a change takes READY back and reaches everyone).
+- `arena-events-matches.test.ts`: every mode on every arena, on and off: ends, repeats, replays.
+- `browser/arenaEvents.spec.ts`: warning and art. `browser/arenaEventsSwitch.spec.ts`: the lobby
+  option changes the played match; the online change as a second player sees it.
+
 ## Switching events off
 
 Both lobbies have an **Arena events** option beside **Items** (stage N3), on by default. It switches

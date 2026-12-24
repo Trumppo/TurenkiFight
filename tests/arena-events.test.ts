@@ -142,7 +142,7 @@ describe('switching arena events off', () => {
   });
 
   const join = (extra: string) => '{"version":1,"kind":"join-request","sequence":1,"playerIds":[],"autoSlot":true,' +
-    `"roomConfig":{"mode":"score-brawl","arena":"mesku","playerCount":2,"durationMinutes":1${extra}}}`;
+    `"roomConfig":{"mode":"score-brawl","arena":"mesku","playerCount":4,"durationMinutes":1,"botCount":2${extra}}}`;
 
   it('is a match option like items: written only when off, in the room and in the lobby', () => {
     expect(matchOptionsSetup({ hazards: true })).toEqual({});
@@ -162,6 +162,51 @@ describe('switching arena events off', () => {
     for (const hazards of [true, null]) expect(() => decode({ ...lobby, hazards })).toThrow();
   });
 
+  it('takes every READY back when the host changes it, and shows everyone the new value', () => {
+    const session = new AuthoritativeWsSession({
+      openingCountdown: false,
+      onOutgoing: (target, message) => sent.push({ target, message: decodeWsServerMessage(JSON.stringify(message)) }),
+    });
+    const sent: Array<{ target: string | null; message: ReturnType<typeof decodeWsServerMessage> }> = [];
+    const sequences = new Map<string, number>();
+    const send = (id: string, body: object) => {
+      sequences.set(id, (sequences.get(id) ?? 0) + 1);
+      session.handleMessage(id, encodeClientEnvelope(
+        { version: 1, sequence: sequences.get(id), ...body } as unknown as Parameters<typeof encodeClientEnvelope>[0]));
+    };
+    // Two of the four seats are bots: a room that the humans fill would start by itself.
+    const room = { mode: 'score-brawl', arena: 'mesku', playerCount: 4, durationMinutes: 1, botCount: 2 };
+    for (const id of ['host', 'guest']) session.addConnection(id);
+    send('host', { kind: 'join-request', playerIds: [], autoSlot: true, roomConfig: room });
+    send('guest', { kind: 'join-request', playerIds: [], autoSlot: true });
+    /** What a connection last saw of the lobby: its own messages and the broadcasts. */
+    const seen = (id: string) => [...sent].reverse()
+      .find(({ target, message }) => message.kind === 'lobby-state' && (target === null || target === id))!
+      .message as { readyPlayerIds: string[]; hazards?: false };
+    const ready = () => { for (const id of ['host', 'guest']) send(id, { kind: 'ready-request' }); };
+    const configure = (id: string, extra: object) =>
+      send(id, { kind: 'room-config-request', roomConfig: { ...room, ...extra } });
+
+    for (const [extra, hazards] of [[{ hazards: false }, false], [{}, undefined]] as const) {
+      ready();
+      for (const id of ['host', 'guest']) expect(seen(id).readyPlayerIds).toEqual(['P1', 'P2', 'P3', 'P4']);
+      configure('host', extra);
+      for (const id of ['host', 'guest']) {
+        // Only the bots, who are always ready.
+        expect(seen(id).readyPlayerIds, id).toEqual(['P3', 'P4']);
+        expect(seen(id).hazards, id).toBe(hazards);
+      }
+      expect(session.snapshot().state.hazards).toBe(hazards);
+    }
+    // Asking for what is already chosen keeps READY, and only the host may change it.
+    ready();
+    configure('host', {});
+    configure('guest', { hazards: false });
+    expect(seen('guest').readyPlayerIds).toEqual(['P1', 'P2', 'P3', 'P4']);
+    expect(seen('guest').hazards).toBeUndefined();
+    expect(session.snapshot().state.hazards).toBeUndefined();
+  });
+
   it('is chosen by the room host and taken into the match', () => {
     for (const extra of ['', ',"hazards":false']) {
       const session = new AuthoritativeWsSession({ openingCountdown: false });
@@ -173,6 +218,7 @@ describe('switching arena events off', () => {
       session.addConnection('guest');
       session.handleMessage('guest', '{"version":1,"kind":"join-request","sequence":1,"playerIds":[],"autoSlot":true}');
       session.handleMessage('guest', '{"version":1,"kind":"ready-request","sequence":2}');
+      expect(session.phase).not.toBe('running');
       session.handleMessage('host', '{"version":1,"kind":"start-request","sequence":3}');
       expect(session.phase).toBe('running');
       expect(session.snapshot().state.arena).toBe('mesku');
