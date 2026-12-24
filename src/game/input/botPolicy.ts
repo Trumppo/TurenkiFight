@@ -223,6 +223,15 @@ export function botItemIntent(state: GameState, playerId: string, seed: number):
 }
 
 /**
+ * True when walking from the bot to 	o would end in or cross an arena event's
+ * band. The walk to a grab does not steer around danger, so it is not started.
+ */
+function leadsIntoBand(from: Fighter, to: Fighter, { band }: BotDanger): boolean {
+  return !!band && Math.min(from.y, to.y) <= band.maxY + BOT_TUNING.hazardMargin
+    && Math.max(from.y, to.y) >= band.minY - BOT_TUNING.hazardMargin;
+}
+
+/**
  * The downed opponent this bot wants to pick up, if any. It leaves the body
  * alone while a standing opponent is inside punch reach.
  */
@@ -238,6 +247,7 @@ function bodyToLift(state: GameState, self: Fighter, target: Fighter | undefined
   const danger = botDanger(state, profile);
   return state.fighters
     .filter(body => canLift(self, body) && manhattan(body, self) <= profile.bodyGrabRadius && !isUnsafe(body, danger)
+      && !leadsIntoBand(self, body, danger)
       && body.downTicks! > BODY_PICKUP_TICKS + BOT_TUNING.grabTimeMargin)
     .sort((a, b) => manhattan(a, self) - manhattan(b, self) || a.id.localeCompare(b.id))[0];
 }
@@ -319,6 +329,7 @@ function wantsStandingGrab(state: GameState, self: Fighter, target: Fighter, see
   if (Math.abs(target.x - self.x) > BOT_TUNING.standingGrabApproach || Math.abs(target.y - self.y) > BOT_TUNING.attackDepth) {
     return false;
   }
+  if (leadsIntoBand(self, target, botDanger(state, botProfile(state, self.id, seed)))) return false;
   const window = Math.floor(matchTick(state) / BOT_TUNING.standingGrabPeriod);
   const chance = isGuardRooted(target) ? BOT_TUNING.guardedGrabChance : botProfile(state, self.id, seed).standingGrabChance;
   return noise(seed, self.id, window, 11) < chance;

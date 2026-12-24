@@ -3,7 +3,7 @@
  * must not stand. Everything is a pure function of the state and the seed, so a
  * restored snapshot continues exactly like the original match.
  */
-import { arenaRules, hazardPhaseAt, hazardWarningStart, type HazardBand } from '../simulation/arenas';
+import { activeHazard, hazardPhaseAt, hazardWarningStart, type HazardBand } from '../simulation/arenas';
 import { matchTick } from '../simulation/matchTick';
 import { modeRules } from '../simulation/modes';
 import { zoneRangeAt, type ZoneRange } from '../simulation/zone';
@@ -77,12 +77,12 @@ export function chooseTarget(state: GameState, self: Fighter, seed: number): Fig
   return best;
 }
 
-/** Ground a bot keeps off: a collapsing shelf and the outside of the zone. */
+/** Ground a bot keeps off: an arena event's band and the outside of the zone. */
 export type BotDanger = { readonly band?: HazardBand; readonly zone?: ZoneRange };
 
 export function botDanger(state: GameState, profile: BotProfile): BotDanger {
   const now = matchTick(state);
-  const hazard = arenaRules(state.arena).hazard;
+  const hazard = activeHazard(state);
   let band: HazardBand | undefined;
   if (hazard) {
     const phase = hazardPhaseAt(now, hazard);

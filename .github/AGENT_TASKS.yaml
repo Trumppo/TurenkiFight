@@ -3012,13 +3012,19 @@ tasks:
   - id: ARENA-EVENTS-N4
     title: One telegraphed event each for the station, the workers' hall and Mesku
     assigned_role: coder-session
-    status: backlog
+    session_id: ses_d57589602ffeKKfXHUmL19gtYI
+    status: review
+    branch: logic/arena-events-n4
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/257
     priority: P2
-    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    specification: docs/ARENA_EVENTS.md
     depends_on: []
-    scope: [src, server, tests, docs]
+    scope: [src, server, index.html, online.html, scripts/art, public/assets/hazards, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
     acceptance:
       - Readable warning, bots avoid it, can be switched off
+    out_of_scope: [shrinking-field, protocol-version, transport]
+    notes: "Owner request via the planning session, 2026-12-24. Do not merge without the owner."
+    last_updated: "2026-12-24"
 
   - id: MORE-ITEMS-N5
     title: Further melee and throwable items as data plus art

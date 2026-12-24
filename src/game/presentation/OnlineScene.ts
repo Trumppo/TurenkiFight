@@ -171,13 +171,14 @@ export class OnlineScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const now = this.controller.now();
     const state = this.controller.renderState(now);
-    this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena);
+    this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena, state?.hazards);
     const lobby = this.controller.lobbyState;
     const hasAuthoritativeLobby = lobby.requiredPlayerIds.length > 0;
     const authoritativeArena = state !== null ? state.arena ?? 'station'
       : hasAuthoritativeLobby ? lobby.arena : this.activeArenaId;
     if (state !== null || hasAuthoritativeLobby) this.setArenaBackdrop(authoritativeArena);
-    this.stationEvent?.update(state ? matchTick(state) : 0, state?.phase === 'fighting' && authoritativeArena === 'station');
+    this.stationEvent?.update(state ? matchTick(state) : 0,
+      state?.phase === 'fighting' && authoritativeArena === 'station' && state.hazards === false);
     // Null with a server that sends none; effects then follow state changes.
     const events = this.controller.takeEvents();
     // A missing snapshot ends the observed match; the next one starts fresh.
@@ -281,8 +282,9 @@ export class OnlineScene extends Phaser.Scene {
   /** Development harness hook for rendering a supplied authoritative snapshot without stepping it. */
   debugRenderSnapshot(state: GameState | null): void {
     if (state) this.setArenaBackdrop(state.arena ?? 'station');
-    this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena);
-    this.stationEvent?.update(state ? matchTick(state) : 0, state?.phase === 'fighting' && (state?.arena ?? 'station') === 'station');
+    this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena, state?.hazards);
+    this.stationEvent?.update(state ? matchTick(state) : 0,
+      state?.phase === 'fighting' && (state.arena ?? 'station') === 'station' && state.hazards === false);
     this.drawZone(state);
     this.itemPresentation?.draw(state);
     this.renderHud(state);
@@ -316,7 +318,7 @@ export class OnlineScene extends Phaser.Scene {
   /** Read-only tick/arena-derived hazard state for browser parity QA. */
   debugArenaHazard(): ReturnType<ArenaTelegraphPresentation['diagnostics']> {
     return this.arenaTelegraph?.diagnostics() ?? {
-      active: false, phase: 'idle', bandVisible: false, warningStart: 0, cueCount: 0, damageFeedback: false,
+      active: false, phase: 'idle', bandVisible: false, warningStart: 0, cueCount: 0, damageFeedback: false, art: null,
     };
   }
 
@@ -376,7 +378,7 @@ export class OnlineScene extends Phaser.Scene {
           const previousPosition = this.previous.get(fighter.id);
           if (this.lastHazardFeedbackTick !== state.tick && previousPosition && !hazardDamagePreemptedByKnockout(state, fighter) && observedHazardDamage(
             this.lastPresentedTick, matchTick(state), state.arena, state.phase === 'fighting',
-            lastHealth, fighter.health, previousPosition.y, fighter.y,
+            lastHealth, fighter.health, previousPosition.y, fighter.y, state.hazards,
           )) {
             this.lastHazardFeedbackTick = state.tick;
             this.arenaTelegraph?.notifyDamage(matchTick(state));
@@ -421,7 +423,7 @@ export class OnlineScene extends Phaser.Scene {
     if (state) {
       this.lastPresentedTick = matchTick(state);
       this.stationLayers?.update(matchTick(state), reducedMotion);
-      this.arenaTelegraph?.update(matchTick(state), state.phase === 'fighting', state.arena);
+      this.arenaTelegraph?.update(matchTick(state), state.phase === 'fighting', state.arena, state.hazards);
     }
     this.observeImpacts(state, reducedMotion, events);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);

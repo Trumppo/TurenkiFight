@@ -14,10 +14,13 @@ import type { GameState, ModeId } from '../src/game/simulation/types';
 const IDS = ['P1', 'P2', 'P3', 'P4'] as const;
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
 
-/** Items are off: the hall has its own selection since N5 and otherwise plays like the station. */
+/**
+ * Items and events off: the hall has its own selection (N5) and event (N4), and otherwise plays like the
+ * station.
+ */
 function botMatch(mode: ModeId, arena: 'tyovaentalo' | undefined, ticks: number): GameState {
   let state = createState({
-    ids: [...IDS], phase: 'fighting', mode, items: false, ...(arena ? { arena } : {}),
+    ids: [...IDS], phase: 'fighting', mode, items: false, hazards: false, ...(arena ? { arena } : {}),
     ...(mode === 'wave' ? { teams: { P1: 'players', P2: 'enemies', P3: 'enemies', P4: 'enemies' } } : {}),
   });
   for (let i = 0; i < ticks && state.phase === 'fighting'; i++) state = step(state, botInputs(state, [...IDS], 7));
@@ -25,9 +28,9 @@ function botMatch(mode: ModeId, arena: 'tyovaentalo' | undefined, ticks: number)
 }
 
 describe('Turengin työväentalo arena', { timeout: 30_000 }, () => {
-  it('is a selectable arena without a hazard of its own', () => {
+  it('is a selectable arena with an event of its own', () => {
     expect(ARENA_RULE_IDS).toContain('tyovaentalo');
-    expect(arenaRules('tyovaentalo').hazard).toBeNull();
+    expect(arenaRules('tyovaentalo').hazard).not.toEqual(arenaRules().hazard);
     expect(resolveArenaSelection('?arena=tyovaentalo')).toMatchObject({ notice: null, backdropPath: 'assets/tyovaentalo/backdrop.png' });
   });
 
@@ -39,7 +42,7 @@ describe('Turengin työväentalo arena', { timeout: 30_000 }, () => {
   });
 
   it.each(['score-brawl', 'last-man-standing', 'deathmatch', 'wave'] as const)(
-    'plays %s with bots and no items exactly like the station, and keeps its id on the wire', mode => {
+    'plays %s with bots, no items and events off exactly like the station, and keeps its id on the wire', mode => {
       const here = botMatch(mode, 'tyovaentalo', 600);
       const { arena, ...rest } = here;
       expect(arena).toBe('tyovaentalo');

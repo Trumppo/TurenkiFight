@@ -25,7 +25,7 @@ Owner feedback (2026-12-24): bots should move far more, use the whole move set, 
 - **Moves:** punch, kick, jump kick, guard, standing throw, picking up and throwing a downed fighter, swinging and throwing items.
 - **Items:** walks to them, leaves a far one to a fighter standing much closer, and skips those on dangerous ground.
 - **Reactions:** after `reactionTicks` it may guard a strike, or step or hop out of the way of a strike, a thrown item or a thrown body.
-- **Danger:** leaves the K-kauppa shelf band during the warning and stays inside the Deathmatch zone, including the next stage.
+- **Danger:** leaves an arena event's band (see `ARENA_EVENTS.md`) during the warning, does not start a grab or a lift whose walk would end in or cross it, and stays inside the Deathmatch zone, including the next stage.
 - **Not too good:** it hesitates (`aggression`), misjudges distance (`mistakeChance`) and notices things late.
 
 ## Personalities

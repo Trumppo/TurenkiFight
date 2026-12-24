@@ -10,6 +10,7 @@ import { MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation
 export type LocalMatchOptions = {
   botDifficulty: BotDifficulty;
   items: boolean;
+  hazards: boolean;
   durationMinutes: MatchDurationMinutes;
 };
 
@@ -22,6 +23,7 @@ export function loadMatchOptions(): LocalMatchOptions {
   return {
     botDifficulty: isBotDifficulty(stored.botDifficulty) ? stored.botDifficulty : 'normal',
     items: stored.items !== false,
+    hazards: stored.hazards !== false,
     durationMinutes: MATCH_DURATION_MINUTES.includes(minutes) ? minutes : DEFAULT_MATCH_MINUTES,
   };
 }
@@ -43,6 +45,7 @@ export function matchOptionsSummary(options: LocalMatchOptions): string {
   return [
     options.botDifficulty === 'normal' ? '' : ` · BOT LEVEL ${options.botDifficulty.toUpperCase()}`,
     options.items ? '' : ' · ITEMS OFF',
+    options.hazards ? '' : ' · EVENTS OFF',
     options.durationMinutes === DEFAULT_MATCH_MINUTES ? '' : ` · ${options.durationMinutes} MIN`,
   ].join('');
 }

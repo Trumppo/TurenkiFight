@@ -77,7 +77,7 @@ const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'c
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for default match options, or outside wave mode for `wave`. */
-const optionalStateKeys = ['startTick', 'hitStopTicks', 'objects', 'wave', 'arena', 'botDifficulty', 'itemsOff'];
+const optionalStateKeys = ['startTick', 'hitStopTicks', 'objects', 'wave', 'arena', 'hazards', 'botDifficulty', 'itemsOff'];
 const stateKeys = [...requiredStateKeys, 'mode', ...optionalStateKeys];
 /**
  * Non-default arena ids accepted on the wire. Derived from the arena rule
@@ -409,6 +409,11 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
     throw new Error('Malformed simulation state');
   }
   // Match options are written only when they differ from the defaults.
+  // Events are on when the field is absent, so only `false` is canonical.
+  const hazards = has(state, 'hazards') ? state.hazards : undefined;
+  if (hazards !== undefined && hazards !== false) {
+    throw new Error('Malformed simulation state');
+  }
   const botDifficulty = has(state, 'botDifficulty') ? state.botDifficulty : undefined;
   if (has(state, 'botDifficulty') && !isChosenBotDifficulty(botDifficulty)) throw new Error('Malformed simulation state');
   if (has(state, 'itemsOff') && state.itemsOff !== true) throw new Error('Malformed simulation state');
@@ -491,6 +496,7 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
       ...(mode === undefined ? {} : { mode: mode as ModeId }),
       ...(wave ? { wave } : {}),
       ...(arena === undefined ? {} : { arena: arena as ArenaId }),
+      ...(hazards === false ? { hazards } : {}),
       ...(botDifficulty === undefined ? {} : { botDifficulty: botDifficulty as ChosenBotDifficulty }),
       ...(state.itemsOff === true ? { itemsOff: true as const } : {}),
     },

@@ -201,6 +201,7 @@ export class AuthoritativeWsSession {
   private durationMinutes: MatchDurationMinutes = 2;
   private botDifficulty: BotDifficulty = 'normal';
   private items = true;
+  private hazards = true;
   private readonly snapshotInterval: number;
   private readonly snapshotHz: SnapshotHz;
   private readonly maxLead: number;
@@ -611,6 +612,7 @@ export class AuthoritativeWsSession {
       }
       if (config.mode !== this.mode || config.arena !== this.arena ||
           (config.botDifficulty ?? 'normal') !== this.botDifficulty || (config.items ?? true) !== this.items ||
+          (config.hazards ?? true) !== this.hazards ||
           config.durationMinutes !== this.durationMinutes || config.playerCount !== this.playerIds.length ||
           (config.botCount ?? 0) !== this.botCount) {
         // Everyone agreed to a different match.
@@ -1227,6 +1229,7 @@ export class AuthoritativeWsSession {
     this.botCount = config.botCount ?? 0;
     this.botDifficulty = config.botDifficulty ?? 'normal';
     this.items = config.items ?? true;
+    this.hazards = config.hazards ?? true;
     this.state = this.createLobbyState();
   }
 
@@ -1243,7 +1246,7 @@ export class AuthoritativeWsSession {
 
   /** The room's options that differ from the defaults, for a new state or the lobby. */
   private matchOptions() {
-    return matchOptionsSetup({ botDifficulty: this.botDifficulty, items: this.items });
+    return matchOptionsSetup({ botDifficulty: this.botDifficulty, items: this.items, hazards: this.hazards });
   }
 
   private readyPlayerIds(): string[] {

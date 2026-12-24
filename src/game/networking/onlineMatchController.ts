@@ -122,6 +122,7 @@ export type OnlineLobbyState = {
   readonly botPlayerIds: readonly string[];
   readonly botDifficulty: BotDifficulty;
   readonly items: boolean;
+  readonly hazards: boolean;
 };
 
 const ROOM_ID = 'match';
@@ -175,7 +176,7 @@ export class OnlineMatchController {
   private playerIdValue = '';
   private roomCodeValue = '';
   private urlValue = '';
-  private lobbyStateValue: OnlineLobbyState = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true };
+  private lobbyStateValue: OnlineLobbyState = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true };
 
   private statusValue: OnlineStatus = { state: 'idle', message: 'Not connected.' };
   private snapshots: TimedSnapshot[] = [];
@@ -380,6 +381,7 @@ export class OnlineMatchController {
           botPlayerIds: [...state.botPlayerIds],
           botDifficulty: state.botDifficulty,
           items: state.items,
+          hazards: state.hazards,
         };
         this.emitStatus();
       },
@@ -685,7 +687,7 @@ export class OnlineMatchController {
     this.matchStartedAt = null;
     this.matchResultValue = null;
     this.identityMap = new Map();
-    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true };
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true };
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
     this.roomCodeValue = '';
@@ -832,7 +834,7 @@ export class OnlineMatchController {
     this.disconnecting = false;
     this.roomCodeValue = '';
     this.identityMap = new Map();
-    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true };
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true };
   }
 
   /** Drops a finished socket so this page can connect again without a reload. */

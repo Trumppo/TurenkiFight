@@ -49,17 +49,25 @@ export type PersonalityTally = {
 
 export type PersonalityOf = (state: GameState, playerId: string, seed: number) => string;
 
-export type BotMatchSetup = { mode: ModeId; arena?: ArenaId; players: number; seed: number; limit?: number };
+export type BotMatchSetup = {
+  mode: ModeId; arena?: ArenaId; players: number; seed: number; limit?: number;
+  /** Arena events; see botMatchState for the default. */
+  hazards?: boolean;
+};
 
 export function botMatchState(setup: BotMatchSetup): { state: GameState; ids: string[] } {
   const ids = Array.from({ length: setup.players }, (_, index) => `P${index + 1}`);
   const teams = setup.mode === 'wave'
     ? Object.fromEntries(ids.map((id, index) => [id, index < ids.length / 2 ? 'players' as const : 'enemies' as const]))
     : undefined;
+  // The baseline these matches are compared with had the K-kauppa shelf only, so by default the later
+  // events stay off (ARENA-EVENTS-N4). tests/arena-events-bots.test.ts compares them on and off.
+  const hazards = setup.hazards ?? setup.arena === 'kkauppa';
   const state = createState({
     ids, phase: 'countdown', mode: setup.mode,
     ...(setup.arena ? { arena: setup.arena } : {}),
     ...(teams ? { teams } : {}),
+    ...(hazards ? {} : { hazards: false }),
   });
   return { state, ids };
 }

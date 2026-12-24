@@ -64,12 +64,14 @@ describe('M1.5 robustness: seeded deterministic simulation', () => {
     }
   }, 30000);
 
-  it('completes 1,000 seeded full-length 120-second four-player matches', () => {
+  it('completes 1,000 seeded full-length 120-second four-player matches', async () => {
     // Independent full-match campaign: seeds 1..1000, 7,200 active ticks each.
     // Keep the per-tick input generation sparse to make this CI-friendly, while
     // still exercising all input sources and attack phases during every match.
     const checksums = new Set<string>();
     for (let seed = 1; seed <= 1000; seed++) {
+      // Over a minute on a slow runner: let the worker answer the test runner in between.
+      if (seed % 50 === 0) await new Promise(resolve => setTimeout(resolve, 0));
       const random = rng(seed);
       let state = createState([...ids], 'fighting');
       const digest = createHash('sha256');

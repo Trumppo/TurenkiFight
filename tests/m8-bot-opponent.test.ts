@@ -30,7 +30,8 @@ function humanInput(state: GameState): PlayerInput {
 }
 
 function runBotMatch(mode: ModeId): { state: GameState; events: GameEvent[]; ticks: number } {
-  let state = createState({ ids: ['P1', 'P2', 'P3', 'P4'], phase: 'countdown', mode });
+  // Events off: these pins record combat; the station's train has its own tests.
+  let state = createState({ ids: ['P1', 'P2', 'P3', 'P4'], phase: 'countdown', mode, hazards: false });
   const events: GameEvent[] = [];
   const limit = COUNTDOWN_TICKS + MATCH_TICKS + 10;
   let ticks = 0;
@@ -245,7 +246,10 @@ describe('M8 bot match determinism', () => {
     // More items (N5): the station also spawns an umbrella. Pins before this one:
     // state f91a6dc490dd82eca62f9c9bd80e17b71319be16d6539cc9f883e77c71439aa2,
     // events ccaca83cbe926e69217ff5958148b5295dbb3dff3c0b152aa03da5640088f4ca.
-    expect(hash(run.state)).toBe('12d4ff61038bc6d22497acbdcab653536e94e72ba06dede0e862ef46c232d83c');
+    // The pins predate the event switch; apart from that one field the bytes are the same.
+    const { hazards, ...pinned } = run.state;
+    expect(hazards).toBe(false);
+    expect(hash(pinned)).toBe('12d4ff61038bc6d22497acbdcab653536e94e72ba06dede0e862ef46c232d83c');
     expect(hash(run.events)).toBe('dba92c87f6350a84f6f844afed567f38bbc747f7d4c03da21268bdc406b07424');
   });
 });

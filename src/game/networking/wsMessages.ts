@@ -91,7 +91,7 @@ export type WsServerMessage =
       /** Seated, always-ready players the server plays itself. Omitted when there are none. */
       botPlayerIds?: string[];
       /** Match options, each omitted at its default. */
-      botDifficulty?: ChosenBotDifficulty; items?: false }
+      botDifficulty?: ChosenBotDifficulty; items?: false; hazards?: false }
   | {
       version: typeof WS_SERVER_PROTOCOL_VERSION;
       kind: 'match-start';
@@ -291,9 +291,10 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
     case 'lobby-state': {
       const bots = own(value, 'botPlayerIds') ? value.botPlayerIds : undefined;
       if (!keys(value, ['version', 'kind', 'requiredPlayerIds', 'playerIds', 'readyPlayerIds', 'hostPlayerId', 'mode', 'arena', 'durationMinutes',
-        ...['botPlayerIds', 'botDifficulty', 'items'].filter(key => own(value, key))]) ||
+        ...['botPlayerIds', 'botDifficulty', 'items', 'hazards'].filter(key => own(value, key))]) ||
           (own(value, 'botDifficulty') && !isChosenBotDifficulty(value.botDifficulty)) ||
           (own(value, 'items') && value.items !== false) ||
+          (own(value, 'hazards') && value.hazards !== false) ||
           !slotIds(value.requiredPlayerIds) || value.requiredPlayerIds.length < 1 ||
           !slotIds(value.playerIds) || !slotIds(value.readyPlayerIds) ||
           !(value.hostPlayerId === null || isSessionIdentifier(value.hostPlayerId)) ||
@@ -320,6 +321,7 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         ...(bots === undefined ? {} : { botPlayerIds: [...bots as string[]] }),
         ...(own(value, 'botDifficulty') ? { botDifficulty: value.botDifficulty as ChosenBotDifficulty } : {}),
         ...(own(value, 'items') ? { items: false as const } : {}),
+        ...(own(value, 'hazards') ? { hazards: false as const } : {}),
       };
     }
     case 'match-start':

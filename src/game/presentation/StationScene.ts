@@ -907,8 +907,9 @@ export class StationScene extends Phaser.Scene {
     this.itemPresentation?.observe(this.state);
     const reducedMotion = this.reducedMotionQuery?.matches ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const arena = this.state.arena;
-    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);
-    this.stationEvent?.update(this.state.tick, this.state.phase === 'fighting');
+    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
+    // With events off the station keeps its harmless platform lights.
+    this.stationEvent?.update(this.state.tick, this.state.phase === 'fighting' && this.state.hazards === false);
     drawZoneGraphics(this.zoneGraphics!, zonePresentation(this.state, reducedMotion), this.state.tick);
     const liveIds = new Set(this.state.fighters.map(fighter => fighter.id));
     for (const [id, sprite] of this.fighterSprites) {
@@ -945,7 +946,7 @@ export class StationScene extends Phaser.Scene {
       if (prev && f.health < prev.health) this.hitFlash.set(f.id, this.state.tick + 12);
       if (prev && this.lastHazardFeedbackTick !== this.state.tick && !hazardDamagePreemptedByKnockout(this.state, f) && observedHazardDamage(
         this.lastDrawTick ?? this.state.tick - 1, this.state.tick, arena, this.state.phase === 'fighting',
-        prev.health, f.health, prev.y, f.y,
+        prev.health, f.health, prev.y, f.y, this.state.hazards,
       )) {
         this.lastHazardFeedbackTick = this.state.tick;
         this.arenaTelegraph?.notifyDamage(this.state.tick);
@@ -977,7 +978,7 @@ export class StationScene extends Phaser.Scene {
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);
-    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena);
+    this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
     this.itemPresentation?.draw(this.state);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
     this.renderDomHud();
@@ -1093,6 +1094,7 @@ export class StationScene extends Phaser.Scene {
     bindOption('bot-difficulty', () => this.matchOptions.botDifficulty,
       chosen => ({ botDifficulty: chosen as LocalMatchOptions['botDifficulty'] }));
     bindOption('match-items', () => this.matchOptions.items ? 'on' : 'off', chosen => ({ items: chosen !== 'off' }));
+    bindOption('match-events', () => this.matchOptions.hazards ? 'on' : 'off', chosen => ({ hazards: chosen !== 'off' }));
     bindOption('match-length', () => String(this.matchOptions.durationMinutes),
       chosen => ({ durationMinutes: Number(chosen) as LocalMatchOptions['durationMinutes'] }));
     this.selectedPlayerCount = this.readPlayerCount();

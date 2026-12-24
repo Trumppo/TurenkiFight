@@ -236,7 +236,8 @@ interface ItemFixtureRun {
  * picked up. This also counts a point-blank throw that breaks in the same tick.
  */
 function runEightBotFixture(mode: ModeId, limit: number, seed = BOT_SEED): ItemFixtureRun {
-  let state = createState(BOT_IDS, 'countdown', { mode });
+  // Events off: these fixtures record bot habits; the station's train has its own tests.
+  let state = createState(BOT_IDS, 'countdown', { mode, hazards: false });
   const events: GameEvent[] = [];
   let pickups = 0;
   let throws = 0;

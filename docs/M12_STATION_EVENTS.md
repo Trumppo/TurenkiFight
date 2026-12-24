@@ -2,6 +2,9 @@
 
 **Status:** Design spec, 2026-11-07. Part of the active long-term goal (M12). Presentation only.
 
+**Since ARENA-EVENTS-N4** this harmless sequence runs only with arena events off. With them on the
+station has a damaging train instead: [ARENA_EVENTS.md](ARENA_EVENTS.md).
+
 ## 1. What this is, and what it is not
 
 `M12_OBJECTS.md` lists "station events: the train warning becomes a shared hazard in more modes". Adding **damage**

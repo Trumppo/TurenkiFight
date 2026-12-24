@@ -19,12 +19,17 @@ export type MatchOptions = {
   readonly botDifficulty?: BotDifficulty;
   /** False turns arena items off. */
   readonly items?: boolean;
+  /** False turns the arena's event off (see `arenas.ts`). */
+  readonly hazards?: boolean;
 };
 
 /** Only what differs from the defaults, ready to spread into a match setup, message or room. */
-export function matchOptionsSetup(options: MatchOptions): { botDifficulty?: ChosenBotDifficulty; items?: false } {
+export function matchOptionsSetup(options: MatchOptions): {
+  botDifficulty?: ChosenBotDifficulty; items?: false; hazards?: false;
+} {
   return {
     ...(isChosenBotDifficulty(options.botDifficulty) ? { botDifficulty: options.botDifficulty } : {}),
     ...(options.items === false ? { items: false as const } : {}),
+    ...(options.hazards === false ? { hazards: false as const } : {}),
   };
 }

@@ -66,6 +66,7 @@ const roomDuration = document.getElementById('room-duration') as HTMLSelectEleme
 const roomBotCount = document.getElementById('room-bot-count') as HTMLSelectElement;
 const roomBotDifficulty = document.getElementById('room-bot-difficulty') as HTMLSelectElement;
 const roomItems = document.getElementById('room-items') as HTMLSelectElement;
+const roomEvents = document.getElementById('room-events') as HTMLSelectElement;
 const lobbyBots = document.getElementById('online-lobby-bots') as HTMLSelectElement;
 const lobbyBotsRow = document.getElementById('online-lobby-bots-row') as HTMLElement;
 // On the LAN host one computer is one player: the server picks the slot, and
@@ -110,8 +111,9 @@ const lobbyPlayerCount = document.getElementById('lobby-player-count') as HTMLSe
 const lobbyDuration = document.getElementById('lobby-duration') as HTMLSelectElement;
 const lobbyBotDifficulty = document.getElementById('lobby-bot-difficulty') as HTMLSelectElement;
 const lobbyItems = document.getElementById('lobby-items') as HTMLSelectElement;
+const lobbyEvents = document.getElementById('lobby-events') as HTMLSelectElement;
 for (const [target, source] of [[lobbyMode, roomMode], [lobbyArena, roomArena], [lobbyDuration, roomDuration],
-  [lobbyBotDifficulty, roomBotDifficulty], [lobbyItems, roomItems]] as const) {
+  [lobbyBotDifficulty, roomBotDifficulty], [lobbyItems, roomItems], [lobbyEvents, roomEvents]] as const) {
   for (const option of Array.from(source.options)) target.add(new Option(option.text, option.value));
 }
 /** The Back / Select / Share button of a standard pad. */
@@ -480,7 +482,8 @@ function setBotOptions(select: HTMLSelectElement, max: number): void {
 }
 
 /** What the host last asked for, shown until the server says the same or refuses. */
-type RoomChoice = Omit<RoomConfiguration, 'botDifficulty' | 'items'> & { botDifficulty: BotDifficulty; items: boolean };
+type RoomChoice = Omit<RoomConfiguration, 'botDifficulty' | 'items' | 'hazards'> &
+  { botDifficulty: BotDifficulty; items: boolean; hazards: boolean };
 let configDraft: RoomChoice | null = null;
 let renderedConfig = '';
 
@@ -494,6 +497,7 @@ function serverConfig(): RoomChoice {
     botCount: lobby.botPlayerIds.length,
     botDifficulty: lobby.botDifficulty,
     items: lobby.items,
+    hazards: lobby.hazards,
   };
 }
 
@@ -526,6 +530,7 @@ function renderRoomConfig(): void {
   lobbyDuration.value = String(shown.durationMinutes);
   lobbyBotDifficulty.value = shown.botDifficulty;
   lobbyItems.value = shown.items ? 'on' : 'off';
+  lobbyEvents.value = shown.hazards ? 'on' : 'off';
   // As many as there are seats without a human; wave keeps one for the enemies.
   setBotOptions(lobbyBots, Math.max(shown.botCount ?? 0, shown.playerCount - humans - (shown.mode === 'wave' ? 1 : 0)));
   lobbyBots.value = String(shown.botCount ?? 0);
@@ -546,17 +551,18 @@ function changeRoom(): void {
     botCount,
     botDifficulty: lobbyBotDifficulty.value as BotDifficulty,
     items: lobbyItems.value !== 'off',
+    hazards: lobbyEvents.value !== 'off',
   };
   try {
     // Defaults are left out of the message.
-    const { botCount: _, botDifficulty, items, ...rest } = configDraft;
-    controller.requestRoomConfig({ ...rest, ...(botCount ? { botCount } : {}), ...matchOptionsSetup({ botDifficulty, items }) });
+    const { botCount: _, botDifficulty, items, hazards, ...rest } = configDraft;
+    controller.requestRoomConfig({ ...rest, ...(botCount ? { botCount } : {}), ...matchOptionsSetup({ botDifficulty, items, hazards }) });
   } catch (error) {
     configDraft = null;
     showError(error instanceof Error ? error.message : String(error));
   }
 }
-for (const control of [lobbyMode, lobbyArena, lobbyPlayerCount, lobbyDuration, lobbyBotDifficulty, lobbyItems]) {
+for (const control of [lobbyMode, lobbyArena, lobbyPlayerCount, lobbyDuration, lobbyBotDifficulty, lobbyItems, lobbyEvents]) {
   control.addEventListener('change', changeRoom);
 }
 
@@ -636,7 +642,8 @@ function updatePanel(): void {
     });
     setText(lobbySummary, `${lobby.mode.toUpperCase()} · ${lobby.arena.toUpperCase()} · ${lobby.durationMinutes} MIN · ${lobby.playerIds.length}/${lobby.requiredPlayerIds.length} JOINED · ${lobby.readyPlayerIds.length} READY` +
       (botSet.size ? ` · ${botSet.size} BOT${botSet.size === 1 ? '' : 'S'}` : '') +
-      ` · BOT LEVEL ${lobby.botDifficulty.toUpperCase()} · ITEMS ${lobby.items ? 'ON' : 'OFF'}`);
+      ` · BOT LEVEL ${lobby.botDifficulty.toUpperCase()} · ITEMS ${lobby.items ? 'ON' : 'OFF'}` +
+      ` · EVENTS ${lobby.hazards ? 'ON' : 'OFF'}`);
     // Rebuilt only on change; names are inserted as text, never as markup.
     const rosterKey = JSON.stringify(rosterRows);
     if (rosterKey !== renderedRosterKey) {
@@ -708,7 +715,10 @@ function start(url: string, requestedPlayer: string, requestedRoom: string, acti
         playerCount,
         durationMinutes: Number(roomDuration.value) as 1 | 2 | 3,
         ...(Number(roomBotCount.value) ? { botCount: Number(roomBotCount.value) } : {}),
-        ...matchOptionsSetup({ botDifficulty: roomBotDifficulty.value as BotDifficulty, items: roomItems.value !== 'off' }),
+        ...matchOptionsSetup({
+          botDifficulty: roomBotDifficulty.value as BotDifficulty,
+          items: roomItems.value !== 'off', hazards: roomEvents.value !== 'off',
+        }),
       } } : {}),
     });
     setup.hidden = true;
@@ -723,7 +733,7 @@ form.addEventListener('submit', event => {
 });
 function syncRoomAction(): void {
   const creating = roomAction.value === 'create';
-  for (const control of [roomMode, roomArena, roomPlayerCount, roomBotCount, roomDuration, roomBotDifficulty, roomItems]) {
+  for (const control of [roomMode, roomArena, roomPlayerCount, roomBotCount, roomDuration, roomBotDifficulty, roomItems, roomEvents]) {
     control.disabled = !creating;
   }
   document.getElementById('online-connect')!.textContent = creating ? 'Create room' : 'Join room';
@@ -871,7 +881,7 @@ if (import.meta.env.DEV) {
     arenaHazardDiagnostics() {
       const scene = game.scene.getScene('OnlineScene') as OnlineScene | null;
       return scene?.debugArenaHazard() ?? {
-        active: false, phase: 'idle', bandVisible: false, warningStart: 0, cueCount: 0, damageFeedback: false,
+        active: false, phase: 'idle', bandVisible: false, warningStart: 0, cueCount: 0, damageFeedback: false, art: null,
       };
     },
     hudFontSize(): string {

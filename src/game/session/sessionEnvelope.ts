@@ -21,6 +21,8 @@ export type RoomConfiguration = {
   botDifficulty?: ChosenBotDifficulty;
   /** Present only to play without arena items. */
   items?: false;
+  /** Present only to play without arena events. */
+  hazards?: false;
 };
 
 /**
@@ -301,9 +303,10 @@ function readTargetTick(value: unknown): number {
 }
 
 function readRoomConfig(raw: unknown): RoomConfiguration {
-  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount', 'botDifficulty', 'items'].includes(key)) ||
+  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount', 'botDifficulty', 'items', 'hazards'].includes(key)) ||
       (own(raw, 'botDifficulty') && !isBotDifficulty(raw.botDifficulty)) ||
       (own(raw, 'items') && typeof raw.items !== 'boolean') ||
+      (own(raw, 'hazards') && typeof raw.hazards !== 'boolean') ||
       !MODE_IDS.includes(raw.mode as (typeof MODE_IDS)[number]) ||
       !ARENA_RULE_IDS.includes(raw.arena as ArenaRuleId) ||
       !Number.isSafeInteger(raw.playerCount) || (raw.playerCount as number) < MIN_PLAYERS + 1 || (raw.playerCount as number) > MAX_PLAYERS ||
@@ -319,7 +322,7 @@ function readRoomConfig(raw: unknown): RoomConfiguration {
     // Zero is left out, so a room without bots keeps its historical bytes.
     ...(raw.botCount ? { botCount: raw.botCount as number } : {}),
     // Defaults are left out too, and so are not canonical on the wire.
-    ...matchOptionsSetup(raw as { botDifficulty?: BotDifficulty; items?: boolean }),
+    ...matchOptionsSetup(raw as { botDifficulty?: BotDifficulty; items?: boolean; hazards?: boolean }),
   };
 }
 

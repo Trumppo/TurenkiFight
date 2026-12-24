@@ -77,18 +77,29 @@ export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkau
 const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }];
 
 /**
- * First-slice arena table. Only K-kauppa owns a hazard; the other arenas
- * keep `hazard: null`, so Deathmatch's shrinking zone stays a mode rule and no
- * arena/mode combination needs a new branch.
+ * The arena table. Every arena has one fixed event; Deathmatch's shrinking zone
+ * stays a mode rule, so no arena/mode combination needs a new branch. Each
+ * event costs a fighter who never leaves its band 20 HP. See
+ * `docs/ARENA_EVENTS.md`.
  *
- * K-kauppa shelf: a 45 s cycle whose final 3 s are the warning and whose final
- * 2 s are the collapse, hurting the strip in front of the back-wall shelf for
- * 1 HP every 6 ticks (20 HP for a fighter that never leaves the band).
+ * - Station: an express passes along the back edge of the platform (40 s cycle,
+ *   4 s warning, 2 s pass).
+ * - Work hall: a dance line crosses the middle of the yard (35 s, 3.5 s, 2.5 s).
+ * - Mesku: a moped convoy rides along the front of the street (30 s, 3 s, 2 s).
+ * - K-kauppa shelf: a 45 s cycle whose final 3 s are the warning and whose final
+ *   2 s are the collapse, hurting the strip in front of the back-wall shelf.
  */
 export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
   station: {
     id: 'station',
-    hazard: null,
+    hazard: {
+      periodTicks: 2400,
+      warningTicks: 240,
+      activeTicks: 120,
+      band: { minY: 124, maxY: 146 },
+      damagePerTick: 2,
+      damageEveryTicks: 12,
+    },
     // Someone forgot an umbrella on the platform.
     items: ['bottle', 'racket', 'umbrella'],
     spawnPoints: STATION_POINTS,
@@ -96,14 +107,28 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
   },
   mesku: {
     id: 'mesku',
-    hazard: null,
+    hazard: {
+      periodTicks: 1800,
+      warningTicks: 180,
+      activeTicks: 120,
+      band: { minY: 182, maxY: 204 },
+      damagePerTick: 2,
+      damageEveryTicks: 12,
+    },
     items: ['bottle', 'umbrella', 'racket', 'crate'],
     spawnPoints: [{ x: 120, y: 140 }, { x: 264, y: 188 }, { x: 192, y: 138 }],
     stageItems: [{ kind: 'bottle', x: 128, y: 166 }, { kind: 'bottle', x: 256, y: 166 }],
   },
   tyovaentalo: {
     id: 'tyovaentalo',
-    hazard: null,
+    hazard: {
+      periodTicks: 2100,
+      warningTicks: 210,
+      activeTicks: 150,
+      band: { minY: 154, maxY: 176 },
+      damagePerTick: 2,
+      damageEveryTicks: 15,
+    },
     items: ['chair', 'bottle', 'broom'],
     spawnPoints: STATION_POINTS,
     stageItems: [{ kind: 'chair', x: 192, y: 166 }],
@@ -168,6 +193,14 @@ export function arenaRules(arena?: ArenaId): ArenaRules {
   const rules = (ARENA_RULES as Readonly<Record<string, ArenaRules>>)[arena];
   if (!rules) throw new Error(`Unknown arena id: ${String(arena)}`);
   return rules;
+}
+
+/**
+ * The hazard a match actually plays with: its arena's, unless the match was
+ * created with events switched off.
+ */
+export function activeHazard(match: { readonly arena?: ArenaId; readonly hazards?: boolean }): ArenaHazard | null {
+  return match.hazards === false ? null : arenaRules(match.arena).hazard;
 }
 
 /** Idle, warning or active part of the hazard cycle at `tick`. */

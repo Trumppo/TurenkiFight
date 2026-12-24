@@ -99,7 +99,8 @@ describe('bot difficulty', () => {
       for (let seed = 1; seed <= 24; seed += 1) {
         for (const swapped of [false, true]) {
           const level = { P1: swapped ? b : a, P2: swapped ? a : b } as Record<string, BotDifficulty>;
-          let state = createState({ ids: ['P1', 'P2'], phase: 'countdown', durationMinutes: 1 });
+          // Without arena events (N4): this compares bot skill, and the dodging they cause shifts the margin.
+          let state = createState({ ids: ['P1', 'P2'], phase: 'countdown', durationMinutes: 1, hazards: false });
           while (state.phase !== 'results') {
             const current = state;
             state = step(current, current.fighters.map(f =>

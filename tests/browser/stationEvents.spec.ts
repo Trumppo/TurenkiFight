@@ -9,7 +9,8 @@ test('station event is tick-derived, visible only during its window and cues onc
   await page.setViewportSize({ width: 640, height: 360 });
   await enterLocalGame(page, '/');
   await expect(page.locator('#game canvas')).toBeVisible();
-  const fixture = createState(['P1', 'P2', 'P3', 'P4'], 'fighting');
+  // Events off: the harmless platform lights. The train is in arenaEvents.spec.ts.
+  const fixture = createState(['P1', 'P2', 'P3', 'P4'], 'fighting', { hazards: false });
   for (const [index, fighter] of fixture.fighters.entries()) {
     fighter.x = [100, 235, 385, 520][index];
     fighter.y = [230, 240, 250, 260][index];
@@ -114,7 +115,7 @@ test('station event has native and 2x screenshots with the HUD and four fighters
     await page.setViewportSize({ width: size.width, height: size.height });
     await enterLocalGame(page, size.width === 1280 ? '/?scale=2' : '/');
     await expect(page.locator('#game canvas')).toBeVisible();
-    const state = createState(['P1', 'P2', 'P3', 'P4'], 'fighting');
+    const state = createState(['P1', 'P2', 'P3', 'P4'], 'fighting', { hazards: false });
     for (const [index, fighter] of state.fighters.entries()) {
       fighter.x = [100, 235, 385, 520][index];
       fighter.y = [230, 240, 250, 260][index];
@@ -163,7 +164,7 @@ test('online station event derives the identical warning, pass and visibility fr
     const moduleUrl = '/src/game/simulation/step.ts';
     const simulation = await import(/* @vite-ignore */ moduleUrl);
     const api = (window as any).__turenkiOnline;
-    const state = simulation.createState({ ids: ['P1', 'P2'], phase: 'fighting' });
+    const state = simulation.createState({ ids: ['P1', 'P2'], phase: 'fighting', hazards: false });
     state.tick = 3299;
     api.renderHudSnapshotForTest(state);
     const before = {

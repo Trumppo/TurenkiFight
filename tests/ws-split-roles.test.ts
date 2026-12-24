@@ -61,12 +61,17 @@ const FULL_TICKS = 7200;
 //   9274db62d5d6e026ec4aa2f1d6fc514bc76356992639cafd82e1e76409035412
 //   6ff3fcf4899aaeb9e3dfe9514b20396b984232ae8f56b637cdad34c642486846 (events)
 // More items (N5): the third timed item at the station is an umbrella, not a
-// bottle. State before:
+// bottle. Arena events (N4): the express also takes health from the fixture's
+// fighters on the back edge. State before either:
 //   f0798f665c08396323a79589912bce5537062d53d2d5dc2e5358a45220435d80
-const FULL_FINAL_STATE_SHA256 = '55ea458b03cb97715231f163b9ba27bc013bef3b2c2366da2d76970428219b90';
-// Events before more items (N5):
+// With items only (main): 55ea458b03cb97715231f163b9ba27bc013bef3b2c2366da2d76970428219b90
+// With events only: 216c632765bf45b0af087e588848afe51c2bebf79f41a499055fbbc500c2709c
+const FULL_FINAL_STATE_SHA256 = 'c5f92ded589009a2b7423dc0147d6ba36c21ecf600801333269a7b7f701f6da3';
+// Events before either:
 //   89f69d592d5707990c55404328552d0cd6c3edecb5197e94bdc26488a4618ef5
-const FULL_ORDERED_EVENTS_SHA256 = 'cb019bb623f36a62a860b36d3d41c7f48a90942fba42e9493f04ac84753dd604';
+// With items only (main): cb019bb623f36a62a860b36d3d41c7f48a90942fba42e9493f04ac84753dd604
+// With events only: c4018caff3e00979bd2a19d1ddd77109941900ccf1c84ac9ffc4ac7c24c2cb56
+const FULL_ORDERED_EVENTS_SHA256 = 'd7b5faa5b262a7cf2eb3ba6cda1002ff5d33981d267e6ff18c0c5f4ad095e598';
 
 type Deferred<T> = {
   promise: Promise<T>;

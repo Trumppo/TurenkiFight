@@ -32,7 +32,7 @@ export type SessionClientHandlers = {
   onWelcome?: (info: { connectionId: string; roomId: string }) => void;
   onJoinResult?: (info: { accepted: boolean; playerIds: readonly string[]; code?: string }) => void;
   onRoster?: (playerIds: readonly string[]) => void;
-  onLobbyState?: (state: { requiredPlayerIds: readonly string[]; playerIds: readonly string[]; readyPlayerIds: readonly string[]; hostPlayerId: string | null; mode: string; arena: string; durationMinutes: number; botPlayerIds: readonly string[]; botDifficulty: BotDifficulty; items: boolean }) => void;
+  onLobbyState?: (state: { requiredPlayerIds: readonly string[]; playerIds: readonly string[]; readyPlayerIds: readonly string[]; hostPlayerId: string | null; mode: string; arena: string; durationMinutes: number; botPlayerIds: readonly string[]; botDifficulty: BotDifficulty; items: boolean; hazards: boolean }) => void;
   /** Complete replacement of every non-default name and costume. */
   onIdentities?: (players: readonly WsPlayerIdentity[]) => void;
   onMatchStart?: (info: {
@@ -246,6 +246,7 @@ export class SessionClientCore {
           botPlayerIds: [...message.botPlayerIds ?? []],
           botDifficulty: message.botDifficulty ?? 'normal',
           items: message.items ?? true,
+          hazards: message.hazards ?? true,
         });
         return;
       case 'identities':
