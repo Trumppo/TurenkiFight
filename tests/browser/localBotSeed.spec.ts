@@ -19,7 +19,7 @@ async function playOnce(page: Page): Promise<number> {
 }
 
 test('every local match draws its own bot seed, so a slot does not keep one personality', async ({ page }) => {
-  await enterLocalGame(page, '/');
+  await enterLocalGame(page, '/', null);
   const seeds = [await playOnce(page), await playOnce(page), await playOnce(page)];
   expect(new Set(seeds).size).toBe(3);
 });

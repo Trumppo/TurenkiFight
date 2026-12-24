@@ -15,8 +15,7 @@ test('ALL BOTS starts a visibly bot-driven P1-P8 match, finishes unattended, and
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
-  // The bot seed is drawn per match; the pins below need a known one.
-  await enterLocalGame(page, '/?botSeed=24301');
+  await enterLocalGame(page, '/');
   await expect(page.locator('#game canvas')).toBeVisible();
   await expect(page.locator('#all-bots-match')).toBeVisible();
   await expect(page.locator('#lobby-actions')).toContainText('P1 is bot-driven');
