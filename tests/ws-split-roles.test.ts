@@ -60,8 +60,13 @@ const FULL_TICKS = 7200;
 // ground item is removed after 30 s. State before:
 //   9274db62d5d6e026ec4aa2f1d6fc514bc76356992639cafd82e1e76409035412
 //   6ff3fcf4899aaeb9e3dfe9514b20396b984232ae8f56b637cdad34c642486846 (events)
-const FULL_FINAL_STATE_SHA256 = 'f0798f665c08396323a79589912bce5537062d53d2d5dc2e5358a45220435d80';
-const FULL_ORDERED_EVENTS_SHA256 = '89f69d592d5707990c55404328552d0cd6c3edecb5197e94bdc26488a4618ef5';
+// More items (N5): the third timed item at the station is an umbrella, not a
+// bottle. State before:
+//   f0798f665c08396323a79589912bce5537062d53d2d5dc2e5358a45220435d80
+const FULL_FINAL_STATE_SHA256 = '55ea458b03cb97715231f163b9ba27bc013bef3b2c2366da2d76970428219b90';
+// Events before more items (N5):
+//   89f69d592d5707990c55404328552d0cd6c3edecb5197e94bdc26488a4618ef5
+const FULL_ORDERED_EVENTS_SHA256 = 'cb019bb623f36a62a860b36d3d41c7f48a90942fba42e9493f04ac84753dd604';
 
 type Deferred<T> = {
   promise: Promise<T>;

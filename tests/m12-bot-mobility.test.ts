@@ -402,10 +402,12 @@ describe('M12 bot mobility fixtures', () => {
     // Lively bots re-pin. Before: 31 jumps (3.81), 27 jumpkick hits.
     // Fetching bots dodge too (without hopping): was 67 (8.24), 61 jumpkick hits
     // by all but P7.
-    expect(run.totalJumps).toBe(62);
-    expect(run.jumpsPerBotMinute).toBeCloseTo(7.62, 1);
+    // More items (N5): the station also spawns an umbrella. Before: 62 jumps
+    // (7.62), 51 jumpkick hits.
+    expect(run.totalJumps).toBe(67);
+    expect(run.jumpsPerBotMinute).toBeCloseTo(8.24, 1);
     expect(run.jumpsPerBotMinute).toBeGreaterThan(2);
-    expect(run.jumpkickHits).toBe(51);
+    expect(run.jumpkickHits).toBe(57);
     expect(run.jumpkickAttackers).toEqual(BOT_IDS);
     expect(run.airbornePct).toBeLessThan(20);
     // All eight hop, the jumpers most.

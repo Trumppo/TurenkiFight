@@ -59,7 +59,7 @@ class Context {
 }
 
 const COMBAT: readonly AudioCue[] = ['hit', 'kick', 'jump', 'land', 'ko', 'racket-hit', 'item-break',
-  'heavy-hit', 'body-land', 'block'];
+  'heavy-hit', 'body-land', 'block', 'umbrella-hit', 'broom-hit', 'chair-crash', 'crate-clatter'];
 
 function shapeOf(cue: AudioCue): VoiceShape {
   const asset = PLACEHOLDER_CUE_ASSETS[cue];

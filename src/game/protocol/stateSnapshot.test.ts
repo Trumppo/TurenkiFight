@@ -27,10 +27,10 @@ const rejectsState = (state: unknown) =>
   expect(() => parseStateSnapshot({ version: 1, state })).toThrow();
 const acceptsState = (state: unknown) =>
   expect(() => parseStateSnapshot({ version: 1, state })).not.toThrow();
-const attackDuration = (move: 'punch' | 'kick' | 'jumpkick' | 'swing' | 'toss') =>
+const attackDuration = (move: 'punch' | 'kick' | 'jumpkick' | 'swing' | 'toss' | 'poke' | 'sweep' | 'heave') =>
   MOVES[move].startup + MOVES[move].active + MOVES[move].recovery;
 const maxAttackDuration = () =>
-  Math.max(...(['punch', 'kick', 'jumpkick', 'swing', 'toss'] as const).map(attackDuration));
+  Math.max(...(['punch', 'kick', 'jumpkick', 'swing', 'toss', 'poke', 'sweep', 'heave'] as const).map(attackDuration));
 
 describe('M2 StateSnapshot v1', () => {
   it('round-trips a complete state with fighters and events', () => {

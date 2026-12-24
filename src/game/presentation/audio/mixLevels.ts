@@ -39,6 +39,7 @@ export const CUE_LIMITS: Readonly<Record<AudioCue, CueLimit>> = {
   hit: normal(3), kick: normal(3), 'heavy-hit': normal(2), 'racket-hit': normal(2), block: normal(2),
   'body-throw': normal(2), 'body-land': normal(2), knockdown: normal(2), respawn: normal(2),
   'item-throw': normal(2), 'item-break': normal(2), 'shop-bell': normal(1), 'station-train': normal(1),
+  'umbrella-hit': normal(2), 'broom-hit': normal(2), 'chair-crash': normal(2), 'crate-clatter': normal(2),
   ko: high(2), 'match-start': high(1), 'time-warning': high(1), 'match-end': high(1),
   victory: high(1), defeat: high(1), confirm: high(1),
 };

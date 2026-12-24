@@ -83,14 +83,14 @@ describe('M12 object spawn schedule', () => {
     expect(state.objects).toHaveLength(OBJECT_SPAWN_TABLE.maxUnbroken);
     expect(state.objects?.at(-1)).toMatchObject({ id: 'O3', x: 192, y: 176, spawnTick: 1800 });
 
-    expect(state.objects?.map(object => object.kind)).toEqual(['bottle', 'racket', 'bottle']);
+    expect(state.objects?.map(object => object.kind)).toEqual(['bottle', 'racket', 'umbrella']);
 
     state = run(state, OBJECT_SPAWN_TABLE.intervalTicks - 1);
     expect(state.objects?.map(object => object.id)).toEqual(['O1', 'O2', 'O3']);
     // O1 has lain for 30 s: it goes, and the freed slot is filled the same tick.
     state = step(state, []);
     expect(state.tick).toBe(2400);
-    expect(state.objects?.map(object => [object.id, object.kind])).toEqual([['O2', 'racket'], ['O3', 'bottle'], ['O4', 'racket']]);
+    expect(state.objects?.map(object => [object.id, object.kind])).toEqual([['O2', 'racket'], ['O3', 'umbrella'], ['O4', 'bottle']]);
   });
 
   it('replays the same object list byte for byte and never spawns outside fighting', () => {
@@ -521,7 +521,7 @@ describe('M12 object wire codec', () => {
     })).not.toThrow();
 
     for (const bad of [
-      { ...valid[0], kind: 'chair' },
+      { ...valid[0], kind: 'sofa' },
       { ...valid[0], state: 'flying' },
       { ...valid[1], holder: 'P9' },
       { ...valid[0], x: 15 },

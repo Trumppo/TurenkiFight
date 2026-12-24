@@ -29,7 +29,7 @@ One player per computer, on the same network, with a current browser (Chrome, Ed
 | --- | --- | --- |
 | Move | W A S D | left stick (not the D-pad) |
 | Jump | Space | A / Cross |
-| Punch; with an item: use it (the racket swings, the bottle flies) | F | X / Square |
+| Punch; with an item: use it (racket, umbrella and broom strike; bottle, chair and milk crate fly) | F | X / Square |
 | Kick | G | B / Circle |
 | Jump kick | H | Y / Triangle |
 | Pick up an item | walk over it | walk over it |

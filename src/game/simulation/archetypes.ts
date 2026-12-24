@@ -38,7 +38,7 @@ export const archetypeStats = (fighter: Pick<Fighter, 'archetype'>): ArchetypeSt
 
 /** The fighter's own strikes; thrown items and fighter throws are the same for every type. */
 export const isStrike = (move: Move): boolean =>
-  move === 'punch' || move === 'kick' || move === 'jumpkick' || move === 'swing';
+  move === 'punch' || move === 'kick' || move === 'jumpkick' || move === 'swing' || move === 'poke' || move === 'sweep';
 
 /** Forward reach bonus of this move for this fighter, px. */
 export const reachBonus = (fighter: Pick<Fighter, 'archetype'>, move: Move): number =>
