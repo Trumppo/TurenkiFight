@@ -3302,10 +3302,11 @@ tasks:
     title: Heavier impact effects for hits, knockdowns, throws and the boss
     assigned_role: coder-session
     session_id: coder-session-20261225-impact-effects
-    status: in_progress
+    status: review
     priority: P2
     specification: docs/IMPACT_EFFECTS.md
     branch: graphics/impact-effects
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/269"
     depends_on: []
     scope: [src/game/presentation, tests, docs, README.md, .github/AGENT_TASKS.yaml]
     acceptance:
