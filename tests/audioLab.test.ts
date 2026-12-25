@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderEffect, type EffectId } from '../src/dev/audioLab/effects';
-import { SONGS, parseMelody, renderSong, songSeconds } from '../src/dev/audioLab/songs';
-import { SAMPLE_RATE, encodeWav, levelGain, loudestRms, peakOf } from '../src/dev/audioLab/synthKit';
+import { SONGS, parseMelody, renderSong, songSeconds } from '../src/game/presentation/audio/songs';
+import { SAMPLE_RATE, encodeWav, levelGain, loudestRms, peakOf } from '../src/game/presentation/audio/synthKit';
 
 const EFFECT_IDS: readonly EffectId[] = ['punch', 'heavy', 'throw', 'ko'];
 

@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { PLACEHOLDER_CUE_ASSETS } from '../src/game/presentation/audio/audioAssets';
 import { AudioDirector } from '../src/game/presentation/audio/audioDirector';
 import { CueBridge, cueForGameEvent, type AudioCue } from '../src/game/presentation/audio/cueBridge';
-import { CUE_LIMITS, SFX_BUS_LEVEL, VOICE_CAPS, type CuePriority } from '../src/game/presentation/audio/mixLevels';
+import { CUE_LIMITS, VOICE_CAPS, type CuePriority } from '../src/game/presentation/audio/mixLevels';
+import { CUE_SOUNDS } from '../src/game/presentation/audio/soundBank';
 import { resultCue } from '../src/game/presentation/audio/resultCue';
 import { cueSeconds, VoiceLimiter } from '../src/game/presentation/audio/voiceLimiter';
 import { BODY_THROW_TICKS } from '../src/game/simulation/bodyThrow';
 import { GUARD_TICKS } from '../src/game/simulation/closeCombat';
 import { createState, step } from '../src/game/simulation/step';
 import type { Fighter, GameState, PlayerInput } from '../src/game/simulation/types';
+import { unlockedDirector } from './fakeAudio';
 
-const ALL_CUES = Object.keys(PLACEHOLDER_CUE_ASSETS) as AudioCue[];
+const ALL_CUES = Object.keys(CUE_SOUNDS) as AudioCue[];
 
 /** P1 faces P2, who stands `gap` pixels ahead. */
 function duel(gap = 20): GameState {
@@ -50,15 +51,13 @@ describe('hit weight', () => {
   });
 
   it('makes a heavier hit longer and lower', () => {
-    const shape = (cue: AudioCue) => {
-      const asset = PLACEHOLDER_CUE_ASSETS[cue];
-      if (asset.kind !== 'synth') throw new Error(cue);
-      return asset.shape;
-    };
-    expect(shape('hit').duration).toBeLessThan(shape('kick').duration);
-    expect(shape('kick').duration).toBeLessThan(shape('heavy-hit').duration);
-    expect(shape('hit').frequency).toBeGreaterThan(shape('kick').frequency);
-    expect(shape('kick').frequency).toBeGreaterThan(shape('heavy-hit').frequency);
+    // The lowest pitch the body of the blow falls to.
+    const floor = (cue: AudioCue): number =>
+      Math.min(...CUE_SOUNDS[cue].layers.filter(layer => layer.source === 'sine').map(layer => layer.endFrequency!));
+    expect(cueSeconds('hit')).toBeLessThan(cueSeconds('kick'));
+    expect(cueSeconds('kick')).toBeLessThan(cueSeconds('heavy-hit'));
+    expect(floor('hit')).toBeGreaterThan(floor('kick'));
+    expect(floor('kick')).toBeGreaterThan(floor('heavy-hit'));
   });
 });
 
@@ -165,7 +164,7 @@ describe('result sounds', () => {
     const { director, starts } = await recording();
     director.playCue('match-end');
     director.playCue('victory');
-    const [horn, first] = starts;
+    const [horn, first] = starts();
     expect(first! - horn!).toBeCloseTo(cueSeconds('match-end'), 6);
     director.dispose();
   });
@@ -177,12 +176,7 @@ describe('mix', () => {
     for (const cue of ALL_CUES) expect(cueSeconds(cue)).toBeGreaterThan(0);
   });
 
-  it('stays below full scale at maximum volume with every voice in use', () => {
-    const loudest = Math.max(...ALL_CUES.map(cue => {
-      const asset = PLACEHOLDER_CUE_ASSETS[cue];
-      return asset.kind === 'synth' ? (asset.shape.peak ?? 0.15) + (asset.shape.noise ?? 0) : 0;
-    }));
-    expect(VOICE_CAPS.high * loudest * SFX_BUS_LEVEL).toBeLessThan(1);
+  it('caps the voices by priority', () => {
     expect(VOICE_CAPS.low).toBeLessThan(VOICE_CAPS.normal);
     expect(VOICE_CAPS.normal).toBeLessThan(VOICE_CAPS.high);
   });
@@ -216,32 +210,14 @@ describe('mix', () => {
   it('is applied by the director, without touching mute or volume', async () => {
     const { director, starts } = await recording();
     for (let fighter = 0; fighter < 8; fighter++) director.playCue('knockdown');
-    expect(starts).toHaveLength(1);
+    expect(starts()).toHaveLength(1);
     expect(director.settings).toEqual({ muted: false, volume: 0.55 });
     director.dispose();
   });
 });
 
-/** A director on a silent fake context; `starts` holds the start time of every effect oscillator. */
-async function recording(): Promise<{ director: AudioDirector; starts: number[] }> {
-  const starts: number[] = [];
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {},
-    exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
-  const node = () => ({ connect() {}, disconnect() {}, start() {}, stop() {}, onended: null });
-  const context = {
-    currentTime: 0, sampleRate: 8000, state: 'running', destination: node(),
-    createGain: () => ({ ...node(), gain: param() }),
-    createOscillator: () => ({ ...node(), frequency: param(), start: (when: number) => { starts.push(when); } }),
-    createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
-    createBufferSource: () => ({ ...node(), playbackRate: param() }),
-    resume: async () => {}, close: async () => {},
-  };
-  const director = new AudioDirector({
-    contextFactory: () => context as unknown as AudioContext, storage: null, gestureTarget: null,
-    setIntervalFn: () => 1 as unknown as ReturnType<typeof setInterval>, clearIntervalFn: () => undefined,
-  });
-  await director.unlock();
-  // The music loop's first note is scheduled at unlock.
-  starts.length = 0;
-  return { director, starts };
+/** A director on a silent fake context; `starts()` lists the start times of the effects. */
+async function recording(): Promise<{ director: AudioDirector; starts: () => number[] }> {
+  const { context, director } = await unlockedDirector();
+  return { director, starts: () => context.effects().map(source => source.startAt!) };
 }

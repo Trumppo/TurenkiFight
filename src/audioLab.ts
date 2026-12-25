@@ -1,6 +1,6 @@
 /** Development listening page (`audio-lab.html`): compares sound candidates side by side. */
 import { CLIPS, EFFECTS, matchingGain, type Clip } from './dev/audioLab/clips';
-import { SAMPLE_RATE, encodeWav } from './dev/audioLab/synthKit';
+import { SAMPLE_RATE, encodeWav } from './game/presentation/audio/synthKit';
 
 type Rendered = { readonly samples: Float32Array; readonly matched: number };
 
@@ -16,7 +16,6 @@ function rendered(clip: Clip): Promise<Rendered> {
 
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const status = element('status');
-const rawA = element<HTMLInputElement>('raw-a');
 const effectVolume = element<HTMLInputElement>('effect-volume');
 const musicVolume = element<HTMLInputElement>('music-volume');
 
@@ -42,14 +41,11 @@ function applyVolumes(): void {
   musicBus.gain.value = Number(musicVolume.value);
 }
 
-const gainOf = (clip: Clip, entry: Rendered): number => clip.option === 'A' && rawA.checked ? 1 : entry.matched;
-
 function start(clip: Clip, entry: Rendered, bus: AudioNode, when: number, loop: boolean): AudioBufferSourceNode {
   const ctx = audio();
   const buffer = ctx.createBuffer(1, entry.samples.length, SAMPLE_RATE);
-  const gain = gainOf(clip, entry);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = entry.samples[i] * gain;
+  for (let i = 0; i < data.length; i++) data[i] = entry.samples[i] * entry.matched;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.loop = loop;
@@ -156,7 +152,7 @@ for (const effect of EFFECTS) {
     return node;
   }));
 }
-section('Taistelunäyte: sama vaihtoehto kaikissa', ['A', 'B1', 'B2', 'B3', 'C'].map(option => {
+section('Taistelunäyte: sama vaihtoehto kaikissa', ['B1', 'B2', 'B3', 'C'].map(option => {
   const node = button(`Sarja ${option}`, 'lyönnit, raskas, heitto, tyrmäys', () => playSeries(option));
   node.dataset.series = option;
   return node;
@@ -170,12 +166,11 @@ musicVolume.addEventListener('input', applyVolumes);
 /** Used by the WAV export script and the browser test. */
 const lab = {
   ids: CLIPS.map(clip => clip.id),
-  async wav(id: string, atGameLevel = false): Promise<{ base64: string; peak: number; seconds: number }> {
+  async wav(id: string): Promise<{ base64: string; peak: number; seconds: number }> {
     const clip = CLIPS.find(candidate => candidate.id === id);
     if (!clip) throw new Error(`Unknown clip ${id}`);
     const entry = await rendered(clip);
-    const gain = atGameLevel ? 1 : entry.matched;
-    const samples = entry.samples.map(value => value * gain);
+    const samples = entry.samples.map(value => value * entry.matched);
     const bytes = encodeWav(samples);
     let binary = '';
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

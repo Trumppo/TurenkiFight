@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { botInput, botInputs } from '../src/game/input/botPolicy';
 import { decodeStateSnapshot, encodeStateSnapshot, parseStateSnapshot } from '../src/game/protocol/stateSnapshot';
-import { PLACEHOLDER_CUE_ASSETS } from '../src/game/presentation/audio/audioAssets';
+import { CUE_SOUNDS } from '../src/game/presentation/audio/soundBank';
 import { cueForGameEvent } from '../src/game/presentation/audio/cueBridge';
 import { itemTransitions, rememberItems } from '../src/game/presentation/itemTransitions';
 import { knockdownProgress, knockdownTag, strikePose } from '../src/game/presentation/knockdownPose';
@@ -338,7 +338,7 @@ describe('presentation', () => {
     const hit = (move: 'poke' | 'sweep') => cueForGameEvent({ tick: 1, type: 'HitLanded', move });
     expect([hit('poke'), hit('sweep')]).toEqual(['umbrella-hit', 'broom-hit']);
     for (const cue of ['umbrella-hit', 'broom-hit', 'chair-crash', 'crate-clatter'] as const) {
-      expect(PLACEHOLDER_CUE_ASSETS[cue].kind).toBe('synth');
+      expect(CUE_SOUNDS[cue].layers.length, cue).toBeGreaterThan(0);
     }
   });
 

@@ -1,12 +1,10 @@
-import { PLACEHOLDER_CUE_ASSETS } from './audioAssets';
 import type { AudioCue } from './cueBridge';
 import { CUE_LIMITS, VOICE_CAPS } from './mixLevels';
+import { CUE_SOUNDS } from './soundBank';
 
-/** Length of one playing of a cue, delayed and melodic notes included. */
+/** Length of one playing of a cue, delayed layers included. */
 export function cueSeconds(cue: AudioCue): number {
-  const asset = PLACEHOLDER_CUE_ASSETS[cue];
-  if (asset.kind === 'sample') return asset.buffer.duration / (asset.playbackRate ?? 1);
-  return Math.max(0, ...(asset.notes ?? []).map(note => note.offset)) + asset.shape.duration;
+  return Math.max(...CUE_SOUNDS[cue].layers.map(layer => (layer.start ?? 0) + layer.duration));
 }
 
 type Playing = { readonly cue: AudioCue; readonly start: number; readonly end: number };

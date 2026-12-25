@@ -1,8 +1,9 @@
 /** Development sound board (`sounds.html`): every cue through the real director and mix. */
-import { PLACEHOLDER_CUE_ASSETS } from './game/presentation/audio/audioAssets';
 import { createAudioPresentation } from './game/presentation/audio/audioControls';
 import type { AudioCue } from './game/presentation/audio/cueBridge';
 import type { MusicScene } from './game/presentation/audio/mixLevels';
+import { CUE_SOUNDS } from './game/presentation/audio/soundBank';
+import { SONG_IDS, type SongId } from './game/presentation/audio/songs';
 
 const { director } = createAudioPresentation(document.querySelector('.page-header'));
 const root = document.querySelector('#sounds')!;
@@ -23,5 +24,6 @@ function group(title: string, names: readonly string[], play: (name: string) => 
   root.append(section);
 }
 
-group('Effects', Object.keys(PLACEHOLDER_CUE_ASSETS), name => director.playCue(name as AudioCue));
+group('Effects', Object.keys(CUE_SOUNDS), name => director.playCue(name as AudioCue));
+group('Song', SONG_IDS, name => director.selectSong(name as SongId));
 group('Music level', ['lobby', 'fight', 'results'], name => director.setMusicScene(name as MusicScene));

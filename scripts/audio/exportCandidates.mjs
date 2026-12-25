@@ -17,10 +17,9 @@ try {
   await page.goto(`http://127.0.0.1:${port}/audio-lab.html`);
   await page.waitForFunction(() => document.body.dataset.ready === 'true');
   const ids = await page.evaluate(() => window.__audioLab.ids);
-  const jobs = ids.flatMap(id => [[id, false], ...(id.endsWith('-a') ? [[id, true]] : [])]);
-  for (const [id, atGameLevel] of jobs) {
-    const clip = await page.evaluate(([name, raw]) => window.__audioLab.wav(name, raw), [id, atGameLevel]);
-    const file = `${id}${atGameLevel ? '-pelin-taso' : ''}.wav`;
+  for (const id of ids) {
+    const clip = await page.evaluate(name => window.__audioLab.wav(name), id);
+    const file = `${id}.wav`;
     await writeFile(resolve(out, file), Buffer.from(clip.base64, 'base64'));
     console.log(`${file.padEnd(30)} ${clip.seconds.toFixed(2)} s  peak ${(20 * Math.log10(clip.peak)).toFixed(1)} dBFS`);
   }
