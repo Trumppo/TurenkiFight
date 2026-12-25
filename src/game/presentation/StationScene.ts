@@ -45,6 +45,8 @@ import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
 import { CombatFeedbackState } from './combatFeedback';
+import { effectsLevel } from './effectsSettings';
+import { applyShake, shakeFor, type PunchReason, type ShakePlan } from './impactEffects';
 
 const PLAYER_IDS = Array.from({ length: MAX_PLAYERS }, (_, index) => `P${index + 1}`);
 const ALIAS_MAX_CODE_POINTS = 12;
@@ -218,7 +220,7 @@ export class StationScene extends Phaser.Scene {
   private reducedMotionQuery?: MediaQueryList;
   private reducedMotionListener?: (event: MediaQueryListEvent) => void;
   private cameraShakeCount = 0;
-  private lastCameraShake?: { reason: 'hit' | 'knockout'; duration: number; intensity: number };
+  private lastCameraShake?: { reason: PunchReason; duration: number; intensity: number };
   private lastDrawTick?: number;
   private lastHazardFeedbackTick = -1;
   private readonly combatFeedback = new CombatFeedbackState();
@@ -515,7 +517,6 @@ export class StationScene extends Phaser.Scene {
         const previousPhase = this.state.phase;
         this.state = step(this.state, this.readInputs(pads));
         this.combatFeedback.observe(this.state);
-        this.observeCameraPunch(this.state);
         if (previousPhase === 'fighting' || this.state.phase === 'fighting' || this.state.phase === 'results') {
           this.matchEvents.push(...this.state.events);
         }
@@ -853,7 +854,7 @@ export class StationScene extends Phaser.Scene {
   /** Minimal presentation-only camera diagnostics for browser QA. */
   cameraPunchDiagnostics(): {
     shakeCount: number;
-    lastShake: { reason: 'hit' | 'knockout'; duration: number; intensity: number } | null;
+    lastShake: { reason: PunchReason; duration: number; intensity: number } | null;
     isShaking: boolean;
     reducedMotion: boolean;
   } {
@@ -870,22 +871,19 @@ export class StationScene extends Phaser.Scene {
     return this.combatFeedback.diagnostics();
   }
 
-  private observeCameraPunch(state: GameState): void {
-    if (this.reducedMotionQuery?.matches ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const knockout = state.events.some(event => event.type === 'Knockout');
-    if (knockout) {
-      this.triggerCameraShake('knockout', 140, 0.007);
-    } else if (state.events.some(event => event.type === 'HitLanded')) {
-      // A barely perceptible one-pixel nudge; the KO impact takes precedence
-      // when HitLanded and Knockout are emitted together.
-      this.triggerCameraShake('hit', 32, 0.0015);
-    }
+  /** The shake of the strongest impact observed since the last frame. */
+  private applyPunch(reducedMotion: boolean): void {
+    const punch = this.combatFeedback.takePunch();
+    const plan = punch && this.shakeCamera(punch, reducedMotion);
+    if (!punch || !plan) return;
+    this.cameraShakeCount++;
+    this.lastCameraShake = { reason: punch.reason, ...plan };
   }
 
-  private triggerCameraShake(reason: 'hit' | 'knockout', duration: number, intensity: number): void {
-    this.cameraShakeCount++;
-    this.lastCameraShake = { reason, duration, intensity };
-    this.cameras.main.shake(duration, intensity, true);
+  /** Honours reduced motion and the effects level; returns the shake that started. */
+  private shakeCamera(wanted: ShakePlan, reducedMotion: boolean): ShakePlan | null {
+    const plan = shakeFor(wanted, effectsLevel(), reducedMotion);
+    return plan && applyShake(this.cameras.main, plan) ? plan : null;
   }
 
   private playAudioCue(cue: AudioCue): void {
@@ -997,9 +995,7 @@ export class StationScene extends Phaser.Scene {
       )) {
         this.lastHazardFeedbackTick = this.state.tick;
         this.arenaTelegraph?.notifyDamage(this.state.tick);
-        if (!(this.reducedMotionQuery?.matches ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-          this.cameras.main.shake(70, 0.002, true);
-        }
+        this.shakeCamera({ duration: 70, intensity: 0.002 }, reducedMotion);
       }
       const pose = this.pose(f, prev);
       const x = Math.round(f.x), y = Math.round(f.y);
@@ -1028,7 +1024,8 @@ export class StationScene extends Phaser.Scene {
     this.stationLayers?.update(this.state.tick, reducedMotion);
     this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
     this.itemPresentation?.draw(this.state);
-    this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
+    this.applyPunch(reducedMotion);
+    this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion, effectsLevel());
     this.renderDomHud();
   }
 
