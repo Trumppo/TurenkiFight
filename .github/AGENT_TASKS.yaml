@@ -3323,11 +3323,11 @@ tasks:
     title: Unit tests stay well inside the 5 s limit on CI
     assigned_role: coder-session
     session_id: coder-session-20261225-test-timeouts
-    status: in_progress
+    status: review
     priority: P2
     specification: docs/OPENCODE_HANDOFF.md
     branch: logic/test-timeouts
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/271"
     depends_on: []
     scope: [tests, .github/AGENT_TASKS.yaml]
     acceptance:
