@@ -3240,6 +3240,7 @@ tasks:
     session_id: coder-session-20261225-arena-schoolyard
     status: review
     branch: graphics/arena-schoolyard
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/265"
     priority: P2
     specification: docs/ARENA_SCHOOLYARD.md
     depends_on: [ARENA-TYOVAENTALO, ARENA-EVENTS-N4]
