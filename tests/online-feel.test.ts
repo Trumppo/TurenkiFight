@@ -239,6 +239,29 @@ describe('tolerance for delayed input', () => {
     expect(off.fighter().x).toBe(from);
   });
 
+  it('walks what is queued first, then the keys of a newer refused frame', () => {
+    const play = session({ inputHoldTicks: 4 });
+    for (let tick = 0; tick < 10; tick += 1) play.room.stepOnce();
+    const start = play.fighter().x;
+    play.press({ moveX: 1 }, 0);
+    play.press({ moveX: 1 }, 1);
+    // Released, but sent for a tick beyond the window.
+    play.press({}, 40);
+    for (let tick = 0; tick < 10; tick += 1) play.room.stepOnce();
+    expect(play.fighter().x - start).toBeCloseTo(2 * 1.56, 6);
+  });
+
+  it('forgets a refused frame once a newer one is accepted', () => {
+    const play = session({ inputHoldTicks: 4 });
+    for (let tick = 0; tick < 10; tick += 1) play.room.stepOnce();
+    const start = play.fighter().x;
+    play.press({}, 40);
+    play.press({ moveX: 1 }, 1);
+    for (let tick = 0; tick < 3; tick += 1) play.room.stepOnce();
+    // Nothing in the first tick, then the accepted frame and one held tick.
+    expect(play.fighter().x - start).toBeCloseTo(2 * 1.56, 6);
+  });
+
   it('does not take the keys of a refused frame for a slot the sender does not own', () => {
     const play = session({ inputHoldTicks: 4 });
     const other = () => play.room.snapshot().state.fighters.find(f => f.id === 'P2')!.x;

@@ -18,7 +18,7 @@ ahead, and in one run 75 of 89 were refused. The independent tester met a run on
 which the fighter did not move at all for 15 s.
 
 - The server now holds the keys of a refused frame (ownership and content are checked as for any other), so the fighter
-  walks whatever the client's estimate is. The answer to the client is the same refusal as before; the protocol is
+  walks whatever the client's estimate is. They take over on the first tick no accepted frame covers, and a newer accepted frame replaces them. The answer to the client is the same refusal as before; the protocol is
   unchanged. With `--input-hold=0` refused frames count for nothing.
 - The client reads the server's pace from total time over total ticks; the earlier median of intervals broke when a busy
   page read several snapshots at once.

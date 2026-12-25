@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { InputHold } from '../../src/game/session/inputHold';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
 import type { GameState } from '../../src/game/simulation/types';
 
@@ -50,6 +51,11 @@ export async function walkIntoReach(
   reach: number,
   steer: Steer,
 ): Promise<void> {
+  // Input hold repeats the last keys over ticks no frame arrived for, which would
+  // carry P1 on after they are let go: off while positioning, on again after.
+  const room = server.room as unknown as { inputHold: InputHold };
+  const hold = room.inputHold;
+  room.inputHold = new InputHold(0);
   const fighter = (id: string) => live(server).fighters.find(candidate => candidate.id === id)!;
   const dx = () => fighter(targetId).x - fighter('P1').x;
   const dy = () => fighter(targetId).y - fighter('P1').y;
@@ -66,8 +72,13 @@ export async function walkIntoReach(
     await expect.poll(() => server.room.tick, { intervals: [20], timeout: 0 })
       .toBeGreaterThan(stopped + server.room.maxLeadTicks);
   };
-  if (Math.abs(dy()) > 6) await walk(0, dy() > 0 ? 1 : -1, () => Math.abs(dy()) <= 6);
-  if (dx() > reach) await walk(1, 0, () => dx() <= reach);
+  try {
+    if (Math.abs(dy()) > 6) await walk(0, dy() > 0 ? 1 : -1, () => Math.abs(dy()) <= 6);
+    if (dx() > reach) await walk(1, 0, () => dx() <= reach);
+  } finally {
+    hold.clear();
+    room.inputHold = hold;
+  }
   expect(dx(), 'P1 stands left of the target, within reach').toBeGreaterThan(0);
   expect(dx()).toBeLessThanOrEqual(reach);
   expect(Math.abs(dy())).toBeLessThanOrEqual(13);

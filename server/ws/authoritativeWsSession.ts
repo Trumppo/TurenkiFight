@@ -520,6 +520,10 @@ export class AuthoritativeWsSession {
       return result;
     }
 
+    if (result.envelope.kind === 'input') {
+      for (const input of result.envelope.frame.inputs) this.inputHold.queued(input.playerId);
+    }
+
     if (header?.kind === 'join-request') {
       const slots = result.envelope.kind === 'join-request' ? [...result.envelope.playerIds] : [];
       const requestedConfig = result.envelope.kind === 'join-request' ? result.envelope.roomConfig : undefined;
