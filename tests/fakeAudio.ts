@@ -54,6 +54,7 @@ export class Context {
   closed = false;
   resumeCalls = 0;
   async resume(): Promise<void> { this.resumeCalls++; this.state = 'running'; }
+  async suspend(): Promise<void> { this.state = 'suspended'; }
   async close(): Promise<void> { this.closed = true; this.state = 'closed'; }
   createGain(): GainNode { const node = new Gain(); this.gains.push(node); return node as unknown as GainNode; }
   createWaveShaper(): WaveShaperNode { const node = new Shaper(); this.shapers.push(node); return node as unknown as WaveShaperNode; }

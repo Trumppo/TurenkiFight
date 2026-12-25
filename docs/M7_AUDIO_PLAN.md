@@ -113,6 +113,12 @@ The owner chose option C of the listening page. It supersedes the placeholder vo
   blows -8 to -14 dBFS peak, movement and lobby sounds -15 to -23 dBFS, music in a fight -27 dBFS RMS (peak
   about -16), in the lobby -23 dBFS RMS. Before: effects about -30 to -41 dBFS, music about -45 dBFS. At full
   volume with the loudest song and twelve effects at once the peak is -0.18 dBFS.
+- **Hidden page:** when `document` is hidden the master level fades to zero and after 100 ms the audio context
+  is suspended. Playing and queued effects are dropped, and cues raised while hidden are not queued. On return
+  the context resumes, the loop continues from where it was (or the song of a match that began meanwhile
+  starts), and mute and volume are as set. A page that is hidden at its first gesture starts no audio.
+  Tests: `tests/audio-visibility.test.ts` and `tests/browser/audio.spec.ts` (the browser test simulates the
+  visibility state; a real tab switch has not been tried).
 - **Listening:** `npm run dev`, then `/sounds.html` (every cue and song).
 
 ## 3. Acceptance criteria

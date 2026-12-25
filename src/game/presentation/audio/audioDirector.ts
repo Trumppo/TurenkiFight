@@ -14,6 +14,8 @@ import {
 export const AUDIO_SETTINGS_KEY = 'turenkifight.audio.v1';
 /** The song of the last match, so that the next page load does not start with a repeat. */
 export const MUSIC_SONG_KEY = 'turenkifight.music.v1';
+/** A hidden page fades out for this long before the audio clock is suspended. */
+export const PAGE_FADE_MS = 100;
 export type AudioSettings = { muted: boolean; volume: number };
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 type AudioContextLike = AudioContext;
@@ -25,6 +27,7 @@ type AudioDirectorOptions = {
   contextFactory?: () => AudioContextLike;
   storage?: StorageLike | null;
   gestureTarget?: Pick<Window, 'addEventListener' | 'removeEventListener'> | null;
+  visibilityTarget?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null;
   /** Tests replace the song renderer; the game renders in a worker. */
   songRenderer?: (id: SongId) => Float32Array | Promise<Float32Array>;
   random?: () => number;
@@ -93,6 +96,11 @@ export class AudioDirector {
   private unlocking = false;
   private audioFailureReported = false;
   private readonly onGesture = (): void => { void this.unlock(); };
+  private readonly page: AudioDirectorOptions['visibilityTarget'];
+  private readonly onVisibility = (): void => {
+    if (this.hidden) this.silenceHidden();
+    else void this.resumeVisible();
+  };
 
   constructor(options: AudioDirectorOptions = {}) {
     this.storage = options.storage === undefined ? browserStorage() : options.storage;
@@ -103,6 +111,9 @@ export class AudioDirector {
     });
     this.target = options.gestureTarget === undefined
       ? (typeof window === 'undefined' ? null : window) : options.gestureTarget;
+    this.page = options.visibilityTarget === undefined
+      ? (typeof document === 'undefined' ? null : document) : options.visibilityTarget;
+    this.page?.addEventListener('visibilitychange', this.onVisibility);
     this.songRenderer = options.songRenderer ?? songSamples;
     this.random = options.random ?? Math.random;
     this.currentSettings = readSettings(this.storage);
@@ -122,7 +133,8 @@ export class AudioDirector {
   }
 
   async unlock(): Promise<void> {
-    if (this.disposed || this.unlocking) return;
+    // A hidden page stays silent; the next gesture on the visible page starts the audio.
+    if (this.disposed || this.unlocking || this.hidden) return;
     this.unlocking = true;
     try {
       if (!this.context) {
@@ -143,7 +155,8 @@ export class AudioDirector {
       }
       if (this.context.state !== 'running') await this.context.resume();
       if (this.disposed) return;
-      if (this.context.state === 'running') this.startAudio();
+      if (this.hidden) this.silenceHidden();
+      else if (this.context.state === 'running') this.startAudio();
       else this.reportAudioFailure('Browser playback may require another user gesture.');
     } catch (error) {
       // Audio is optional; autoplay restrictions and missing implementations never block play.
@@ -166,7 +179,9 @@ export class AudioDirector {
   }
 
   playCue(cue: AudioCue): void {
-    if (!this.context || !this.sfxBus || this.disposed || this.currentSettings.muted || this.context.state !== 'running') return;
+    // Effects of a hidden page are dropped, not queued for its return.
+    if (!this.context || !this.sfxBus || this.disposed || this.hidden || this.currentSettings.muted ||
+        this.context.state !== 'running') return;
     const now = this.context.currentTime;
     const flourish = RESULT_CUES.has(cue);
     const start = flourish ? this.limiter.endOf('match-end', now) : now;
@@ -218,6 +233,7 @@ export class AudioDirector {
     this.target?.removeEventListener('keydown', this.onGesture);
     this.target?.removeEventListener('pointerdown', this.onGesture);
     this.target?.removeEventListener('touchstart', this.onGesture);
+    this.page?.removeEventListener('visibilitychange', this.onVisibility);
     for (const [source, level] of this.loops) {
       try { source.onended = null; source.stop(); } catch { /* never started or already ended */ }
       try { source.disconnect(); level.disconnect(); } catch { /* already disconnected */ }
@@ -248,6 +264,45 @@ export class AudioDirector {
     }
   }
 
+  private get hidden(): boolean { return this.page?.visibilityState === 'hidden'; }
+
+  /** Fades out, forgets every effect and stops the clock, so that the loop waits where it was. */
+  private silenceHidden(): void {
+    const context = this.context;
+    if (!context) return;
+    this.applyGains();
+    for (const source of this.sources) {
+      try { source.onended = null; source.stop(); } catch { /* already ended */ }
+      try { source.disconnect(); } catch { /* already disconnected */ }
+    }
+    for (const node of this.voiceNodes) {
+      try { node.disconnect(); } catch { /* already disconnected */ }
+    }
+    this.sources.clear();
+    this.voiceNodes.clear();
+    this.flourishSources.clear();
+    this.limiter.clear();
+    setTimeout(() => {
+      // The page may have come back, or the audio been disposed, during the fade.
+      if (this.context !== context || !this.hidden) return;
+      void context.suspend().catch(() => undefined);
+    }, PAGE_FADE_MS);
+  }
+
+  private async resumeVisible(): Promise<void> {
+    const context = this.context;
+    if (!context) return;
+    this.applyGains();
+    try {
+      // Always asked: a suspend that is still pending would otherwise win.
+      await context.resume();
+    } catch (error) {
+      this.reportAudioFailure('Audio did not resume; the next key or tap tries again.', error);
+      return;
+    }
+    if (this.context === context && !this.hidden && context.state === 'running') this.startAudio();
+  }
+
   private startAudio(): void {
     this.playSong();
     // Only the game's own renderer has a worker to warm up.
@@ -273,7 +328,7 @@ export class AudioDirector {
   /** Starts the chosen song when it is rendered; until then the previous one keeps playing. */
   private playSong(): void {
     const id = this.song;
-    if (!this.context || this.disposed || this.context.state !== 'running' ||
+    if (!this.context || this.disposed || this.hidden || this.context.state !== 'running' ||
         this.playing?.id === id || this.requestedSong === id) return;
     const failed = (error: unknown): void => {
       this.requestedSong = null;
@@ -362,7 +417,7 @@ export class AudioDirector {
       if (immediate) gain.setValueAtTime(value, now);
       else gain.setTargetAtTime(value, now, timeConstant);
     };
-    set(this.masterBus?.gain, this.currentSettings.muted ? 0 : this.currentSettings.volume, 0.018);
+    set(this.masterBus?.gain, this.currentSettings.muted || this.hidden ? 0 : this.currentSettings.volume, 0.018);
     set(this.sfxBus?.gain, SFX_BUS_LEVEL, 0.015);
     if (immediate) set(this.musicBus?.gain, MUSIC_BUS_LEVEL * MUSIC_SCENE_LEVELS[this.scene], 0);
     else this.applyMusicGain(0.04);

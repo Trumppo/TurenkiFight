@@ -32,6 +32,11 @@ export class VoiceLimiter {
     return Math.max(now, ...this.playing.filter(item => item.cue === cue).map(item => item.end));
   }
 
+  /** Forgets everything that was playing or queued. */
+  clear(): void {
+    this.playing = [];
+  }
+
   /** Frees the places of cues that were stopped early. */
   release(cues: ReadonlySet<AudioCue>): void {
     this.playing = this.playing.filter(item => !cues.has(item.cue));

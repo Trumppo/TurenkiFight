@@ -3335,6 +3335,7 @@ tasks:
       - All three songs are used; the song changes between matches without an immediate repeat and the lobby plays one
       - Default levels are clearly audible and the output never clips; mute and the stored volume keep working
       - Local and online play the same sounds; the simulation and the protocol are unchanged
+      - A hidden page is silent and suspended, and returns without queued effects with mute kept
     out_of_scope: [simulation, protocol, transport, scenes, visual-effects, sample-files]
     notes: "Owner decision 2026-12-25. Do not merge without the owner."
     last_updated: "2026-12-25"

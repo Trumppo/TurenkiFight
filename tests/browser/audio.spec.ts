@@ -175,3 +175,54 @@ test('the development sound board plays every cue without audio errors', async (
   for (let index = 0; index < await buttons.count(); index++) await buttons.nth(index).click();
   expect(errors).toEqual([]);
 });
+
+test('a hidden tab suspends the audio and returns without a queued burst, mute kept', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (/TurenkiFight audio/.test(message.text())) errors.push(message.text()); });
+  await enterLocalGame(page, '/');
+  const audio = () => page.evaluate(() => {
+    const director = (window as any).__turenkiGame.scene.getScene('StationScene').audio.director;
+    const context = director['context'] as AudioContext | null;
+    return { state: director.contextState as string, voices: director.activeVoiceCount as number,
+      time: context?.currentTime ?? 0, master: (director['masterBus'] as GainNode | null)?.gain.value ?? -1,
+      song: director.musicSong as string, muted: director.settings.muted as boolean };
+  });
+  // Headless pages are always visible; this is the state and the event a hidden tab gives.
+  const turn = (state: 'hidden' | 'visible') => page.evaluate(value => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value === 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await page.locator('#all-bots-match').click();
+  await expect.poll(async () => (await audio()).state).toBe('running');
+  await expect.poll(async () => (await audio()).master).toBeGreaterThan(0.5);
+  const { song } = await audio();
+
+  await turn('hidden');
+  await expect.poll(async () => (await audio()).state).toBe('suspended');
+  const frozen = await audio();
+  await page.evaluate(() => {
+    const director = (window as any).__turenkiGame.scene.getScene('StationScene').audio.director;
+    for (const cue of ['hit', 'kick', 'ko', 'victory']) director.playCue(cue);
+  });
+  expect(await audio()).toMatchObject({ state: 'suspended', voices: 0, time: frozen.time });
+
+  await turn('visible');
+  await expect.poll(async () => (await audio()).state).toBe('running');
+  await expect.poll(async () => (await audio()).time).toBeGreaterThan(frozen.time);
+  await expect.poll(async () => (await audio()).master).toBeGreaterThan(0.5);
+  expect((await audio()).song).toBe(song);
+
+  await page.locator('#audio-mute').click();
+  await turn('hidden');
+  await expect.poll(async () => (await audio()).state).toBe('suspended');
+  await turn('visible');
+  await expect.poll(async () => (await audio()).state).toBe('running');
+  const after = await audio();
+  expect(after.muted).toBe(true);
+  // The clock runs again; the muted level has to stay down.
+  await expect.poll(async () => (await audio()).time).toBeGreaterThan(after.time + 0.2);
+  expect((await audio()).master).toBeLessThan(0.01);
+  expect(errors).toEqual([]);
+});
