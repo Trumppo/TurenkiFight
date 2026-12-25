@@ -7,8 +7,23 @@ The server stays the only authority, and the simulation and the protocol are unc
 | Part | Behaviour | Switch off (development) |
 | --- | --- | --- |
 | Input timing (`inputLead.ts`) | The client estimates which tick the server will be at when a frame arrives, from snapshot ticks, the server's measured pace (a loaded host ticks slower than 60 Hz) and the smallest recent round trip, and adds 2-5 ticks for jitter. Before, frames were sent a few ticks past the last snapshot and were refused as late on a slower link | `online.html?lead=fixed` |
-| Late input (`inputHold.ts`) | While a slot's frame is missing the server repeats its last one, at most 6 ticks (100 ms). Repeating held buttons never counts as a new press | `--input-hold=0` on `serve:lan` / `serve:match` |
+| Late input (`inputHold.ts`) | While a slot's frame is missing the server repeats its last one, at most 6 ticks (100 ms). Repeating held buttons never counts as a new press. A frame for a consumed or too distant tick is still refused, but its keys are held the same way | `--input-hold=0` on `serve:lan` / `serve:match` |
 | Own fighter (`ownPrediction.ts`) | Position, height and facing are drawn from the input already sent, by running the simulation on a copy that holds only that fighter. Corrections ease in over about 80 ms; more than 48 px snaps | `online.html?predict=off` |
+
+## Wrong timing on a busy page
+
+The server takes a frame only if it arrives 0-8 ticks before its tick. A page too busy to read pongs and snapshots as
+they arrive misjudges that by far more: in a browser with its CPU throttled, frames arrived from 32 ticks behind to 40
+ahead, and in one run 75 of 89 were refused. The independent tester met a run on the first version of this change in
+which the fighter did not move at all for 15 s.
+
+- The server now holds the keys of a refused frame (ownership and content are checked as for any other), so the fighter
+  walks whatever the client's estimate is. The answer to the client is the same refusal as before; the protocol is
+  unchanged. With `--input-hold=0` refused frames count for nothing.
+- The client reads the server's pace from total time over total ticks; the earlier median of intervals broke when a busy
+  page read several snapshots at once.
+- A page that only gets to run every 300-450 ms still walks haltingly: too little input leaves it, and one frame is held
+  for at most 100 ms.
 
 ## What is not predicted
 
@@ -20,6 +35,10 @@ The server stays the only authority, and the simulation and the protocol are unc
   still miss.
 
 ## Measurement
+
+The table is from before the change for a busy page above. "After" was run once more with it, same order of rows:
+p50 29, 28, 37, 27 and 27 ms, p95 45, 44, 40, 41 and 46 ms, no still ticks and no backwards frames. Two of those rows
+were first starved by other work (server at 32-39 Hz) and were run again.
 
 One machine, artificial delay: the real match server, a local TCP proxy and the real page in headless Chromium.
 **These are not network results.** Reproduce with:

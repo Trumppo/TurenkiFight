@@ -15,6 +15,8 @@ import {
   isSessionIdentifier,
   normalizeRoomCode,
   parseClientEnvelopeHeader,
+  decodeClientEnvelope,
+  type ClientSessionEnvelope,
   type ClientEnvelopeHeader,
   type RoomConfiguration,
 } from '../../src/game/session/sessionEnvelope';
@@ -513,6 +515,7 @@ export class AuthoritativeWsSession {
       ...(assigned === null ? {} : { assignedPlayerIds: assigned }),
     });
     if (!result.accepted) {
+      if (result.code === 'late-tick' || result.code === 'future-tick') this.holdOffTickInput(connectionId, data);
       this.emitError(connectionId, result.code, result.message, header);
       return result;
     }
@@ -1033,6 +1036,25 @@ export class AuthoritativeWsSession {
 
   orderedEvents(): GameEvent[] {
     return this.eventLog.map(event => ({ ...event }));
+  }
+
+  /**
+   * A frame for a consumed or too distant tick is still refused, but with input
+   * hold on its keys count as what the player holds now. Without this a client
+   * whose timing is off by more than the window does not move at all.
+   */
+  private holdOffTickInput(connectionId: string, data: string | Uint8Array): void {
+    let envelope: ClientSessionEnvelope;
+    try {
+      envelope = decodeClientEnvelope(data);
+    } catch {
+      return;
+    }
+    if (envelope.kind !== 'input') return;
+    // The tick was refused before ownership was looked at.
+    const owned = this.ownership.get(connectionId) ?? [];
+    if (!envelope.frame.inputs.every(input => owned.includes(input.playerId))) return;
+    for (const input of envelope.frame.inputs) this.inputHold.note(input);
   }
 
   private binding(connectionId: string): TrustedSessionBinding {

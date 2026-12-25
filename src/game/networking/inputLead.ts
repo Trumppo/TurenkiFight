@@ -11,8 +11,8 @@ export const LEAD_MARGIN_MAX_TICKS = 5;
 export const MAX_AHEAD_TICKS = 48;
 /** Snapshots whose timing still counts towards the next tick. */
 const WINDOW_MS = 500;
-/** Intervals the server's own pace is read from. */
-const PACE_SAMPLES = 20;
+/** Snapshots, two seconds at 20 Hz, the server's own pace is averaged over. */
+const PACE_SAMPLES = 40;
 /** A snapshot this far behind the older ones means ticks were lost, not jitter. */
 const RESET_TICKS = 4;
 /** Without fresh snapshots the estimate stops instead of running away. */
@@ -27,26 +27,22 @@ const TICKS_PER_MS = TICK_RATE / 1000;
  */
 export class ServerClockEstimate {
   private samples: { tick: number; at: number }[] = [];
-  private paces: number[] = [];
+  private history: { tick: number; at: number }[] = [];
   private msPerTick = FULL_SPEED_MS;
 
   reset(): void {
     this.samples = [];
-    this.paces = [];
+    this.history = [];
     this.msPerTick = FULL_SPEED_MS;
   }
 
   observe(tick: number, at: number): void {
-    const last = this.samples[this.samples.length - 1];
-    if (last && tick > last.tick) {
-      this.paces.push((at - last.at) / (tick - last.tick));
-      if (this.paces.length > PACE_SAMPLES) this.paces.shift();
-    }
-    // The median, so that one late or bunched snapshot does not count.
-    if (this.paces.length >= 3) {
-      const sorted = [...this.paces].sort((a, b) => a - b);
-      this.msPerTick = Math.max(FULL_SPEED_MS, sorted[Math.floor(sorted.length / 2)]!);
-    }
+    this.history.push({ tick, at });
+    if (this.history.length > PACE_SAMPLES) this.history.shift();
+    // Total time over total ticks, not interval by interval: a busy page reads
+    // several snapshots at once, and most intervals are then zero or double.
+    const first = this.history[0]!;
+    if (tick - first.tick >= 9) this.msPerTick = Math.max(FULL_SPEED_MS, (at - first.at) / (tick - first.tick));
     this.samples = this.samples.filter(sample => at - sample.at <= WINDOW_MS &&
       sample.tick + this.ticksIn(at - sample.at) - tick <= RESET_TICKS);
     this.samples.push({ tick, at });

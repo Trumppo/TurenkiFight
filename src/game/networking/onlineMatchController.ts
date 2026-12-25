@@ -823,7 +823,7 @@ export class OnlineMatchController {
       // The tick the server will be at when a frame sent now gets there.
       const arrival = Math.floor(estimate + this.serverClock.ticksIn(baseRtt(this.rttSamples)));
       earliest = Math.max(earliest, Math.min(arrival, serverTick + MAX_AHEAD_TICKS - MAX_INPUT_LEAD));
-      lead = arrival + leadMarginTicks(this.rttSamples);
+      lead = Math.max(earliest, arrival + leadMarginTicks(this.rttSamples));
     }
     // If a stall put the local schedule behind the authoritative tick, do not
     // flood the server with already-consumed ticks. The next input can only

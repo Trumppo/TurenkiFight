@@ -141,6 +141,14 @@ describe('input timing', () => {
     expect(clock.tickAt(9000)! - 66).toBeLessThanOrEqual(12);
   });
 
+  it('reads the pace from a page that handles snapshots in bunches', () => {
+    const clock = new ServerClockEstimate();
+    // 20 Hz snapshots of a 60 Hz server, read every 100 ms in pairs.
+    for (let tick = 3; tick <= 120; tick += 3) clock.observe(tick, Math.ceil((tick * TICK_MS) / 100) * 100);
+    expect(clock.ticksIn(200)).toBeGreaterThan(11);
+    expect(clock.ticksIn(200)).toBeLessThanOrEqual(12.01);
+  });
+
   it('adds margin for jitter, within the server window', () => {
     expect(leadMarginTicks([100, 100, 100])).toBe(2);
     expect(leadMarginTicks([100, 130, 160, 160])).toBe(4);
@@ -168,9 +176,13 @@ function session(options: Partial<WsSessionOptions> = {}) {
       const tick = room.tick;
       send('b', { kind: 'input', targetTick: tick, frame: { version: 1, tick, inputs: [input(keys, 'P2')] } });
     },
-    press(keys: Partial<Keys>): void {
-      const tick = room.tick;
-      send('a', { kind: 'input', targetTick: tick, frame: { version: 1, tick, inputs: [input(keys)] } });
+    press(keys: Partial<Keys>, offset = 0) {
+      const tick = room.tick + offset;
+      return send('a', { kind: 'input', targetTick: tick, frame: { version: 1, tick, inputs: [input(keys)] } });
+    },
+    pressFor(connection: string, playerId: string, keys: Partial<Keys>, offset: number): void {
+      const tick = room.tick + offset;
+      send(connection, { kind: 'input', targetTick: tick, frame: { version: 1, tick, inputs: [input(keys, playerId)] } });
     },
   };
 }
@@ -209,6 +221,32 @@ describe('tolerance for delayed input', () => {
     const left = other();
     play.room.stepOnce();
     expect(other()).toBe(left);
+  });
+
+  it.each([['late', -3], ['too early', 40]] as const)('keeps the keys of a %s frame it refuses', (_name, offset) => {
+    const play = session({ inputHoldTicks: 4 });
+    for (let tick = 0; tick < 10; tick += 1) play.room.stepOnce();
+    const start = play.fighter().x;
+    expect(play.press({ moveX: 1 }, offset)).toMatchObject({ accepted: false });
+    for (let tick = 0; tick < 10; tick += 1) play.room.stepOnce();
+    expect(play.fighter().x - start).toBeCloseTo(4 * 1.56, 6);
+    // Without input hold a refused frame still counts for nothing.
+    const off = session();
+    for (let tick = 0; tick < 10; tick += 1) off.room.stepOnce();
+    const from = off.fighter().x;
+    off.press({ moveX: 1 }, offset);
+    off.room.stepOnce();
+    expect(off.fighter().x).toBe(from);
+  });
+
+  it('does not take the keys of a refused frame for a slot the sender does not own', () => {
+    const play = session({ inputHoldTicks: 4 });
+    const other = () => play.room.snapshot().state.fighters.find(f => f.id === 'P2')!.x;
+    for (let tick = 0; tick < 10; tick += 1) play.room.stepOnce();
+    const from = other();
+    play.pressFor('a', 'P2', { moveX: -1 }, -3);
+    play.room.stepOnce();
+    expect(other()).toBe(from);
   });
 
   it('is set by the operator flag', () => {
@@ -259,15 +297,19 @@ function link(oneWayMs: number, jitterMs: number, options: OnlineMatchOptions = 
       const result = room.handleMessage('a', data);
       if (data.includes('"kind":"input"')) result?.accepted ? accepted++ : refused++;
     }
+    if (clockMs % wake !== 0) return;
     while (down.length && down[0]!.due <= Date.now()) handlers.onMessage(down.shift()!.data);
   };
   /** One millisecond at a time, the server ticking at `serverHz`. */
   let serverHz = TICK_RATE;
+  let wake = 1;
+  let clockMs = 0;
   let due = 0;
   let stalled = 0;
   const run = (ms: number): void => {
     for (let passed = 0; passed < ms; passed += 1) {
       vi.advanceTimersByTime(1);
+      clockMs += 1;
       // A stalled server neither ticks nor reads or sends, and drops the ticks.
       if (stalled > 0) { stalled -= 1; continue; }
       due += serverHz / 1000;
@@ -289,6 +331,8 @@ function link(oneWayMs: number, jitterMs: number, options: OnlineMatchOptions = 
   return {
     controller, run, shownX, serverX,
     setServerHz(hz: number): void { serverHz = hz; },
+    /** A busy page handles what has arrived only every `ms`, all at once. */
+    setPageWake(ms: number): void { wake = ms; },
     stallServer(ms: number): void { stalled = ms; run(ms); },
     /** Share of input frames refused while `ms` pass. */
     refusedDuring(ms: number): number {
@@ -311,7 +355,10 @@ function link(oneWayMs: number, jitterMs: number, options: OnlineMatchOptions = 
 
 describe('a delayed and jittery link', () => {
   beforeEach(() => { vi.useFakeTimers({ now: 1_000_000 }); });
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it.each([[0, 0], [40, 20], [75, 30]])(
     'gets the input there in time and moves at once (%i ms one way, %i ms jitter)', (oneWay, jitter) => {
@@ -353,6 +400,40 @@ describe('a delayed and jittery link', () => {
     const from = play.serverX();
     expect(play.refusedDuring(1000)).toBeLessThan(0.1);
     expect(play.serverX() - from).toBeGreaterThan(60);
+    play.controller.disconnect();
+  });
+
+  it.each([[40, 60], [40, 100], [100, 100], [100, 200], [100, 300]])(
+    'keeps walking on a busy page (%i ms one way, messages handled every %i ms)', (oneWay, ms) => {
+      const play = link(oneWay, 0);
+      play.setPageWake(ms);
+      play.run(3000);
+      play.press({ moveX: 1 });
+      const from = play.serverX();
+      play.run(2000);
+      expect(play.serverX() - from).toBeGreaterThan(100);
+      play.controller.disconnect();
+    });
+
+  // A busy page can mislead the estimate by far more than the window of 8 ticks.
+  it.each([-20, 20, 90])('still walks when the timing estimate is %i ticks off', error => {
+    const tickAt = ServerClockEstimate.prototype.tickAt;
+    vi.spyOn(ServerClockEstimate.prototype, 'tickAt')
+      .mockImplementation(function (this: ServerClockEstimate, now: number) {
+        const value = tickAt.call(this, now);
+        return value === null ? null : value + error;
+      });
+    const play = link(75, 10);
+    play.run(1000);
+    play.press({ moveX: 1 });
+    const from = play.serverX();
+    expect(play.refusedDuring(1000)).toBeGreaterThan(0.9);
+    expect(play.serverX() - from).toBeGreaterThan(60);
+    play.press({});
+    play.run(1000);
+    const stopped = play.serverX();
+    play.run(500);
+    expect(play.serverX()).toBe(stopped);
     play.controller.disconnect();
   });
 

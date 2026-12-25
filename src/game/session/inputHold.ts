@@ -4,7 +4,9 @@ import type { PlayerInput } from '../simulation/types';
  * Tolerance for delayed input: a slot whose frame has not arrived for a tick
  * repeats its last one for a few ticks before going neutral. This is input
  * policy ahead of the simulation, which is unchanged. Repeating the held
- * buttons also keeps a gap from reading as a new press.
+ * buttons also keeps a gap from reading as a new press. Keys from a frame that
+ * missed its tick are held the same way, so wrong client timing delays input
+ * instead of discarding it.
  */
 export const DEFAULT_INPUT_HOLD_TICKS = 6;
 export const MAX_INPUT_HOLD_TICKS = 30;
@@ -20,6 +22,11 @@ export class InputHold {
 
   clear(): void {
     this.last.clear();
+  }
+
+  /** Keys that arrived off their tick: still what the player is holding. */
+  note(input: PlayerInput): void {
+    if (this.ticks > 0) this.last.set(input.playerId, { input, missed: 0 });
   }
 
   /** This tick's inputs, with gaps of the `present` slots filled. Call once per tick. */
