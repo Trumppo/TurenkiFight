@@ -3195,3 +3195,23 @@ tasks:
       - The LAN guides describe the package
     out_of_scope: [internet-play, releases, repository-settings, protocol, transport, simulation, installer, code-signing]
     last_updated: "2026-12-25"
+
+  - id: AUDIO-CANDIDATES
+    title: Listening comparison of current, CC0 and new generated sounds and music
+    assigned_role: coder-session
+    session_id: coder-session-20261225-audio-candidates
+    status: review
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/261"
+    priority: P2
+    specification: docs/M7_AUDIO_PLAN.md
+    branch: graphics/audio-candidates
+    depends_on: [M7-AUDIO-MIX]
+    scope: [audio-lab.html, audio-lab, src/audioLab.ts, src/dev/audioLab, scripts/audio, tests, LICENSE-ASSETS, docs/M7_AUDIO_PLAN.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A development page plays punch, heavy hit, throw, knockout and looping music as current, CC0 and newly generated options
+      - At least three original brisk songs with drums, bass, melody and A and B sections
+      - Every third-party file has its source and CC0 licence recorded
+      - The game's sounds and production build are unchanged
+    out_of_scope: [changing-game-sounds, simulation, protocol, paid-assets]
+    notes: "Owner feedback 2026-12-25. The owner listens and chooses; do not merge without the owner."
+    last_updated: "2026-12-25"
