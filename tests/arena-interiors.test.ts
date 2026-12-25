@@ -7,6 +7,7 @@ import { composite, renderArena } from '../scripts/art/arena/kit.mjs';
 // @ts-expect-error untyped build script
 import { decodePng } from '../scripts/art/pixelkit.mjs';
 import { ARENA_MANIFESTS } from '../src/game/presentation/arenaVisuals';
+import { expectSamePixels } from './samePixels';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
 
@@ -20,7 +21,7 @@ describe('K-kauppa and Ravintola Mesku backdrops', { timeout: 30_000 }, () => {
       .map((o: any) => o.properties.find((p: any) => p.name === 'text').value);
     expect(signs).toContain(name);
     const shipped = decodePng(read(`public/${ARENA_MANIFESTS[arena].variants.retro.backdropPath}`));
-    expect(shipped.data).toEqual(composite(renderArena(layout)).data);
+    expectSamePixels(shipped, composite(renderArena(layout)));
     const result = measure(shipped);
     for (const [key, limit] of Object.entries(LIMITS as Record<string, number>)) expect(result[key], key).toBeLessThanOrEqual(limit);
   });

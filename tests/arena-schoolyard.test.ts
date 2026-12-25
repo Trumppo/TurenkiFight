@@ -16,6 +16,7 @@ import { ARENA_MANIFESTS, resolveArenaSelection } from '../src/game/presentation
 import { decodeStateSnapshot, encodeStateSnapshot } from '../src/game/protocol/stateSnapshot';
 import { ARENA_RULE_IDS, arenaRules } from '../src/game/simulation/arenas';
 import { createState } from '../src/game/simulation/step';
+import { expectSamePixels } from './samePixels';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
 const layout = () => JSON.parse(read('docs/visual/references/turenki-koulu/layout.tmj').toString('utf8')) as {
@@ -55,7 +56,7 @@ describe('Turenki school yard arena', () => {
     expect(map.layers.filter(layer => layer.type === 'imagelayer')).toEqual([]);
     expect(map.properties.find(p => p.name === 'credit')).toBeUndefined();
     const shipped = decodePng(read(`public/${ARENA_MANIFESTS.koulu.variants.retro.backdropPath}`));
-    expect(shipped.data).toEqual(composite(renderArena(map)).data);
+    expectSamePixels(shipped, composite(renderArena(map)));
     const result = measure(shipped) as Record<string, number>;
     for (const [limit, max] of Object.entries(LIMITS as Record<string, number>)) {
       expect(result[limit], limit).toBeLessThanOrEqual(max);

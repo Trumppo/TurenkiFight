@@ -109,24 +109,24 @@ describe('M2 benchmark scenario coverage', () => {
     expect(() => generateFixture('BASE-4-60-20', 0)).toThrow(/seed/);
   });
 
-  it('replays every simulation scenario twice to identical bounded fingerprints', () => {
-    for (const id of SIMULATION_SCENARIOS) {
-      const fixture = generateFixture(id);
-      const first = replayScenario(fixture);
-      const second = replayScenario(fixture);
-      expect(first).toEqual(second);
-      expect(first.finalTick).toBe(7200);
-      expect(first.result).toBe(NOT_MEASURED);
-      expect(first.players).toBe(fixture.players);
-      expect(first.finalStateSha256).toMatch(/^[a-f0-9]{64}$/);
-      expect(first.orderedEventsSha256).toMatch(/^[a-f0-9]{64}$/);
-      expect(first.lifecycleSha256).toBeNull();
-      expect(first.finalStateEncoding).toBe(
-        fixture.players <= MAX_SNAPSHOT_FIGHTERS ? 'state-snapshot-v1' : 'harness-state-json-v1',
-      );
-      // Every supported roster (4 and 8) now fits the snapshot codec.
-      expect(first.finalStateEncoding).toBe('state-snapshot-v1');
-    }
+  // One test per scenario: ten full replays in a single test came within
+  // 0.3 s of the 5 s limit on CI.
+  it.each(SIMULATION_SCENARIOS)('replays %s twice to identical bounded fingerprints', id => {
+    const fixture = generateFixture(id);
+    const first = replayScenario(fixture);
+    const second = replayScenario(fixture);
+    expect(first).toEqual(second);
+    expect(first.finalTick).toBe(7200);
+    expect(first.result).toBe(NOT_MEASURED);
+    expect(first.players).toBe(fixture.players);
+    expect(first.finalStateSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.orderedEventsSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.lifecycleSha256).toBeNull();
+    expect(first.finalStateEncoding).toBe(
+      fixture.players <= MAX_SNAPSHOT_FIGHTERS ? 'state-snapshot-v1' : 'harness-state-json-v1',
+    );
+    // Every supported roster (4 and 8) now fits the snapshot codec.
+    expect(first.finalStateEncoding).toBe('state-snapshot-v1');
   });
 
   it('records impairment as metadata only: LAT/JIT reuse the deterministic base frame stream', () => {
