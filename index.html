@@ -112,63 +112,58 @@
           <p class="victory-skip">PRESS ANY KEY OR CLICK TO CONTINUE</p>
         </section>
       </div>
-      <section id="lobby-actions" class="lobby-actions" aria-label="Local match actions">
-        <label class="arena-control" for="arena-select">ARENA
-          <select id="arena-select" aria-label="Arena">
-            <option value="station">Turenki railway station</option>
-            <option value="kkauppa">K-kauppa</option>
-            <option value="mesku">Ravintola Mesku</option>
-            <option value="tyovaentalo">Turengin työväentalo</option>
-            <option value="koulu">Turengin koulun piha</option>
-          </select>
-        </label>
-        <label class="player-count-control" for="player-count">PLAYERS
-          <select id="player-count" aria-label="Active local player slots">
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-            <option value="7">7</option>
-            <option value="8" selected>8</option>
-          </select>
-        </label>
+      <section id="lobby-actions" class="lobby-actions menu-panel" aria-label="Local match actions">
         <p id="lobby-summary" class="lobby-summary" aria-live="polite"></p>
-        <button id="start-match" class="lobby-start" type="button">START MATCH</button>
-        <button id="all-bots-match" type="button" aria-label="Start an all-bot match. P1 is bot-driven. Keyboard shortcut O.">ALL BOTS · P1 BOT <kbd>O</kbd></button>
-        <div class="match-options" role="group" aria-label="Match options">
-          <label class="match-option" for="bot-count">BOTS
-            <select id="bot-count" aria-label="Number of bots"><option value="0">0</option></select>
-          </label>
-          <label class="match-option" for="bot-difficulty">BOT LEVEL
-            <select id="bot-difficulty" aria-label="Bot difficulty">
-              <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
-            </select>
-          </label>
-          <label class="match-option" for="match-items">ITEMS
-            <select id="match-items" aria-label="Items">
-              <option value="on" selected>On</option><option value="off">Off</option>
-            </select>
-          </label>
-          <label class="match-option" for="match-events">ARENA EVENTS
-            <select id="match-events" aria-label="Arena events">
-              <option value="on" selected>On</option><option value="off">Off</option>
-            </select>
-          </label>
-          <label class="match-option" for="match-series">SERIES
-            <select id="match-series" aria-label="Series of matches">
-              <option value="1" selected>Single match</option><option value="3">Best of 3</option><option value="5">Best of 5</option>
-            </select>
-          </label>
-          <label class="match-option" for="match-length">LENGTH
-            <select id="match-length" aria-label="Match length">
-              <option value="1">1 min</option><option value="2" selected>2 min</option><option value="3">3 min</option>
-            </select>
-          </label>
+        <div class="lobby-go">
+          <button id="start-match" class="lobby-start" type="button">START MATCH</button>
+          <button id="all-bots-match" type="button" aria-label="Start an all-bot match. P1 is bot-driven. Keyboard shortcut O.">ALL BOTS · P1 BOT <kbd>O</kbd></button>
         </div>
-        <p>Fill the selected slots with bots and start. <strong>P1 is bot-driven</strong>. Shortcut: <kbd>O</kbd>.</p>
+        <div class="menu-groups">
+          <fieldset class="menu-group">
+            <legend>MATCH</legend>
+            <div id="lobby-mode-slot" class="lobby-mode-slot"></div>
+              <label class="match-option arena-control" for="arena-select"><span>ARENA</span>
+                <select id="arena-select" aria-label="Arena" data-menu-return>
+                  <option value="station">Turenki railway station</option>
+                  <option value="kkauppa">K-kauppa</option>
+                  <option value="mesku">Ravintola Mesku</option>
+                  <option value="tyovaentalo">Turengin työväentalo</option>
+                  <option value="koulu">Turengin koulun piha</option>
+                </select>
+              </label>
+              <label class="match-option" for="match-length"><span>LENGTH</span>
+                <select id="match-length" aria-label="Match length"><option value="1">1 min</option><option value="2" selected>2 min</option><option value="3">3 min</option></select>
+              </label>
+              <label class="match-option" for="match-series"><span>SERIES</span>
+                <select id="match-series" aria-label="Series of matches"><option value="1" selected>Single match</option><option value="3">Best of 3</option><option value="5">Best of 5</option></select>
+              </label>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>FIGHTERS</legend>
+              <label class="match-option" for="player-count"><span>PLAYERS</span>
+                <select id="player-count" aria-label="Active local player slots"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option></select>
+              </label>
+              <label class="match-option" for="bot-count"><span>BOTS</span>
+                <select id="bot-count" aria-label="Number of bots"><option value="0">0</option></select>
+              </label>
+              <label class="match-option" for="bot-difficulty"><span>BOT LEVEL</span>
+                <select id="bot-difficulty" aria-label="Bot difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select>
+              </label>
+            <p class="menu-note">Fighter and type: choose on each player card (gamepad: LB / RB).</p>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>CHAOS</legend>
+              <label class="match-option" for="match-items"><span>ITEMS</span>
+                <select id="match-items" aria-label="Items"><option value="on" selected>On</option><option value="off">Off</option></select>
+              </label>
+              <label class="match-option" for="match-events"><span>ARENA EVENTS</span>
+                <select id="match-events" aria-label="Arena events"><option value="on" selected>On</option><option value="off">Off</option></select>
+              </label>
+          </fieldset>
+        </div>
+        <p class="lobby-bots-note">Fill the selected slots with bots and start. <strong>P1 is bot-driven</strong>. Shortcut: <kbd>O</kbd>.</p>
         <p id="wave-lobby-help" hidden>Wave requires at least one human and one bot. Humans are allies; bots are enemies.</p>
+        <p class="menu-keys"><kbd>↑</kbd><kbd>↓</kbd> / D-pad: select · <kbd>←</kbd><kbd>→</kbd>: change · <kbd>Enter</kbd> / A: choose · <kbd>Esc</kbd> / B: back to the game</p>
       </section>
       <details class="controls">
         <summary>Näppäimistö P1-P2 · gamepad P2-P8 · P5-P8: gamepad tai botti</summary>

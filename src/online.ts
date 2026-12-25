@@ -13,6 +13,8 @@ import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
 import { GAMEPAD_BUTTONS, withGamepads } from './game/input/gamepadMapping';
 import { VIEWPORT } from './game/presentation/viewport';
+import { menuStep, PadMenuReader } from './game/presentation/menuNav';
+import { playerColor } from './game/presentation/visualTheme';
 import { arenaBackdropTextureKey, resolveArenaSelection } from './game/presentation/arenaVisuals';
 import {
   cleanDisplayName, DISPLAY_NAME_MAX_CODE_POINTS, isLookId, LOOK_IDS, LOOK_NAMES, lookTypeLabel, lookTypeSummary,
@@ -202,12 +204,32 @@ function press(...buttons: HTMLButtonElement[]): void {
 // Back the way from the result card to the lobby.
 let padStartHeld = false;
 let padBackHeld = false;
+// The D-pad and A fill in the join form and the room lobby; nothing during a match.
+const padMenu = new PadMenuReader();
+let padInMenu = false;
+document.addEventListener('keydown', () => { padInMenu = false; }, true);
+document.addEventListener('pointerdown', () => { padInMenu = false; });
+function pollPadMenu(): void {
+  const menu = !setup.hidden ? ['#online-setup', '#online-identity']
+    : !lobbyPanel.hidden ? ['#online-lobby', '#online-identity'] : null;
+  if (!menu) {
+    padMenu.reset();
+    return;
+  }
+  for (const { action } of padMenu.read(Array.from(gamepads()))) {
+    if (action === 'previous-fighter' || action === 'next-fighter') continue;
+    padInMenu = true;
+    menuStep(menu, action);
+  }
+}
 function pollGamepadButtons(): void {
+  pollPadMenu();
   // Tracked even while a field is active, so leaving it with Start held is not a new press.
   const down = (index: number): boolean => Array.from(gamepads()).some(pad => pad?.buttons[index]?.pressed);
   const start = down(GAMEPAD_BUTTONS.start);
   const back = down(PAD_BACK);
-  if (start && !padStartHeld && !fieldActive()) press(readyButton, hostStartButton, rematchButton);
+  // A field the pad itself chose does not hold Start back.
+  if (start && !padStartHeld && (padInMenu || !fieldActive())) press(readyButton, hostStartButton, rematchButton);
   if (back && !padBackHeld && !fieldActive()) press(lobbyButton);
   padStartHeld = start;
   padBackHeld = back;
@@ -352,6 +374,7 @@ function clearResultRows(): void {
   setText(resultTies, '');
   setText(resultRest, '');
   setText(resultKicker, 'MATCH COMPLETE');
+  resultWinner.style.removeProperty('--player-color');
   resultSeries.hidden = true;
   setText(resultSeries, '');
   resultChampion.hidden = true;
@@ -368,7 +391,33 @@ function hideResultCard(): void {
   }
   if (fightHud.hidden) fightHud.hidden = false;
   renderedResultKey = '';
+  finishReveal();
+  revealedResult = '';
 }
+
+/** The same flourish as on the local result card, once per finished match. */
+let revealedResult = '';
+let revealTimer: number | undefined;
+function finishReveal(): void {
+  window.clearTimeout(revealTimer);
+  resultCard.classList.remove('is-revealing');
+}
+function reveal(key: string): void {
+  if (key === revealedResult) return;
+  revealedResult = key;
+  // On a short screen the card may lie below the fold.
+  requestAnimationFrame(() => resultCard.scrollIntoView({ block: 'nearest' }));
+  finishReveal();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  void resultCard.offsetWidth; // Restart the animation.
+  resultCard.classList.add('is-revealing');
+  revealTimer = window.setTimeout(finishReveal, 1800);
+}
+// A key or a click shows the finished card at once; the input still does its own job.
+document.addEventListener('keydown', finishReveal);
+document.addEventListener('click', finishReveal);
+
+const playerColorCss = (id: string): string => `#${playerColor(id).toString(16).padStart(6, '0')}`;
 
 /** Displays only server-authored match-end fields. No ranking is reconstructed here. */
 function updateResultCard(): void {
@@ -421,6 +470,7 @@ function updateResultCard(): void {
 
   const mode = controller.latestState()?.mode ?? 'score-brawl';
   const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal, series, identities: [...controller.resultIdentities] });
+  if (result) reveal(JSON.stringify([controller.matchStart?.matchId ?? null, result]));
   if (renderedResultKey === cardKey) return;
   renderedResultKey = cardKey;
   clearResultRows();
@@ -431,6 +481,7 @@ function updateResultCard(): void {
   }
   const winner = result.winner === null ? null : playerLabel(result.winner);
   setText(resultWinner, winner ?? 'DRAW');
+  if (result.winner !== null) resultWinner.style.setProperty('--player-color', playerColorCss(result.winner));
   resultWinner.setAttribute('aria-label', winner === null ? 'Draw' : `Winner: ${winner}`);
   setText(resultReason, `END REASON · ${resultReasonLabel(result.reason)}`);
   if (series !== null) presentSeries(series);
@@ -448,6 +499,7 @@ function updateResultCard(): void {
     if (entry.rank !== 2 && entry.rank !== 3) continue;
     const item = document.createElement('li');
     item.className = 'online-result-place';
+    item.style.setProperty('--player-color', playerColorCss(entry.id));
     const place = document.createElement('span');
     place.className = 'online-result-place-number';
     place.textContent = ordinal(entry.rank);
