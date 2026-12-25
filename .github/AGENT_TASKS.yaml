@@ -3203,6 +3203,7 @@ tasks:
     priority: P2
     specification: docs/MATCH_SERIES.md
     branch: logic/match-series
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/264"
     depends_on: [MATCH-OPTIONS-N3]
     scope: [src, server/ws, index.html, online.html, tests, docs, README.md, .github/AGENT_TASKS.yaml]
     acceptance:
