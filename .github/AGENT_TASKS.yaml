@@ -3286,6 +3286,7 @@ tasks:
     priority: P1
     specification: docs/LAN_DIAGNOSTICS.fi.md
     branch: logic/lan-diagnostics
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/268"
     depends_on: []
     scope: [src/game/networking, src/game/presentation/netOverlay.ts, src/online.ts, src/style.css, scripts/packageLan.mjs, tests, docs, README.md, .github/AGENT_TASKS.yaml]
     acceptance:
