@@ -5,6 +5,8 @@
 import {
   DEFAULT_MATCH_MINUTES, isBotDifficulty, matchOptionsSetup, type BotDifficulty,
 } from '../simulation/matchOptions';
+import { isSeriesLength, type SeriesLength } from '../simulation/series';
+import { seriesTitle } from './seriesText';
 import { MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 
 export type LocalMatchOptions = {
@@ -12,6 +14,8 @@ export type LocalMatchOptions = {
   items: boolean;
   hazards: boolean;
   durationMinutes: MatchDurationMinutes;
+  /** Best of how many matches; not part of a match's own setup. */
+  seriesLength: SeriesLength;
 };
 
 const STORAGE_KEY = 'turenkifight.match-options';
@@ -25,6 +29,7 @@ export function loadMatchOptions(): LocalMatchOptions {
     items: stored.items !== false,
     hazards: stored.hazards !== false,
     durationMinutes: MATCH_DURATION_MINUTES.includes(minutes) ? minutes : DEFAULT_MATCH_MINUTES,
+    seriesLength: isSeriesLength(stored.seriesLength) ? stored.seriesLength : 1,
   };
 }
 
@@ -47,5 +52,6 @@ export function matchOptionsSummary(options: LocalMatchOptions): string {
     options.items ? '' : ' · ITEMS OFF',
     options.hazards ? '' : ' · EVENTS OFF',
     options.durationMinutes === DEFAULT_MATCH_MINUTES ? '' : ` · ${options.durationMinutes} MIN`,
+    options.seriesLength === 1 ? '' : ` · ${seriesTitle(options.seriesLength)}`,
   ].join('');
 }

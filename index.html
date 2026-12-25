@@ -55,6 +55,7 @@
               </select>
             </label>
           </div>
+          <div id="series-status" class="series-status" aria-live="polite" aria-atomic="true" hidden></div>
           <div id="zone-status" class="zone-status" aria-live="polite" aria-atomic="true" hidden>
             <span id="zone-summary" class="zone-summary"></span>
             <strong id="zone-danger" class="zone-danger" hidden></strong>
@@ -101,8 +102,10 @@
         </details>
         <section id="victory-reveal" class="victory-reveal" aria-label="Match podium" aria-live="polite" aria-atomic="true" hidden>
           <div class="victory-burst" aria-hidden="true"></div>
-          <p class="victory-kicker">FINAL PLACES</p>
+          <p id="victory-kicker" class="victory-kicker">FINAL PLACES</p>
+          <img id="victory-champion" class="series-champion" alt="" hidden>
           <h2 class="victory-title" id="victory-title"></h2>
+          <p id="victory-series" class="victory-series" hidden></p>
           <p id="victory-ties" class="victory-ties"></p>
           <ol id="victory-podium" class="victory-podium"></ol>
           <p id="victory-rest" class="victory-rest"></p>
@@ -151,6 +154,11 @@
           <label class="match-option" for="match-events">ARENA EVENTS
             <select id="match-events" aria-label="Arena events">
               <option value="on" selected>On</option><option value="off">Off</option>
+            </select>
+          </label>
+          <label class="match-option" for="match-series">SERIES
+            <select id="match-series" aria-label="Series of matches">
+              <option value="1" selected>Single match</option><option value="3">Best of 3</option><option value="5">Best of 5</option>
             </select>
           </label>
           <label class="match-option" for="match-length">LENGTH

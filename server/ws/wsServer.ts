@@ -193,7 +193,8 @@ function rawBytes(data: RawData): Uint8Array {
 }
 
 function projectionMessage(message: string): boolean {
-  return message === 'snapshot' || message === 'match-start' || message === 'match-end' || message === 'run-complete';
+  return message === 'snapshot' || message === 'match-start' || message === 'match-end' || message === 'run-complete' ||
+    message === 'series';
 }
 
 function wantsEvents(url = '/'): boolean {

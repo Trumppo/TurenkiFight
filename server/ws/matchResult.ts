@@ -1,6 +1,6 @@
 import type { WsMatchResult } from '../../src/game/networking/wsMessages';
-import { rankMatch } from '../../src/game/simulation/ranking';
-import type { EndReason, GameEvent, GameState, PlayerId } from '../../src/game/simulation/types';
+import { rankedWinner, rankMatch } from '../../src/game/simulation/ranking';
+import type { EndReason, GameEvent, GameState } from '../../src/game/simulation/types';
 
 /**
  * Server-side result computation for the authoritative session.
@@ -23,13 +23,7 @@ export function computeMatchResult(state: GameState, events: readonly GameEvent[
       break;
     }
   }
-  const declaredWinner: PlayerId | null | undefined =
-    ended !== undefined && Object.prototype.hasOwnProperty.call(ended, 'winner') ? ended.winner : undefined;
-  const top = ranking.order.filter(entry => entry.rank === 1).map(entry => entry.id);
-  let winner: PlayerId | null;
-  if (ranking.draw) winner = null;
-  else if (declaredWinner !== undefined) winner = declaredWinner;
-  else winner = top.length === 1 ? top[0] : null;
+  const winner = rankedWinner(ranking, events);
   return {
     reason: (ended?.reason ?? 'time') as EndReason,
     winner,

@@ -58,7 +58,7 @@ describe('arena event presentation', () => {
   });
 
   it('keeps events on in the local lobby unless the option switches them off', () => {
-    const chosen = { botDifficulty: 'normal', items: true, hazards: true, durationMinutes: 2 } as const;
+    const chosen = { botDifficulty: 'normal', items: true, hazards: true, durationMinutes: 2, seriesLength: 1 } as const;
     expect(localMatchSetup(chosen)).toEqual({});
     expect(matchOptionsSummary(chosen)).toBe('');
     expect(localMatchSetup({ ...chosen, hazards: false })).toEqual({ hazards: false });

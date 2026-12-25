@@ -52,6 +52,7 @@ The browser only notices a gamepad after you press a button on it in the game wi
 **Nobody needs to reload the page.** The result screen has two buttons:
 
 - **PELAA UUDESTAAN** (play again): the same match again at once.
+- **Series:** the creator can choose best of 3 or best of 5 under **Series**. The button then reads **SEURAAVA OTTELU** (next match) and **UUSI SARJA** (new series) once it is decided; the score shows during play and on the result card. Returning to the lobby resets the series.
 - **TAKAISIN AULAAN** (back to lobby, shown to the room creator): everyone returns to the lobby of the same room. Seats, names and fighters stay. The creator can change mode, arena, duration and the number of players and bots; then everyone presses **READY** again and the creator **HOST START**. The lobby says what it is waiting for.
 
 Anyone can press **PELAA UUDESTAAN** while everyone is present. If someone is missing, they or a new player can take the free slot with **JOIN ROOM** (a seat dropped mid-match is first held for that browser for 30 seconds). Otherwise only the room creator can start without them (at least 2 players; in Wave the slot becomes an enemy).
