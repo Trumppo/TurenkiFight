@@ -19,6 +19,7 @@ import {
   THROW_START_VZ, THROW_START_Z, canTakeItem, isArmouredMove, isItemInReach, isItemMove, isThrowMove, isUsingItem, itemDeadline,
   throwMoveOf,
 } from './items';
+import { enemyMaxHealth, isArmoured, waveLineup, type WaveEnemy } from './waveEnemies';
 export { THROW_HIT_RADIUS, THROW_SPEED_X, THROW_START_VZ, THROW_START_Z } from './items';
 export { MATCH_TICKS } from './modes';
 export type { ArchetypeId } from './archetypes';
@@ -206,12 +207,13 @@ function spawn(index: number, count: number): { x: number; y: number } {
   return { x: 70 + (244 * index) / Math.max(1, count - 1), y: 148 + (index % 2) * 35 };
 }
 /**
- * Enemy slots active in a wave. The first wave activates `firstWaveEnemies`
- * slots and each later wave one more, capped by the roster. Slot order is the
- * stable roster order (spawn-point order), so the result is deterministic.
+ * Gives a fighter the health and type of its place in a wave. Lineups are dealt
+ * out in the stable roster order, so the result is deterministic.
  */
-function waveEnemyCount(wave: WaveRules, index: number, enemySlots: number): number {
-  return Math.min(enemySlots, wave.firstWaveEnemies + index);
+function enlist(fighter: Fighter, kind: WaveEnemy, players: number, short?: boolean): void {
+  if (kind === 'grunt') delete fighter.enemy;
+  else fighter.enemy = kind;
+  fighter.health = enemyMaxHealth(kind, players, short);
 }
 /** The moves the punch button starts, with and without an item. */
 const isPunchMove = (move: Move): boolean => move === 'punch' || isItemMove(move);
@@ -329,15 +331,17 @@ export function createState(
   }));
   let waveState: WaveState | undefined;
   if (wave) {
-    const active = waveEnemyCount(wave, 0, fighters.filter(f => f.team === wave.enemyTeam).length);
-    let seen = 0;
-    for (const fighter of fighters) {
-      if (fighter.team !== wave.enemyTeam) continue;
+    const slots = fighters.filter(f => f.team === wave.enemyTeam);
+    const short = setup.durationMinutes !== undefined && setup.durationMinutes <= wave.shortMatch.minutes;
+    const lineup = waveLineup(wave, 0, slots.length, short);
+    slots.forEach((fighter: Fighter, index) => {
       // Enemy slots that are not part of wave 1 wait eliminated at their spawn
       // point; a later wave revives them with the same transition as a clear.
-      if (seen++ >= active) { fighter.eliminated = true; fighter.health = 0; }
-    }
-    waveState = { index: 0, countdownTicks: 0, remaining: active };
+      const kind = lineup[index];
+      if (kind) enlist(fighter, kind, fighters.length - slots.length, short);
+      else { fighter.eliminated = true; fighter.health = 0; }
+    });
+    waveState = { index: 0, countdownTicks: 0, remaining: lineup.length, ...(short ? { short: true as const } : {}) };
   }
   const startTick = setup.startTick ?? 0;
   if (!Number.isSafeInteger(startTick) || startTick < 0) throw new Error('Invalid match start tick');
@@ -497,7 +501,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         target.attackFrames = 0;
         target.attackCooldown = 0;
       }
-      if (KNOCKDOWN_MOVES[move]) knockDown(target);
+      if (KNOCKDOWN_MOVES[move] && !isArmoured(target)) knockDown(target);
       next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
     }
   };
@@ -695,7 +699,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     knockDown: (victim, facing) => {
       stagger(victim, 'throw', facing);
       cancelThrow(victim, fighters);
-      knockDown(victim);
+      if (!isArmoured(victim)) knockDown(victim);
     },
     land: body => {
       knockDown(body);
@@ -912,7 +916,6 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   if (wave) {
     const progress = next.wave;
     if (!progress) throw new Error('Wave mode state is missing wave progress');
-    const enemySlots = fighters.reduce((count, f) => count + (f.team === wave.enemyTeam ? 1 : 0), 0);
     // A between-wave countdown is a match timer: it advances with the tick even
     // during hit stop, like the match clock and KO timers.
     if (progress.countdownTicks > 0) {
@@ -921,14 +924,15 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         // Start the next wave: revive the active enemy slots at their original
         // spawn points, in stable roster order, with the normal respawn
         // protection so a wave cannot be spawn-camped.
-        const active = waveEnemyCount(wave, progress.index, enemySlots);
-        let seen = 0;
-        for (const f of fighters) {
-          if (f.team !== wave.enemyTeam) continue;
-          if (seen++ >= active) continue;
+        const slots = fighters.filter(f => f.team === wave.enemyTeam);
+        const lineup = waveLineup(wave, progress.index, slots.length, progress.short);
+        for (const [order, f] of slots.entries()) {
+          const kind = lineup[order];
+          if (!kind) continue;
           const point = spawn(fighters.indexOf(f), fighters.length);
           f.x = point.x; f.y = point.y; f.z = 0; f.vz = 0;
-          f.health = 100; f.protection = 90; f.hitstun = 0; f.koTimer = 0;
+          enlist(f, kind, fighters.length - slots.length, progress.short);
+          f.protection = 90; f.hitstun = 0; f.koTimer = 0;
           f.attackMove = null; f.attackFrames = 0;
           delete f.knockback;
           delete f.eliminated;
@@ -948,7 +952,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         finish('waves-cleared', modeWinner(fighters, rules));
         return next;
       }
-      progress.countdownTicks = wave.countdownTicks;
+      progress.countdownTicks = waveLineup(wave, progress.index, fighters.length, progress.short).includes('boss')
+        ? wave.bossCountdownTicks : wave.countdownTicks;
     }
   }
   next.remainingTicks--;

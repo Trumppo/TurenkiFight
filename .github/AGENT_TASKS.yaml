@@ -3060,13 +3060,17 @@ tasks:
   - id: WAVE-DEPTH-N7
     title: Enemy types and a boss on the last wave
     assigned_role: coder-session
-    status: backlog
+    session_id: ses_d56c2f489ffePk7fVEoHe6Xvp2
+    status: review
+    branch: logic/wave-depth-n7
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
     scope: [src, server, tests, docs]
     acceptance:
       - Three waves stay winnable alone with bots
+    notes: "Types, lineups and measurements are in docs/WAVE_ENEMIES.md. Do not merge without the owner."
+    last_updated: "2026-12-25"
 
   - id: ONLINE-FEEL-N8
     title: Own-fighter prediction and tolerance for delayed input

@@ -149,7 +149,10 @@ describe('Wave lifecycle', () => {
     expect(WAVE_RULES).toEqual({
       count: 3,
       countdownTicks: 120,
-      firstWaveEnemies: 1,
+      // N7: the boss wave has a longer warning, and each wave names its enemies.
+      bossCountdownTicks: 180,
+      plan: [['grunt'], ['runner', 'bruiser'], ['boss', 'runner']],
+      shortMatch: { minutes: 1, plan: [['grunt'], ['runner'], ['boss']], healthPct: 70 },
       enemyTeam: 'enemies',
       scoringTeam: 'players',
     });
@@ -200,8 +203,9 @@ describe('Wave lifecycle', () => {
     // Wave 2 has two enemies.
     state = knockout(state, 'P1', 'E1');
     state = knockout(state, 'P1', 'E2');
-    expect(state.wave).toEqual({ index: 2, countdownTicks: WAVE_RULES.countdownTicks, remaining: 0 });
-    state = advance(state, WAVE_RULES.countdownTicks);
+    // The boss wave is announced for longer (N7).
+    expect(state.wave).toEqual({ index: 2, countdownTicks: WAVE_RULES.bossCountdownTicks, remaining: 0 });
+    state = advance(state, WAVE_RULES.bossCountdownTicks);
     expect(state.wave).toEqual({ index: 2, countdownTicks: 0, remaining: 2 });
     // Wave 3 is capped by the two enemy slots.
     state = knockout(state, 'P1', 'E1');
@@ -227,7 +231,7 @@ describe('Wave lifecycle', () => {
     state = advance(state, WAVE_RULES.countdownTicks);
     state = knockout(state, 'P2', 'E1');
     state = knockout(state, 'P2', 'E2');
-    state = advance(state, WAVE_RULES.countdownTicks);
+    state = advance(state, WAVE_RULES.bossCountdownTicks);
     state = knockout(state, 'P1', 'E1');
     state = knockout(state, 'P1', 'E2');
 
@@ -371,7 +375,7 @@ describe('Wave wire shape', () => {
     // Wave state extra/unknown fields, wrong types and out-of-range values.
     rejects({ ...base, wave: { index: 0, countdownTicks: 0, remaining: 1, extra: true } });
     rejects({ ...base, wave: { index: WAVE_RULES.count + 1, countdownTicks: 0, remaining: 1 } });
-    rejects({ ...base, wave: { index: 0, countdownTicks: WAVE_RULES.countdownTicks + 1, remaining: 1 } });
+    rejects({ ...base, wave: { index: 0, countdownTicks: WAVE_RULES.bossCountdownTicks + 1, remaining: 1 } });
     rejects({ ...base, wave: { index: -1, countdownTicks: 0, remaining: 1 } });
     rejects({ ...base, wave: { index: 0, countdownTicks: 0, remaining: -1 } });
     rejects({ ...base, wave: { index: 0, countdownTicks: 0, remaining: MAX_SNAPSHOT_FIGHTERS + 1 } });

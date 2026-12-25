@@ -19,6 +19,7 @@
  */
 import { THROW_CHORD_TICKS, isBodyInHands, isInGrabReach, sameTeam } from './bodyThrow';
 import type { Fighter, PlayerId } from './types';
+import { isArmoured } from './waveEnemies';
 
 export const STANDING_THROW_STARTUP_TICKS = 8;
 export const STANDING_THROW_RECOVERY_TICKS = 18;
@@ -56,7 +57,7 @@ export function breakGuard(fighter: Fighter): void {
 export function canGrabStanding(thrower: Fighter, target: Fighter): boolean {
   return target.id !== thrower.id && !target.eliminated && target.koTimer === 0 && !target.downTicks &&
     target.z === 0 && !target.protection && !target.grabImmunity && !isBodyInHands(target) &&
-    !sameTeam(thrower, target);
+    !isArmoured(target) && !sameTeam(thrower, target);
 }
 
 /** Nearest grabbable opponent in reach; ties break by player id. */

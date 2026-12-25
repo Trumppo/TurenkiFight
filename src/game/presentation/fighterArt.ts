@@ -9,6 +9,7 @@
 import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
 import type { Fighter, Move } from '../simulation/types';
+import type { EnemyKind } from '../simulation/waveEnemies';
 import { POSES, type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, progressFrame, type KnockdownTag } from './knockdownPose';
 import {
@@ -23,6 +24,13 @@ export const FIGHTER_SHEETS: Readonly<Record<string, { image: string; data: stri
   Array.from({ length: 8 }, (_, index) => [`P${index + 1}`,
     { image: `assets/fighters/p${index + 1}.png`, data: `assets/fighters/p${index + 1}.json` }]),
 );
+/** Wave enemy types draw their own sheet, keyed by the type (`scripts/art/enemies.mjs`). */
+export const ENEMY_SHEETS: Readonly<Record<EnemyKind, { image: string; data: string }>> = {
+  runner: { image: 'assets/enemies/runner.png', data: 'assets/enemies/runner.json' },
+  bruiser: { image: 'assets/enemies/bruiser.png', data: 'assets/enemies/bruiser.json' },
+  boss: { image: 'assets/enemies/boss.png', data: 'assets/enemies/boss.json' },
+};
+const allSheets = () => Object.entries({ ...FIGHTER_SHEETS, ...ENEMY_SHEETS });
 export const SHEET_TAGS = ['idle', 'walk', 'jump', 'punch', 'kick', 'jumpkick', 'hit', 'ko'] as const;
 export type SheetTag = (typeof SHEET_TAGS)[number];
 /**
@@ -113,7 +121,7 @@ function cutFrame(scene: Phaser.Scene, source: HTMLImageElement, key: string,
 
 export function preloadFighterSheets(scene: Phaser.Scene): void {
   if (!pixelArtEnabled(window.location.search)) return;
-  for (const [look, paths] of Object.entries(FIGHTER_SHEETS)) {
+  for (const [look, paths] of allSheets()) {
     scene.load.image(sourceKey(look), publicAssetUrl(import.meta.env.BASE_URL, paths.image));
     scene.load.json(dataKey(look), publicAssetUrl(import.meta.env.BASE_URL, paths.data));
   }
@@ -128,7 +136,7 @@ export function createFighterSheets(scene: Phaser.Scene): void {
   if (!pixelArtEnabled(window.location.search)) return;
   const loaded = sheets.get(scene.textures) ?? new Map<string, LoadedSheet>();
   sheets.set(scene.textures, loaded);
-  for (const look of Object.keys(FIGHTER_SHEETS)) {
+  for (const [look] of allSheets()) {
     if (loaded.has(look)) continue;
     try {
       if (!scene.textures.exists(sourceKey(look))) throw new Error('image not loaded');
@@ -284,6 +292,8 @@ export class FighterArt {
   /** Sets texture, scale and anchor. The caller still owns position, flip, depth and tint. */
   apply(sprite: Phaser.GameObjects.Image, fighter: Fighter, look: string, pose: FighterPose,
     tick: number, backwards = false): void {
+    // A wave enemy wears its type's sheet; without it, the slot's costume.
+    if (fighter.enemy && sheets.get(this.scene.textures)?.has(fighter.enemy)) look = fighter.enemy;
     const loaded = sheets.get(this.scene.textures)?.get(look);
     const sheet = loaded?.sheet;
     const side = fighter.facing < 0 ? -1 : 1;

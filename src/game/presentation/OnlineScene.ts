@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { GameEvent, GameState, Fighter, ModeId } from '../simulation/types';
 import { matchTick } from '../simulation/matchTick';
 import { countdownStatus } from './countdownStatus';
+import { BossBanner, presentBossHud, waveCountdownText } from './waveBoss';
 import { TICK_RATE, WAVE_RULES } from '../simulation/step';
 import type { OnlineMatchController } from '../networking/onlineMatchController';
 import { publicAssetUrl } from './visualAssets';
@@ -95,6 +96,7 @@ export class OnlineScene extends Phaser.Scene {
   private audio?: AudioPresentation;
   private audioBridge?: CueBridge;
   private readonly audioCueCounts: Partial<Record<AudioCue, number>> = {};
+  private readonly bossBanner = new BossBanner();
   private previousState: GameState | null = null;
   private fanfareResult: unknown = null;
   private readonly arenaSelection: ArenaSelection;
@@ -425,6 +427,7 @@ export class OnlineScene extends Phaser.Scene {
       this.stationLayers?.update(matchTick(state), reducedMotion);
       this.arenaTelegraph?.update(matchTick(state), state.phase === 'fighting', state.arena, state.hazards);
     }
+    this.bossBanner.update(this, state, reducedMotion);
     this.observeImpacts(state, reducedMotion, events);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
     // The server roster is fixed for a match; this only removes stale sprites if
@@ -534,6 +537,7 @@ export class OnlineScene extends Phaser.Scene {
     // be chosen by the server's --mode flag.
     const wave = modeState?.mode === 'wave' ? modeState.wave : undefined;
     if (hud.waveStatus) hud.waveStatus.hidden = !wave;
+    presentBossHud(hud.waveStatus, modeState);
     if (wave) {
       const waveCount = WAVE_RULES.count;
       const shownWave = Math.max(1, Math.min(waveCount, wave.index + 1));
@@ -542,7 +546,7 @@ export class OnlineScene extends Phaser.Scene {
       const countdownSeconds = Math.ceil(wave.countdownTicks / TICK_RATE);
       if (hud.waveCountdown) {
         hud.waveCountdown.hidden = countdownSeconds <= 0;
-        hud.waveCountdown.textContent = countdownSeconds > 0 ? `NEXT WAVE IN ${countdownSeconds}` : '';
+        hud.waveCountdown.textContent = waveCountdownText(modeState, countdownSeconds);
       }
       hud.waveStatus?.setAttribute('aria-label',
         `Wave ${shownWave} of ${waveCount}, ${wave.remaining} enemies remaining` +
@@ -609,13 +613,13 @@ export class OnlineScene extends Phaser.Scene {
         healthShort = `D${deaths ?? '—'}`;
         const fragsLabel = frags === undefined ? 'frags not measured' : `${frags} frags`;
         const deathsLabel = deaths === undefined ? 'deaths not measured' : `${deaths} deaths`;
-        label = `${id}, ${fragsLabel}, ${deathsLabel}, health ${Math.max(0, Math.min(100, fighter.health))}`;
+        label = `${id}, ${fragsLabel}, ${deathsLabel}, health ${Math.max(0, fighter.health)}`;
       } else {
         scoreText = String(fighter.score);
-        healthText = `HP ${Math.max(0, Math.min(100, fighter.health))}`;
-        label = `${id}, score ${fighter.score}, health ${Math.max(0, Math.min(100, fighter.health))}`;
+        healthText = `HP ${Math.max(0, fighter.health)}`;
+        label = `${id}, score ${fighter.score}, health ${Math.max(0, fighter.health)}`;
         // A named card needs the room: narrow ones drop the "HP" prefix.
-        if (alias) healthShort = String(Math.max(0, Math.min(100, fighter.health)));
+        if (alias) healthShort = String(Math.max(0, fighter.health));
       }
       setCardText(nodes.score, scoreText, scoreShort ?? scoreText);
       setCardText(nodes.health, healthText, healthShort ?? healthText);
