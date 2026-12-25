@@ -35,6 +35,7 @@ import { TeamFieldMarks } from './teamMarker';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { resultCue } from './audio/resultCue';
+import { menuKey, menuStep, PadMenuReader, releasePointerFocus } from './menuNav';
 import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
@@ -104,6 +105,9 @@ function groupByType(select: HTMLSelectElement): void {
   }
 }
 
+/** What the arrow keys and a gamepad can move between in the lobby. */
+const LOBBY_MENU = ['#lobby-actions', '#player-hud'];
+
 export class StationScene extends Phaser.Scene {
   private readonly arenaSelection: ArenaSelection;
   private state!: GameState;
@@ -130,6 +134,7 @@ export class StationScene extends Phaser.Scene {
   private keyboardCapture?: { slot: KeyboardSlot; binding: KeyboardBinding };
   private keyboardCaptureMessage = '';
   private keyboardKeyDownHandler?: (event: KeyboardEvent) => void;
+  private readonly padMenu = new PadMenuReader();
   private keyboardKeyUpHandler?: (event: KeyboardEvent) => void;
   private keyboardBlurHandler?: () => void;
   private fighterSprites = new Map<string, Phaser.GameObjects.Image>();
@@ -332,7 +337,13 @@ export class StationScene extends Phaser.Scene {
       this.audioBridge = undefined;
       this.audio = undefined;
     });
+    const releaseFocus = releasePointerFocus(LOBBY_MENU);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, releaseFocus);
     this.keyboardKeyDownHandler = event => {
+      if (this.state.phase === 'lobby' && !this.keyboardCapture && menuKey(event, LOBBY_MENU)) {
+        event.stopImmediatePropagation(); // The menu has the key; Phaser shortcuts stay idle.
+        return;
+      }
       if (event.target instanceof HTMLElement && (event.target.matches('.hud-alias') || (event.target.matches('.hud-ready') && ['Enter','Space'].includes(event.code)))) {
         event.stopImmediatePropagation(); // Preserve native editing/button activation; keep Phaser shortcuts idle.
         return;
@@ -426,6 +437,7 @@ export class StationScene extends Phaser.Scene {
     }
     for (const index of this.lastPadStart.keys()) if (!connected.has(index)) this.lastPadStart.delete(index);
     for (const index of this.lastJoinButtons.keys()) if (!connected.has(index)) this.lastJoinButtons.delete(index);
+    this.readPadMenu(pads);
     // Explicit reset (Esc / HUD button). It runs before the other edge-triggered
     // actions and re-arms their "already handled" flags, so a held Start, Join
     // or bot key cannot immediately re-apply the action the reset just undid.
@@ -757,6 +769,26 @@ export class StationScene extends Phaser.Scene {
       window.localStorage.setItem(CHARACTER_SELECTION_STORAGE_KEY, JSON.stringify(Object.fromEntries(this.characterSelections)));
     } catch { /* Storage is optional. */ }
     this.drawFighters();
+  }
+
+  /** Gamepads in the lobby: the D-pad and A use the menu, LB and RB change the own fighter. */
+  private readPadMenu(pads: readonly Gamepad[]): void {
+    if (this.state.phase !== 'lobby') {
+      this.padMenu.reset();
+      return;
+    }
+    for (const { pad, action } of this.padMenu.read(pads)) {
+      if (action !== 'previous-fighter' && action !== 'next-fighter') {
+        menuStep(LOBBY_MENU, action);
+        continue;
+      }
+      // A pad without a seat speaks for the host, unless another pad is the host.
+      const slot = this.gamepadSlots.get(pad) ?? (this.gamepadSlotFor('P1') === undefined ? 'P1' : undefined);
+      if (!slot || !this.state.fighters.some(fighter => fighter.id === slot)) continue;
+      const step = action === 'next-fighter' ? 1 : -1;
+      const index = PLAYER_IDS.indexOf(this.characterFor(slot));
+      this.setCharacterSelection(slot, PLAYER_IDS[(index + step + PLAYER_IDS.length) % PLAYER_IDS.length]!);
+    }
   }
 
   private setPlayerCount(count: number): void {
@@ -1203,6 +1235,17 @@ export class StationScene extends Phaser.Scene {
     this.renderDomHud();
   }
 
+  /** The mode is chosen with the other match settings; during a match the HUD shows it. */
+  private placeModeControl(): void {
+    const control = document.querySelector('.mode-control');
+    const slot = document.getElementById('lobby-mode-slot');
+    const actions = document.querySelector('.hud-actions');
+    if (!control || !slot || !actions) return;
+    if (this.state.phase === 'lobby') {
+      if (control.parentElement !== slot) slot.append(control);
+    } else if (control.parentElement === slot) actions.before(control);
+  }
+
   private renderKeyboardEditor(): void {
     const editor = document.getElementById('keyboard-editor');
     const slotSelect = document.getElementById('keyboard-slot') as HTMLSelectElement | null;
@@ -1364,6 +1407,7 @@ export class StationScene extends Phaser.Scene {
       hud.pauseButton.setAttribute('aria-pressed', String(this.paused));
     }
     if (hud.allBotsPanel) hud.allBotsPanel.hidden = this.state.phase !== 'lobby';
+    this.placeModeControl();
     if (hud.lobbySummary) {
       hud.lobbySummary.hidden = this.state.phase !== 'lobby';
       const humans = this.state.fighters.filter(fighter => !this.botSlots.has(fighter.id)).length;
