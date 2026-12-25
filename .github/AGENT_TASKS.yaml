@@ -3180,8 +3180,9 @@ tasks:
     title: Downloadable Windows package of the LAN host (WP7, package only)
     assigned_role: coder-session
     session_id: coder-session-20261225-lan-package
-    status: claimed
+    status: review
     branch: logic/lan-package
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/263"
     priority: P2
     specification: docs/LONG_TERM_PLAN.md
     depends_on: [LAN-ROBUSTNESS-N1]
