@@ -3175,7 +3175,8 @@ tasks:
     title: Listening comparison of current, CC0 and new generated sounds and music
     assigned_role: coder-session
     session_id: coder-session-20261225-audio-candidates
-    status: in_progress
+    status: review
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/261"
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/audio-candidates
