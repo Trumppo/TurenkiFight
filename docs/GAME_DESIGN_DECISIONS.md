@@ -137,3 +137,12 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   two-computer, gamepad or audio check is recorded.
 - Work still open in a pull request on this date needs its normal CI and independent review.
 - The next stages are in [DEVELOPMENT_PLAN_SHORT_MID_TERM.md](DEVELOPMENT_PLAN_SHORT_MID_TERM.md).
+
+## Owner feedback 2026-12-24: the sound needs work
+
+- The owner states that the current single-tone sounds are too weak compared with the intended result, and that
+  audio needs attention.
+- Open: buy a ready-made sound pack or generate our own. The owner has not decided.
+- N6 (#254) added more cues with the same synthesizer approach; it does not close this.
+- Status: recorded feedback and an open question. Nothing is bought or approved.
+- Music (owner, same day): the three-note loop needs livening up. It must have a beat and a brisk melody line.

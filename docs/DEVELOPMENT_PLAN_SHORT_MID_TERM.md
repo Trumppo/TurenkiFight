@@ -189,3 +189,12 @@ contents are designer recommendations; each stage is delivered in small reviewed
 | N8 Online feel | Prediction of the own fighter and tolerance for delayed input | Deterministic authority unchanged; measured on one machine with added delay |
 
 Later, each needing its own design: per-fighter special moves, more arenas, browser-to-browser play.
+
+## Open: sound quality (owner feedback 2026-12-24)
+
+The single-tone synthesized cues are not good enough. Before further audio work, compare the routes on a few
+representative sounds (punch, heavy hit, throw, knockout, music) and let the owner choose by listening:
+
+1. Free CC0 sample packs.
+2. A paid sound pack, after checking that its licence allows distribution in a public repository.
+3. Richer generation of our own: layered noise, envelopes and filters instead of single tones.
