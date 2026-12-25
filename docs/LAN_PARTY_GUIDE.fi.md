@@ -47,6 +47,7 @@ Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Oh
 **Sivua ei tarvitse ladata uudelleen.** Tulosruudussa on kaksi nappia:
 
 - **PELAA UUDESTAAN**: sama ottelu heti uudelleen.
+- **Ottelusarja:** luoja voi valita **Series**-kohdasta paras kolmesta tai paras viidestä. Silloin nappi on **SEURAAVA OTTELU** ja sarjan ratkettua **UUSI SARJA**, ja tilanne näkyy pelin aikana ja tulosruudussa. Paluu aulaan nollaa sarjan.
 - **TAKAISIN AULAAN** (näkyy huoneen luojalle): kaikki palaavat saman huoneen aulaan. Paikat, nimet ja hahmot säilyvät. Luoja voi vaihtaa muodon, areenan, keston sekä pelaaja- ja bottimäärän, minkä jälkeen kaikki painavat taas **READY** ja luoja **HOST START**. Aulan tila kertoo, mitä odotetaan.
 
 **PELAA UUDESTAAN** käy keneltä tahansa, kun kaikki ovat paikalla. Jos joku puuttuu, hän tai uusi pelaaja voi liittyä vapaalle paikalle **JOIN ROOM** -valinnalla (kesken pelin katkenneen paikka on ensin 30 sekuntia varattu hänen selaimelleen). Muuten vain huoneen luoja voi aloittaa ilman puuttuvaa (vähintään 2 pelaajaa; Wavessa paikka muuttuu viholliseksi).

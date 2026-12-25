@@ -44,6 +44,7 @@ const PROJECTION_MESSAGES: ReadonlySet<WsServerMessage['kind']> = new Set([
   'match-start',
   'match-end',
   'run-complete',
+  'series',
 ]);
 
 export class WebrtcHostSession {

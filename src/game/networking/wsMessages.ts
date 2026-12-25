@@ -9,6 +9,7 @@ import type { EndReason, GameEvent, PlayerId } from '../simulation/types';
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
 import { isChosenBotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
+import { isChosenSeriesLength, winsNeeded, type ChosenSeriesLength, type SeriesState } from '../simulation/series';
 
 /**
  * Prototype-only server message schema for the architecture-A WebSocket slice.
@@ -51,6 +52,7 @@ export const WS_SERVER_MESSAGE_KINDS = [
   'run-complete',
   'session-closed',
   'lobby-return',
+  'series',
 ] as const;
 export type WsServerMessageKind = (typeof WS_SERVER_MESSAGE_KINDS)[number];
 
@@ -91,7 +93,9 @@ export type WsServerMessage =
       /** Seated, always-ready players the server plays itself. Omitted when there are none. */
       botPlayerIds?: string[];
       /** Match options, each omitted at its default. */
-      botDifficulty?: ChosenBotDifficulty; items?: false; hazards?: false }
+      botDifficulty?: ChosenBotDifficulty; items?: false; hazards?: false; seriesLength?: ChosenSeriesLength }
+  /** The running score of a series; never sent in a single-match room. */
+  | ({ version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'series'; length: ChosenSeriesLength } & Omit<SeriesState, 'length'>)
   | {
       version: typeof WS_SERVER_PROTOCOL_VERSION;
       kind: 'match-start';
@@ -263,6 +267,33 @@ function parseIdentities(value: Record<string, unknown>): WsServerMessage {
   return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'identities', players };
 }
 
+/** Only a score that `recordMatch` can produce is accepted. */
+function parseSeries(value: Record<string, unknown>): WsServerMessage {
+  const { length, played, standings, winner } = value;
+  if (!keys(value, ['version', 'kind', 'length', 'played', 'standings', 'winner']) ||
+      !isChosenSeriesLength(length) || !nonnegative(played) ||
+      !Array.isArray(standings) || standings.length > MAX_PLAYERS_PER_FRAME) {
+    throw new Error('Malformed server message');
+  }
+  const need = winsNeeded(length);
+  const seen = new Set<string>();
+  let total = 0;
+  const entries = standings.map((entry: unknown) => {
+    if (!isRecord(entry) || !keys(entry, ['id', 'wins']) || !isSessionIdentifier(entry.id) || seen.has(entry.id) ||
+        !nonnegative(entry.wins) || entry.wins < 1 || entry.wins > need) {
+      throw new Error('Malformed server message');
+    }
+    seen.add(entry.id);
+    total += entry.wins;
+    return { id: entry.id, wins: entry.wins };
+  });
+  const champions = entries.filter(entry => entry.wins === need);
+  if (total > played || champions.length > 1 || winner !== (champions[0]?.id ?? null)) {
+    throw new Error('Malformed server message');
+  }
+  return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'series', length, played, standings: entries, winner };
+}
+
 function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsServerMessage {
   if (!isRecord(value) || value.version !== WS_SERVER_PROTOCOL_VERSION || typeof value.kind !== 'string') {
     throw new Error('Unsupported server message');
@@ -291,7 +322,8 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
     case 'lobby-state': {
       const bots = own(value, 'botPlayerIds') ? value.botPlayerIds : undefined;
       if (!keys(value, ['version', 'kind', 'requiredPlayerIds', 'playerIds', 'readyPlayerIds', 'hostPlayerId', 'mode', 'arena', 'durationMinutes',
-        ...['botPlayerIds', 'botDifficulty', 'items', 'hazards'].filter(key => own(value, key))]) ||
+        ...['botPlayerIds', 'botDifficulty', 'items', 'hazards', 'seriesLength'].filter(key => own(value, key))]) ||
+          (own(value, 'seriesLength') && !isChosenSeriesLength(value.seriesLength)) ||
           (own(value, 'botDifficulty') && !isChosenBotDifficulty(value.botDifficulty)) ||
           (own(value, 'items') && value.items !== false) ||
           (own(value, 'hazards') && value.hazards !== false) ||
@@ -322,8 +354,11 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
         ...(own(value, 'botDifficulty') ? { botDifficulty: value.botDifficulty as ChosenBotDifficulty } : {}),
         ...(own(value, 'items') ? { items: false as const } : {}),
         ...(own(value, 'hazards') ? { hazards: false as const } : {}),
+        ...(own(value, 'seriesLength') ? { seriesLength: value.seriesLength as ChosenSeriesLength } : {}),
       };
     }
+    case 'series':
+      return parseSeries(value);
     case 'match-start':
       if (!keys(value, own(value, 'matchId')
         ? ['version', 'kind', 'startTick', 'tickRate', 'snapshotHz', 'matchId']

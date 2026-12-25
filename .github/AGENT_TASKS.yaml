@@ -3175,3 +3175,21 @@ tasks:
     out_of_scope: [special-moves, new-art, protocol-messages, transport]
     notes: "Owner request via the planning session, 2026-12-24. Do not merge without the owner."
     last_updated: "2026-12-24"
+
+  - id: MATCH-SERIES
+    title: Play a series of matches with a running score (WP3)
+    assigned_role: coder-session
+    session_id: coder-session-20261225-match-series
+    status: review
+    priority: P2
+    specification: docs/MATCH_SERIES.md
+    branch: logic/match-series
+    depends_on: [MATCH-OPTIONS-N3]
+    scope: [src, server/ws, index.html, online.html, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Single match by default; best of 3 and best of 5 chosen locally and by the online room creator
+      - The score shows in the HUD and on the result screen, and the series champion is celebrated
+      - Wave is scored by team; returning to the lobby resets the series
+      - The simulation and single-match wire bytes are unchanged
+    out_of_scope: [simulation-changes, tournaments, new-art, new-audio, transport]
+    last_updated: "2026-12-25"
