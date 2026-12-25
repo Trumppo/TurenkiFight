@@ -144,6 +144,7 @@ async function main() {
   await addText('scripts/lan-package/READ-ME.txt', 'READ-ME.txt');
   await addText('docs/LAN_PARTY_GUIDE.fi.md', join('docs', 'LAN_PARTY_GUIDE.fi.md'));
   await addText('docs/LAN_PARTY_GUIDE.en.md', join('docs', 'LAN_PARTY_GUIDE.en.md'));
+  await addText('docs/LAN_DIAGNOSTICS.fi.md', join('docs', 'LAN_DIAGNOSTICS.fi.md'));
   await writeFile(join(stage, 'VERSION.txt'), `commit ${commit()}\r\nnode ${NODE_VERSION}\r\n`);
 
   execFileSync(tar, ['-a', '-c', '-f', zip, '-C', dirname(stage), PACKAGE_NAME]);

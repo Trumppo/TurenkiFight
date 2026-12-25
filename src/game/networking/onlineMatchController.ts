@@ -13,6 +13,7 @@ import {
 import { interpolateTimedSnapshots, type TimedSnapshot } from './snapshotInterpolation';
 import { baseRtt, leadMarginTicks, MAX_AHEAD_TICKS, ServerClockEstimate } from './inputLead';
 import { OwnFighterPrediction } from './ownPrediction';
+import { NetDiagnostics } from './netDiagnostics';
 import type { SessionClientHandlers } from './wsSessionClient';
 import { EVENTS_QUERY, type SnapshotHz, type WsMatchResult } from './wsMessages';
 
@@ -181,6 +182,8 @@ export class OnlineMatchController {
   private readonly rejoinToken: string;
   private readonly adaptiveLead: boolean;
   private readonly prediction: OwnFighterPrediction | null;
+  /** What this page saw of each match; it observes and changes nothing. */
+  readonly diagnostics = new NetDiagnostics();
   private readonly serverClock = new ServerClockEstimate();
 
   private session: BrowserSession | null = null;
@@ -204,6 +207,8 @@ export class OnlineMatchController {
   private pingSends = new Map<number, { sentAt: number; inputsBefore: number }>();
   private inputsSent = 0;
   private inputsAnswered = 0;
+  /** A frame of this match has been timed from a snapshot; for diagnostics. */
+  private timedSend = false;
   private lastDetail: string | undefined;
   private identityChoice: { name: string; look?: LookId } | null = null;
   private identityMap: ReadonlyMap<string, PlayerIdentity> = new Map();
@@ -231,7 +236,8 @@ export class OnlineMatchController {
   constructor(options: OnlineMatchOptions = {}) {
     this.onStatus = options.onStatus ?? (() => undefined);
     this.adaptiveLead = options.adaptiveLead !== false;
-    this.prediction = options.prediction === false ? null : new OwnFighterPrediction();
+    this.prediction = options.prediction === false ? null
+      : new OwnFighterPrediction((px, snapped) => this.diagnostics.correction(px, snapped));
     this.socketFactory = options.socketFactory;
     this.rejoinToken = isRejoinToken(options.rejoinToken) ? options.rejoinToken : createRejoinToken();
     this.clock = options.now ?? (() => performance.now());
@@ -429,6 +435,8 @@ export class OnlineMatchController {
         this.matchStartValue = { ...info };
         this.matchStartedAt = this.clock();
         this.nextTick = info.startTick;
+        this.timedSend = false;
+        this.startDiagnostics(info);
         this.running = true;
         this.clearConnectTimer();
         this.setStatus('running', `Match started at tick ${info.startTick} · ` +
@@ -460,6 +468,8 @@ export class OnlineMatchController {
         }
         const text = `${error.code}: ${error.message}`;
         this.lastDetail = text;
+        // Only an input frame is addressed to a tick.
+        if (error.targetTick !== undefined) this.diagnostics.refused(error.code);
         if (!this.joined) {
           this.fail(`Join denied (${error.code}): ${error.message}`);
           return;
@@ -480,6 +490,7 @@ export class OnlineMatchController {
       onMatchEnd: (tick, result) => {
         if (attempt !== this.attemptToken || this.terminal) return;
         this.matchResultValue = result ?? null;
+        this.diagnostics.end('ended', this.clock());
         this.resultIdentityMap = this.identityMap;
         this.rematchRefusedCodeValue = null;
         this.terminal = true;
@@ -489,6 +500,7 @@ export class OnlineMatchController {
       },
       onRunComplete: tick => {
         if (attempt !== this.attemptToken || this.terminal) return;
+        this.diagnostics.end('ended', this.clock());
         this.terminal = true;
         this.running = false;
         this.stopTimers();
@@ -517,6 +529,7 @@ export class OnlineMatchController {
         // A host who leaves from the results screen still ends this session.
         const afterMatch = this.statusValue.state === 'ended' && reason === 'host-lost';
         if (attempt !== this.attemptToken || (this.terminal && !afterMatch)) return;
+        this.diagnostics.end('connection-lost', this.clock());
         this.terminal = true;
         this.running = false;
         this.joined = false;
@@ -545,6 +558,7 @@ export class OnlineMatchController {
           return;
         }
         this.terminal = true;
+        this.diagnostics.end('connection-lost', this.clock());
         this.releaseSession();
         this.setStatus('closed', 'Connection closed by the server or the network.');
       },
@@ -559,6 +573,7 @@ export class OnlineMatchController {
         this.terminal = true;
         this.running = false;
         this.stopTimers();
+        this.diagnostics.end('connection-lost', this.clock());
         this.setStatus('error', `Connection error after joining: ${message}`);
         const session = this.session;
         this.session = null;
@@ -620,6 +635,23 @@ export class OnlineMatchController {
     const drawn = interpolateTimedSnapshots(previous, current, now, intervalMs);
     if (this.prediction === null || !this.running) return drawn;
     return this.prediction.apply(drawn, current.snapshot.state, this.playerIdValue, this.nextTick, now);
+  }
+
+  /** A new record per match, from the lobby's enums and numbers only. */
+  private startDiagnostics(info: MatchStartInfo): void {
+    const lobby = this.lobbyStateValue;
+    this.diagnostics.start({
+      slot: this.playerIdValue,
+      host: lobby.hostPlayerId === this.playerIdValue,
+      mode: lobby.mode,
+      arena: lobby.arena,
+      players: lobby.requiredPlayerIds.length,
+      bots: lobby.botPlayerIds.length,
+      snapshotHz: info.snapshotHz,
+      tickRate: info.tickRate,
+      prediction: this.prediction !== null,
+      adaptiveLead: this.adaptiveLead,
+    }, this.clock());
   }
 
   private forgetTiming(): void {
@@ -689,6 +721,7 @@ export class OnlineMatchController {
   /** Best-effort graceful leave, then close the socket. Idempotent. */
   disconnect(): void {
     const hadSession = this.session !== null;
+    this.diagnostics.end('left', this.clock());
     this.disconnecting = true;
     // Supersede every pending handler before closing: a late join result,
     // snapshot or pong from the closing socket must not revive a client the
@@ -746,6 +779,7 @@ export class OnlineMatchController {
     if (!latest || snapshot.state.tick > latest.snapshot.state.tick) {
       this.snapshots.push({ snapshot, receivedAt });
       this.serverClock.observe(snapshot.state.tick, receivedAt);
+      this.diagnostics.snapshot(snapshot.state.tick, receivedAt);
       if (this.snapshots.length > ONLINE_SNAPSHOT_HISTORY) this.snapshots.shift();
       // Bounded even while nothing reads them, as in a hidden tab.
       const oldest = snapshot.state.tick - ONLINE_EVENT_MAX_AGE_TICKS;
@@ -770,6 +804,7 @@ export class OnlineMatchController {
     }
     // A delayed pong still measures this link honestly; keep a bounded window.
     this.rttSamples.push(Math.max(0, this.clock() - ping.sentAt));
+    this.diagnostics.rtt(this.rttSamples[this.rttSamples.length - 1]!, this.clock());
     if (this.rttSamples.length > 16) this.rttSamples.shift();
   }
 
@@ -829,6 +864,8 @@ export class OnlineMatchController {
     // flood the server with already-consumed ticks. The next input can only
     // affect ticks that have not been consumed yet.
     if (this.snapshots.length > 0 && this.nextTick < earliest) {
+      // Not before the first snapshot of a match or a rejoin, which is behind by design.
+      if (this.timedSend) this.diagnostics.skipped(earliest - this.nextTick);
       this.nextTick = earliest;
     }
     // Timed frames stop at the lead, so the client cannot creep ahead of the
@@ -848,6 +885,8 @@ export class OnlineMatchController {
       try {
         client.submitInput(this.nextTick, [{ ...input, playerId: this.playerIdValue }]);
         this.prediction?.record(this.nextTick, { ...input, playerId: this.playerIdValue }, now);
+        this.diagnostics.inputSent(this.nextTick - serverTick, now);
+        if (this.snapshots.length > 0) this.timedSend = true;
         this.nextTick += 1;
         this.inputsSent += 1;
       } catch (error) {

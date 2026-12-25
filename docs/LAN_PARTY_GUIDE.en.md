@@ -70,3 +70,7 @@ Anyone can press **PELAA UUDESTAAN** while everyone is present. If someone is mi
 | `Port 8787 is already in use` | The game may already be running in another window. Otherwise run `.\host-lan.cmd --port=9000` in the folder. |
 
 Reloading the page or closing the tab during a match counts as leaving: the slot is not held for you.
+
+## Network diagnostics
+
+**F3** on the online page (or `…/online.html?diag=1`) shows delay, jitter, server tick rate and FPS. **Tallenna JSON** saves a summary with no names or addresses. [Two-computer test (in Finnish)](LAN_DIAGNOSTICS.fi.md).

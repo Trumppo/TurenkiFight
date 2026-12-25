@@ -94,7 +94,7 @@ describe('the Windows LAN package', () => {
     expect(content).toEqual(expect.arrayContaining([
       'host-lan.cmd', 'LUE-MINUT.txt', 'READ-ME.txt', 'VERSION.txt', 'runtime/node.exe',
       'app/server/lan/serveLan.mjs', 'app/dist/index.html', 'app/dist/online.html',
-      'docs/LAN_PARTY_GUIDE.fi.md', 'docs/LAN_PARTY_GUIDE.en.md',
+      'docs/LAN_PARTY_GUIDE.fi.md', 'docs/LAN_PARTY_GUIDE.en.md', 'docs/LAN_DIAGNOSTICS.fi.md',
       'licenses/NODE-LICENSE.txt', 'licenses/ws-LICENSE.txt', 'licenses/phaser-LICENSE.txt',
       'licenses/TurenkiFight-LICENSE.txt', 'licenses/TurenkiFight-LICENSE-ASSETS.txt', 'licenses/ATTRIBUTION.md',
     ]));

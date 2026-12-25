@@ -15,6 +15,8 @@ export type OwnPose = { readonly x: number; readonly y: number; readonly z: numb
 /** Corrections smaller than this are eased; larger ones are a real move. */
 const SNAP_PX = 48;
 const EASE_MS = 80;
+/** Smaller disagreements with the server are not worth counting. */
+const NOTICEABLE_PX = 0.5;
 /** With no newer snapshot for this long the link has stalled: draw what is known. */
 const STALL_MS = 500;
 const TICK_MS = 1000 / TICK_RATE;
@@ -59,6 +61,9 @@ export function predictOwnPath(
 }
 
 export class OwnFighterPrediction {
+  /** `onCorrection` hears of every visible disagreement, for diagnostics only. */
+  constructor(private readonly onCorrection?: (px: number, snapped: boolean) => void) {}
+
   private readonly sent = new Map<number, { input: PlayerInput; at: number }>();
   private error = { x: 0, y: 0, z: 0 };
   private newest = { tick: -1, at: 0 };
@@ -134,7 +139,10 @@ export class OwnFighterPrediction {
         this.error.x += before.x - corrected.x;
         this.error.y += before.y - corrected.y;
         this.error.z += before.z - corrected.z;
-        if (Math.hypot(this.error.x, this.error.y, this.error.z) > SNAP_PX) this.error = { x: 0, y: 0, z: 0 };
+        const px = Math.hypot(before.x - corrected.x, before.y - corrected.y, before.z - corrected.z);
+        const snapped = Math.hypot(this.error.x, this.error.y, this.error.z) > SNAP_PX;
+        if (snapped) this.error = { x: 0, y: 0, z: 0 };
+        if (px >= NOTICEABLE_PX) this.onCorrection?.(px, snapped);
       }
     }
     this.previous = {

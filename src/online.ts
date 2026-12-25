@@ -9,6 +9,7 @@ import { matchOptionsSetup, type BotDifficulty } from './game/simulation/matchOp
 import type { SeriesLength } from './game/simulation/series';
 import { seriesKicker, seriesResultText } from './game/presentation/seriesText';
 import { OnlineScene } from './game/presentation/OnlineScene';
+import { createNetOverlay } from './game/presentation/netOverlay';
 import type { GameState } from './game/simulation/types';
 import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapping';
 import { GAMEPAD_BUTTONS, withGamepads } from './game/input/gamepadMapping';
@@ -28,6 +29,8 @@ import {
  * keyboard layout as the local game, sends canonical `InputFrame`s through the
  * shared session client and renders interpolated snapshots. Only the own
  * fighter is drawn ahead from the input sent (`ownPrediction.ts`).
+ *
+ * F3 or `?diag=1` opens the network diagnostics view.
  *
  * Development switches: `?predict=off` draws the own fighter from snapshots
  * only, `?lead=fixed` sends input a fixed few ticks ahead.
@@ -865,7 +868,9 @@ function leaveMatch(): void {
 }
 leaveButton?.addEventListener('click', leaveMatch);
 
-const onlineScene = new OnlineScene(controller, () => {
+const netOverlay = createNetOverlay(controller.diagnostics, params.get('diag') === '1');
+const onlineScene = new OnlineScene(controller, now => {
+  netOverlay.frame(now);
   updatePanel();
   pollGamepadButtons();
 }, arenaSelection);

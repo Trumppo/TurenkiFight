@@ -3277,3 +3277,23 @@ tasks:
       - Before and after screenshots are recorded
     out_of_scope: [audio, simulation, protocol, transport, new-art]
     last_updated: "2026-12-25"
+
+  - id: LAN-DIAGNOSTICS
+    title: Network diagnostics and match summary for the first two-computer test
+    assigned_role: coder-session
+    session_id: coder-session-20261225-lan-diagnostics
+    status: review
+    priority: P1
+    specification: docs/LAN_DIAGNOSTICS.fi.md
+    branch: logic/lan-diagnostics
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/268"
+    depends_on: []
+    scope: [src/game/networking, src/game/presentation/netOverlay.ts, src/online.ts, src/style.css, scripts/packageLan.mjs, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - F3 and ?diag=1 open a view with RTT, jitter, snapshot interval, server tick rate, input lead, refused input, prediction corrections and FPS
+      - The match summary can be saved or copied as JSON on a plain-http LAN page, with no names, addresses or other personal data
+      - A Finnish guide says how to run the test on two computers and what to record
+      - The simulation and the protocol are unchanged
+    out_of_scope: [simulation, protocol, transport, server-changes, telemetry-upload]
+    notes: "Do not merge without the owner. No two-computer measurement exists yet."
+    last_updated: "2026-12-25"
