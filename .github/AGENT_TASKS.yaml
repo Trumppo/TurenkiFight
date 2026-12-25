@@ -3262,6 +3262,7 @@ tasks:
     priority: P2
     specification: docs/UI_POLISH.md
     branch: graphics/ui-polish
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/267"
     depends_on: [MATCH-SERIES, ARENA-SCHOOLYARD]
     scope: [index.html, online.html, src/style.css, src/main.ts, src/online.ts, src/game/presentation, tests, docs, README.md, .github/AGENT_TASKS.yaml]
     acceptance:
