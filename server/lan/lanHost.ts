@@ -48,6 +48,7 @@ export function serveLanUsage(): string {
     '  --mode=<mode>        Server default mode; the room creator can choose another',
     '  --start=<mode>       manual (default): the room host presses HOST START',
     '  --room=<code>        Require this room code (default: no code)',
+    '  --input-hold=<ticks> Repeat late input (default 6; 0 switches it off)',
     '  --cert=<pem> --key=<pem>   Serve https/wss with your own certificate',
     '  --help               Show this text',
     '',

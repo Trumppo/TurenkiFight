@@ -12,6 +12,7 @@ import {
   isSessionIdentifier,
   normalizeRoomCode,
 } from '../../src/game/session/sessionEnvelope';
+import { DEFAULT_INPUT_HOLD_TICKS, MAX_INPUT_HOLD_TICKS } from '../../src/game/session/inputHold';
 import {
   DEFAULT_REJOIN_WINDOW_MS,
   MAX_REJOIN_WINDOW_MS,
@@ -170,6 +171,11 @@ export type MatchServerOptions = {
    */
   allowRematch?: boolean;
   /**
+   * Ticks a slot's last input is repeated while its frames are late
+   * (`inputHold.ts`). Defaults to `DEFAULT_INPUT_HOLD_TICKS`; `0` switches it off.
+   */
+  inputHoldTicks?: number;
+  /**
    * Mid-match rejoin window in milliseconds; defaults to 30 s. `0` restores
    * immediate slot revocation. Rejoin uses the room code plus player id only;
    * it is not authentication and not host migration.
@@ -210,6 +216,8 @@ export type ServeMatchCliOptions = {
   key: string | null;
   /** Opt in to repeated matches in one process (default false). */
   rematch: boolean;
+  /** Present only when `--input-hold` was given. */
+  inputHoldTicks?: number;
   help: boolean;
 };
 
@@ -339,6 +347,7 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
   let cert: string | null = null;
   let key: string | null = null;
   let rematch = false;
+  let inputHoldTicks: number | undefined;
   let help = false;
 
   for (let index = 0; index < argv.length; index++) {
@@ -375,6 +384,12 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
         break;
       case 'players':
         playerCount = parsePlayers(value);
+        break;
+      case 'input-hold':
+        inputHoldTicks = Number(value);
+        if (!/^\d+$/.test(value) || inputHoldTicks > MAX_INPUT_HOLD_TICKS) {
+          throw new Error(`--input-hold must be 0..${MAX_INPUT_HOLD_TICKS} ticks`);
+        }
         break;
       case 'snapshot-hz':
         snapshotHz = parseSnapshotHz(value);
@@ -416,6 +431,7 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
     cert,
     key,
     rematch,
+    ...(inputHoldTicks === undefined ? {} : { inputHoldTicks }),
     help,
   };
 }
@@ -439,6 +455,8 @@ export function serveMatchUsage(): string {
     '  --room=<code>        Fixed 4-12 character room code (default: generated)',
     '  --cert=<pem>         TLS certificate chain (PEM) for https/wss',
     '  --key=<pem>          TLS private key (PEM); must be paired with --cert',
+    `  --input-hold=<ticks> Repeat a player's last input while theirs is late (0-${MAX_INPUT_HOLD_TICKS};`,
+    `                       default ${DEFAULT_INPUT_HOLD_TICKS}, 0 switches it off)`,
     '  --rematch            Allow a results-phase rematch in this process, and joining',
     '                       a free slot on the results screen (default off: one match',
     '                       per process)',
@@ -637,6 +655,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     snapshotHz,
     startMode,
     allowRematch: options.allowRematch === true,
+    inputHoldTicks: options.inputHoldTicks ?? DEFAULT_INPUT_HOLD_TICKS,
     rejoinWindowMs,
     heartbeatMs: options.heartbeatMs ?? DEFAULT_MATCH_HEARTBEAT_MS,
     startDelayMs: options.startDelayMs,

@@ -10,24 +10,27 @@ import {
   type BrowserSocketFactory,
 } from './browserWsAdapter';
 import { interpolateTimedSnapshots, type TimedSnapshot } from './snapshotInterpolation';
+import { baseRtt, leadMarginTicks, MAX_AHEAD_TICKS, ServerClockEstimate } from './inputLead';
+import { OwnFighterPrediction } from './ownPrediction';
 import type { SessionClientHandlers } from './wsSessionClient';
 import { EVENTS_QUERY, type SnapshotHz, type WsMatchResult } from './wsMessages';
 
 /**
- * Browser online match client: one authoritative WebSocket session, no local
- * simulation and no prediction.
+ * Browser online match client: one authoritative WebSocket session. The only
+ * local simulation is the drawn pose of the own fighter (`ownPrediction.ts`).
  *
  * Responsibilities:
  * - join exactly one requested slot and verify the grant;
- * - sample the caller's input at 60 Hz and submit canonical input frames a few
- *   ticks ahead (`ONLINE_INPUT_LEAD_TICKS`);
+ * - sample the caller's input at 60 Hz and submit canonical input frames far
+ *   enough ahead to cross the link in time (`inputLead.ts`);
  * - keep the last two snapshots for interpolation and the latest authoritative
  *   state for HUD values;
  * - measure RTT with the existing ping/pong messages;
  * - turn every lifecycle outcome (connect failure, roster denial, session
  *   close, transport loss) into an explicit status instead of a silent freeze.
  *
- * It never calls `step()`, never extrapolates and never claims authority.
+ * It never claims authority: hits, health, scores and everybody else are drawn
+ * only as the server sent them.
  */
 export const ONLINE_INPUT_LEAD_TICKS = 3;
 export const ONLINE_PING_INTERVAL_MS = 250;
@@ -83,6 +86,10 @@ export type OnlineMatchOptions = {
   readonly onStatus?: (status: OnlineStatus) => void;
   /** The token this browser stored earlier; a new one is made otherwise. */
   readonly rejoinToken?: string;
+  /** Draw the own fighter where the sent input puts it. Default true. */
+  readonly prediction?: boolean;
+  /** Send input further ahead on a slower link. Default true. */
+  readonly adaptiveLead?: boolean;
 };
 
 /** 128 random bits. `getRandomValues` also works on a plain-http LAN page. */
@@ -170,6 +177,9 @@ export class OnlineMatchController {
   private readonly pingIntervalMs: number;
   private readonly connectTimeoutMs: number;
   private readonly rejoinToken: string;
+  private readonly adaptiveLead: boolean;
+  private readonly prediction: OwnFighterPrediction | null;
+  private readonly serverClock = new ServerClockEstimate();
 
   private session: BrowserSession | null = null;
   private inputReader: (() => PlayerInput) | null = null;
@@ -217,6 +227,8 @@ export class OnlineMatchController {
 
   constructor(options: OnlineMatchOptions = {}) {
     this.onStatus = options.onStatus ?? (() => undefined);
+    this.adaptiveLead = options.adaptiveLead !== false;
+    this.prediction = options.prediction === false ? null : new OwnFighterPrediction();
     this.socketFactory = options.socketFactory;
     this.rejoinToken = isRejoinToken(options.rejoinToken) ? options.rejoinToken : createRejoinToken();
     this.clock = options.now ?? (() => performance.now());
@@ -401,6 +413,7 @@ export class OnlineMatchController {
           this.lastSnapshotAt = null;
           this.matchResultValue = null;
         }
+        this.forgetTiming();
         this.rematchRefusedCodeValue = null;
         this.matchStartValue = { ...info };
         this.matchStartedAt = this.clock();
@@ -442,7 +455,8 @@ export class OnlineMatchController {
         }
         // Late input and a match completing under our feet are expected races,
         // not reasons to tear down a healthy link.
-        if (error.code === 'late-tick' || error.code === 'match-complete' || error.code === 'not-started') {
+        if (error.code === 'late-tick' || error.code === 'tick-out-of-window' ||
+            error.code === 'match-complete' || error.code === 'not-started') {
           this.emitStatus();
           return;
         }
@@ -476,6 +490,7 @@ export class OnlineMatchController {
         this.stopInputTimer();
         this.snapshots = [];
         this.clearEvents();
+        this.forgetTiming();
         this.snapshotCountValue = 0;
         this.lastSnapshotAt = null;
         this.matchStartedAt = null;
@@ -579,7 +594,10 @@ export class OnlineMatchController {
     }, this.connectTimeoutMs / 2);
   }
 
-  /** Last two snapshots, interpolated at `now`; null until the first snapshot. */
+  /**
+   * Last two snapshots, interpolated at `now`; null until the first snapshot.
+   * The own fighter is drawn ahead, from the input already sent.
+   */
   renderState(now = this.now()): GameState | null {
     const current = this.snapshots[this.snapshots.length - 1];
     if (!current) return null;
@@ -587,7 +605,14 @@ export class OnlineMatchController {
     const intervalMs = this.matchStartValue === null
       ? undefined
       : 1000 / this.matchStartValue.snapshotHz;
-    return interpolateTimedSnapshots(previous, current, now, intervalMs);
+    const drawn = interpolateTimedSnapshots(previous, current, now, intervalMs);
+    if (this.prediction === null || !this.running) return drawn;
+    return this.prediction.apply(drawn, current.snapshot.state, this.playerIdValue, this.nextTick, now);
+  }
+
+  private forgetTiming(): void {
+    this.serverClock.reset();
+    this.prediction?.reset();
   }
 
   linkInfo(now = this.now()): OnlineLinkInfo {
@@ -679,6 +704,7 @@ export class OnlineMatchController {
     // departed match's mode, timer, scores or RTT as if the link were live.
     this.snapshots = [];
     this.clearEvents();
+    this.forgetTiming();
     this.snapshotCountValue = 0;
     this.lastSnapshotAt = null;
     this.rttSamples = [];
@@ -706,6 +732,7 @@ export class OnlineMatchController {
     // rewind the rendered state.
     if (!latest || snapshot.state.tick > latest.snapshot.state.tick) {
       this.snapshots.push({ snapshot, receivedAt });
+      this.serverClock.observe(snapshot.state.tick, receivedAt);
       if (this.snapshots.length > ONLINE_SNAPSHOT_HISTORY) this.snapshots.shift();
       // Bounded even while nothing reads them, as in a hidden tab.
       const oldest = snapshot.state.tick - ONLINE_EVENT_MAX_AGE_TICKS;
@@ -755,10 +782,9 @@ export class OnlineMatchController {
   }
 
   /**
-   * Submits the next authoritative ticks. `serverTick` advances on each
-   * snapshot, so input stays inside the server's bounded look-ahead window
-   * without prediction. Multiple ticks are sent after a snapshot arrives; the
-   * input source is the local keyboard state at that instant.
+   * Submits the next authoritative ticks, timed to reach the server inside its
+   * bounded look-ahead window: from the ticks of the snapshots and the round
+   * trip, or a few ticks past the latest snapshot without adaptive lead.
    *
    * A stall must not turn into a flood that the server disconnects for. Queued
    * snapshots arrive all at once, so sending is budgeted by the local clock at
@@ -777,16 +803,26 @@ export class OnlineMatchController {
     );
     this.inputBudgetAt = now;
     const serverTick = client.serverTick;
+    let earliest = serverTick + 1;
+    let lead = serverTick + ONLINE_INPUT_LEAD_TICKS;
+    const estimate = this.adaptiveLead && this.rttSamples.length > 0 ? this.serverClock.tickAt(now) : null;
+    if (estimate !== null) {
+      // The tick the server will be at when a frame sent now gets there.
+      const arrival = Math.floor(estimate + (baseRtt(this.rttSamples) * TICK_RATE) / 1000);
+      earliest = Math.max(earliest, Math.min(arrival, serverTick + MAX_AHEAD_TICKS - MAX_INPUT_LEAD));
+      lead = arrival + leadMarginTicks(this.rttSamples);
+    }
     // If a stall put the local schedule behind the authoritative tick, do not
     // flood the server with already-consumed ticks. The next input can only
     // affect ticks that have not been consumed yet.
-    if (this.snapshots.length > 0 && this.nextTick < serverTick + 1) {
-      this.nextTick = serverTick + 1;
+    if (this.snapshots.length > 0 && this.nextTick < earliest) {
+      this.nextTick = earliest;
     }
-    const target = Math.min(
-      Math.max(this.nextTick, serverTick + ONLINE_INPUT_LEAD_TICKS),
-      serverTick + MAX_INPUT_LEAD,
-    );
+    // Timed frames stop at the lead, so the client cannot creep ahead of the
+    // window; without timing one frame per pump goes out up to the fixed cap.
+    const target = estimate === null
+      ? Math.min(Math.max(this.nextTick, lead), serverTick + MAX_INPUT_LEAD)
+      : Math.min(lead, serverTick + MAX_AHEAD_TICKS);
     while (this.nextTick <= target && this.inputBudget >= 1 &&
         this.inputsSent - this.inputsAnswered < ONLINE_INPUT_WINDOW) {
       this.inputBudget -= 1;
@@ -798,6 +834,7 @@ export class OnlineMatchController {
       }
       try {
         client.submitInput(this.nextTick, [{ ...input, playerId: this.playerIdValue }]);
+        this.prediction?.record(this.nextTick, { ...input, playerId: this.playerIdValue }, now);
         this.nextTick += 1;
         this.inputsSent += 1;
       } catch (error) {
@@ -813,6 +850,7 @@ export class OnlineMatchController {
     this.session = null;
     this.snapshots = [];
     this.clearEvents();
+    this.forgetTiming();
     this.snapshotCountValue = 0;
     this.lastSnapshotAt = null;
     this.rttSamples = [];

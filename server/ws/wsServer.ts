@@ -119,6 +119,8 @@ export type WsServerConfig = {
   snapshotHz?: SnapshotHz;
   maxLead?: number;
   maxTicks?: number;
+  /** See `AuthoritativeWsSession`; default 0. */
+  inputHoldTicks?: number;
   /** See `AuthoritativeWsSession`; default true. */
   openingCountdown?: boolean;
   /** See `AuthoritativeWsSession`; default true. */
@@ -471,6 +473,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     ...(config.snapshotHz === undefined ? {} : { snapshotHz: config.snapshotHz }),
     ...(config.maxLead === undefined ? {} : { maxLead: config.maxLead }),
     ...(config.maxTicks === undefined ? {} : { maxTicks: config.maxTicks }),
+    ...(config.inputHoldTicks === undefined ? {} : { inputHoldTicks: config.inputHoldTicks }),
     ...(config.openingCountdown === undefined ? {} : { openingCountdown: config.openingCountdown }),
     ...(config.fighterTypes === undefined ? {} : { fighterTypes: config.fighterTypes }),
     ...(config.allowRematch === undefined ? {} : { allowRematch: config.allowRematch }),
