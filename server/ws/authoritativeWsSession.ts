@@ -8,12 +8,15 @@ import { cleanDisplayName, lookArchetypes, type PlayerIdentity } from '../../src
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
 import { DEFAULT_MAX_INPUT_LEAD_TICKS } from '../../src/game/session/sessionInputBuffer';
+import { InputHold } from '../../src/game/session/inputHold';
 import type { StateSnapshot } from '../../src/game/protocol/stateSnapshot';
 import {
   isRoomCode,
   isSessionIdentifier,
   normalizeRoomCode,
   parseClientEnvelopeHeader,
+  decodeClientEnvelope,
+  type ClientSessionEnvelope,
   type ClientEnvelopeHeader,
   type RoomConfiguration,
 } from '../../src/game/session/sessionEnvelope';
@@ -150,6 +153,8 @@ export type WsSessionOptions = {
    * with `rematch-disabled` and the historical one-match lifecycle is intact.
    */
   allowRematch?: boolean;
+  /** Ticks a missing input is replaced by the slot's last one; default 0. */
+  inputHoldTicks?: number;
   onOutgoing?: (targetConnectionId: string | null, message: WsServerMessage) => void;
   onPhaseChange?: (phase: WsSessionPhase) => void;
   /**
@@ -211,6 +216,7 @@ export class AuthoritativeWsSession {
   private readonly snapshotInterval: number;
   private readonly snapshotHz: SnapshotHz;
   private readonly maxLead: number;
+  private readonly inputHold: InputHold;
   private readonly maxTicks: number | null;
   private readonly openingPhase: 'countdown' | 'fighting';
   private readonly allowRematch: boolean;
@@ -292,6 +298,7 @@ export class AuthoritativeWsSession {
     this.snapshotInterval = TICK_RATE / snapshotHz;
     this.maxLead = options.maxLead ?? DEFAULT_MAX_INPUT_LEAD_TICKS;
     this.maxTicks = options.maxTicks ?? null;
+    this.inputHold = new InputHold(options.inputHoldTicks);
     this.openingPhase = options.openingCountdown === false ? 'fighting' : 'countdown';
     this.allowRematch = options.allowRematch === true;
     this.fighterTypes = options.fighterTypes !== false;
@@ -508,8 +515,13 @@ export class AuthoritativeWsSession {
       ...(assigned === null ? {} : { assignedPlayerIds: assigned }),
     });
     if (!result.accepted) {
+      if (result.code === 'late-tick' || result.code === 'future-tick') this.holdOffTickInput(connectionId, data);
       this.emitError(connectionId, result.code, result.message, header);
       return result;
+    }
+
+    if (result.envelope.kind === 'input') {
+      for (const input of result.envelope.frame.inputs) this.inputHold.queued(input.playerId);
     }
 
     if (header?.kind === 'join-request') {
@@ -706,6 +718,7 @@ export class AuthoritativeWsSession {
     }
     // Only a wave match can start over a held seat, which then turns enemy.
     this.releaseReservations();
+    this.inputHold.clear();
     this.eventLog.length = 0;
     this.unsentEvents = [];
     if (this.lobbyAgain) this.matchId += 1;
@@ -766,6 +779,7 @@ export class AuthoritativeWsSession {
     this.eventLog.length = 0;
     this.unsentEvents = [];
     this.gateway.discardPendingInputs();
+    this.inputHold.clear();
     // Chosen while held seats are still held, so no bot takes one.
     this.matchBots = this.plannedBots();
     // A decided series is over: the rematch opens a new one.
@@ -868,7 +882,8 @@ export class AuthoritativeWsSession {
       return { stepped: false, tick: this.state.tick, snapshotSent: false, complete: this.runComplete };
     }
     const frame = this.gateway.consume();
-    this.state = step(this.state, this.tickInputs(frame.inputs));
+    const connected = new Set([...this.ownership.values()].flat());
+    this.state = step(this.state, this.tickInputs(this.inputHold.fill(frame.inputs, connected)));
     // The rematch idempotency window closes once the new match actually ticks.
     this.rematchInProgress = false;
     this.eventLog.push(...this.state.events);
@@ -1025,6 +1040,25 @@ export class AuthoritativeWsSession {
 
   orderedEvents(): GameEvent[] {
     return this.eventLog.map(event => ({ ...event }));
+  }
+
+  /**
+   * A frame for a consumed or too distant tick is still refused, but with input
+   * hold on its keys count as what the player holds now. Without this a client
+   * whose timing is off by more than the window does not move at all.
+   */
+  private holdOffTickInput(connectionId: string, data: string | Uint8Array): void {
+    let envelope: ClientSessionEnvelope;
+    try {
+      envelope = decodeClientEnvelope(data);
+    } catch {
+      return;
+    }
+    if (envelope.kind !== 'input') return;
+    // The tick was refused before ownership was looked at.
+    const owned = this.ownership.get(connectionId) ?? [];
+    if (!envelope.frame.inputs.every(input => owned.includes(input.playerId))) return;
+    for (const input of envelope.frame.inputs) this.inputHold.note(input);
   }
 
   private binding(connectionId: string): TrustedSessionBinding {

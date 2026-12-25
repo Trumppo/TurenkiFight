@@ -26,8 +26,11 @@ import {
  * `?server=ws://HOST:PORT&player=P1` connects immediately. Without both
  * parameters the in-page form is shown instead. The page samples the same
  * keyboard layout as the local game, sends canonical `InputFrame`s through the
- * shared session client and renders interpolated snapshots. It never runs the
- * simulation and never predicts.
+ * shared session client and renders interpolated snapshots. Only the own
+ * fighter is drawn ahead from the input sent (`ownPrediction.ts`).
+ *
+ * Development switches: `?predict=off` draws the own fighter from snapshots
+ * only, `?lead=fixed` sends input a fixed few ticks ahead.
  */
 
 const STATE_LABEL: Record<OnlineConnectionState, string> = {
@@ -174,6 +177,8 @@ function storedRejoinToken(): string | undefined {
 
 const controller = new OnlineMatchController({
   rejoinToken: storedRejoinToken(),
+  prediction: params.get('predict') !== 'off',
+  adaptiveLead: params.get('lead') !== 'fixed',
   onStatus: () => updatePanel(),
 });
 const gamepads = (): ReadonlyArray<Gamepad | null> => navigator.getGamepads?.() ?? [];

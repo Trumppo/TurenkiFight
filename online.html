@@ -10,7 +10,7 @@
     <main>
       <header class="page-header">
         <h1>TurenkiFight online</h1>
-        <p>Remote authoritative match · snapshots only · no prediction</p>
+        <p>Remote authoritative match · only your own movement is drawn ahead</p>
       </header>
 
       <section id="online-setup" class="online-panel menu-panel" aria-label="Online connection">
@@ -117,10 +117,9 @@
         </div>
         <p id="online-metrics">LINK idle · RTT — · SNAP 0 · TICK 0</p>
         <p id="online-note" class="online-note">
-          No prediction or client authority: the world is drawn by interpolating the last two
-          authoritative snapshots. Input is sampled at 60 Hz and sent a few ticks ahead. Observed
-          action latency is therefore RTT plus up to one snapshot interval, plus a small input
-          scheduling lead.
+          The server decides everything. Your own movement is drawn at once from the input sent;
+          attacks, hits and the other fighters arrive with the server's snapshots, about one round
+          trip later.
         </p>
         <p id="online-keys" class="online-note" aria-live="polite"></p>
       </section>

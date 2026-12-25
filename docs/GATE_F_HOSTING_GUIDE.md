@@ -76,7 +76,7 @@ If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgra
 - Defaults: one room per process, up to eight player slots, a small connection margin for reconnects, 5120-byte messages, 240 messages per 1000 ms, five consecutive invalid-message failures, and a 30-second non-host rejoin window. These are policy limits, not performance measurements.
 - A held seat goes only to the browser that had it (a random token in its local storage), also after a reload of the dropped page. Another computer or a cleared browser gets a free slot, or waits until the seat expires. `serve:match` also requires the room code. This is not account-grade identity. Host disconnect ends the room; there is no host migration. `serve:lan` then opens an empty room, while a `serve:match` process must be restarted.
 - No capacity guarantee is made for LAN or internet. Gate E's two-machine RTT, jitter, loss and bandwidth values remain `NOT_MEASURED`; loopback and single-machine tests are not network evidence.
-- The online client uses authoritative snapshots and has no prediction. Input responsiveness depends on the actual link and snapshot interval.
+- The online client uses authoritative snapshots and draws only the player's own movement ahead of them ([online feel](ONLINE_FEEL.md)). Attacks, hits and the other fighters still depend on the actual link and snapshot interval.
 
 ## Troubleshooting
 
