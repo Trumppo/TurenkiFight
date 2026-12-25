@@ -13,80 +13,92 @@
         <p>Remote authoritative match · snapshots only · no prediction</p>
       </header>
 
-      <section id="online-setup" class="online-panel" aria-label="Online connection">
+      <section id="online-setup" class="online-panel menu-panel" aria-label="Online connection">
         <form id="online-connect-form" class="online-form" autocomplete="off">
-          <label for="room-action">Room</label>
-          <select id="room-action" name="roomAction">
-            <option value="create">CREATE ROOM</option>
-            <option value="join">JOIN ROOM</option>
-          </select>
-          <label for="server-url">Server</label>
-          <input id="server-url" name="server" type="text" inputmode="url"
-            placeholder="ws://127.0.0.1:8787" />
-          <label for="room-code">Room code</label>
-          <input id="room-code" name="room" type="text" inputmode="text" autocomplete="off"
-            maxlength="12" placeholder="ABCDE" />
-          <label for="player-slot">Slot</label>
-          <select id="player-slot" name="player">
-            <option value="P1" selected>P1</option>
-            <option value="P2">P2</option>
-            <option value="P3">P3</option>
-            <option value="P4">P4</option>
-            <option value="P5">P5</option>
-            <option value="P6">P6</option>
-            <option value="P7">P7</option>
-            <option value="P8">P8</option>
-          </select>
-          <label for="room-mode">Mode</label>
-          <select id="room-mode" name="mode">
-            <option value="score-brawl">Score Brawl</option>
-            <option value="last-man-standing">Last Man Standing</option>
-            <option value="deathmatch">Deathmatch</option>
-            <option value="wave">Wave</option>
-          </select>
-          <label for="room-arena">Arena</label>
-          <select id="room-arena" name="arena">
-            <option value="station">Turenki Station</option>
-            <option value="mesku">Ravintola Mesku</option>
-            <option value="kkauppa">K-kauppa</option>
-            <option value="tyovaentalo">Turengin työväentalo</option>
-            <option value="koulu">Turengin koulun piha</option>
-          </select>
-          <label for="room-player-count">Players</label>
-          <select id="room-player-count" name="playerCount">
-            <option value="2">2</option><option value="3">3</option><option value="4" selected>4</option>
-            <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
-          </select>
-          <label for="room-bot-count">Bots</label>
-          <select id="room-bot-count" name="botCount" title="Seats played by the server, out of Players">
-            <option value="0">0</option>
-          </select>
-          <label for="room-duration">Duration</label>
-          <select id="room-duration" name="durationMinutes">
-            <option value="1">1 minute</option><option value="2" selected>2 minutes</option><option value="3">3 minutes</option>
-          </select>
-          <label for="room-bot-difficulty">Bot level</label>
-          <select id="room-bot-difficulty" name="botDifficulty">
-            <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
-          </select>
-          <label for="room-items">Items</label>
-          <select id="room-items" name="items">
-            <option value="on" selected>On</option><option value="off">Off</option>
-          </select>
-          <label for="room-events">Arena events</label>
-          <select id="room-events" name="hazards">
-            <option value="on" selected>On</option><option value="off">Off</option>
-          </select>
-          <label for="room-series">Series</label>
-          <select id="room-series" name="seriesLength">
-            <option value="1" selected>Single match</option><option value="3">Best of 3</option><option value="5">Best of 5</option>
-          </select>
+          <fieldset class="menu-group">
+            <legend>ROOM</legend>
+            <label for="room-action">Room</label>
+            <select id="room-action" name="roomAction">
+              <option value="create">CREATE ROOM</option>
+              <option value="join">JOIN ROOM</option>
+            </select>
+            <label for="server-url">Server</label>
+            <input id="server-url" name="server" type="text" inputmode="url"
+              placeholder="ws://127.0.0.1:8787" />
+            <label for="room-code">Room code</label>
+            <input id="room-code" name="room" type="text" inputmode="text" autocomplete="off"
+              maxlength="12" placeholder="ABCDE" />
+            <label for="player-slot">Slot</label>
+            <select id="player-slot" name="player">
+              <option value="P1" selected>P1</option>
+              <option value="P2">P2</option>
+              <option value="P3">P3</option>
+              <option value="P4">P4</option>
+              <option value="P5">P5</option>
+              <option value="P6">P6</option>
+              <option value="P7">P7</option>
+              <option value="P8">P8</option>
+            </select>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>MATCH</legend>
+            <label for="room-mode">Mode</label>
+            <select id="room-mode" name="mode">
+              <option value="score-brawl">Score Brawl</option>
+              <option value="last-man-standing">Last Man Standing</option>
+              <option value="deathmatch">Deathmatch</option>
+              <option value="wave">Wave</option>
+            </select>
+            <label for="room-arena">Arena</label>
+            <select id="room-arena" name="arena">
+              <option value="station">Turenki Station</option>
+              <option value="mesku">Ravintola Mesku</option>
+              <option value="kkauppa">K-kauppa</option>
+              <option value="tyovaentalo">Turengin työväentalo</option>
+              <option value="koulu">Turengin koulun piha</option>
+            </select>
+            <label for="room-duration">Duration</label>
+            <select id="room-duration" name="durationMinutes">
+              <option value="1">1 minute</option><option value="2" selected>2 minutes</option><option value="3">3 minutes</option>
+            </select>
+            <label for="room-series">Series</label>
+            <select id="room-series" name="seriesLength">
+              <option value="1" selected>Single match</option><option value="3">Best of 3</option><option value="5">Best of 5</option>
+            </select>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>FIGHTERS</legend>
+            <label for="room-player-count">Players</label>
+            <select id="room-player-count" name="playerCount">
+              <option value="2">2</option><option value="3">3</option><option value="4" selected>4</option>
+              <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+            </select>
+            <label for="room-bot-count">Bots</label>
+            <select id="room-bot-count" name="botCount" title="Seats played by the server, out of Players">
+              <option value="0">0</option>
+            </select>
+            <label for="room-bot-difficulty">Bot level</label>
+            <select id="room-bot-difficulty" name="botDifficulty">
+              <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
+            </select>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>CHAOS</legend>
+            <label for="room-items">Items</label>
+            <select id="room-items" name="items">
+              <option value="on" selected>On</option><option value="off">Off</option>
+            </select>
+            <label for="room-events">Arena events</label>
+            <select id="room-events" name="hazards">
+              <option value="on" selected>On</option><option value="off">Off</option>
+            </select>
+          </fieldset>
           <button id="online-connect" type="submit">Connect</button>
         </form>
         <p id="online-error" class="online-error" hidden></p>
       </section>
 
-      <section id="online-identity" class="online-panel online-identity" aria-label="Your name and fighter">
+      <section id="online-identity" class="online-panel menu-panel online-identity" aria-label="Your name and fighter">
         <label for="identity-name">Your name</label>
         <input id="identity-name" type="text" autocomplete="off" spellcheck="false" placeholder="max 12" />
         <label for="identity-look">Fighter</label>
@@ -113,25 +125,38 @@
         <p id="online-keys" class="online-note" aria-live="polite"></p>
       </section>
 
-      <section id="online-lobby" class="online-panel online-lobby" aria-label="Online room lobby" hidden>
+      <section id="online-lobby" class="online-panel menu-panel online-lobby" aria-label="Online room lobby" hidden>
         <h2>ROOM LOBBY</h2>
         <p id="online-lobby-summary" role="status" aria-live="polite">Waiting for the room state…</p>
         <p id="online-lobby-roster"></p>
         <p id="online-lobby-wait" role="status" aria-live="polite"></p>
-        <p id="online-lobby-config" hidden>
-          <label for="lobby-mode">Mode</label> <select id="lobby-mode"></select>
-          <label for="lobby-arena">Arena</label> <select id="lobby-arena"></select>
-          <label for="lobby-player-count">Players</label> <select id="lobby-player-count"></select>
-          <label for="lobby-duration">Duration</label> <select id="lobby-duration"></select>
-          <label for="lobby-bot-difficulty">Bot level</label> <select id="lobby-bot-difficulty"></select>
-          <label for="lobby-items">Items</label> <select id="lobby-items"></select>
-          <label for="lobby-events">Arena events</label> <select id="lobby-events"></select>
-          <label for="lobby-series">Series</label> <select id="lobby-series"></select>
-        </p>
-        <p id="online-lobby-bots-row" hidden><label for="online-lobby-bots">Bots</label>
-          <select id="online-lobby-bots"></select></p>
-        <button id="online-ready" type="button" disabled>READY</button>
-        <button id="online-host-start" type="button" hidden disabled>HOST START</button>
+        <div class="lobby-go">
+          <button id="online-ready" type="button" disabled>READY</button>
+          <button id="online-host-start" type="button" hidden disabled>HOST START</button>
+        </div>
+        <div id="online-lobby-config" class="menu-groups" hidden>
+          <fieldset class="menu-group">
+            <legend>MATCH</legend>
+              <label class="match-option" for="lobby-mode"><span>Mode</span><select id="lobby-mode"></select></label>
+              <label class="match-option" for="lobby-arena"><span>Arena</span><select id="lobby-arena"></select></label>
+              <label class="match-option" for="lobby-duration"><span>Duration</span><select id="lobby-duration"></select></label>
+              <label class="match-option" for="lobby-series"><span>Series</span><select id="lobby-series"></select></label>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>FIGHTERS</legend>
+              <label class="match-option" for="lobby-player-count"><span>Players</span><select id="lobby-player-count"></select></label>
+            <div id="online-lobby-bots-row" hidden>
+              <label class="match-option" for="online-lobby-bots"><span>Bots</span><select id="online-lobby-bots"></select></label>
+            </div>
+              <label class="match-option" for="lobby-bot-difficulty"><span>Bot level</span><select id="lobby-bot-difficulty"></select></label>
+          </fieldset>
+          <fieldset class="menu-group">
+            <legend>CHAOS</legend>
+              <label class="match-option" for="lobby-items"><span>Items</span><select id="lobby-items"></select></label>
+              <label class="match-option" for="lobby-events"><span>Arena events</span><select id="lobby-events"></select></label>
+          </fieldset>
+        </div>
+        <p class="menu-keys">D-pad: select and change · A: choose · B: back · Start: READY / HOST START</p>
       </section>
 
       <div id="game" aria-label="TurenkiFight online game canvas">
@@ -173,6 +198,7 @@
         </section>
         <section id="online-result" class="online-result" aria-label="Online match result"
           aria-live="polite" aria-atomic="true" hidden>
+          <div class="victory-burst" aria-hidden="true"></div>
           <p id="online-result-kicker" class="online-result-kicker">MATCH COMPLETE</p>
           <img id="online-result-champion" class="series-champion" alt="" hidden>
           <h2 id="online-result-winner" class="online-result-winner"></h2>

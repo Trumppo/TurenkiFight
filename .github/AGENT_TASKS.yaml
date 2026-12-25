@@ -3253,3 +3253,22 @@ tasks:
     out_of_scope: [new-item-kinds, protocol, transport, match-series, prediction, pedestrian-street]
     notes: "No freely licensed photo of the yard was found; the art is an own composition. Do not merge without the owner."
     last_updated: "2026-12-25"
+
+  - id: UI-POLISH
+    title: Grouped lobbies in the game's pixel style and the online result celebration (WP6)
+    assigned_role: coder-session
+    session_id: coder-session-20261225-ui-polish
+    status: review
+    priority: P2
+    specification: docs/UI_POLISH.md
+    branch: graphics/ui-polish
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/267"
+    depends_on: [MATCH-SERIES, ARENA-SCHOOLYARD]
+    scope: [index.html, online.html, src/style.css, src/main.ts, src/online.ts, src/game/presentation, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Lobby settings are grouped and readable at 640x360 and 1280x720
+      - The lobbies are usable with the keyboard alone and with a gamepad alone
+      - The online result card celebrates like the local one
+      - Before and after screenshots are recorded
+    out_of_scope: [audio, simulation, protocol, transport, new-art]
+    last_updated: "2026-12-25"

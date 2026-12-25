@@ -4,6 +4,7 @@ import './style.css';
 import { VIEWPORT } from './game/presentation/viewport';
 import { resolveArenaSelection } from './game/presentation/arenaVisuals';
 import { audioControlsHost, createAudioPresentation } from './game/presentation/audio/audioControls';
+import { MENU_RETURN_KEY } from './game/presentation/menuNav';
 
 document.body.classList.add('onboarding-active');
 const onboarding = document.getElementById('onboarding');
@@ -46,6 +47,16 @@ function startLocalGame(): void {
   if (import.meta.env.DEV) (window as typeof window & { __turenkiGame?: Phaser.Game }).__turenkiGame = game;
 }
 
+function enterLocal(): void {
+  if (entered || !onboarding) return;
+  entered = true;
+  onboarding.hidden = true;
+  document.querySelector('main')?.removeAttribute('inert');
+  document.body.classList.remove('onboarding-active');
+  audioPresentation.mountControls(audioControlsHost());
+  startLocalGame();
+}
+
 onboarding?.addEventListener('click', event => {
   const choice = (event.target as Element).closest<HTMLElement>('[data-route]');
   if (entered || !choice || !items().includes(choice)) return;
@@ -54,12 +65,7 @@ onboarding?.addEventListener('click', event => {
     case 'online': showMenu(true); break;
     case 'back': showMenu(false); break;
     case 'local':
-      entered = true;
-      onboarding.hidden = true;
-      document.querySelector('main')?.removeAttribute('inert');
-      document.body.classList.remove('onboarding-active');
-      audioPresentation.mountControls(audioControlsHost());
-      startLocalGame();
+      enterLocal();
       break;
     // Create and join are ordinary relative links, including on GitHub Pages.
   }
@@ -135,4 +141,20 @@ if (scaleSelect) {
     else next.searchParams.delete('scale');
     window.location.assign(next);
   });
+}
+
+// An arena chosen with the arrows or a gamepad reloads the page: return to the lobby.
+let returnTo: string | null = null;
+try {
+  returnTo = window.sessionStorage.getItem(MENU_RETURN_KEY);
+  window.sessionStorage.removeItem(MENU_RETURN_KEY);
+} catch { /* Storage is optional. */ }
+if (returnTo) {
+  const id = returnTo;
+  enterLocal();
+  const refocus = (): void => {
+    if (document.querySelector('#player-hud .is-lobby-slot')) document.getElementById(id)?.focus();
+    else requestAnimationFrame(refocus);
+  };
+  requestAnimationFrame(refocus);
 }
