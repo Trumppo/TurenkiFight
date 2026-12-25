@@ -8,6 +8,7 @@ export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'jo
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
   'item-pickup' | 'item-throw' | 'item-break' | 'item-expire' | 'racket-hit' | 'shop-bell' | 'station-train' |
   'train-horn' | 'train-pass' | 'letka-call' | 'letka-stomp' | 'moped-buzz' | 'moped-pass' |
+  'school-bell' | 'rush-feet' |
   'umbrella-hit' | 'broom-hit' | 'chair-crash' | 'crate-clatter' |
   'heavy-hit' | 'grab' | 'body-throw' | 'body-land' | 'knockdown' | 'guard' | 'block' | 'defeat';
 

@@ -14,7 +14,7 @@ describe('M15 arena rule table', () => {
     expect(arenaRules(undefined)).toBe(ARENA_RULES.station);
     expect(arenaRules('mesku')).toBe(ARENA_RULES.mesku);
     expect(arenaRules('kkauppa')).toBe(ARENA_RULES.kkauppa);
-    expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
+    expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo', 'koulu']);
     // Runtime junk must not silently fall back to the station.
     expect(() => arenaRules('missing' as never)).toThrow(/Unknown arena id: missing/);
   });
@@ -35,6 +35,7 @@ describe('M15 arena rule table', () => {
       ({ periodTicks, warningTicks, activeTicks, band: { minY, maxY }, damagePerTick, damageEveryTicks });
     expect(ARENA_RULES.station.hazard).toEqual(event(2400, 240, 120, 124, 146, 2, 12));
     expect(ARENA_RULES.tyovaentalo.hazard).toEqual(event(2100, 210, 150, 154, 176, 2, 15));
+    expect(ARENA_RULES.koulu.hazard).toEqual(event(2250, 210, 150, 160, 184, 2, 15));
     expect(ARENA_RULES.mesku.hazard).toEqual(event(1800, 180, 120, 182, 204, 2, 12));
     expect(ARENA_RULES.kkauppa.hazard).toEqual(event(2700, 180, 120, 124, 156, 1, 6));
   });

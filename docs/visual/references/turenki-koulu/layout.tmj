@@ -1,0 +1,1371 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "infinite": false,
+ "width": 80,
+ "height": 45,
+ "tilewidth": 8,
+ "tileheight": 8,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "xMap",
+   "value": "0:0,640:640",
+   "type": "string"
+  },
+  {
+   "name": "yMap",
+   "value": "0:0,360:360",
+   "type": "string"
+  },
+  {
+   "name": "groundTop",
+   "value": 196,
+   "type": "int"
+  },
+  {
+   "name": "paved",
+   "value": true,
+   "type": "bool"
+  },
+  {
+   "name": "seed",
+   "value": 57,
+   "type": "int"
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "far",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 1,
+     "name": "birch behind the shed",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 70,
+     "height": 90,
+     "x": 16,
+     "y": 86,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 200,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "birch behind the gym",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 76,
+     "height": 110,
+     "x": 560,
+     "y": 70,
+     "properties": [
+      {
+       "name": "ground",
+       "value": 200,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "birch between wings",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 64,
+     "height": 66,
+     "x": 448,
+     "y": 66,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "ground",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 4,
+     "name": "lawn left",
+     "type": "grass",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 0,
+     "y": 197,
+     "properties": [],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 214,
+       "y": 1
+      },
+      {
+       "x": 214,
+       "y": 8
+      },
+      {
+       "x": 0,
+       "y": 10
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "lawn right",
+     "type": "grass",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 322,
+     "y": 198,
+     "properties": [],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 318,
+       "y": -1
+      },
+      {
+       "x": 318,
+       "y": 9
+      },
+      {
+       "x": 0,
+       "y": 7
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "hopscotch 1",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 92,
+     "y": 232,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#948e9b",
+       "type": "string"
+      },
+      {
+       "name": "opacity",
+       "value": 0.45,
+       "type": "float"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 8
+      },
+      {
+       "x": 0,
+       "y": 8
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "hopscotch 2",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 110,
+     "y": 232,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#948e9b",
+       "type": "string"
+      },
+      {
+       "name": "opacity",
+       "value": 0.45,
+       "type": "float"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 8
+      },
+      {
+       "x": 0,
+       "y": 8
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "hopscotch 3",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 128,
+     "y": 228,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#948e9b",
+       "type": "string"
+      },
+      {
+       "name": "opacity",
+       "value": 0.45,
+       "type": "float"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 14,
+       "y": 0
+      },
+      {
+       "x": 14,
+       "y": 8
+      },
+      {
+       "x": 0,
+       "y": 8
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "hopscotch 4",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 128,
+     "y": 238,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#948e9b",
+       "type": "string"
+      },
+      {
+       "name": "opacity",
+       "value": 0.45,
+       "type": "float"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 14,
+       "y": 0
+      },
+      {
+       "x": 14,
+       "y": 8
+      },
+      {
+       "x": 0,
+       "y": 8
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "hopscotch 5",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 144,
+     "y": 232,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#948e9b",
+       "type": "string"
+      },
+      {
+       "name": "opacity",
+       "value": 0.45,
+       "type": "float"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 0
+      },
+      {
+       "x": 16,
+       "y": 8
+      },
+      {
+       "x": 0,
+       "y": 8
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "crack 1",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 420,
+     "y": 236,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 42,
+       "y": 8
+      },
+      {
+       "x": 66,
+       "y": 5
+      },
+      {
+       "x": 100,
+       "y": 14
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "crack 2",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 196,
+     "y": 322,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 36,
+       "y": 8
+      },
+      {
+       "x": 66,
+       "y": 6
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "crack 3",
+     "type": "crack",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 454,
+     "y": 318,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 38,
+       "y": 9
+      },
+      {
+       "x": 66,
+       "y": 22
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "building",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 14,
+     "name": "main wall",
+     "type": "brick",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 92,
+     "y": 100,
+     "properties": [],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 378,
+       "y": 0
+      },
+      {
+       "x": 378,
+       "y": 100
+      },
+      {
+       "x": 0,
+       "y": 100
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "main roof",
+     "type": "flatroof",
+     "rotation": 0,
+     "visible": true,
+     "width": 390,
+     "height": 8,
+     "x": 86,
+     "y": 92,
+     "properties": []
+    },
+    {
+     "id": 16,
+     "name": "gym wall",
+     "type": "brick",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 470,
+     "y": 112,
+     "properties": [
+      {
+       "name": "tone",
+       "value": "sand",
+       "type": "string"
+      },
+      {
+       "name": "light",
+       "value": 1,
+       "type": "int"
+      }
+     ],
+     "polygon": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 138,
+       "y": 0
+      },
+      {
+       "x": 138,
+       "y": 88
+      },
+      {
+       "x": 0,
+       "y": 88
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "gym roof",
+     "type": "flatroof",
+     "rotation": 0,
+     "visible": true,
+     "width": 144,
+     "height": 8,
+     "x": 468,
+     "y": 104,
+     "properties": []
+    },
+    {
+     "id": 18,
+     "name": "gym window 1",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 18,
+     "height": 52,
+     "x": 486,
+     "y": 124,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "gym window 2",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 18,
+     "height": 52,
+     "x": 514,
+     "y": 124,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "gym window 3",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 18,
+     "height": 52,
+     "x": 542,
+     "y": 124,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "gym window 4",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 18,
+     "height": 52,
+     "x": 570,
+     "y": 124,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "upper 1",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 24,
+     "x": 102,
+     "y": 110,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "upper 2",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 24,
+     "x": 140,
+     "y": 110,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "upper 3",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 24,
+     "x": 372,
+     "y": 110,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "upper 4",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 24,
+     "x": 410,
+     "y": 110,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "lower 1",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 32,
+     "x": 102,
+     "y": 152,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "lower 2",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 32,
+     "x": 140,
+     "y": 152,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "lower 3",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 32,
+     "x": 178,
+     "y": 152,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "lower 4",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 32,
+     "x": 334,
+     "y": 152,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "lower 5",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 32,
+     "x": 372,
+     "y": 152,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": true,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "lower 6",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "width": 30,
+     "height": 32,
+     "x": 410,
+     "y": 152,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 3,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 2,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "door left",
+     "type": "door",
+     "rotation": 0,
+     "visible": true,
+     "width": 26,
+     "height": 56,
+     "x": 242,
+     "y": 145,
+     "properties": []
+    },
+    {
+     "id": 33,
+     "name": "door right",
+     "type": "door",
+     "rotation": 0,
+     "visible": true,
+     "width": 26,
+     "height": 56,
+     "x": 271,
+     "y": 145,
+     "properties": []
+    },
+    {
+     "id": 34,
+     "name": "canopy",
+     "type": "flatroof",
+     "rotation": 0,
+     "visible": true,
+     "width": 95,
+     "height": 6,
+     "x": 222,
+     "y": 134,
+     "properties": []
+    },
+    {
+     "id": 35,
+     "name": "canopy post left",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 228,
+     "y": 142,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#b9b2bc",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 62
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "canopy post right",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 310,
+     "y": 142,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#b9b2bc",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 62
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "steps",
+     "type": "step",
+     "rotation": 0,
+     "visible": true,
+     "width": 68,
+     "height": 6,
+     "x": 236,
+     "y": 201,
+     "properties": []
+    },
+    {
+     "id": 38,
+     "name": "name sign",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 260,
+     "y": 108,
+     "properties": [
+      {
+       "name": "text",
+       "value": "TURENGIN KOULU",
+       "type": "string"
+      },
+      {
+       "name": "scale",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "board",
+       "value": "#4c4a5e",
+       "type": "string"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 39,
+     "name": "clock",
+     "type": "clock",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 361,
+     "y": 121,
+     "properties": [
+      {
+       "name": "radius",
+       "value": 6,
+       "type": "int"
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 40,
+     "name": "foundation",
+     "type": "base",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 92,
+     "y": 198,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 130,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "foundation right",
+     "type": "base",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 316,
+     "y": 198,
+     "properties": [],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 292,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "wing seam",
+     "type": "trim",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 470,
+     "y": 112,
+     "properties": [
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 87
+      }
+     ]
+    },
+    {
+     "id": 43,
+     "name": "shed back",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "width": 84,
+     "height": 32,
+     "x": 4,
+     "y": 168,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#605f7e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 44,
+     "name": "shed post left",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 7,
+     "y": 166,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#47414f",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 38
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "name": "shed post right",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 84,
+     "y": 166,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#47414f",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 38
+      }
+     ]
+    },
+    {
+     "id": 46,
+     "name": "shed roof",
+     "type": "flatroof",
+     "rotation": 0,
+     "visible": true,
+     "width": 90,
+     "height": 7,
+     "x": 2,
+     "y": 160,
+     "properties": []
+    },
+    {
+     "id": 47,
+     "name": "bikes",
+     "type": "bikes",
+     "rotation": 0,
+     "visible": true,
+     "width": 72,
+     "height": 26,
+     "x": 10,
+     "y": 178,
+     "properties": []
+    },
+    {
+     "id": 48,
+     "name": "bench",
+     "type": "bench",
+     "rotation": 0,
+     "visible": true,
+     "width": 46,
+     "height": 17,
+     "x": 344,
+     "y": 188,
+     "properties": []
+    },
+    {
+     "id": 49,
+     "name": "bench right",
+     "type": "bench",
+     "rotation": 0,
+     "visible": true,
+     "width": 46,
+     "height": 17,
+     "x": 498,
+     "y": 188,
+     "properties": []
+    },
+    {
+     "id": 50,
+     "name": "flagpole",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "width": 0,
+     "height": 0,
+     "x": 456,
+     "y": 76,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#b9b2bc",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 2,
+       "type": "int"
+      }
+     ],
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 124
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "front",
+   "type": "objectgroup",
+   "draworder": "index",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 51,
+     "name": "hoop",
+     "type": "hoop",
+     "rotation": 0,
+     "visible": true,
+     "width": 34,
+     "height": 80,
+     "x": 596,
+     "y": 126,
+     "properties": []
+    },
+    {
+     "id": 52,
+     "name": "overhanging birch left",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 190,
+     "height": 150,
+     "x": -40,
+     "y": -60,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 53,
+     "name": "overhanging birch right",
+     "type": "birch",
+     "rotation": 0,
+     "visible": true,
+     "width": 160,
+     "height": 150,
+     "x": 530,
+     "y": -70,
+     "properties": [
+      {
+       "name": "trunk",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "nextlayerid": 5,
+ "nextobjectid": 54
+}

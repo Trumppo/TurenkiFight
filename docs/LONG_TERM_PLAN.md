@@ -54,6 +54,9 @@ Stages N1-N8 are described in [the development plan](DEVELOPMENT_PLAN_SHORT_MID_
 WP7, 2026-12-25: the downloadable Windows package of the LAN host is built by the **LAN package** workflow
 (task `LAN-PACKAGE`). No release is published, and internet play has not been studied.
 
+WP4, 2026-12-25: the school yard is the fifth arena ([ARENA-SCHOOLYARD](ARENA_SCHOOLYARD.md)), drawn without a
+photograph. The pedestrian street is not made.
+
 Order of work: WP1, WP2 and WP6 first because they touch different files; then WP3 and WP4; then WP5 and WP7.
 
 ## 5. What we deliberately do not do

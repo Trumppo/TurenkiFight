@@ -68,10 +68,10 @@ export type ArenaRules = {
 
 /**
  * Closed union of arena rule ids, in the same order as the presentation arena
- * list (`station`, `mesku`, `kkauppa`, `tyovaentalo`). Unknown ids fail fast instead of
+ * list (`station`, `mesku`, `kkauppa`, `tyovaentalo`, `koulu`). Unknown ids fail fast instead of
  * silently behaving like the station.
  */
-export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo'];
+export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo', 'koulu'];
 
 /** The station's item places. The work hall has the station's floor plan, so it shares the points. */
 const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }];
@@ -86,6 +86,7 @@ const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 1
  *   4 s warning, 2 s pass).
  * - Work hall: a dance line crosses the middle of the yard (35 s, 3.5 s, 2.5 s).
  * - Mesku: a moped convoy rides along the front of the street (30 s, 3 s, 2 s).
+ * - School yard: the recess rush runs across the front middle (37.5 s, 3.5 s, 2.5 s).
  * - K-kauppa shelf: a 45 s cycle whose final 3 s are the warning and whose final
  *   2 s are the collapse, hurting the strip in front of the back-wall shelf.
  */
@@ -132,6 +133,22 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
     items: ['chair', 'bottle', 'broom'],
     spawnPoints: STATION_POINTS,
     stageItems: [{ kind: 'chair', x: 192, y: 166 }],
+  },
+  koulu: {
+    id: 'koulu',
+    hazard: {
+      periodTicks: 2250,
+      warningTicks: 210,
+      activeTicks: 150,
+      band: { minY: 160, maxY: 184 },
+      damagePerTick: 2,
+      damageEveryTicks: 15,
+    },
+    // A racket left from PE, a classroom chair and the caretaker's broom.
+    items: ['racket', 'chair', 'broom'],
+    // All of them outside the rush lane.
+    spawnPoints: [{ x: 110, y: 196 }, { x: 274, y: 144 }, { x: 192, y: 150 }],
+    stageItems: [{ kind: 'racket', x: 150, y: 132 }, { kind: 'chair', x: 234, y: 132 }],
   },
   kkauppa: {
     id: 'kkauppa',

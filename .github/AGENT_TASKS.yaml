@@ -3215,3 +3215,22 @@ tasks:
     out_of_scope: [changing-game-sounds, simulation, protocol, paid-assets]
     notes: "Owner feedback 2026-12-25. The owner listens and chooses; do not merge without the owner."
     last_updated: "2026-12-25"
+
+  - id: ARENA-SCHOOLYARD
+    title: Turenki school yard as a fifth playable arena (WP4)
+    assigned_role: coder-session
+    session_id: coder-session-20261225-arena-schoolyard
+    status: review
+    branch: graphics/arena-schoolyard
+    priority: P2
+    specification: docs/ARENA_SCHOOLYARD.md
+    depends_on: [ARENA-TYOVAENTALO, ARENA-EVENTS-N4]
+    scope: [src/game/simulation/arenas.ts, src/game/simulation/types.ts, src/game/presentation, index.html, online.html, public/assets/koulu, public/assets/hazards, scripts/art, scripts/visualMatrix.mjs, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The arena is selectable locally and online and plays with bots in every mode
+      - It has its own item selection and one telegraphed event that the lobby switch turns off
+      - The art uses only freely licensed material or an own composition, stated as which, with no identifiable people
+      - The backdrop passes the arena pipeline's readability limits
+    out_of_scope: [new-item-kinds, protocol, transport, match-series, prediction, pedestrian-street]
+    notes: "No freely licensed photo of the yard was found; the art is an own composition. Do not merge without the owner."
+    last_updated: "2026-12-25"

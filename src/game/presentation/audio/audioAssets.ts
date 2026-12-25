@@ -126,6 +126,19 @@ export const PLACEHOLDER_CUE_ASSETS: Readonly<Record<AudioCue, AudioVoiceAsset>>
     shape: { frequency: 110, duration: 0.14, waveform: 'triangle', peak: 0.1, attack: 0.004, release: 0.08, sustain: 0.2, pitchDrop: 0.6, noise: 0.06, noiseDuration: 0.08, noiseRate: 1500 },
     notes: [0, 0.27, 0.54, 0.81, 1.08, 1.35, 1.62, 1.89].map((offset, i) => ({ frequency: i % 4 === 3 ? 165 : 110, offset })),
   },
+  // The school bell: a hammer rattling on a metal gong, twice.
+  'school-bell': {
+    kind: 'synth',
+    shape: { frequency: 1046.5, duration: 0.06, waveform: 'square', peak: 0.055, attack: 0.003, release: 0.03 },
+    notes: [0, 1].flatMap(ring => Array.from({ length: 10 }, (_, i) => ({ frequency: i % 2 ? 1318.5 : 1046.5, offset: ring * 0.85 + i * 0.055 }))),
+  },
+  // A crowd in sneakers running: quick, uneven patter.
+  'rush-feet': {
+    kind: 'synth',
+    shape: { frequency: 150, duration: 0.08, waveform: 'triangle', peak: 0.085, attack: 0.003, release: 0.05, sustain: 0.2, pitchDrop: 0.7, noise: 0.07, noiseDuration: 0.06, noiseRate: 2600 },
+    notes: [0, 0.09, 0.2, 0.27, 0.39, 0.5, 0.57, 0.7, 0.79, 0.9, 0.98, 1.11, 1.2, 1.29, 1.42, 1.5, 1.61, 1.7, 1.83, 1.9]
+      .map((offset, i) => ({ frequency: [150, 185, 128][i % 3]!, offset })),
+  },
   // Two-stroke engines revving behind the corner.
   'moped-buzz': {
     kind: 'synth',
