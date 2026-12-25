@@ -1,0 +1,18 @@
+TurenkiFight - lähiverkkopeli (isäntäkone, 64-bittinen Windows 10 tai uudempi)
+
+Mitään ei tarvitse asentaa, eikä internetyhteyttä tarvita pelaamiseen.
+
+1. Pura koko ZIP-tiedosto (napsauta hiiren oikealla, "Pura kaikki").
+2. Kaksoisnapsauta host-lan.cmd puretussa kansiossa.
+   Jos Windows varoittaa tuntemattomasta julkaisijasta, valitse "Lisätietoja"
+   ja "Suorita silti" (tai "Suorita").
+3. Kun palomuuri kysyy Node.js:stä, salli se yksityisissä verkoissa.
+4. Avaa ikkunaan tulostuva osoite (esim. http://192.168.1.20:8787/) jokaisen
+   pelaajan selaimessa, myös omassasi, ja valitse ONLINE.
+5. Lopetus: kirjoita quit ja paina Enter.
+
+Liikenne on salaamatonta eikä käyttäjiä tunnisteta: käytä vain luotettua
+verkkoa äläkä avaa porttia internetiin.
+
+Koko ohje: docs\LAN_PARTY_GUIDE.fi.md (aukeaa Muistiossa).
+Lisenssit: licenses-kansio. Versio: VERSION.txt.

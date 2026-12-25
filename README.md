@@ -38,7 +38,9 @@ Open the local URL printed by Vite. To check changes, run `npm test`, `npm run b
 
 ## LAN play with one command
 
-Double-click `host-lan.cmd` (Windows) or run `npm ci && npm run serve:lan`. It builds the client, serves it together with the match server on port 8787 and prints the address the other computers open. That address is all they need. For a party, hand out the one-page guide ([suomeksi](docs/LAN_PARTY_GUIDE.fi.md), [English](docs/LAN_PARTY_GUIDE.en.md)); details are in [Quick LAN play](docs/GATE_F_HOSTING_GUIDE.md#quick-lan-play-one-command).
+**Without installing anything (Windows):** download `TurenkiFight-LAN-win-x64` from the latest `main` run of the **LAN package** workflow (Actions tab, GitHub account needed), extract it and double-click `host-lan.cmd`. It carries the built game, the server and the official Node.js runtime. To build it yourself on Windows: `npm ci && npm run package:lan`, then `npm run test:lan-package`.
+
+**From the source:** Double-click `host-lan.cmd` (Windows) or run `npm ci && npm run serve:lan`. It builds the client, serves it together with the match server on port 8787 and prints the address the other computers open. That address is all they need. For a party, hand out the one-page guide ([suomeksi](docs/LAN_PARTY_GUIDE.fi.md), [English](docs/LAN_PARTY_GUIDE.en.md)); details are in [Quick LAN play](docs/GATE_F_HOSTING_GUIDE.md#quick-lan-play-one-command).
 
 ## Serve a real authoritative match
 

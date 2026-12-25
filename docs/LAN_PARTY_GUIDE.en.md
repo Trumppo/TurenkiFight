@@ -4,9 +4,14 @@
 
 ## Host (a Windows PC)
 
-**You need:** [Node.js](https://nodejs.org/) 22 or newer (LTS), the game files (`git clone` or the GitHub ZIP, **fully extracted**) and an internet connection for the first start.
+**The downloadable package (easiest).** You only need 64-bit Windows 10 or newer: no Node, git or installation, and no internet connection while playing.
 
-1. Double-click `host-lan.cmd`. The first run downloads the libraries; every run builds the game before starting.
+- Download: on the game's GitHub page **Actions** → **LAN package** → the latest green `main` run → **Artifacts** → `TurenkiFight-LAN-win-x64`. Downloading needs a GitHub account, and the package is kept there for 30 days. The ZIP can be passed on, for example on a USB stick.
+- **Extract the whole ZIP** (right-click → *Extract All*) before starting.
+
+**Or from the source.** You need [Node.js](https://nodejs.org/) 22 or newer (LTS), the game files (`git clone` or the GitHub ZIP, **fully extracted**) and an internet connection for the first start.
+
+1. Double-click `host-lan.cmd`. If Windows warns about an unknown publisher, choose **More info** and **Run anyway** (or **Run**). From the source, the first run downloads the libraries and every run builds the game before starting.
 2. When Windows Firewall asks about Node.js, allow it on **private** networks. The network must be set to *Private* in Windows.
 3. The window prints an address such as `http://192.168.1.20:8787/`. Give it to the others. If it does not work, try the other addresses listed.
 4. Keep the window open and do not let the PC sleep. Do not select text in the window: that can pause the server (press Esc). To stop, type `quit` + Enter.

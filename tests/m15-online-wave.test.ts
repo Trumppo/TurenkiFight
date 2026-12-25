@@ -22,8 +22,8 @@ import { openNodeSession, type NodeSession } from '../server/ws/nodeWsClient';
  * M15-ONLINE-WAVE: the authoritative server accepts `wave`, splits connected
  * humans from unclaimed bot enemies, refuses unwinnable starts with a typed
  * reason and stays deterministic. The real two-client test below starts the
- * same interval-tick server `serve:match` uses; nothing in the simulation is
- * stubbed.
+ * same interval-tick server `serve:match` uses and, once it ticks on its own,
+ * takes over its clock; nothing in the simulation is stubbed.
  */
 
 const WAVE_ROSTER = ['P1', 'P2', 'E1', 'E2'] as const;
@@ -89,6 +89,79 @@ function bindingFailure(error: unknown): string | null {
     return code;
   }
   return null;
+}
+
+/**
+ * Takes the clock of a running server so a whole match does not take its real
+ * length. The simulation, the sockets and the message limits are the server's
+ * own; the interval timer keeps running but its ticks do nothing. Play is in
+ * lockstep, one snapshot per turn: each client sends one frame per tick, 4 to 7
+ * ticks ahead of the snapshot it saw, and the server steps only once it has
+ * them. No client sends more than 220 frames in any second, because the server
+ * closes a connection above 240 messages.
+ */
+function driveClock(
+  server: MatchServerHandle,
+  players: ReadonlyArray<{ session: NodeSession; playerId: string }>,
+): { untilResults: (timeoutMs: number) => Promise<void>; restore: () => void } {
+  const room = server.room;
+  const advance = room.stepOnce.bind(room);
+  const receive = room.handleMessage.bind(room);
+  let received = 0;
+  room.handleMessage = (...args: Parameters<typeof receive>) => {
+    received += 1;
+    return receive(...args);
+  };
+  room.stepOnce = () => ({ stepped: false, tick: room.tick, snapshotSent: false, complete: false });
+
+  const settle = async (label: string, done: () => boolean): Promise<void> => {
+    const startedAt = Date.now();
+    while (!done()) {
+      if (Date.now() - startedAt > 5000) throw new Error(`Timed out waiting for ${label}`);
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  };
+
+  return {
+    untilResults: async timeoutMs => {
+      const deadline = Date.now() + timeoutMs;
+      const lastSent = players.map(() => -1);
+      const turnSentAt = players.map((): number[] => []);
+      while (room.phase === 'running') {
+        if (Date.now() > deadline) throw new Error(`Wave match still running at tick ${room.tick}`);
+        // Wait until every client has room for a full turn of three frames.
+        for (const sentAt of turnSentAt) {
+          while (sentAt.length > 0 && Date.now() - sentAt[0] > 1000) sentAt.shift();
+          if (sentAt.length > 217) {
+            await new Promise(resolve => setTimeout(resolve, sentAt[0] + 1001 - Date.now()));
+          }
+        }
+        let sent = 0;
+        const before = received;
+        players.forEach(({ session, playerId }, index) => {
+          const state = session.client.lastSnapshot?.state;
+          if (!state || state.phase !== 'fighting') return;
+          for (let frame = 0; frame < 3; frame++) {
+            const target = Math.max(lastSent[index] + 1, state.tick + 4);
+            if (target > state.tick + 7) return;
+            session.client.submitInput(target, [botInput(state, playerId, DEFAULT_WAVE_BOT_SEED)]);
+            lastSent[index] = target;
+            turnSentAt[index].push(Date.now());
+            sent += 1;
+          }
+        });
+        await settle('the inputs to arrive', () => received >= before + sent);
+        let result = advance();
+        while (result.stepped && !result.snapshotSent) result = advance();
+        await settle('the snapshot to arrive', () =>
+          players.every(({ session }) => session.client.lastSnapshot?.state.tick === room.tick));
+      }
+    },
+    restore: () => {
+      delete (room as { stepOnce?: unknown }).stepOnce;
+      delete (room as { handleMessage?: unknown }).handleMessage;
+    },
+  };
 }
 
 const openServers: MatchServerHandle[] = [];
@@ -342,37 +415,22 @@ describe('M15 real two-client wave match', () => {
     });
 
     // Drive both humans with the same deterministic bot policy from the
-    // received snapshots. One frame is sent at a time inside the server's
-    // bounded look-ahead window; the server stays authoritative and the enemy
-    // slots are still driven only by the server.
-    const timers: Array<ReturnType<typeof setInterval>> = [];
-    clients.forEach((session, index) => {
-      const playerId = ['P1', 'P2'][index];
-      let lastSent = -1;
-      timers.push(setInterval(() => {
-        if (server.room.phase !== 'running') return;
-        const state = session.client.lastSnapshot?.state;
-        if (!state || state.phase !== 'fighting') return;
-        const candidate = lastSent + 1;
-        const target = candidate >= state.tick + 4 ? candidate : state.tick + 4;
-        if (target > state.tick + 7) return;
-        try {
-          session.client.submitInput(target, [botInput(state, playerId, DEFAULT_WAVE_BOT_SEED)]);
-        } catch {
-          return;
-        }
-        lastSent = target;
-      }, 8));
-    });
+    // received snapshots. The server stays authoritative and the enemy slots
+    // are still driven only by the server.
+    const driven = driveClock(server, clients.map((session, index) => ({
+      session,
+      playerId: ['P1', 'P2'][index],
+    })));
 
     try {
+      await driven.untilResults(100_000);
       let timeout: ReturnType<typeof setTimeout> | null = null;
       let ended: { reason: string; winner: string | null };
       try {
         ended = await Promise.race([
           matchEnd.promise,
           new Promise<never>((_resolve, reject) => {
-            timeout = setTimeout(() => reject(new Error('Timed out waiting for the wave match to end')), 110_000);
+            timeout = setTimeout(() => reject(new Error('Timed out waiting for the wave match to end')), 5_000);
           }),
         ]);
       } finally {
@@ -396,7 +454,7 @@ describe('M15 real two-client wave match', () => {
       // No client ever steered an enemy slot.
       expect(errors.flat().filter(code => code === 'unauthorized-player')).toEqual([]);
     } finally {
-      for (const timer of timers) clearInterval(timer);
+      driven.restore();
     }
     expect(server.room.phase).toBe('results');
   }, 125_000);
