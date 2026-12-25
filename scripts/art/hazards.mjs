@@ -1,10 +1,10 @@
-// Arena event art: the express train, the work hall's dance line and Mesku's
-// moped convoy. Original art, CC0, no brands.
+// Arena event art: the express train, the work hall's dance line, Mesku's
+// moped convoy and the school yard's recess rush. Original art, CC0, no brands.
 //
 //   node scripts/art/hazards.mjs
 //
 // writes PNGs to public/assets/hazards, one texel per render pixel, all moving
-// to the left. The dance line and the mopeds have two frames.
+// to the left. The dance line, the mopeds and the rush have two frames.
 // WARNING: this overwrites hand edits to those files.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -218,6 +218,59 @@ export function renderMopeds(frame) {
   return outline(img);
 }
 
+// --- Recess rush ---------------------------------------------------------------
+
+export const RUSH_WIDTH = 540;
+export const RUSH_HEIGHT = 80;
+
+const BAGS = ['#d8483c', '#3f8fc4', '#57a06a', '#e8b63a', '#4b3a5c', '#b06ab3'];
+
+/** A cartoon pupil running to the left, backpack bouncing. No face beyond an eye. */
+function runner(img, x, i, stride, ground) {
+  const [shirt, legs, hair] = OUTFITS[(i * 5 + 2) % OUTFITS.length];
+  const bob = stride ? 3 : 0;
+  const hip = ground - 22 - bob;
+  if (stride) {
+    limb(img, x, hip, x - 12, hip + 11, legs, 6);
+    limb(img, x - 12, hip + 11, x - 15, ground - 3, legs, 5);
+    limb(img, x + 3, hip, x + 14, hip + 10, legs, 6);
+    limb(img, x + 14, hip + 10, x + 22, hip + 8, legs, 5);
+    img.rect(x - 22, ground - 3, 9, 5, '#2b2732');
+    img.rect(x + 21, hip + 4, 6, 7, '#2b2732');
+  } else {
+    limb(img, x, hip, x - 5, ground - 3, legs, 6);
+    limb(img, x + 3, hip, x + 9, hip + 12, legs, 6);
+    limb(img, x + 9, hip + 12, x + 6, ground - 6, legs, 5);
+    img.rect(x - 12, ground - 3, 9, 5, '#2b2732');
+    img.rect(x + 3, ground - 7, 9, 5, '#2b2732');
+  }
+  // Torso leaning into the run.
+  img.poly([[x - 12, hip - 19], [x + 4, hip - 21], [x + 9, hip + 2], [x - 5, hip + 3]], shirt);
+  // Backpack behind.
+  const bag = BAGS[i % BAGS.length];
+  img.rect(x + 4, hip - 20 + (stride ? 0 : 2), 11, 16, bag);
+  img.rect(x + 6, hip - 11 + (stride ? 0 : 2), 8, 1, INK);
+  disc(img, x - 9, hip - 29, 8, SKIN);
+  img.rect(x - 14, hip - 38, 14, 6, hair);
+  img.rect(x - 3, hip - 34, 6, 9, hair);
+  img.put(x - 13, hip - 30, INK);
+  img.put(x - 12, hip - 30, INK);
+  // Arms pumping.
+  limb(img, x - 5, hip - 15, stride ? x - 19 : x + 6, stride ? hip - 9 : hip - 5, shirt, 4);
+  disc(img, stride ? x - 20 : x + 7, stride ? hip - 9 : hip - 4, 2, SKIN);
+}
+
+export function renderRush(frame) {
+  const img = new Img(RUSH_WIDTH, RUSH_HEIGHT);
+  const ground = RUSH_HEIGHT - 4;
+  // Two loose rows, the far one first, so the crowd has depth.
+  for (let i = 0; i < 9; i++) runner(img, 66 + i * 54, i + 3, (i + frame) % 2 === 0, ground - 11);
+  for (let i = 0; i < 10; i++) runner(img, 28 + i * 52, i, (i + frame) % 2 === 1, ground - (i % 3));
+  // Dust kicked up behind.
+  for (let i = 0; i < 8; i++) disc(img, 44 + i * 63 + (frame ? 5 : 0), ground - 1 - ((i + frame) % 3), 3 - (i % 2), [200, 196, 210, 150]);
+  return outline(img);
+}
+
 export function renderHazardArt() {
   return {
     'train.png': renderTrain(),
@@ -225,6 +278,8 @@ export function renderHazardArt() {
     'letka-b.png': renderLetka(1),
     'mopeds-a.png': renderMopeds(0),
     'mopeds-b.png': renderMopeds(1),
+    'rush-a.png': renderRush(0),
+    'rush-b.png': renderRush(1),
   };
 }
 

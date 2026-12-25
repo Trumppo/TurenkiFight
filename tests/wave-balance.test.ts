@@ -20,6 +20,7 @@ const setups: readonly (readonly [string, Omit<SoloSetup, 'seed'>])[] = [
   ['mesku', { enemies: 3, arena: 'mesku' }],
   ['kkauppa', { enemies: 3, arena: 'kkauppa' }],
   ['tyovaentalo', { enemies: 3, arena: 'tyovaentalo' }],
+  ['koulu', { enemies: 3, arena: 'koulu' }],
 ];
 
 describe('three waves stay winnable alone against bots', () => {

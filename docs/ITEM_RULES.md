@@ -86,6 +86,7 @@ Spawn order, repeated from the start:
 | --- | --- | --- | --- |
 | Station | bottle, racket, umbrella | (110, 190), (274, 138), (192, 176) | racket (192, 166) |
 | Työväentalo | chair, bottle, broom | as the station | chair (192, 166) |
+| Koulun piha | racket, chair, broom | (110, 196), (274, 144), (192, 150) | racket (150, 132), chair (234, 132) |
 | Mesku | bottle, umbrella, racket, crate | (120, 140), (264, 188), (192, 138) | bottles (128, 166), (256, 166) |
 | K-kauppa | crate, bottle, broom | (120, 188), (264, 188), (192, 196) | crate (192, 166) |
 

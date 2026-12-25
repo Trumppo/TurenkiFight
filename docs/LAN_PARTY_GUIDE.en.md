@@ -45,7 +45,7 @@ One player per computer, on the same network, with a current browser (Chrome, Ed
 
 The browser only notices a gamepad after you press a button on it in the game window. The pad does nothing while the name field or a dropdown is selected. Join the room with the mouse or keyboard.
 
-**Arena hazards:** a train passes at the station, a dance line crosses the work hall yard, mopeds ride past Mesku and the K-kauppa shelf collapses. A warning band lights up on the floor before it hurts: step out of it. To play without them, set the room option **Arena events** to Off.
+**Arena hazards:** a train passes at the station, a dance line crosses the work hall yard, mopeds ride past Mesku, the recess rush runs across the school yard and the K-kauppa shelf collapses. A warning band lights up on the floor before it hurts: step out of it. To play without them, set the room option **Arena events** to Off.
 
 ## The next match
 

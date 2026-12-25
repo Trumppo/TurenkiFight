@@ -16,7 +16,7 @@ describe('presentation arena visual manifests', () => {
   });
 
   it('registers all supported retro arenas and their shipped assets', () => {
-    expect(Object.keys(ARENA_MANIFESTS)).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo']);
+    expect(Object.keys(ARENA_MANIFESTS)).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo', 'koulu']);
     expect(resolveArenaVisual('station').backdropPath).toBe('assets/station/turenki-station-retro.svg');
     expect(resolveArenaVisual('mesku').backdropPath).toBe('assets/mesku/backdrop.png');
     expect(resolveArenaVisual('kkauppa').backdropPath).toBe('assets/kkauppa/backdrop.png');
@@ -54,7 +54,7 @@ describe('presentation arena visual manifests', () => {
 
   it('fails with an explicit list when an arena ID is unknown', () => {
     expect(() => resolveArenaVisual('missing'))
-      .toThrow('Unknown arena "missing". Available arenas: station, mesku, kkauppa, tyovaentalo');
+      .toThrow('Unknown arena "missing". Available arenas: station, mesku, kkauppa, tyovaentalo, koulu');
   });
 
   it('has no simulation, input, physics or collision dependencies', () => {

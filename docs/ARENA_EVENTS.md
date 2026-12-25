@@ -1,7 +1,8 @@
 # Arena events
 
 Task `ARENA-EVENTS-N4` (stage N4): one telegraphed event for the station, the work hall and Mesku,
-beside the K-kauppa shelf of [ADR 0006](adr/0006-arena-hazards.md).
+beside the K-kauppa shelf of [ADR 0006](adr/0006-arena-hazards.md). The school yard's was added by
+[ARENA-SCHOOLYARD](ARENA_SCHOOLYARD.md); the measurements below were made before it.
 
 ## The events
 
@@ -10,6 +11,7 @@ beside the K-kauppa shelf of [ADR 0006](adr/0006-arena-hazards.md).
 | Station | An express passes behind the platform | 124-146 (back) | 40 s | 4 s | 2 s | 2 HP / 12 ticks | 3 |
 | Work hall | A dance line led by an accordion crosses the yard | 154-176 (middle) | 35 s | 3.5 s | 2.5 s | 2 HP / 15 ticks | 3 |
 | Mesku | A moped convoy rides along the street | 182-204 (front) | 30 s | 3 s | 2 s | 2 HP / 12 ticks | 4 |
+| School yard | The bell rings and the recess rush runs across | 160-184 (middle) | 37.5 s | 3.5 s | 2.5 s | 2 HP / 15 ticks | 3 |
 | K-kauppa | The shelf collapses (unchanged) | 124-156 (back) | 45 s | 3 s | 2 s | 1 HP / 6 ticks | 2 |
 
 Times are match ticks at 60 Hz and include the 3 s countdown. The warning is the end of the calm part

@@ -228,6 +228,7 @@ describe('arena selection', () => {
       mesku: [['bottle', 'umbrella', 'racket', 'crate'], ['bottle', 'bottle']],
       kkauppa: [['crate', 'bottle', 'broom'], ['crate']],
       tyovaentalo: [['chair', 'bottle', 'broom'], ['chair']],
+      koulu: [['racket', 'chair', 'broom'], ['racket', 'chair']],
     });
     const placed = new Set(ARENA_RULE_IDS.flatMap(id => [
       ...arenaRules(id === 'station' ? undefined : id as ArenaId).items,

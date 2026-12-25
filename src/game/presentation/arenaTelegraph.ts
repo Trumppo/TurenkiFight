@@ -39,6 +39,10 @@ export const EVENT_SKINS: Readonly<Record<ArenaRuleId, EventSkin>> = {
     place: 'STREET EDGE', coming: 'MOPEDS', warningCue: 'moped-buzz', activeCue: 'moped-pass', alwaysMarked: false,
     art: { frames: ['mopeds-a', 'mopeds-b'], feetY: 197, depth: 193 },
   },
+  koulu: {
+    place: 'YARD CROSSING', coming: 'RECESS', warningCue: 'school-bell', activeCue: 'rush-feet', alwaysMarked: false,
+    art: { frames: ['rush-a', 'rush-b'], feetY: 180, depth: 176 },
+  },
   kkauppa: {
     place: 'SHELF ZONE', coming: 'DROP', warningCue: 'shop-bell', activeCue: null, alwaysMarked: true, art: null,
   },

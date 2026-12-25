@@ -18,7 +18,7 @@ import { matchOptionsSetup } from '../src/game/simulation/matchOptions';
 import type { ArenaId, GameState } from '../src/game/simulation/types';
 import { AuthoritativeWsSession } from '../server/ws/authoritativeWsSession';
 
-const EVENT_ARENAS = ['station', 'tyovaentalo', 'mesku'] as const;
+const EVENT_ARENAS = ['station', 'tyovaentalo', 'mesku', 'koulu'] as const;
 const arenaSetup = (arena: ArenaRuleId): { arena?: ArenaId } => arena === 'station' ? {} : { arena };
 const hazardOf = (arena: ArenaRuleId): ArenaHazard => ARENA_RULES[arena].hazard!;
 const middle = (hazard: ArenaHazard): number => (hazard.band.minY + hazard.band.maxY) / 2;
@@ -59,6 +59,7 @@ describe('arena event table', () => {
     expect(ARENA_RULES.station.hazard!.band).toEqual({ minY: 124, maxY: 146 });
     expect(ARENA_RULES.tyovaentalo.hazard!.band).toEqual({ minY: 154, maxY: 176 });
     expect(ARENA_RULES.mesku.hazard!.band).toEqual({ minY: 182, maxY: 204 });
+    expect(ARENA_RULES.koulu.hazard!.band).toEqual({ minY: 160, maxY: 184 });
   });
 
   it.each(EVENT_ARENAS)('%s warns for at least three seconds, leaves room and happens in a two-minute match', arena => {

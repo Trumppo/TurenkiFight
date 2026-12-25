@@ -88,7 +88,7 @@ function checked(initial: GameState): GameState {
 
 describe('whole matches with arena events on and off', () => {
   it('covers every mode and arena', () => {
-    expect(CASES).toHaveLength(16);
+    expect(CASES).toHaveLength(20);
     expect([...MODE_IDS].sort()).toEqual(['deathmatch', 'last-man-standing', 'score-brawl', 'wave']);
   });
 
