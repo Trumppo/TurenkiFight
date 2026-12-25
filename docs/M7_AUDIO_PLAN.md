@@ -82,6 +82,20 @@ Still synthesized only, no samples. Nothing here has been listened to by the own
   when many play. The result phrase starts after the end horn.
 - **Listening:** `npm run dev`, then `/sounds.html`. The page is not part of the production build.
 
+## 2e. AUDIO-CANDIDATES, 2026-12-25: listening comparison
+
+Owner feedback: the single-tone effects are too weak and the music is a short note cycle; it needs
+a beat and a brisk melody. The game's sounds are **not** changed. A development page compares
+punch, heavy hit, throw, knockout and music: (A) current, (B) CC0 files (`audio-lab/SOURCES.md`),
+(C) new layered synthesis and three original songs (`src/dev/audioLab/`).
+
+- **Listen:** `npm run dev`, then open `/audio-lab.html`. The page is not in the production build.
+- **WAV files:** `node scripts/audio/exportCandidates.mjs` writes `artifacts/audio-candidates/`.
+- **Levels:** options are matched by their loudest 50 ms. The box "A pelin todellisella tasolla"
+  plays A as the game does: effect peaks about -30 to -41 dBFS and music about -45 dBFS at the
+  default volume. Whatever is chosen, the mix levels should be raised with it.
+- **Not listened to:** the agent that made the candidates cannot hear them; the owner decides.
+
 ## 3. Acceptance criteria
 
 1. Music starts after the first user gesture and loops without gaps or clicks; it stops or ducks when
