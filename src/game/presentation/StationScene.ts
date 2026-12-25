@@ -1243,7 +1243,7 @@ export class StationScene extends Phaser.Scene {
     if (!control || !slot || !actions) return;
     if (this.state.phase === 'lobby') {
       if (control.parentElement !== slot) slot.append(control);
-    } else if (control.parentElement === slot) actions.before(control);
+    } else if (control.parentElement === slot) actions.prepend(control);
   }
 
   private renderKeyboardEditor(): void {
