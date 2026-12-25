@@ -28,6 +28,12 @@ node scripts/art/arena/check.mjs public/assets/koulu/backdrop.png
 The art and the runners are original work, CC0 like the rest of the project's art. There are no real
 people in either: the pupils of the event are faceless cartoon figures.
 
+Eight fighters, fight / warning / rush (headless Chromium, staged positions):
+
+![Fight](screenshots/arena-schoolyard-fight.png)
+![Warning](screenshots/arena-schoolyard-warning.png)
+![Rush](screenshots/arena-schoolyard-rush.png)
+
 ## Rules
 
 No mode rule of its own.
