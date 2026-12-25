@@ -96,6 +96,31 @@ punch, heavy hit, throw, knockout and music: (A) current, (B) CC0 files (`audio-
   default volume. Whatever is chosen, the mix levels should be raised with it.
 - **Not listened to:** the agent that made the candidates cannot hear them; the owner decides.
 
+## 2f. AUDIO-ADOPT, 2026-12-25: the chosen sounds are the game's sounds
+
+The owner chose option C of the listening page. It supersedes the placeholder voices and the note loop of 2b-2d.
+
+- **Effects:** every cue is a set of layers (`soundBank.ts`), rendered by `synthKit.ts` into a buffer. Punch,
+  heavy hit, throw and knockout are the chosen candidates unchanged; the others follow the same recipe.
+- **Music:** the three songs (`songs.ts`) as seamless loops. A new match picks a song other than the last
+  match's and the one playing; the last match song is kept in `localStorage` (`turenkifight.music.v1`). The
+  lobby plays one of them. Scene levels stay at 1.0, 0.65 and 0.22.
+- **Rendering:** a web worker prepares the sounds after the first gesture (a song takes about 0.3 s). Without a
+  worker the same code renders on the main thread. There are no audio files in the build.
+- **Levels:** effects bus 0.8 and music bus 0.9; the default master volume (0.55) and the stored volume and
+  mute are unchanged. A soft limiter ends the chain: transparent below -3 dBFS, never above -0.18 dBFS.
+- **Measured** by rendering the real director offline (`tests/browser/audio-levels.spec.ts`), default volume:
+  blows -8 to -14 dBFS peak, movement and lobby sounds -15 to -23 dBFS, music in a fight -27 dBFS RMS (peak
+  about -16), in the lobby -23 dBFS RMS. Before: effects about -30 to -41 dBFS, music about -45 dBFS. At full
+  volume with the loudest song and twelve effects at once the peak is -0.18 dBFS.
+- **Hidden page:** when `document` is hidden the master level fades to zero and after 100 ms the audio context
+  is suspended. Playing and queued effects are dropped, and cues raised while hidden are not queued. On return
+  the context resumes, the loop continues from where it was (or the song of a match that began meanwhile
+  starts), and mute and volume are as set. A page that is hidden at its first gesture starts no audio.
+  Tests: `tests/audio-visibility.test.ts` and `tests/browser/audio.spec.ts` (the browser test simulates the
+  visibility state; a real tab switch has not been tried).
+- **Listening:** `npm run dev`, then `/sounds.html` (every cue and song).
+
 ## 3. Acceptance criteria
 
 1. Music starts after the first user gesture and loops without gaps or clicks; it stops or ducks when

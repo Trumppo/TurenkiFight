@@ -1,16 +1,23 @@
-import { MUSIC_ARRANGEMENT, midiFrequency, musicStepSeconds } from './musicArrangement';
-import { PLACEHOLDER_CUE_ASSETS } from './audioAssets';
-import { playAudioAsset } from './audioAssetPlayer';
+import { playAudioBuffer } from './audioAssetPlayer';
 import type { AudioCue } from './cueBridge';
+import { limiterCurve } from './outputLimiter';
+import { CUE_SOUNDS } from './soundBank';
+import { cueSamples, prepareSounds, songSamples } from './soundStore';
+import { SONG_IDS, type SongId } from './songs';
+import { SAMPLE_RATE } from './synthKit';
 import { VoiceLimiter } from './voiceLimiter';
 import {
-  DEFAULT_MASTER_VOLUME, MUSIC_BUS_LEVEL, MUSIC_FADE_SECONDS, MUSIC_SCENE_LEVELS, SFX_BUS_LEVEL, type MusicScene,
+  DEFAULT_MASTER_VOLUME, LIMITER_RANGE, MUSIC_BUS_LEVEL, MUSIC_FADE_SECONDS, MUSIC_SCENE_LEVELS, SFX_BUS_LEVEL,
+  SONG_CHANGE_SECONDS, type MusicScene,
 } from './mixLevels';
 
 export const AUDIO_SETTINGS_KEY = 'turenkifight.audio.v1';
+/** The song of the last match, so that the next page load does not start with a repeat. */
+export const MUSIC_SONG_KEY = 'turenkifight.music.v1';
+/** A hidden page fades out for this long before the audio clock is suspended. */
+export const PAGE_FADE_MS = 100;
 export type AudioSettings = { muted: boolean; volume: number };
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
-type TimerHandle = ReturnType<typeof setInterval>;
 type AudioContextLike = AudioContext;
 
 /** The phrases of the results; they follow the end horn and stop with the results. */
@@ -20,16 +27,29 @@ type AudioDirectorOptions = {
   contextFactory?: () => AudioContextLike;
   storage?: StorageLike | null;
   gestureTarget?: Pick<Window, 'addEventListener' | 'removeEventListener'> | null;
-  setIntervalFn?: (callback: () => void, ms: number) => TimerHandle;
-  clearIntervalFn?: (handle: TimerHandle) => void;
-  lookaheadSeconds?: number;
-  schedulerIntervalMs?: number;
+  visibilityTarget?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null;
+  /** Tests replace the song renderer; the game renders in a worker. */
+  songRenderer?: (id: SongId) => Float32Array | Promise<Float32Array>;
+  random?: () => number;
 };
 
 const DEFAULT_SETTINGS: AudioSettings = { muted: false, volume: DEFAULT_MASTER_VOLUME };
 
 function browserStorage(): StorageLike | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
+}
+
+/** A song that is neither the one of the last match nor the one playing now. */
+function nextSong(random: () => number, ...taken: readonly (SongId | null)[]): SongId {
+  const free = SONG_IDS.filter(id => !taken.includes(id));
+  return free[Math.min(free.length - 1, Math.floor(random() * free.length))]!;
+}
+
+function readSong(storage: StorageLike | null): SongId | null {
+  try {
+    const stored = storage?.getItem(MUSIC_SONG_KEY);
+    return SONG_IDS.find(id => id === stored) ?? null;
+  } catch { return null; }
 }
 
 function readSettings(storage: StorageLike | null): AudioSettings {
@@ -49,28 +69,38 @@ export class AudioDirector {
   private readonly storage: StorageLike | null;
   private readonly contextFactory: () => AudioContextLike;
   private readonly target: AudioDirectorOptions['gestureTarget'];
-  private readonly setIntervalFn: (callback: () => void, ms: number) => TimerHandle;
-  private readonly clearIntervalFn: (handle: TimerHandle) => void;
-  private readonly lookaheadSeconds: number;
-  private readonly schedulerIntervalMs: number;
+  private readonly songRenderer: (id: SongId) => Float32Array | Promise<Float32Array>;
+  private readonly random: () => number;
   private currentSettings: AudioSettings;
   private context: AudioContextLike | null = null;
   private masterBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
-  private scheduler: TimerHandle | null = null;
+  private driveBus: GainNode | null = null;
+  private limiterNode: WaveShaperNode | null = null;
+  private readonly cueBuffers = new Map<AudioCue, AudioBuffer>();
+  private readonly songBuffers = new Map<SongId, AudioBuffer>();
+  /** Every loop not yet ended: the playing song and one that is fading out. */
+  private readonly loops = new Map<AudioBufferSourceNode, GainNode>();
+  private playing: { id: SongId; source: AudioBufferSourceNode; level: GainNode } | null = null;
+  private requestedSong: SongId | null = null;
+  private song: SongId;
+  private matchSong: SongId | null;
   private readonly sources = new Set<AudioScheduledSourceNode>();
   private readonly voiceNodes = new Set<AudioNode>();
   /** Voices of the results phrase, which may still be queued when a new match begins. */
   private readonly flourishSources = new Set<AudioScheduledSourceNode>();
   private readonly limiter = new VoiceLimiter();
-  private nextStepTime = 0;
-  private stepIndex = 0;
   private scene: MusicScene = 'lobby';
   private disposed = false;
   private unlocking = false;
   private audioFailureReported = false;
   private readonly onGesture = (): void => { void this.unlock(); };
+  private readonly page: AudioDirectorOptions['visibilityTarget'];
+  private readonly onVisibility = (): void => {
+    if (this.hidden) this.silenceHidden();
+    else void this.resumeVisible();
+  };
 
   constructor(options: AudioDirectorOptions = {}) {
     this.storage = options.storage === undefined ? browserStorage() : options.storage;
@@ -81,11 +111,15 @@ export class AudioDirector {
     });
     this.target = options.gestureTarget === undefined
       ? (typeof window === 'undefined' ? null : window) : options.gestureTarget;
-    this.setIntervalFn = options.setIntervalFn ?? ((callback, ms) => setInterval(callback, ms));
-    this.clearIntervalFn = options.clearIntervalFn ?? (handle => clearInterval(handle));
-    this.lookaheadSeconds = options.lookaheadSeconds ?? 0.12;
-    this.schedulerIntervalMs = options.schedulerIntervalMs ?? 25;
+    this.page = options.visibilityTarget === undefined
+      ? (typeof document === 'undefined' ? null : document) : options.visibilityTarget;
+    this.page?.addEventListener('visibilitychange', this.onVisibility);
+    this.songRenderer = options.songRenderer ?? songSamples;
+    this.random = options.random ?? Math.random;
     this.currentSettings = readSettings(this.storage);
+    this.matchSong = readSong(this.storage);
+    // The lobby may play any of the songs.
+    this.song = nextSong(this.random);
     this.target?.addEventListener('keydown', this.onGesture);
     this.target?.addEventListener('pointerdown', this.onGesture);
     this.target?.addEventListener('touchstart', this.onGesture);
@@ -99,7 +133,8 @@ export class AudioDirector {
   }
 
   async unlock(): Promise<void> {
-    if (this.disposed || this.unlocking) return;
+    // A hidden page stays silent; the next gesture on the visible page starts the audio.
+    if (this.disposed || this.unlocking || this.hidden) return;
     this.unlocking = true;
     try {
       if (!this.context) {
@@ -109,13 +144,19 @@ export class AudioDirector {
         this.sfxBus = this.context.createGain();
         this.musicBus.connect(this.masterBus);
         this.sfxBus.connect(this.masterBus);
-        this.masterBus.connect(this.context.destination);
-        this.applyGains();
-        this.nextStepTime = this.context.currentTime;
+        this.driveBus = this.context.createGain();
+        this.limiterNode = this.context.createWaveShaper();
+        this.limiterNode.curve = limiterCurve();
+        this.driveBus.gain.value = 1 / LIMITER_RANGE;
+        this.masterBus.connect(this.driveBus);
+        this.driveBus.connect(this.limiterNode);
+        this.limiterNode.connect(this.context.destination);
+        this.applyGains(true);
       }
       if (this.context.state !== 'running') await this.context.resume();
       if (this.disposed) return;
-      if (this.context.state === 'running') this.startScheduler();
+      if (this.hidden) this.silenceHidden();
+      else if (this.context.state === 'running') this.startAudio();
       else this.reportAudioFailure('Browser playback may require another user gesture.');
     } catch (error) {
       // Audio is optional; autoplay restrictions and missing implementations never block play.
@@ -138,13 +179,15 @@ export class AudioDirector {
   }
 
   playCue(cue: AudioCue): void {
-    if (!this.context || !this.sfxBus || this.disposed || this.currentSettings.muted || this.context.state !== 'running') return;
+    // Effects of a hidden page are dropped, not queued for its return.
+    if (!this.context || !this.sfxBus || this.disposed || this.hidden || this.currentSettings.muted ||
+        this.context.state !== 'running') return;
     const now = this.context.currentTime;
     const flourish = RESULT_CUES.has(cue);
     const start = flourish ? this.limiter.endOf('match-end', now) : now;
     if (!this.limiter.admit(cue, now, start)) return;
     try {
-      playAudioAsset(this.context, this.sfxBus, PLACEHOLDER_CUE_ASSETS[cue],
+      playAudioBuffer(this.context, this.sfxBus, this.buffer(this.cueBuffers, cue, cueSamples),
         (source, nodes) => {
           if (flourish) this.flourishSources.add(source);
           this.track(source, nodes);
@@ -153,54 +196,35 @@ export class AudioDirector {
   }
 
   get musicScene(): MusicScene { return this.scene; }
+  /** The song that plays, or that will play once it is rendered. */
+  get musicSong(): SongId { return this.song; }
 
   /**
-   * Fades the running loop to the level of the scene. Safe to call every frame: only a real
-   * change writes gain automation, and the scheduler and loop position are never touched.
+   * Fades the music to the level of the scene, and gives each new match another song than the
+   * last one had. Safe to call every frame: only a real change does anything.
    */
   setMusicScene(scene: MusicScene): void {
     if (scene === this.scene) return;
+    const newMatch = scene === 'fight';
     if (this.scene === 'results') this.stopFlourish();
     this.scene = scene;
     this.applyMusicGain(MUSIC_FADE_SECONDS);
+    if (newMatch) this.selectSong(nextSong(this.random, this.matchSong, this.song), true);
+  }
+
+  /** Changes the loop; the sound board uses it to audition a song. */
+  selectSong(id: SongId, forMatch = false): void {
+    this.song = id;
+    if (forMatch) {
+      this.matchSong = id;
+      try { this.storage?.setItem(MUSIC_SONG_KEY, id); } catch { /* unavailable or quota-limited storage */ }
+    }
+    this.playSong();
   }
 
   /** Two-state form used by the online scene. */
   setMusicDucked(ducked: boolean): void {
     this.setMusicScene(ducked ? 'results' : 'fight');
-  }
-
-  /** Public for deterministic tests; the browser calls it from the lookahead interval. */
-  scheduleAhead(): void {
-    const context = this.context;
-    const bus = this.musicBus;
-    if (!context || !bus || context.state !== 'running' || this.disposed) return;
-    const horizon = context.currentTime + this.lookaheadSeconds;
-    // A throttled tab can leave the cursor far behind. Skip the missed steps instead of
-    // playing them all at once, staying on the beat grid and at the right loop position.
-    if (this.nextStepTime < context.currentTime) {
-      const missed = Math.ceil((context.currentTime - this.nextStepTime) / musicStepSeconds);
-      this.nextStepTime += missed * musicStepSeconds;
-      this.stepIndex += missed;
-    }
-    while (this.nextStepTime < horizon) {
-      const index = this.stepIndex % MUSIC_ARRANGEMENT.notes.length;
-      const note = MUSIC_ARRANGEMENT.notes[index];
-      const duration = musicStepSeconds;
-      if (!this.currentSettings.muted) {
-        try {
-          playAudioAsset(context, bus, { kind: 'synth', shape: {
-            frequency: midiFrequency(note), duration, waveform: MUSIC_ARRANGEMENT.waveform,
-            peak: MUSIC_ARRANGEMENT.level, attack: 0.004, release: 0.035,
-          } }, (source, nodes) => this.track(source, nodes), this.nextStepTime);
-        } catch (error) {
-          this.reportAudioFailure('Procedural music playback failed; gameplay will continue silently.', error);
-          return;
-        }
-      }
-      this.nextStepTime += musicStepSeconds;
-      this.stepIndex++;
-    }
   }
 
   dispose(): void {
@@ -209,8 +233,15 @@ export class AudioDirector {
     this.target?.removeEventListener('keydown', this.onGesture);
     this.target?.removeEventListener('pointerdown', this.onGesture);
     this.target?.removeEventListener('touchstart', this.onGesture);
-    if (this.scheduler !== null) this.clearIntervalFn(this.scheduler);
-    this.scheduler = null;
+    this.page?.removeEventListener('visibilitychange', this.onVisibility);
+    for (const [source, level] of this.loops) {
+      try { source.onended = null; source.stop(); } catch { /* never started or already ended */ }
+      try { source.disconnect(); level.disconnect(); } catch { /* already disconnected */ }
+    }
+    this.loops.clear();
+    this.playing = null;
+    this.cueBuffers.clear();
+    this.songBuffers.clear();
     for (const source of this.sources) {
       try { source.onended = null; source.stop(); } catch { /* one-shot may already have ended */ }
       try { source.disconnect(); } catch { /* already disconnected */ }
@@ -221,10 +252,11 @@ export class AudioDirector {
       try { node.disconnect(); } catch { /* already disconnected */ }
     }
     this.voiceNodes.clear();
-    for (const node of [this.musicBus, this.sfxBus, this.masterBus]) {
+    for (const node of [this.musicBus, this.sfxBus, this.masterBus, this.driveBus, this.limiterNode]) {
       try { node?.disconnect(); } catch { /* already disconnected */ }
     }
-    this.musicBus = this.sfxBus = this.masterBus = null;
+    this.musicBus = this.sfxBus = this.masterBus = this.driveBus = null;
+    this.limiterNode = null;
     const context = this.context;
     this.context = null;
     if (context) {
@@ -232,10 +264,115 @@ export class AudioDirector {
     }
   }
 
-  private startScheduler(): void {
-    if (this.scheduler !== null) return;
-    this.scheduler = this.setIntervalFn(() => this.scheduleAhead(), this.schedulerIntervalMs);
-    this.scheduleAhead();
+  private get hidden(): boolean { return this.page?.visibilityState === 'hidden'; }
+
+  /** Fades out, forgets every effect and stops the clock, so that the loop waits where it was. */
+  private silenceHidden(): void {
+    const context = this.context;
+    if (!context) return;
+    this.applyGains();
+    for (const source of this.sources) {
+      try { source.onended = null; source.stop(); } catch { /* already ended */ }
+      try { source.disconnect(); } catch { /* already disconnected */ }
+    }
+    for (const node of this.voiceNodes) {
+      try { node.disconnect(); } catch { /* already disconnected */ }
+    }
+    this.sources.clear();
+    this.voiceNodes.clear();
+    this.flourishSources.clear();
+    this.limiter.clear();
+    setTimeout(() => {
+      // The page may have come back, or the audio been disposed, during the fade.
+      if (this.context !== context || !this.hidden) return;
+      void context.suspend().catch(() => undefined);
+    }, PAGE_FADE_MS);
+  }
+
+  private async resumeVisible(): Promise<void> {
+    const context = this.context;
+    if (!context) return;
+    this.applyGains();
+    try {
+      // Always asked: a suspend that is still pending would otherwise win.
+      await context.resume();
+    } catch (error) {
+      this.reportAudioFailure('Audio did not resume; the next key or tap tries again.', error);
+      return;
+    }
+    if (this.context === context && !this.hidden && context.state === 'running') this.startAudio();
+  }
+
+  private startAudio(): void {
+    this.playSong();
+    // Only the game's own renderer has a worker to warm up.
+    if (this.songRenderer === songSamples) {
+      prepareSounds([
+        ...(Object.keys(CUE_SOUNDS) as AudioCue[]).map(id => ({ kind: 'cue' as const, id })),
+        ...SONG_IDS.map(id => ({ kind: 'song' as const, id })),
+      ]);
+    }
+  }
+
+  private buffer<K>(cache: Map<K, AudioBuffer>, key: K, samples: (key: K) => Float32Array): AudioBuffer {
+    let buffer = cache.get(key);
+    if (!buffer) {
+      const data = samples(key);
+      buffer = this.context!.createBuffer(1, data.length, SAMPLE_RATE);
+      buffer.getChannelData(0).set(data);
+      cache.set(key, buffer);
+    }
+    return buffer;
+  }
+
+  /** Starts the chosen song when it is rendered; until then the previous one keeps playing. */
+  private playSong(): void {
+    const id = this.song;
+    if (!this.context || this.disposed || this.hidden || this.context.state !== 'running' ||
+        this.playing?.id === id || this.requestedSong === id) return;
+    const failed = (error: unknown): void => {
+      this.requestedSong = null;
+      this.reportAudioFailure('Music playback failed; gameplay will continue silently.', error);
+    };
+    const start = (samples: Float32Array): void => {
+      if (this.requestedSong === id) this.requestedSong = null;
+      // A later choice or a shutdown may have overtaken the render.
+      if (this.disposed || this.song !== id || this.playing?.id === id) return;
+      try { this.startLoop(id, this.buffer(this.songBuffers, id, () => samples)); }
+      catch (error) { failed(error); }
+    };
+    try {
+      this.requestedSong = id;
+      const samples = this.songBuffers.get(id)?.getChannelData(0) ?? this.songRenderer(id);
+      if (samples instanceof Float32Array) start(samples);
+      else void samples.then(start, failed);
+    } catch (error) { failed(error); }
+  }
+
+  private startLoop(id: SongId, buffer: AudioBuffer): void {
+    const context = this.context!;
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    const level = context.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(level);
+    level.connect(this.musicBus!);
+    level.gain.setValueAtTime(0.0001, now);
+    level.gain.linearRampToValueAtTime(1, now + SONG_CHANGE_SECONDS);
+    source.onended = () => {
+      this.loops.delete(source);
+      try { source.disconnect(); level.disconnect(); } catch { /* already disconnected */ }
+    };
+    const old = this.playing;
+    if (old) {
+      old.level.gain.cancelScheduledValues(now);
+      old.level.gain.setTargetAtTime(0, now, SONG_CHANGE_SECONDS / 4);
+      old.source.stop(now + SONG_CHANGE_SECONDS);
+    }
+    this.loops.set(source, level);
+    this.playing = { id, source, level };
+    source.start(now);
   }
 
   private track(source: AudioScheduledSourceNode, ownedNodes: readonly AudioNode[] = []): void {
@@ -271,20 +408,19 @@ export class AudioDirector {
     gain.setTargetAtTime(MUSIC_BUS_LEVEL * MUSIC_SCENE_LEVELS[this.scene], now, timeConstant);
   }
 
-  private applyGains(): void {
+  /** `immediate` sets the levels of a new graph, so it never starts at unity. */
+  private applyGains(immediate = false): void {
     const now = this.context?.currentTime ?? 0;
-    const master = this.masterBus?.gain;
-    if (master) {
-      const target = this.currentSettings.muted ? 0 : this.currentSettings.volume;
-      master.cancelScheduledValues(now);
-      master.setTargetAtTime(target, now, 0.018);
-    }
-    this.applyMusicGain(0.04);
-    const sfx = this.sfxBus?.gain;
-    if (sfx) {
-      sfx.cancelScheduledValues(now);
-      sfx.setTargetAtTime(SFX_BUS_LEVEL, now, 0.015);
-    }
+    const set = (gain: AudioParam | undefined, value: number, timeConstant: number): void => {
+      if (!gain) return;
+      gain.cancelScheduledValues(now);
+      if (immediate) gain.setValueAtTime(value, now);
+      else gain.setTargetAtTime(value, now, timeConstant);
+    };
+    set(this.masterBus?.gain, this.currentSettings.muted || this.hidden ? 0 : this.currentSettings.volume, 0.018);
+    set(this.sfxBus?.gain, SFX_BUS_LEVEL, 0.015);
+    if (immediate) set(this.musicBus?.gain, MUSIC_BUS_LEVEL * MUSIC_SCENE_LEVELS[this.scene], 0);
+    else this.applyMusicGain(0.04);
   }
 
   private persist(): void {

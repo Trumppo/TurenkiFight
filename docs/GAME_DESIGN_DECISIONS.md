@@ -146,3 +146,14 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - N6 (#254) added more cues with the same synthesizer approach; it does not close this.
 - Status: recorded feedback and an open question. Nothing is bought or approved.
 - Music (owner, same day): the three-note loop needs livening up. It must have a beat and a brisk melody line.
+
+## Owner decision 2026-12-25: the game uses the project's own generated sounds and songs
+
+- The owner listened to the audio candidates (#261) and chose option C, the project's own generation: the
+  effects and **all three songs** (Asemalaituri, Mopokuja, Torikahakka) were clearly better. Take them into use.
+- This answers the open question of 2026-12-24 (no sound pack is bought) and supersedes "reuse the existing
+  procedural chiptune; no new soundtrack is approved".
+- Punch, heavy hit, throw and knockout follow the chosen candidates; the other effects follow the same layered
+  style. The song changes from match to match, never the same twice in a row, and the lobby plays one of them.
+- Status: decision recorded and implemented in AUDIO-ADOPT. The owner has not yet listened to the other
+  effects or to the mix in the game.

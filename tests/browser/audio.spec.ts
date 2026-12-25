@@ -70,7 +70,7 @@ test('online scene uses the same gesture unlock and audio controls', async ({ pa
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('turenkifight.audio.v1') ?? '{}').muted)).toBe(true);
 });
 
-test('procedural punch and kick cues are sharper and still flow through the unlocked audio director', async ({ page }) => {
+test('punch and kick cues flow through the unlocked audio director', async ({ page }) => {
   await enterLocalGame(page, '/');
   await expect(page.locator('#game canvas')).toBeVisible();
   await page.keyboard.press('f');
@@ -81,8 +81,6 @@ test('procedural punch and kick cues are sharper and still flow through the unlo
   })).toBe('running');
 
   const cues = await page.evaluate(async () => {
-    const moduleUrl = '/src/game/presentation/audio/audioAssets.ts';
-    const { PLACEHOLDER_CUE_ASSETS } = await import(/* @vite-ignore */ moduleUrl);
     const game = (window as typeof window & { __turenkiGame: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame;
     const scene = game.scene.getScene('StationScene') as {
       playAudioCue: (cue: 'hit' | 'kick') => void;
@@ -90,14 +88,8 @@ test('procedural punch and kick cues are sharper and still flow through the unlo
     };
     scene.playAudioCue('hit');
     scene.playAudioCue('kick');
-    return {
-      hit: PLACEHOLDER_CUE_ASSETS.hit,
-      kick: PLACEHOLDER_CUE_ASSETS.kick,
-      counts: scene.audioDiagnostics().cueCounts,
-    };
+    return { counts: scene.audioDiagnostics().cueCounts };
   });
-  expect(cues.hit).toMatchObject({ kind: 'synth', shape: { frequency: 300, duration: 0.06, attack: 0.003 } });
-  expect(cues.kick).toMatchObject({ kind: 'synth', shape: { frequency: 165, duration: 0.095, attack: 0.003 } });
   expect(cues.counts).toMatchObject({ hit: 1, kick: 1 });
 });
 
@@ -181,5 +173,56 @@ test('the development sound board plays every cue without audio errors', async (
   const buttons = page.locator('#sounds button[data-sound]');
   await expect(page.locator('[data-sound="body-land"]')).toBeVisible();
   for (let index = 0; index < await buttons.count(); index++) await buttons.nth(index).click();
+  expect(errors).toEqual([]);
+});
+
+test('a hidden tab suspends the audio and returns without a queued burst, mute kept', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (/TurenkiFight audio/.test(message.text())) errors.push(message.text()); });
+  await enterLocalGame(page, '/');
+  const audio = () => page.evaluate(() => {
+    const director = (window as any).__turenkiGame.scene.getScene('StationScene').audio.director;
+    const context = director['context'] as AudioContext | null;
+    return { state: director.contextState as string, voices: director.activeVoiceCount as number,
+      time: context?.currentTime ?? 0, master: (director['masterBus'] as GainNode | null)?.gain.value ?? -1,
+      song: director.musicSong as string, muted: director.settings.muted as boolean };
+  });
+  // Headless pages are always visible; this is the state and the event a hidden tab gives.
+  const turn = (state: 'hidden' | 'visible') => page.evaluate(value => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value === 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await page.locator('#all-bots-match').click();
+  await expect.poll(async () => (await audio()).state).toBe('running');
+  await expect.poll(async () => (await audio()).master).toBeGreaterThan(0.5);
+  const { song } = await audio();
+
+  await turn('hidden');
+  await expect.poll(async () => (await audio()).state).toBe('suspended');
+  const frozen = await audio();
+  await page.evaluate(() => {
+    const director = (window as any).__turenkiGame.scene.getScene('StationScene').audio.director;
+    for (const cue of ['hit', 'kick', 'ko', 'victory']) director.playCue(cue);
+  });
+  expect(await audio()).toMatchObject({ state: 'suspended', voices: 0, time: frozen.time });
+
+  await turn('visible');
+  await expect.poll(async () => (await audio()).state).toBe('running');
+  await expect.poll(async () => (await audio()).time).toBeGreaterThan(frozen.time);
+  await expect.poll(async () => (await audio()).master).toBeGreaterThan(0.5);
+  expect((await audio()).song).toBe(song);
+
+  await page.locator('#audio-mute').click();
+  await turn('hidden');
+  await expect.poll(async () => (await audio()).state).toBe('suspended');
+  await turn('visible');
+  await expect.poll(async () => (await audio()).state).toBe('running');
+  const after = await audio();
+  expect(after.muted).toBe(true);
+  // The clock runs again; the muted level has to stay down.
+  await expect.poll(async () => (await audio()).time).toBeGreaterThan(after.time + 0.2);
+  expect((await audio()).master).toBeLessThan(0.01);
   expect(errors).toEqual([]);
 });

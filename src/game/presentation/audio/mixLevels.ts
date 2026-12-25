@@ -2,16 +2,17 @@ import type { AudioCue } from './cueBridge';
 
 /**
  * One table for every mix level, so the balance can be tuned without touching the director.
- * Levels are linear gain. Voice peaks (audioAssets) feed the effects bus, note levels
- * (musicArrangement) feed the music bus, and both feed the player-controlled master gain.
+ * Levels are linear gain. Cues (soundBank levels) feed the effects bus, songs (soundRenderer
+ * loudness) feed the music bus, and both feed the player-controlled master gain and then the
+ * soft limiter.
  */
 export type MusicScene = 'lobby' | 'fight' | 'results';
 
 export const DEFAULT_MASTER_VOLUME = 0.55;
-export const SFX_BUS_LEVEL = 0.3;
-export const MUSIC_BUS_LEVEL = 0.18;
+export const SFX_BUS_LEVEL = 0.8;
+export const MUSIC_BUS_LEVEL = 0.9;
 
-/** The same loop keeps running in every scene; only its bus level moves. */
+/** The level of the music in each scene; only the bus moves, the loop is not restarted. */
 export const MUSIC_SCENE_LEVELS: Readonly<Record<MusicScene, number>> = {
   lobby: 1,
   fight: 0.65,
@@ -20,6 +21,16 @@ export const MUSIC_SCENE_LEVELS: Readonly<Record<MusicScene, number>> = {
 
 /** Time constant of a music level change, long enough to be heard as a fade and not a cut. */
 export const MUSIC_FADE_SECONDS = 0.25;
+
+/** The new match song rises over this while the old one fades out. */
+export const SONG_CHANGE_SECONDS = 0.4;
+
+/** Everything below this passes the output limiter unchanged; above it the signal bends. */
+export const LIMITER_KNEE = 0.7;
+/** The limiter's output never passes this, however many sounds overlap. */
+export const LIMITER_CEILING = 0.98;
+/** The largest summed level the limiter still shapes, in multiples of full scale. */
+export const LIMITER_RANGE = 4;
 
 /** Who gives way when many effects overlap: movement first, announcements last. */
 export type CuePriority = 'low' | 'normal' | 'high';

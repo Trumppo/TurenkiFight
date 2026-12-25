@@ -25,9 +25,11 @@ This file covers the creative work instead:
   in `public/assets/hazards/` and the school bell and running feet sounds, original synthesizer definitions,
 - the item sounds added in MORE-ITEMS-N5 (umbrella, broom, chair and milk crate),
   again original synthesizer definitions in that file under CC0 1.0,
-- the audio candidates of the development listening page: the generated effects and the songs
-  Asemalaituri, Mopokuja and Torikahakka in `src/dev/audioLab/`, original work with no samples
-  or existing melodies, and the third-party files in `audio-lab/samples/`, which their authors
+- the game's sounds since AUDIO-ADOPT: every effect in `src/game/presentation/audio/soundBank.ts` and the
+  songs Asemalaituri, Mopokuja and Torikahakka in `src/game/presentation/audio/songs.ts`, generated at run
+  time, original work made for this project with no recordings, samples or existing melodies, CC0 1.0
+  (they replace the earlier placeholder definitions listed above),
+- the audio candidates of the development listening page: the third-party files in `audio-lab/samples/`, which their authors
   published as CC0 1.0 (sources in `audio-lab/SOURCES.md`),
 - screenshots and visual captures under `docs/` and `artifacts/`.
 

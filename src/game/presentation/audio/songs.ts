@@ -1,5 +1,5 @@
 /**
- * Three original loops for this project: drums, bass, lead melody and a chord part, each
+ * The game's three songs, original loops made for this project: drums, bass, lead melody and a chord part, each
  * with an eight-bar A section and an eight-bar B section. No borrowed melodies.
  *
  * A bar is sixteen 16th-note steps. Melody: a note name starts a note, `-` holds it,
@@ -13,8 +13,11 @@ export type Bar = {
   readonly melody: string;
 };
 
+export const SONG_IDS = ['asemalaituri', 'mopokuja', 'torikahakka'] as const;
+export type SongId = typeof SONG_IDS[number];
+
 export type Song = {
-  readonly id: string;
+  readonly id: SongId;
   readonly title: string;
   readonly description: string;
   readonly tempoBpm: number;

@@ -1,7 +1,7 @@
 # Audio candidate sources (AUDIO-CANDIDATES)
 
 Development-only comparison material for `audio-lab.html`. Nothing in `audio-lab/` is part of the
-production build or of the game's sounds. Every third-party file below was published on
+production build or of the game's sounds; the owner chose option C, so no third-party file is used. Every third-party file below was published on
 OpenGameArt under **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/), checked on
 the source page on 2026-12-25. CC0 asks for no attribution; authors are listed anyway.
 
@@ -24,6 +24,6 @@ the source page on 2026-12-25. CC0 asks for no attribution; authors are listed a
 Processing with ffmpeg: effects had leading silence removed, were lowered 3 dB, folded to mono
 44.1 kHz and encoded as Ogg Vorbis (q5); the music was folded to mono and encoded at q3.
 
-The option C effects (`src/dev/audioLab/effects.ts`) and the songs Asemalaituri, Mopokuja and
-Torikahakka (`src/dev/audioLab/songs.ts`) are original work made for this project, with no
+The option C effects (`src/game/presentation/audio/soundBank.ts`) and the songs Asemalaituri, Mopokuja and
+Torikahakka (`src/game/presentation/audio/songs.ts`) are original work made for this project, with no
 samples and no borrowed melodies, dedicated under CC0 1.0 (see `LICENSE-ASSETS`).

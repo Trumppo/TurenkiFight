@@ -3336,3 +3336,24 @@ tasks:
       - Every simulation benchmark scenario keeps all its assertions
     out_of_scope: [src, simulation, protocol, presentation]
     last_updated: "2026-12-25"
+
+  - id: AUDIO-ADOPT
+    title: Take the owner's chosen generated sounds and three songs into the game
+    assigned_role: coder-session
+    session_id: coder-session-20261225-audio-adopt
+    status: review
+    priority: P1
+    specification: docs/M7_AUDIO_PLAN.md
+    branch: graphics/audio-adopt
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/270"
+    depends_on: [AUDIO-CANDIDATES]
+    scope: [src/game/presentation/audio, src/dev/audioLab, src/audioLab.ts, src/sounds.ts, audio-lab.html, audio-lab, sounds.html, scripts/audio, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Punch, heavy hit, throw and knockout are the chosen candidates and every other effect follows the same layered style
+      - All three songs are used; the song changes between matches without an immediate repeat and the lobby plays one
+      - Default levels are clearly audible and the output never clips; mute and the stored volume keep working
+      - Local and online play the same sounds; the simulation and the protocol are unchanged
+      - A hidden page is silent and suspended, and returns without queued effects with mute kept
+    out_of_scope: [simulation, protocol, transport, scenes, visual-effects, sample-files]
+    notes: "Owner decision 2026-12-25. Do not merge without the owner."
+    last_updated: "2026-12-25"

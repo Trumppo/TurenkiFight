@@ -6,8 +6,8 @@ test('the audio candidate page plays effects and loops one song at a time', asyn
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('/audio-lab.html');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-  await expect(page.locator('[data-clip]')).toHaveCount(20);
-  await expect(page.locator('[data-music]')).toHaveCount(5);
+  await expect(page.locator('[data-clip]')).toHaveCount(16);
+  await expect(page.locator('[data-music]')).toHaveCount(4);
 
   await page.locator('[data-clip="punch-b1"]').click();
   await expect(page.locator('#status')).toContainText('punch-b1');

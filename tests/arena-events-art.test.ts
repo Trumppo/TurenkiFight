@@ -5,8 +5,8 @@ import { renderHazardArt } from '../scripts/art/hazards.mjs';
 // @ts-expect-error untyped build script
 import { decodePng } from '../scripts/art/pixelkit.mjs';
 import { EVENT_LEAD_TICKS, EVENT_SKINS, eventArtPath, eventArtX } from '../src/game/presentation/arenaTelegraph';
-import { PLACEHOLDER_CUE_ASSETS } from '../src/game/presentation/audio/audioAssets';
 import { CUE_LIMITS } from '../src/game/presentation/audio/mixLevels';
+import { CUE_SOUNDS } from '../src/game/presentation/audio/soundBank';
 import { localMatchSetup, matchOptionsSummary } from '../src/game/presentation/localMatchOptions';
 import { ARENA_RULES, ARENA_RULE_IDS, hazardActiveStart } from '../src/game/simulation/arenas';
 
@@ -32,7 +32,7 @@ describe('arena event presentation', () => {
     for (const skin of skins) {
       for (const cue of [skin.warningCue, skin.activeCue]) {
         if (!cue) continue;
-        expect(PLACEHOLDER_CUE_ASSETS[cue], cue).toBeDefined();
+        expect(CUE_SOUNDS[cue], cue).toBeDefined();
         expect(CUE_LIMITS[cue], cue).toBeDefined();
       }
     }
