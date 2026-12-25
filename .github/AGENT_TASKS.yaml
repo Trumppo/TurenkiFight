@@ -3319,6 +3319,24 @@ tasks:
     notes: "Do not merge without the owner."
     last_updated: "2026-12-25"
 
+  - id: TEST-TIMEOUTS
+    title: Unit tests stay well inside the 5 s limit on CI
+    assigned_role: coder-session
+    session_id: coder-session-20261225-test-timeouts
+    status: review
+    priority: P2
+    specification: docs/OPENCODE_HANDOFF.md
+    branch: logic/test-timeouts
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/271"
+    depends_on: []
+    scope: [tests, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The school yard backdrop test no longer comes near the 5 s limit, without raising the limit
+      - Backdrops are still compared byte for byte, and a single changed byte fails
+      - Every simulation benchmark scenario keeps all its assertions
+    out_of_scope: [src, simulation, protocol, presentation]
+    last_updated: "2026-12-25"
+
   - id: AUDIO-ADOPT
     title: Take the owner's chosen generated sounds and three songs into the game
     assigned_role: coder-session

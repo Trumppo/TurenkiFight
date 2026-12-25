@@ -6,6 +6,7 @@ import { axisMap, composite, renderArena } from '../scripts/art/arena/kit.mjs';
 import { LIMITS, measure } from '../scripts/art/arena/check.mjs';
 // @ts-expect-error untyped build script
 import { Img } from '../scripts/art/pixelkit.mjs';
+import { expectSamePixels } from './samePixels';
 
 const layout = () => JSON.parse(readFileSync(
   new URL('../docs/visual/references/turenki-tyovaentalo/layout.tmj', import.meta.url), 'utf8'));
@@ -21,7 +22,7 @@ describe('photo-traced arena pipeline', { timeout: 30_000 }, () => {
   it('renders the pilot deterministically and within the readability limits', () => {
     const first = composite(renderArena(layout()));
     expect([first.width, first.height]).toEqual([640, 360]);
-    expect(composite(renderArena(layout())).data).toEqual(first.data);
+    expectSamePixels(composite(renderArena(layout())), first);
     const result = measure(first);
     for (const [name, limit] of Object.entries(LIMITS as Record<string, number>)) expect(result[name], name).toBeLessThanOrEqual(limit);
   });
