@@ -12,6 +12,8 @@
     "soak:lan": "vitest run tests/lan-soak.test.ts --mode soak",
     "serve:match": "vite-node server/ws/serveMatch.ts",
     "serve:lan": "npm run build && vite-node server/lan/serveLan.ts",
+    "package:lan": "npm run build && node scripts/packageLan.mjs",
+    "test:lan-package": "vitest run --config vitest.package.config.ts",
     "bot": "vite-node benchmarks/bot/cli.ts",
     "bench:ws": "vite-node benchmarks/ws/runWsBenchmark.ts",
     "bench:webrtc": "vite-node benchmarks/webrtc/runWebrtcBenchmark.ts",

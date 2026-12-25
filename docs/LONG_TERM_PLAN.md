@@ -51,6 +51,9 @@ Stages N1-N8 are described in [the development plan](DEVELOPMENT_PLAN_SHORT_MID_
 | WP6 Sound and presentation | G5 | N6 sounds and mix; menus; online results celebration | - | No |
 | WP7 Distribution | G6 | Downloadable package with one-click host; study of internet play | WP1 | Yes, for internet play |
 
+WP7, 2026-12-25: the downloadable Windows package of the LAN host is built by the **LAN package** workflow
+(task `LAN-PACKAGE`). No release is published, and internet play has not been studied.
+
 Order of work: WP1, WP2 and WP6 first because they touch different files; then WP3 and WP4; then WP5 and WP7.
 
 ## 5. What we deliberately do not do
