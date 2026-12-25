@@ -22,14 +22,16 @@ export function matchDurationTicks(minutes: number): number {
 export const MODE_IDS: readonly ModeId[] = ['score-brawl', 'last-man-standing', 'deathmatch', 'wave'];
 
 /**
- * First-slice wave settings, exported so tests and the codec share the bounds.
- * Timing: 3 waves, a 2 s (120-tick) pause between them, and one enemy in wave
- * 1 with one more slot activated per wave up to the roster.
+ * Wave settings, exported so tests and the codec share the bounds. Three waves
+ * with a 2 s pause between them, 3 s before the boss. `plan` is each wave's
+ * enemies in the order the enemy slots take them.
  */
 export const WAVE_RULES: WaveRules = {
   count: 3,
   countdownTicks: 120,
-  firstWaveEnemies: 1,
+  bossCountdownTicks: 180,
+  plan: [['grunt'], ['runner', 'bruiser'], ['boss', 'runner']],
+  shortMatch: { minutes: 1, plan: [['grunt'], ['runner'], ['boss']], healthPct: 70 },
   enemyTeam: 'enemies',
   scoringTeam: 'players',
 };

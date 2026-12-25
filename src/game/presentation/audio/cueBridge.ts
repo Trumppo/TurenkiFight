@@ -2,6 +2,7 @@ import type { GameEvent, GameState, ObjectKind } from '../../simulation/types';
 import { itemTransitions, rememberItems } from '../itemTransitions';
 import { fighterCues } from './combatCues';
 import { snapshotTransitions } from '../snapshotTransitions';
+import { bossView } from '../waveBoss';
 
 export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'join' |
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
@@ -82,6 +83,8 @@ export class CueBridge {
       for (const cue of fighterCues(previous, state)) this.emit(cue);
       if (previous.remainingTicks > 600 && state.remainingTicks <= 600 && state.remainingTicks > 0) this.emit('time-warning');
       if (previous.phase === 'results' && state.phase !== 'results') this.emit('confirm');
+      // The boss wave is announced once, when its pause begins.
+      if (bossView(state).kind === 'warning' && bossView(previous).kind !== 'warning') this.emit('time-warning');
     } else if (this.sparseEvents && !delivered && state.phase === 'fighting') {
       // The server's first match starts straight in `fighting`, with no countdown to observe.
       this.emit('match-start');

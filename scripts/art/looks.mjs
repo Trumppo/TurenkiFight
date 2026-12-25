@@ -21,7 +21,7 @@ const edge = base => mix(base, '#14091c', 0.62);
  * `colours` names the materials. Pixel-map letters: hair h H j J, skin d S s l,
  * headgear A B C, white W w v, gold Y y, red R r, dark n N, teal q Q.
  */
-function fighter(id, colours, spec) {
+export function fighter(id, colours, spec) {
   const materials = {
     gi: colours.coat, pants: colours.pants, skin: colours.skin, white: colours.trim,
     belt: colours.belt ?? '#3a3148', hair: colours.hair, boot: colours.boot,

@@ -1,6 +1,7 @@
 # M13: co-op wave mode "Asemahalli"
 
 **Status:** Implemented locally (2026-11-07); online in the authoritative server as M15-ONLINE-WAVE. Owner playtest still open.
+**Enemy types and the boss:** [WAVE_ENEMIES.md](WAVE_ENEMIES.md) (N7).
 **Related:** [LONG_TERM_PLAN.md](LONG_TERM_PLAN.md) M13, [M12_OBJECTS.md](M12_OBJECTS.md), [adr/0005-teams-and-waves.md](adr/0005-teams-and-waves.md).
 
 ## 1. Why

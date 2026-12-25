@@ -37,6 +37,7 @@ import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { countdownStatus } from './countdownStatus';
+import { BossBanner, presentBossHud, waveCountdownText } from './waveBoss';
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
@@ -143,6 +144,7 @@ export class StationScene extends Phaser.Scene {
   private readonly teamMarks = new TeamFieldMarks(this);
   /** Kept as the existing presentation diagnostic interface; now always visible. */
   private koMarkers = new Map<string, Phaser.GameObjects.Text>();
+  private readonly bossBanner = new BossBanner();
   private domHud?: {
     timer: HTMLElement;
     status: HTMLElement;
@@ -976,6 +978,7 @@ export class StationScene extends Phaser.Scene {
     }
     this.fighterArt.placeCarried(this.state.fighters);
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
+    this.bossBanner.update(this, this.state, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);
     this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
@@ -1302,9 +1305,10 @@ export class StationScene extends Phaser.Scene {
       hud.waveEnemies.textContent = `ENEMIES ${wave.remaining}`;
       const countdownSeconds = Math.ceil(wave.countdownTicks / TICK_RATE);
       hud.waveCountdown.hidden = countdownSeconds <= 0;
-      hud.waveCountdown.textContent = countdownSeconds > 0 ? `NEXT WAVE IN ${countdownSeconds}` : '';
+      hud.waveCountdown.textContent = waveCountdownText(this.state, countdownSeconds);
       hud.waveStatus?.setAttribute('aria-label', `Wave ${shownWave} of ${waveCount}, ${wave.remaining} enemies remaining${countdownSeconds > 0 ? `, next wave in ${countdownSeconds} seconds` : ''}`);
     }
+    presentBossHud(hud.waveStatus, this.state);
     const reducedMotion = this.reducedMotionQuery?.matches ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const zone = zonePresentation(this.state, reducedMotion);
     if (hud.zoneStatus) {
@@ -1439,13 +1443,13 @@ export class StationScene extends Phaser.Scene {
         healthText = `D${deaths}`;
         scoreTitle = `FRAGS ${frags}`;
         healthTitle = `DEATHS ${deaths}`;
-        label = `${id}${botTag}, ${frags} frags, ${deaths} deaths, health ${Math.max(0, Math.min(100, fighter.health))}`;
+        label = `${id}${botTag}, ${frags} frags, ${deaths} deaths, health ${Math.max(0, fighter.health)}`;
       } else {
         scoreText = String(fighter.score);
-        healthText = `H${Math.max(0, Math.min(100, fighter.health))}`;
+        healthText = `H${Math.max(0, fighter.health)}`;
         scoreTitle = `SCORE ${fighter.score}`;
-        healthTitle = `HP ${Math.max(0, Math.min(100, fighter.health))}`;
-        label = `${id}${botTag}, score ${fighter.score}, health ${Math.max(0, Math.min(100, fighter.health))}`;
+        healthTitle = `HP ${Math.max(0, fighter.health)}`;
+        label = `${id}${botTag}, score ${fighter.score}, health ${Math.max(0, fighter.health)}`;
       }
       if (nodes.score.textContent !== scoreText) nodes.score.textContent = scoreText;
       if (nodes.health.textContent !== healthText) nodes.health.textContent = healthText;

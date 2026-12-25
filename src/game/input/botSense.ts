@@ -8,6 +8,7 @@ import { matchTick } from '../simulation/matchTick';
 import { modeRules } from '../simulation/modes';
 import { zoneRangeAt, type ZoneRange } from '../simulation/zone';
 import type { Fighter, GameState } from '../simulation/types';
+import type { EnemyKind } from '../simulation/waveEnemies';
 import { BOT_DIFFICULTY_PROFILES, BOT_PERSONALITIES, BOT_TUNING, type BotPersonality, type BotProfile } from './botProfiles';
 
 /**
@@ -32,12 +33,19 @@ export function windowAt(seed: number, playerId: string, tick: number, period: n
   return Math.floor((tick + Math.floor(noise(seed, playerId, 0, salt) * period)) / period);
 }
 
+/** A wave enemy type behaves like itself, whatever slot it has. */
+const ENEMY_PERSONALITIES: Readonly<Record<EnemyKind, BotPersonality>> = {
+  runner: 'jumper', bruiser: 'brawler', boss: 'brawler',
+};
+
 /**
  * Personalities follow the roster order from a seeded start, so any five
  * neighbouring slots are all different and a rematch deals them out anew.
  */
 export function botPersonality(state: GameState, playerId: string, seed: number): BotPersonality {
   const slot = Math.max(0, state.fighters.findIndex(fighter => fighter.id === playerId));
+  const kind = state.fighters[slot]?.enemy;
+  if (kind) return ENEMY_PERSONALITIES[kind];
   const start = Math.floor(noise(seed, '', 0, 20) * BOT_PERSONALITIES.length);
   return BOT_PERSONALITIES[(slot + start) % BOT_PERSONALITIES.length]!;
 }

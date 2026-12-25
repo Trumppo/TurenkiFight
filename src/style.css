@@ -66,6 +66,12 @@ p { color: #c2cbd2; }
 .wave-status strong { color: #f4d38d; }
 #wave-countdown { color: #ffcf86; }
 #wave-countdown[hidden] { display: none; }
+.wave-status.is-boss-warning { border-color: #ff8974; background: #522c32; }
+.wave-boss { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.wave-boss[hidden] { display: none; }
+.wave-status .wave-boss-name { color: #ffb52e; }
+.wave-boss-bar { display: inline-block; width: clamp(60px, 14vw, 180px); height: 10px; border: 1px solid #f4d38d; background: #172536; }
+.wave-boss-bar > span { display: block; width: 100%; height: 100%; background: #f35445; }
 .object-hint { position: absolute; z-index: 2; right: 4px; bottom: 0; padding: 0 4px; background: rgba(16, 24, 38, .78); color: #b9eee0; font-size: 14px; font-weight: 800; line-height: 1.15; letter-spacing: .04em; white-space: nowrap; pointer-events: none; }
 .object-hint[hidden] { display: none; }
 #match-timer { font-size: clamp(16px, 2vw, 28px); line-height: 1.1; letter-spacing: .04em; white-space: nowrap; }

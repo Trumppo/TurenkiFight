@@ -12,6 +12,7 @@
  */
 import type { Fighter, Move, ObjectKind, SimObject } from './types';
 import { isGuardRooted } from './closeCombat';
+import { usesItems } from './waveEnemies';
 
 /** From the first pickup; drops and new owners do not reset it. */
 export const ITEM_LIFETIME_TICKS = 900;
@@ -143,7 +144,7 @@ export const isUsingItem = (fighter: Pick<Fighter, 'attackMove'>): boolean => is
 
 /** Standing and free enough to bend for an item. */
 export function canTakeItem(fighter: Fighter): boolean {
-  return !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0 && !fighter.downTicks &&
+  return usesItems(fighter) && !fighter.eliminated && fighter.koTimer === 0 && fighter.health > 0 && !fighter.downTicks &&
     fighter.z === 0 && fighter.vz === 0 && fighter.hitstun === 0 && fighter.attackMove === null &&
     !fighter.throwFrames && !fighter.grabFrames && !isGuardRooted(fighter);
 }

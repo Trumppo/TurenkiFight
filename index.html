@@ -64,6 +64,11 @@
             <strong id="wave-number">WAVE 1/3</strong>
             <span id="wave-enemies">ENEMIES 1</span>
             <span id="wave-countdown" hidden></span>
+            <span id="wave-boss" class="wave-boss" aria-live="off" hidden>
+              <strong class="wave-boss-name"></strong>
+              <span class="wave-boss-bar" role="meter" aria-label="Boss health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></span>
+              <span class="wave-boss-hp"></span>
+            </span>
           </div>
           <div id="player-hud" aria-label="Players and scores">
             <div class="hud-player" data-player="P1"><strong class="hud-name">P1</strong><label class="hud-character-choice"><span class="sr-only">P1 character</span><select class="hud-character-select" aria-label="P1 character"><option value="P1">P1</option><option value="P2">P2</option><option value="P3">P3</option><option value="P4">P4</option><option value="P5">P5</option><option value="P6">P6</option><option value="P7">P7</option><option value="P8">P8</option></select></label><span class="hud-score" aria-label="Score">0</span><span class="hud-health">HP 100</span><button class="hud-slot-action" type="button" tabindex="-1" aria-hidden="true"></button><input class="hud-alias" type="text" autocomplete="off" spellcheck="false" aria-label="P1 display name" placeholder="P1 name"><button type="button" class="hud-ready" aria-label="P1 ready" aria-pressed="false">READY?</button></div>
