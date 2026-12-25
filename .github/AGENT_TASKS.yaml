@@ -3327,7 +3327,7 @@ tasks:
     priority: P1
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/audio-adopt
-    pull_request: "PR_URL"
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/270"
     depends_on: [AUDIO-CANDIDATES]
     scope: [src/game/presentation/audio, src/dev/audioLab, src/audioLab.ts, src/sounds.ts, audio-lab.html, audio-lab, sounds.html, scripts/audio, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
     acceptance:
