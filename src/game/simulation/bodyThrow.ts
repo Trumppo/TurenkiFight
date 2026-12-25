@@ -13,6 +13,7 @@
  *   does not turn them into projectiles.
  */
 import type { Fighter, PlayerId } from './types';
+import { isArmoured } from './waveEnemies';
 
 /** How long the second of punch/kick may follow the first. */
 export const THROW_CHORD_TICKS = 4;
@@ -61,7 +62,7 @@ export function sameTeam(a: Fighter | undefined, b: Fighter | undefined): boolea
 /** A knocked out body is never liftable; only a knocked down one. */
 export function canLift(thrower: Fighter, body: Fighter): boolean {
   return body.id !== thrower.id && !!body.downTicks && body.z === 0 && body.koTimer === 0 && !body.eliminated &&
-    !isBodyInHands(body) && !body.grabImmunity && !sameTeam(thrower, body);
+    !isBodyInHands(body) && !body.grabImmunity && !isArmoured(body) && !sameTeam(thrower, body);
 }
 
 export function isInGrabReach(thrower: Fighter, body: Fighter): boolean {

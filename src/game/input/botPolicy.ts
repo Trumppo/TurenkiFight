@@ -4,6 +4,7 @@ import { archetypeStats, reachBonus } from '../simulation/archetypes';
 import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
 import { canGrabStanding, isGuardRooted } from '../simulation/closeCombat';
 import { matchTick } from '../simulation/matchTick';
+import { usesItems } from '../simulation/waveEnemies';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/types';
 import { BOT_TUNING, type BotProfile } from './botProfiles';
 import {
@@ -207,6 +208,7 @@ function itemIntent(state: GameState, self: Fighter, target: Fighter | undefined
     if (!target || !isThrowDecisionTick(seed, self.id, matchTick(state)) || !released(self, 'punch', 'kick')) return null;
     return wantsToThrow(state, held) && canThrow(self, target, held) ? { action: 'throw', objectId: held.id } : null;
   }
+  if (!usesItems(self)) return null;
   const profile = botProfile(state, self.id, seed);
   const item = fetchCandidate(state, self, profile, seed, botDanger(state, profile));
   if (!item) return null;

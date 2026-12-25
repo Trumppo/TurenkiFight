@@ -45,7 +45,8 @@ export function localFighterMarkerPosition(
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
   return {
     x: clamp(x + offset.x + aside, 14, VIEWPORT.logicalWidth - 14),
-    y: clamp(y + offset.y, 12, VIEWPORT.logicalHeight - 12),
+    // The boss stands taller than the fighters the offsets were drawn for.
+    y: clamp(y + offset.y - (fighter.enemy === 'boss' ? 8 : 0), 12, VIEWPORT.logicalHeight - 12),
   };
 }
 

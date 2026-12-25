@@ -7,6 +7,7 @@
  * (`session/playerIdentity.ts`).
  */
 import type { Fighter, Move } from './types';
+import { enemyStats } from './waveEnemies';
 
 export type ArchetypeStats = {
   /** Walking speed, percent of `FIGHTER_SPEED`. */
@@ -32,14 +33,17 @@ export const ARCHETYPE_IDS = Object.keys(ARCHETYPES) as ArchetypeId[];
 export const isArchetypeId = (value: unknown): value is ArchetypeId =>
   typeof value === 'string' && (ARCHETYPE_IDS as string[]).includes(value);
 
-/** A fighter without a type is balanced, so older states keep their exact shape. */
-export const archetypeStats = (fighter: Pick<Fighter, 'archetype'>): ArchetypeStats =>
-  ARCHETYPES[fighter.archetype ?? 'balanced'];
+/**
+ * A fighter without a type is balanced, so older states keep their exact shape.
+ * A wave enemy type replaces whatever the slot's costume would give.
+ */
+export const archetypeStats = (fighter: Pick<Fighter, 'archetype' | 'enemy'>): ArchetypeStats =>
+  enemyStats(fighter) ?? ARCHETYPES[fighter.archetype ?? 'balanced'];
 
 /** The fighter's own strikes; thrown items and fighter throws are the same for every type. */
 export const isStrike = (move: Move): boolean =>
   move === 'punch' || move === 'kick' || move === 'jumpkick' || move === 'swing' || move === 'poke' || move === 'sweep';
 
 /** Forward reach bonus of this move for this fighter, px. */
-export const reachBonus = (fighter: Pick<Fighter, 'archetype'>, move: Move): number =>
+export const reachBonus = (fighter: Pick<Fighter, 'archetype' | 'enemy'>, move: Move): number =>
   isStrike(move) ? archetypeStats(fighter).reachPx : 0;

@@ -7,6 +7,7 @@ import {
   GUARD_COOLDOWN_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS,
 } from '../simulation/closeCombat';
 import { isArchetypeId } from '../simulation/archetypes';
+import { enemyMaxHealth, isEnemyKind, type EnemyKind } from '../simulation/waveEnemies';
 import { isChosenBotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
 import { ITEM_DROP_BLOCK_TICKS, ITEM_KINDS, ITEM_LIFETIME_TICKS } from '../simulation/items';
 import { COMBAT_MOVES, END_REASONS, parseGameEvent } from './gameEvent';
@@ -73,7 +74,7 @@ const modeFighterKeys = ['eliminated', 'frags', 'deaths', 'damageDealt'];
 /** Fighter counters that are omitted at zero; absent means zero. */
 const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity', 'guardFrames', 'grabFrames'];
 /** Optional fighter fields: the counters above, throw links, and `team` outside team modes. */
-const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team', 'archetype'];
+const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team', 'archetype', 'enemy'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for default match options, or outside wave mode for `wave`. */
@@ -156,7 +157,11 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
   if (!requiredFighterKeys.every(key => has(x, key))) return null;
   if (!['x', 'y', 'z', 'vz', 'score'].every(k => finite(x[k]))) return null;
   if ((x.z as number) < 0) return null; // step() clamps z to >= 0
-  if (typeof x.health !== 'number' || !Number.isSafeInteger(x.health) || x.health < 0 || x.health > MAX_HEALTH) return null;
+  // An enemy type may carry more health; how much depends on the roster, which
+  // `parseStateSnapshot` checks.
+  if (typeof x.health !== 'number' || !Number.isSafeInteger(x.health) || x.health < 0) return null;
+  if (has(x, 'enemy') && (mode !== 'wave' || x.team !== 'enemies' || !isEnemyKind(x.enemy))) return null;
+  if (!has(x, 'enemy') && x.health > MAX_HEALTH) return null;
   if (x.facing !== -1 && x.facing !== 1) return null;
   if (!counter(x.hitsReceived) || !counter(x.koCount)) return null;
   if (!['attackFrames', 'hitstun', 'koTimer', 'protection'].every(k => nonnegative(x[k]))) return null;
@@ -270,6 +275,7 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     ...(has(x, 'damageDealt') ? { damageDealt: x.damageDealt as number } : {}),
     ...(has(x, 'team') ? { team: x.team as Team } : {}),
     ...(has(x, 'archetype') ? { archetype: x.archetype as Fighter['archetype'] } : {}),
+    ...(has(x, 'enemy') ? { enemy: x.enemy as EnemyKind } : {}),
   };
 }
 
@@ -374,11 +380,14 @@ const waveKeys = ['index', 'countdownTicks', 'remaining'];
  * is bounded by the roster.
  */
 function parseWaveState(value: unknown): WaveState | null {
-  if (!obj(value) || Object.keys(value).length !== waveKeys.length || !keys(value, waveKeys)) return null;
+  const short = obj(value) && has(value, 'short');
+  if (!obj(value) || Object.keys(value).length !== waveKeys.length + (short ? 1 : 0) ||
+      !keys(value, short ? [...waveKeys, 'short'] : waveKeys) || (short && value.short !== true)) return null;
   if (!nonnegative(value.index) || value.index > WAVE_RULES.count) return null;
-  if (!nonnegative(value.countdownTicks) || value.countdownTicks > WAVE_RULES.countdownTicks) return null;
+  if (!nonnegative(value.countdownTicks) ||
+      value.countdownTicks > Math.max(WAVE_RULES.countdownTicks, WAVE_RULES.bossCountdownTicks)) return null;
   if (!nonnegative(value.remaining) || value.remaining > MAX_SNAPSHOT_FIGHTERS) return null;
-  return { index: value.index, countdownTicks: value.countdownTicks, remaining: value.remaining };
+  return { index: value.index, countdownTicks: value.countdownTicks, remaining: value.remaining, ...(short ? { short: true as const } : {}) };
 }
 
 export function parseStateSnapshot(value: unknown): StateSnapshot {
@@ -445,6 +454,10 @@ export function parseStateSnapshot(value: unknown): StateSnapshot {
     const liveEnemies = fighters.filter(f => f.team === 'enemies' && !f.eliminated).length;
     // `step()` derives `remaining` from the fighter list every fighting tick,
     // so a mismatch is unreachable state rather than a stale HUD counter.
+    const players = fighters.filter(f => f.team === 'players').length;
+    if (fighters.some(f => f.team === 'enemies' && f.health > enemyMaxHealth(f.enemy ?? 'grunt', players, wave.short))) {
+      throw new Error('Malformed simulation state');
+    }
     if (!fighters.some(f => f.team === 'players') ||
         !fighters.some(f => f.team === 'enemies') ||
         wave.remaining !== liveEnemies) {
