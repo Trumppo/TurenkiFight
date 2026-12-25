@@ -1,3 +1,4 @@
+import { createEffectsButton } from '../effectsSettings';
 import { AudioDirector } from './audioDirector';
 
 export type AudioPresentation = {
@@ -44,7 +45,8 @@ export function mountAudioControls(host: HTMLElement, director: AudioDirector): 
   mute.addEventListener('click', onMute);
   volume.addEventListener('input', onVolume);
   update();
-  root.append(mute, volumeLabel, volume);
+  // The impact effects setting shares this corner and its styling.
+  root.append(mute, volumeLabel, volume, createEffectsButton());
   host.append(root);
 
   return () => {

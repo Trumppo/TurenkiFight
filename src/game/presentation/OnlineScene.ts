@@ -27,6 +27,8 @@ import { StationEventPresentation } from './stationEvent';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { TeamFieldMarks } from './teamMarker';
 import { CombatFeedbackState } from './combatFeedback';
+import { effectsLevel } from './effectsSettings';
+import { applyShake, shakeFor, type ShakePlan } from './impactEffects';
 import type { PlayerIdentity } from '../session/playerIdentity';
 
 type HudCard = { root: HTMLElement; name: HTMLElement; score: HTMLElement; health: HTMLElement };
@@ -261,30 +263,27 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   /**
-   * The local camera punch, from the delivered events. A server without them
-   * leaves it, and the knockout ring, to state changes between snapshots.
+   * The local camera punch. Delivered events ask for it themselves; a server
+   * without them leaves it, and the knockout ring, to state changes.
    */
   private observeImpacts(state: GameState | null, reducedMotion: boolean, events: GameEvent[] | null): void {
     const previous = this.previousState;
     this.previousState = state;
     if (!state) return;
-    let knockout: boolean;
-    let hit: boolean;
-    if (events) {
-      knockout = events.some(event => event.type === 'Knockout');
-      hit = events.some(event => event.type === 'HitLanded');
-    } else {
-      if (!previous) return;
-      const transitions = snapshotTransitions(previous, state);
-      for (const transition of transitions) {
+    if (!events && previous) {
+      for (const transition of snapshotTransitions(previous, state)) {
         if (transition.type === 'knockout') this.combatFeedback.observeKnockout(transition.target);
+        else if (transition.type === 'hit') this.combatFeedback.observeAttackHit(transition.target, transition.move);
       }
-      knockout = transitions.some(transition => transition.type === 'knockout');
-      hit = transitions.some(transition => transition.type === 'hit');
     }
-    if (reducedMotion) return;
-    if (knockout) this.cameras.main.shake(140, 0.007, true);
-    else if (hit) this.cameras.main.shake(32, 0.0015, true);
+    const punch = this.combatFeedback.takePunch();
+    if (punch) this.shakeCamera(punch, reducedMotion);
+  }
+
+  /** Honours reduced motion and the effects level. */
+  private shakeCamera(wanted: ShakePlan, reducedMotion: boolean): void {
+    const plan = shakeFor(wanted, effectsLevel(), reducedMotion);
+    if (plan) applyShake(this.cameras.main, plan);
   }
 
   /** Development harness hook for rendering a supplied authoritative snapshot without stepping it. */
@@ -381,7 +380,7 @@ export class OnlineScene extends Phaser.Scene {
         if (lastHealth !== undefined && fighter.health < lastHealth) {
           this.hitUntil.set(fighter.id, state.tick + 12);
           if (!events && !state.events.some(event => event.type === 'HitLanded' && event.target === fighter.id)) {
-            this.combatFeedback.observeHealthDrop(fighter);
+            this.combatFeedback.observeHealthDrop(fighter, lastHealth - fighter.health);
           }
           const previousPosition = this.previous.get(fighter.id);
           if (this.lastHazardFeedbackTick !== state.tick && previousPosition && !hazardDamagePreemptedByKnockout(state, fighter) && observedHazardDamage(
@@ -390,7 +389,7 @@ export class OnlineScene extends Phaser.Scene {
           )) {
             this.lastHazardFeedbackTick = state.tick;
             this.arenaTelegraph?.notifyDamage(matchTick(state));
-            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(70, 0.002, true);
+            this.shakeCamera({ duration: 70, intensity: 0.002 }, reducedMotion);
           }
         }
         if (lastHealth !== undefined && fighter.health > lastHealth) {
@@ -435,7 +434,7 @@ export class OnlineScene extends Phaser.Scene {
     }
     this.bossBanner.update(this, state, reducedMotion);
     this.observeImpacts(state, reducedMotion, events);
-    this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion);
+    this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion, effectsLevel());
     // The server roster is fixed for a match; this only removes stale sprites if
     // a new match with a smaller roster ever reuses the scene.
     for (const [id, sprite] of this.fighterSprites) {

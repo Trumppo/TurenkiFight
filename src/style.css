@@ -334,6 +334,12 @@ body.integer-scale-2 .hud-player { min-height: 22px; padding: 1px 6px; }
   body.integer-scale-2 #game { margin: 6px auto; }
 }
 
+/* Phones: the audio and FX controls would cover the centred title, so they go below it. */
+@media (max-width: 480px) {
+  .page-header { padding-bottom: 28px; }
+  .page-header > .audio-controls { top: auto; bottom: 0; }
+}
+
 @media (max-width: 600px) {
   main { padding: 16px; }
   h1 { font-size: 20px; }

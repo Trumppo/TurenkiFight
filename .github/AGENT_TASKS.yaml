@@ -3297,3 +3297,24 @@ tasks:
     out_of_scope: [simulation, protocol, transport, server-changes, telemetry-upload]
     notes: "Do not merge without the owner. No two-computer measurement exists yet."
     last_updated: "2026-12-25"
+
+  - id: IMPACT-EFFECTS
+    title: Heavier impact effects for hits, knockdowns, throws and the boss
+    assigned_role: coder-session
+    session_id: coder-session-20261225-impact-effects
+    status: review
+    priority: P2
+    specification: docs/IMPACT_EFFECTS.md
+    branch: graphics/impact-effects
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/269"
+    depends_on: []
+    scope: [src/game/presentation, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Pixel hit bursts grow with the weight of the move, and the boss has its own
+      - Heavy hits and knockouts shake the screen and flash it once; knockdowns and throws raise dust
+      - The effects can be lowered or turned off, reduced motion is honoured and the screen never strobes
+      - Local and online matches show the same effects
+      - The simulation, the protocol and the sounds are unchanged
+    out_of_scope: [simulation, protocol, transport, audio]
+    notes: "Do not merge without the owner."
+    last_updated: "2026-12-25"
