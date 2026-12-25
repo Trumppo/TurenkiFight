@@ -3063,6 +3063,7 @@ tasks:
     session_id: ses_d56c2f489ffePk7fVEoHe6Xvp2
     status: review
     branch: logic/wave-depth-n7
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/262"
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
