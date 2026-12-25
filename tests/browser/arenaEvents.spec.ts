@@ -13,6 +13,7 @@ const EVENTS = [
   { arena: 'station', label: 'ARENA: TRACK EDGE · TRAIN 2S', active: 'ARENA: TRACK EDGE · ACTIVE', art: 'train', cues: ['train-horn', 'train-pass'] },
   { arena: 'tyovaentalo', label: 'ARENA: DANCE LANE · LETKA 2S', active: 'ARENA: DANCE LANE · ACTIVE', art: 'letka', cues: ['letka-call', 'letka-stomp'] },
   { arena: 'mesku', label: 'ARENA: STREET EDGE · MOPEDS 2S', active: 'ARENA: STREET EDGE · ACTIVE', art: 'mopeds', cues: ['moped-buzz', 'moped-pass'] },
+  { arena: 'koulu', label: 'ARENA: YARD CROSSING · RECESS 2S', active: 'ARENA: YARD CROSSING · ACTIVE', art: 'rush', cues: ['school-bell', 'rush-feet'] },
 ] as const;
 
 /** Four fighters: two in the event's lane, two clear of it. */
@@ -33,7 +34,7 @@ async function open(page: Page, path: string, arena: ArenaRuleId): Promise<void>
   await expect.poll(() => page.evaluate(() => {
     const scene = (window as any).__turenkiGame?.scene.getScene('StationScene');
     // The event art arrives after the scene is up.
-    return !!scene?.sys.isActive() && !!scene.arenaTelegraph && scene.textures.exists('arena-event-mopeds-b');
+    return !!scene?.sys.isActive() && !!scene.arenaTelegraph && scene.textures.exists('arena-event-rush-b');
   })).toBe(true);
   expect(await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').arenaSelection.manifest.id)).toBe(arena);
   // Music and effects only run after a gesture; the cue counter does not need it.
@@ -118,7 +119,7 @@ for (const event of EVENTS) {
 test('online: the event follows the snapshot, and a switched-off room shows none', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/online.html');
-  await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene?.textures.exists('arena-event-mopeds-b'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene?.textures.exists('arena-event-rush-b'))).toBe(true);
   for (const event of EVENTS) {
     const hazard = ARENA_RULES[event.arena].hazard!;
     const tick = hazardActiveStart(hazard) + 40;

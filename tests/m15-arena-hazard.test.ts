@@ -108,7 +108,7 @@ describe('M15 K-kauppa shelf hazard cycle', () => {
   });
 
   it('does not put the shelf hazard on any other arena', () => {
-    for (const arena of [undefined, 'mesku', 'tyovaentalo'] as const) {
+    for (const arena of [undefined, 'mesku', 'tyovaentalo', 'koulu'] as const) {
       const state = place({ ...fighting(arena, ACTIVE_START - 1), hazards: false }, {
         P1: { x: 192, y: 140 },
         P2: { x: 192, y: 183 },

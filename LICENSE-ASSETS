@@ -21,6 +21,8 @@ This file covers the creative work instead:
   `scripts/art/hazards.mjs`, and the event sounds (train horn and rails, accordion call
   and stomping, mopeds), original synthesizer definitions with no recordings, samples or
   existing melodies,
+- the school yard backdrop in `public/assets/koulu/` (an own composition, no photograph), its recess rush art
+  in `public/assets/hazards/` and the school bell and running feet sounds, original synthesizer definitions,
 - the item sounds added in MORE-ITEMS-N5 (umbrella, broom, chair and milk crate),
   again original synthesizer definitions in that file under CC0 1.0,
 - the audio candidates of the development listening page: the generated effects and the songs

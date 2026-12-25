@@ -35,6 +35,7 @@ describe('arena item data', () => {
       mesku: [{ kind: 'bottle', x: 128, y: 166 }, { kind: 'bottle', x: 256, y: 166 }],
       kkauppa: [{ kind: 'crate', x: 192, y: 166 }],
       tyovaentalo: [{ kind: 'chair', x: 192, y: 166 }],
+      koulu: [{ kind: 'racket', x: 150, y: 132 }, { kind: 'chair', x: 234, y: 132 }],
     });
     expect(Object.fromEntries(ARENA_RULE_IDS.map(id => [id, ARENA_RULES[id].spawnPoints]))).toEqual({
       // The points every arena used before.
@@ -42,6 +43,7 @@ describe('arena item data', () => {
       mesku: [{ x: 120, y: 140 }, { x: 264, y: 188 }, { x: 192, y: 138 }],
       kkauppa: [{ x: 120, y: 188 }, { x: 264, y: 188 }, { x: 192, y: 196 }],
       tyovaentalo: [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }],
+      koulu: [{ x: 110, y: 196 }, { x: 274, y: 144 }, { x: 192, y: 150 }],
     });
   });
 

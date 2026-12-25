@@ -18,7 +18,7 @@ Choose **LOCAL**, set the player count and fill each active seat with a human or
 - First arena: **Turengin rautatieasema** (Turenki railway station), a stylized interpretation rather than a scale model.
 - Game modes: **Score Brawl**, **Last Man Standing**, **Deathmatch** and **Wave** are implemented; a full tie ends as a draw by owner decision.
 - Player count: **eight** is the supported maximum (owner decision 2026-11-03, one `MAX_PLAYERS` constant). Slots 1-4 have keyboard layouts; slots 5-8 are gamepad or bot slots. Eight fighters are supported but not reliably readable in the 640x360 arena during combat, which is a known limitation.
-- Arenas: Turengin rautatieasema (default), K-kauppa and Ravintola Mesku. Choose from the lobby ARENA dropdown (or use `?arena=kkauppa` / `?arena=mesku` for direct links).
+- Arenas: Turengin rautatieasema (default), K-kauppa, Ravintola Mesku, Turengin työväentalo and [Turengin koulun piha](docs/ARENA_SCHOOLYARD.md). Choose from the lobby ARENA dropdown (or use `?arena=kkauppa` / `?arena=mesku` for direct links).
 - Browser-only client with keyboard and gamepad support.
 
 ## Planned distribution

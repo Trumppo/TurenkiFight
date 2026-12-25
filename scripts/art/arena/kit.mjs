@@ -22,6 +22,9 @@ export const PALETTE = {
     'rose-white': ['#b4a5ae', '#c3b4b8', '#a697a4', '#837892'],
     ochre: ['#9a7f6c', '#a68b76', '#86705f', '#6f5c52'],
     'sage': ['#7d857f', '#888f88', '#6e766f', '#5d645f'],
+    // Brick tones: base, lit brick, mortar, shadow.
+    'brick': ['#836a68', '#8d7470', '#978a8c', '#695459'],
+    'sand': ['#948a83', '#9c938b', '#a49d9a', '#797079'],
   },
   door: ['#8a6660', '#75554f', '#5c423f'],
   yard: ['#8a8490', '#837e8a', '#7b7784', '#73707e', '#6b6877'],
@@ -295,6 +298,92 @@ function awning(img, { x, y, w, h }, { colour = '#7b505e' }) {
   img.rect(x - 1, y - 2, w + 2, 2, PALETTE.trim.dark);
 }
 
+/** Brickwork in running bond: three-pixel courses, pale mortar. */
+function brick(img, points, { tone = 'brick', light = 1 }, rnd) {
+  const ramp = PALETTE.wall[tone];
+  if (!ramp) throw new Error(`Unknown wall tone "${tone}"`);
+  const [base, high, mortar, dark] = ramp.map(c => shade(c, light));
+  const odd = Array.from({ length: 97 }, () => rnd());
+  fillWith(img, points, (x, y) => {
+    const course = Math.floor(y / 4), at = x + (course % 2) * 5;
+    if (y % 4 === 3 || at % 10 === 9) return mortar;
+    const pick = odd[(Math.floor(at / 10) * 13 + course * 7) % odd.length];
+    return pick < 0.18 ? high : pick > 0.86 ? dark : base;
+  });
+}
+
+/** Flat roof: a sheet-metal fascia with a lit lip and a shadow on the wall below. */
+function flatroof(img, { x, y, w, h }) {
+  const { base, dark, light } = PALETTE.roof;
+  img.rect(x, y, w, h, base);
+  img.rect(x, y, w, 2, light);
+  for (let at = x + 14; at < x + w - 4; at += 24) img.rect(at, y + 2, 1, h - 2, dark);
+  img.rect(x, y + h, w, 2, PALETTE.ink);
+  img.rect(x, y + h + 2, w, 2, PALETTE.ink, 0.35);
+}
+
+/** A round wall clock; the hands stand at quarter past: recess. */
+function clock(img, [cx, cy], { radius = 9 }) {
+  for (let j = -radius - 2; j <= radius + 2; j++) for (let i = -radius - 2; i <= radius + 2; i++) {
+    const d = Math.hypot(i, j);
+    if (d <= radius + 2) img.put(cx + i, cy + j, d <= radius ? '#d3c8c6' : PALETTE.ink);
+  }
+  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) img.rect(cx + dx * (radius - 2), cy + dy * (radius - 2), 1, 1, '#605f7e');
+  img.line(cx, cy, cx, cy - radius + 3, PALETTE.ink);
+  img.line(cx, cy, cx + radius - 2, cy, PALETTE.ink);
+}
+
+/** A bicycle rack with a bike or two left in it. */
+function bikes(img, { x, y, w, h }, rnd) {
+  const frames = ['#6f8078', '#8a6a62', '#6d7590', '#857386'];
+  const radius = Math.round(h * 0.34), ground = y + h - radius - 1;
+  const wheel = cx => {
+    for (let a = 0; a < 64; a++) {
+      img.put(Math.round(cx + Math.cos(a / 32 * Math.PI) * radius), Math.round(ground + Math.sin(a / 32 * Math.PI) * radius), PALETTE.ink);
+    }
+    img.line(cx, ground - radius + 2, cx, ground + radius - 2, '#77727f');
+    img.line(cx - radius + 2, ground, cx + radius - 2, ground, '#77727f');
+  };
+  for (let at = x + radius; at + radius * 3 <= x + w; at += radius * 3 + 5) {
+    const colour = frames[Math.floor(rnd() * frames.length)];
+    const front = at + radius * 2 + 2, seat = ground - radius - 3;
+    wheel(at); wheel(front);
+    img.line(at, ground, at + radius, seat + 4, colour);
+    img.line(at + radius, seat + 4, front - 4, seat + 4, colour);
+    img.line(front - 4, seat + 4, front, ground, colour);
+    img.line(at, ground, at + radius + 3, ground, colour);
+    img.line(at + radius + 3, ground, front - 4, seat + 4, colour);
+    img.rect(at + radius - 3, seat + 1, 6, 2, PALETTE.ink);
+    img.line(front - 4, seat + 4, front - 6, seat - 1, PALETTE.ink);
+    img.rect(front - 9, seat - 2, 5, 1, PALETTE.ink);
+  }
+  for (let at = x + 4; at < x + w - 2; at += 9) img.rect(at, y + h - 5, 1, 5, '#5f5a6c');
+  img.rect(x, y + h - 5, w, 1, '#77727f');
+}
+
+/** A basketball hoop on a pole, seen from the side of the yard. */
+function hoop(img, { x, y, w, h }) {
+  const pole = x + w - 6;
+  img.rect(pole, y + 10, 4, h - 10, '#77727f');
+  img.rect(pole, y + 10, 1, h - 10, '#948e9b');
+  img.rect(pole - 4, y + h - 4, 12, 4, '#47414f');
+  img.rect(x + 6, y, w - 6, 26, PALETTE.trim.dark);
+  img.rect(x + 8, y + 2, w - 10, 22, '#8b88a3');
+  img.rect(x + w / 2 - 4, y + 11, 14, 11, '#605f7e');
+  img.rect(x + w / 2 - 2, y + 13, 10, 7, '#8b88a3');
+  img.rect(x, y + 22, w / 2 + 2, 2, '#8a6660');
+  for (let i = 0; i < 5; i++) img.line(x + 1 + i * 5, y + 24, x + 4 + i * 4, y + 36, '#c3b6bb', 0.8);
+  img.line(x + 3, y + 30, x + 20, y + 30, '#c3b6bb', 0.8);
+}
+
+/** A plank bench. */
+function bench(img, { x, y, w, h }) {
+  img.rect(x, y, w, 3, '#8a7568');
+  img.rect(x, y + 5, w, 3, '#75625a');
+  img.rect(x, y + 9, w, 3, '#8a7568');
+  for (const at of [x + 3, x + w - 6]) img.rect(at, y + 3, 3, h - 3, '#47414f');
+}
+
 /** Draw one traced object. `points` are already in art coordinates. */
 function drawObject(img, kind, points, props, rnd) {
   const box = bounds(points);
@@ -308,6 +397,12 @@ function drawObject(img, kind, points, props, rnd) {
   };
   switch (kind) {
     case 'wall': return weatherboard(img, points, props, rnd);
+    case 'brick': return brick(img, points, props, rnd);
+    case 'flatroof': return flatroof(img, box);
+    case 'clock': return clock(img, points[0], props);
+    case 'bikes': return bikes(img, box, rnd);
+    case 'hoop': return hoop(img, box);
+    case 'bench': return bench(img, box);
     case 'roof': return roof(img, points, props);
     case 'window': return window_(img, box, props);
     case 'door': return door(img, box);

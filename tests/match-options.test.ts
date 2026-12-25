@@ -56,7 +56,7 @@ describe('items off', () => {
   it('puts no item on the stage and never spawns one', () => {
     const on = createState({ ids: IDS, phase: 'countdown', arena: 'kkauppa' });
     expect(on.objects?.length).toBeGreaterThan(0);
-    for (const arena of [undefined, 'kkauppa', 'mesku', 'tyovaentalo'] as const) {
+    for (const arena of [undefined, 'kkauppa', 'mesku', 'tyovaentalo', 'koulu'] as const) {
       const off = createState({ ids: IDS, phase: 'countdown', items: false, ...(arena ? { arena } : {}) });
       expect(off.itemsOff).toBe(true);
       expect(off.objects).toBeUndefined();

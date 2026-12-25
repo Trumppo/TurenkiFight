@@ -77,6 +77,18 @@ export const ARENA_MANIFESTS = {
     layers: [],
     hudContrast: 'dark',
   },
+  koulu: {
+    id: 'koulu',
+    displayName: 'Turengin koulun piha',
+    logicalSize: { width: 640, height: 360 },
+    artSize: { width: 640, height: 360 },
+    variants: {
+      // Own composition, not traced from a photograph; see docs/ARENA_SCHOOLYARD.md.
+      retro: { backdropPath: 'assets/koulu/backdrop.png' },
+    },
+    layers: [],
+    hudContrast: 'dark',
+  },
 } as const satisfies Readonly<Record<string, ArenaVisualManifest>>;
 
 export type ArenaId = keyof typeof ARENA_MANIFESTS;

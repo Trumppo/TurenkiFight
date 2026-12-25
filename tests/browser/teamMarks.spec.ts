@@ -13,7 +13,7 @@ type Mark = { id: string; team: string; letter: string; lying: boolean; visible:
 
 /** `ArenaId` leaves the default station out. */
 type Arena = ArenaId | 'station';
-const ARENAS: readonly Arena[] = ['station', 'tyovaentalo', 'kkauppa', 'mesku'];
+const ARENAS: readonly Arena[] = ['station', 'tyovaentalo', 'kkauppa', 'mesku', 'koulu'];
 
 /** Draws one supplied state in the paused local scene and reads the marks back. */
 const present = (page: Page, mode: 'wave' | 'score-brawl', arena: Arena = 'station',
