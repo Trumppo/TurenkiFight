@@ -193,3 +193,14 @@ export function rankMatch(state: GameState, events: readonly GameEvent[] = state
   const ended = lastMatchEnded(events);
   return { mode, order, draw: ended?.winner === null || winners.length > 1, winners };
 }
+
+/**
+ * The one winner of a finished match, or null for a draw. The winner declared by
+ * `MatchEnded` comes first; Score Brawl declares none, so its sole leader wins.
+ */
+export function rankedWinner(ranking: MatchRanking, events: readonly GameEvent[]): PlayerId | null {
+  if (ranking.draw) return null;
+  const declared = lastMatchEnded(events)?.winner;
+  if (declared !== undefined) return declared;
+  return ranking.winners.length === 1 ? ranking.winners[0] : null;
+}

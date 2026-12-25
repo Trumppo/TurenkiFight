@@ -25,7 +25,9 @@ import { localBotSeed } from './localBotSeed';
 import {
   loadMatchOptions, localMatchSetup, matchOptionsSummary, saveMatchOptions, type LocalMatchOptions,
 } from './localMatchOptions';
-import { rankMatch } from '../simulation/ranking';
+import { rankedWinner, rankMatch } from '../simulation/ranking';
+import { matchWinnerSide, newSeries, recordMatch, type SeriesState } from '../simulation/series';
+import { seriesHudText, seriesKicker, seriesResultText } from './seriesText';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
@@ -165,6 +167,7 @@ export class StationScene extends Phaser.Scene {
     pauseButton?: HTMLButtonElement;
     allBotsPanel?: HTMLElement;
     lobbySummary?: HTMLElement;
+    seriesStatus?: HTMLElement;
     waveHelp?: HTMLElement;
     playerList: HTMLElement;
     players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>;
@@ -184,6 +187,8 @@ export class StationScene extends Phaser.Scene {
   private botSeed = 0;
   /** Bot skill, items and length of the next match (stage N3). */
   private matchOptions: LocalMatchOptions = loadMatchOptions();
+  /** Running score of the current series (WP3); a lobby always starts a new one. */
+  private series: SeriesState = newSeries(1);
   private lastBotAdd = false;
   private lastBotRemove = false;
   private lastAllBots = false;
@@ -565,6 +570,7 @@ export class StationScene extends Phaser.Scene {
     this.allBotMatch = false;
     this.paused = false;
     this.state = this.createLobbyState(ids);
+    this.series = newSeries(this.matchOptions.seriesLength);
     this.lastResult = undefined;
     this.matchEvents = [];
     this.resultRanking = undefined;
@@ -596,6 +602,8 @@ export class StationScene extends Phaser.Scene {
   private startLocalMatch(): void {
     if (this.state.phase === 'lobby' && !this.canStartLocalMatch()) return;
     const ids = this.state.fighters.map(f => f.id);
+    // A rematch carries the score on; a match from the lobby or after a decided series opens a new one.
+    if (this.state.phase === 'lobby' || this.series.winner !== null) this.series = newSeries(this.matchOptions.seriesLength);
     this.botSeed = localBotSeed(window.location.search);
     this.state = createState(ids, 'countdown', {
       mode: this.selectedMode,
@@ -792,6 +800,11 @@ export class StationScene extends Phaser.Scene {
     return this.selectedMode === 'wave'
       ? this.waveRosterReady()
       : this.state.fighters.length >= (this.selectedPlayerCount === 1 ? 1 : 2);
+  }
+
+  /** Read-only series score for browser checks. */
+  seriesDiagnostics(): SeriesState {
+    return this.series;
   }
 
   /** Read-only audio diagnostics used by browser QA; no simulation state is exposed. */
@@ -1098,6 +1111,8 @@ export class StationScene extends Phaser.Scene {
       chosen => ({ botDifficulty: chosen as LocalMatchOptions['botDifficulty'] }));
     bindOption('match-items', () => this.matchOptions.items ? 'on' : 'off', chosen => ({ items: chosen !== 'off' }));
     bindOption('match-events', () => this.matchOptions.hazards ? 'on' : 'off', chosen => ({ hazards: chosen !== 'off' }));
+    bindOption('match-series', () => String(this.matchOptions.seriesLength),
+      chosen => ({ seriesLength: Number(chosen) as LocalMatchOptions['seriesLength'] }));
     bindOption('match-length', () => String(this.matchOptions.durationMinutes),
       chosen => ({ durationMinutes: Number(chosen) as LocalMatchOptions['durationMinutes'] }));
     this.selectedPlayerCount = this.readPlayerCount();
@@ -1176,6 +1191,7 @@ export class StationScene extends Phaser.Scene {
       startButton: startButton ?? undefined, allBotsButton: allBotsButton ?? undefined,
       waveHelp: waveHelp ?? undefined,
       lobbySummary: lobbySummary ?? undefined,
+      seriesStatus: document.getElementById('series-status') ?? undefined,
       zoneStatus: zoneStatus ?? undefined, zoneSummary: zoneSummary ?? undefined,
       zoneDanger: zoneDanger ?? undefined, resetButton: resetButton ?? undefined,
       pauseButton: pauseButton ?? undefined,
@@ -1295,6 +1311,13 @@ export class StationScene extends Phaser.Scene {
           (_, count) => new Option(String(count))));
       }
       hud.botCountSelect.value = String(bots);
+    }
+    if (hud.seriesStatus) {
+      const shown = this.series.length > 1 && this.state.phase !== 'lobby';
+      hud.seriesStatus.hidden = !shown;
+      const text = shown
+        ? seriesHudText(this.series, this.state.phase === 'results', id => this.displayIdentity(id)) : '';
+      if (hud.seriesStatus.textContent !== text) hud.seriesStatus.textContent = text;
     }
     const wave = this.state.mode === 'wave' ? this.state.wave : undefined;
     if (hud.waveStatus) hud.waveStatus.hidden = !wave || this.state.phase === 'lobby';
@@ -1492,6 +1515,8 @@ export class StationScene extends Phaser.Scene {
       statusText = compactDesktopHud ? 'PAUSED · PRESS P OR RESUME' : fullStatusText;
     }
     else if (this.state.phase === 'results') {
+      const again = this.series.length === 1 ? 'ENTER: REMATCH'
+        : this.series.winner === null ? 'ENTER: NEXT MATCH' : 'ENTER: NEW SERIES';
       const winner = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.winner : resultWinner(this.state);
       const reason = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.reason : resultReason(this.state);
       const compactResult = compactDesktopHud
@@ -1500,18 +1525,18 @@ export class StationScene extends Phaser.Scene {
       if (this.state.mode === 'last-man-standing') {
         const roster = this.state.fighters.map(f => `${f.id} ${f.eliminated ? 'OUT' : 'STOCK 1'}`).join(' · ');
         const reasonLabel = RESULT_REASON_LABELS[reason] ?? reason;
-        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ENTER: REMATCH`;
-        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
+        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ${again}`;
+        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${again}`;
       } else if (this.state.mode === 'deathmatch') {
         const reasonLabel = RESULT_REASON_LABELS[reason] ?? reason;
         const roster = this.state.fighters.map(f => `${f.id} ${f.frags ?? 0}F/${f.deaths ?? 0}D`).join(' · ');
-        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ENTER: REMATCH`;
-        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
+        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${roster} · ${again}`;
+        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${again}`;
       } else {
         const reasonLabel = RESULT_REASON_LABELS[reason] ?? reason;
         const scoreTable = standings(this.state).map(s => `#${s.rank} ${s.id}: ${s.score}`).join(' · ');
-        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${scoreTable} · ENTER: REMATCH`;
-        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ENTER: REMATCH`;
+        fullStatusText = `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${scoreTable} · ${again}`;
+        statusText = compactResult ?? `RESULTS · ${winner ? `WINNER: ${this.displayIdentity(winner)}` : 'DRAW'} · REASON: ${reasonLabel} · ${again}`;
       }
     }
     else if (this.state.phase === 'countdown') {
@@ -1548,6 +1573,10 @@ export class StationScene extends Phaser.Scene {
     };
     this.resultRanking = rankMatch(this.state, events);
     this.resultPresentationReady = true;
+    if (this.series.length > 1) {
+      this.series = recordMatch(this.series, matchWinnerSide(
+        this.lastResult.mode, this.lastResult.reason, rankedWinner(this.resultRanking, events)));
+    }
     this.populateVictoryReveal(this.resultRanking, end);
   }
 
@@ -1565,6 +1594,7 @@ export class StationScene extends Phaser.Scene {
         this.playAudioCue(resultCue(this.state.mode, this.lastResult?.reason));
       }
     }
+    this.presentSeries(panel);
     panel.hidden = false;
     panel.classList.remove('is-revealing');
     panel.classList.add('is-results');
@@ -1600,6 +1630,26 @@ export class StationScene extends Phaser.Scene {
       this.revealTimer = this.time.delayedCall(1800, () => this.finishReveal());
     } else {
       this.clearRevealTimer();
+    }
+  }
+
+  /** The score of the series on the result card, and its champion with their fighter. */
+  private presentSeries(panel: HTMLElement): void {
+    const kicker = document.getElementById('victory-kicker');
+    const line = document.getElementById('victory-series');
+    const portrait = document.getElementById('victory-champion') as HTMLImageElement | null;
+    const { length, winner } = this.series;
+    const series = length > 1;
+    if (kicker) kicker.textContent = series ? seriesKicker(this.series) : 'FINAL PLACES';
+    if (line) {
+      line.hidden = !series;
+      line.textContent = series ? seriesResultText(this.series, id => this.displayIdentity(id)) : '';
+    }
+    panel.classList.toggle('is-champion', series && winner !== null && winner !== 'enemies');
+    if (portrait) {
+      const player = series && winner !== null && winner !== 'players' && winner !== 'enemies' ? winner : null;
+      portrait.hidden = player === null;
+      if (player !== null) portrait.src = this.textures.getBase64(fighterPortraitKey(this, this.characterFor(player)));
     }
   }
 
@@ -1645,7 +1695,7 @@ export class StationScene extends Phaser.Scene {
   private hideVictoryReveal(): void {
     this.clearRevealTimer();
     const panel = document.getElementById('victory-reveal');
-    panel?.classList.remove('is-revealing', 'is-results');
+    panel?.classList.remove('is-revealing', 'is-results', 'is-champion');
     if (panel) panel.hidden = true;
   }
 

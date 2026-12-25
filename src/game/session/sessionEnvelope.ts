@@ -7,6 +7,7 @@ import {
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
 import { isBotDifficulty, matchOptionsSetup, type BotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
+import { isSeriesLength, type ChosenSeriesLength } from '../simulation/series';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../protocol/players';
 import { DISPLAY_NAME_MAX_WIRE_LENGTH, isLookId, type LookId } from './playerIdentity';
 
@@ -23,6 +24,8 @@ export type RoomConfiguration = {
   items?: false;
   /** Present only to play without arena events. */
   hazards?: false;
+  /** Best of how many matches. Omitted for a single match. */
+  seriesLength?: ChosenSeriesLength;
 };
 
 /**
@@ -303,10 +306,11 @@ function readTargetTick(value: unknown): number {
 }
 
 function readRoomConfig(raw: unknown): RoomConfiguration {
-  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount', 'botDifficulty', 'items', 'hazards'].includes(key)) ||
+  if (!isRecord(raw) || Object.keys(raw).some(key => !['mode', 'arena', 'playerCount', 'durationMinutes', 'botCount', 'botDifficulty', 'items', 'hazards', 'seriesLength'].includes(key)) ||
       (own(raw, 'botDifficulty') && !isBotDifficulty(raw.botDifficulty)) ||
       (own(raw, 'items') && typeof raw.items !== 'boolean') ||
       (own(raw, 'hazards') && typeof raw.hazards !== 'boolean') ||
+      (own(raw, 'seriesLength') && !isSeriesLength(raw.seriesLength)) ||
       !MODE_IDS.includes(raw.mode as (typeof MODE_IDS)[number]) ||
       !ARENA_RULE_IDS.includes(raw.arena as ArenaRuleId) ||
       !Number.isSafeInteger(raw.playerCount) || (raw.playerCount as number) < MIN_PLAYERS + 1 || (raw.playerCount as number) > MAX_PLAYERS ||
@@ -323,6 +327,7 @@ function readRoomConfig(raw: unknown): RoomConfiguration {
     ...(raw.botCount ? { botCount: raw.botCount as number } : {}),
     // Defaults are left out too, and so are not canonical on the wire.
     ...matchOptionsSetup(raw as { botDifficulty?: BotDifficulty; items?: boolean; hazards?: boolean }),
+    ...(raw.seriesLength === undefined || raw.seriesLength === 1 ? {} : { seriesLength: raw.seriesLength as ChosenSeriesLength }),
   };
 }
 

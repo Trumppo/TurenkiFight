@@ -12,7 +12,8 @@ import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPo
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
-import { createFighterSheets, FighterArt, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
+import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
+import { seriesHudText } from './seriesText';
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
@@ -238,6 +239,11 @@ export class OnlineScene extends Phaser.Scene {
       this.arenaBackdrop.setTexture(key).setDepth(depth);
     }
     this.arenaBackdrop.setVisible(!(arenaId === 'station' && this.stationLayers?.present));
+  }
+
+  /** A fighter's portrait for the result card. */
+  portraitUrl(look: string): string {
+    return this.textures.getBase64(fighterPortraitKey(this, look));
   }
 
   /** Read-only audio diagnostics used by browser QA; no simulation state is exposed. */
@@ -530,6 +536,16 @@ export class OnlineScene extends Phaser.Scene {
       hud.zoneDanger.textContent = zone.dangerIds.length
         ? `DANGER OUTSIDE SAFE AREA · ${zone.dangerIds.join(' · ')}`
         : '';
+    }
+    const seriesStatus = document.getElementById('series-status');
+    if (seriesStatus) {
+      const series = state && state.phase !== 'lobby' ? this.controller.series : null;
+      seriesStatus.hidden = series === null;
+      const text = series === null ? '' : seriesHudText(series, state!.phase === 'results', id => {
+        const name = this.controller.identities.get(id)?.name;
+        return name ? `${name} · ${id}` : id;
+      });
+      if (seriesStatus.textContent !== text) seriesStatus.textContent = text;
     }
     // Wave HUD is a pure projection of the authoritative snapshot: the wave
     // number, live enemy count and inter-wave countdown all come from the
