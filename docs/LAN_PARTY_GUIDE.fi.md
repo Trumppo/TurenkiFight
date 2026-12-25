@@ -47,6 +47,10 @@ Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Oh
 
 **Areenan vaarat:** asemalla ohittaa juna, työväentalon pihan poikki tanssii letka, Meskun kadulla ajaa mopoletka, koulun pihan poikki ryntää välitunnille lähtevä porukka ja K-kaupassa hylly romahtaa. Lattiaan syttyy varoituskaista ennen kuin vaara satuttaa: siirry pois siitä. Vaarat saa pois huoneen asetuksesta **Arena events**: Off.
 
+## Verkon diagnostiikka
+
+**F3** verkkopelisivulla (tai osoite `…/online.html?diag=1`) näyttää viiveen, jitterin, palvelimen tahdin ja FPS:n, ja **Tallenna JSON** tallentaa yhteenvedon ilman nimiä tai osoitteita. [Kahden koneen testin ohje](LAN_DIAGNOSTICS.fi.md).
+
 ## Seuraava ottelu
 
 **Sivua ei tarvitse ladata uudelleen.** Tulosruudussa on kaksi nappia:

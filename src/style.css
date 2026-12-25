@@ -804,3 +804,12 @@ body.integer-scale-2 .lobby-actions :is(select, button) { min-height: 26px; padd
 @media (max-height: 540px) {
   .online-page:has(#online-result:not([hidden])) .online-link p:not(#online-status) { display: none; }
 }
+
+/* Network diagnostics (F3), over the page and out of the HUD's way. */
+.net-diag { position: fixed; z-index: 900; right: 6px; bottom: 6px; max-width: min(96vw, 420px); max-height: 60vh; overflow: auto; padding: 6px 8px; border: 1px solid #c7a76a; background: rgba(16, 24, 38, .9); color: #dbe5e4; font-size: 12px; line-height: 1.35; text-align: left; }
+.net-diag[hidden] { display: none; }
+.net-diag pre { margin: 0 0 4px; font-family: Consolas, ui-monospace, monospace; white-space: pre-wrap; }
+.net-diag p { margin: 2px 0 0; }
+.net-diag div { display: flex; gap: 6px; }
+.net-diag button { padding: 2px 8px; border: 1px solid #c7a76a; border-radius: 0; background: #172536; color: #fff1b7; font: inherit; font-weight: 700; cursor: pointer; }
+.net-diag textarea { width: 100%; box-sizing: border-box; font: 11px Consolas, monospace; }
