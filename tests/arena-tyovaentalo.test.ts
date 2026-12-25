@@ -10,6 +10,7 @@ import { decodeStateSnapshot, encodeStateSnapshot } from '../src/game/protocol/s
 import { ARENA_RULE_IDS, arenaRules } from '../src/game/simulation/arenas';
 import { createState, step } from '../src/game/simulation/step';
 import type { GameState, ModeId } from '../src/game/simulation/types';
+import { expectSamePixels } from './samePixels';
 
 const IDS = ['P1', 'P2', 'P3', 'P4'] as const;
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
@@ -54,7 +55,7 @@ describe('Turengin työväentalo arena', { timeout: 30_000 }, () => {
     const layout = JSON.parse(read('docs/visual/references/turenki-tyovaentalo/layout.tmj').toString('utf8'));
     expect(layout.properties.find((p: { name: string }) => p.name === 'credit').value).toContain('VIHRULI');
     const shipped = decodePng(read(`public/${ARENA_MANIFESTS.tyovaentalo.variants.retro.backdropPath}`));
-    expect(shipped.data).toEqual(composite(renderArena(layout)).data);
+    expectSamePixels(shipped, composite(renderArena(layout)));
   });
 
   it('credits the photographer and licence on both pages and in the asset licence', () => {
