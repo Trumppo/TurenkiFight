@@ -8,7 +8,7 @@ TurenkiFight is a browser-based, Turenki-themed multiplayer 2.5D arena fighting 
 
 ## Local play
 
-Choose **LOCAL**, set the player count and fill each active seat with a human or bot. Humans can enter a display name, choose a fighter and confirm READY. Bots are ready automatically. The lobby also chooses the number of bots, their level (easy, normal or hard), items on or off, [arena events](docs/ARENA_EVENTS.md) on or off and a 1-3 minute match; the online room creator chooses the same for everyone. Once the seats are ready, start the round; **ALL BOTS** still starts a demonstration. Local character art uses larger authored cells for clearer faces, costumes and poses. Online retains its existing presentation until the local playtest is complete.
+Choose **LOCAL**, set the player count and fill each active seat with a human or bot. Humans can enter a display name, choose a fighter and confirm READY. Bots are ready automatically. The lobby also chooses the number of bots, their level (easy, normal or hard), items on or off, [arena events](docs/ARENA_EVENTS.md) on or off, a 1-3 minute match and a single match or a [series](docs/MATCH_SERIES.md) (best of 3 or 5); the online room creator chooses the same for everyone. Once the seats are ready, start the round; **ALL BOTS** still starts a demonstration. Local character art uses larger authored cells for clearer faces, costumes and poses. Online retains its existing presentation until the local playtest is complete.
 
 ## Core vision
 
@@ -38,7 +38,9 @@ Open the local URL printed by Vite. To check changes, run `npm test`, `npm run b
 
 ## LAN play with one command
 
-Double-click `host-lan.cmd` (Windows) or run `npm ci && npm run serve:lan`. It builds the client, serves it together with the match server on port 8787 and prints the address the other computers open. That address is all they need. For a party, hand out the one-page guide ([suomeksi](docs/LAN_PARTY_GUIDE.fi.md), [English](docs/LAN_PARTY_GUIDE.en.md)); details are in [Quick LAN play](docs/GATE_F_HOSTING_GUIDE.md#quick-lan-play-one-command).
+**Without installing anything (Windows):** download `TurenkiFight-LAN-win-x64` from the latest `main` run of the **LAN package** workflow (Actions tab, GitHub account needed), extract it and double-click `host-lan.cmd`. It carries the built game, the server and the official Node.js runtime. To build it yourself on Windows: `npm ci && npm run package:lan`, then `npm run test:lan-package`.
+
+**From the source:** Double-click `host-lan.cmd` (Windows) or run `npm ci && npm run serve:lan`. It builds the client, serves it together with the match server on port 8787 and prints the address the other computers open. That address is all they need. For a party, hand out the one-page guide ([suomeksi](docs/LAN_PARTY_GUIDE.fi.md), [English](docs/LAN_PARTY_GUIDE.en.md)); details are in [Quick LAN play](docs/GATE_F_HOSTING_GUIDE.md#quick-lan-play-one-command).
 
 ## Serve a real authoritative match
 

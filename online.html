@@ -76,6 +76,10 @@
           <select id="room-events" name="hazards">
             <option value="on" selected>On</option><option value="off">Off</option>
           </select>
+          <label for="room-series">Series</label>
+          <select id="room-series" name="seriesLength">
+            <option value="1" selected>Single match</option><option value="3">Best of 3</option><option value="5">Best of 5</option>
+          </select>
           <button id="online-connect" type="submit">Connect</button>
         </form>
         <p id="online-error" class="online-error" hidden></p>
@@ -120,6 +124,7 @@
           <label for="lobby-bot-difficulty">Bot level</label> <select id="lobby-bot-difficulty"></select>
           <label for="lobby-items">Items</label> <select id="lobby-items"></select>
           <label for="lobby-events">Arena events</label> <select id="lobby-events"></select>
+          <label for="lobby-series">Series</label> <select id="lobby-series"></select>
         </p>
         <p id="online-lobby-bots-row" hidden><label for="online-lobby-bots">Bots</label>
           <select id="online-lobby-bots"></select></p>
@@ -134,6 +139,7 @@
             <span id="match-status" aria-live="polite">ONLINE · NOT CONNECTED</span>
             <span id="match-mode" class="online-mode" aria-label="Online match mode">ONLINE MODE · SCORE BRAWL (SERVER DEFAULT)</span>
           </div>
+          <div id="series-status" class="series-status" aria-live="polite" aria-atomic="true" hidden></div>
           <div id="zone-status" class="zone-status" aria-live="polite" aria-atomic="true" hidden>
             <span id="zone-summary" class="zone-summary"></span>
             <strong id="zone-danger" class="zone-danger" hidden></strong>
@@ -165,9 +171,11 @@
         </section>
         <section id="online-result" class="online-result" aria-label="Online match result"
           aria-live="polite" aria-atomic="true" hidden>
-          <p class="online-result-kicker">MATCH COMPLETE</p>
+          <p id="online-result-kicker" class="online-result-kicker">MATCH COMPLETE</p>
+          <img id="online-result-champion" class="series-champion" alt="" hidden>
           <h2 id="online-result-winner" class="online-result-winner"></h2>
           <p id="online-result-reason" class="online-result-reason"></p>
+          <p id="online-result-series" class="victory-series" hidden></p>
           <p id="online-result-ties" class="online-result-ties" hidden></p>
           <ol id="online-result-podium" class="online-result-podium" aria-label="Podium"></ol>
           <p id="online-result-rest" class="online-result-rest"></p>

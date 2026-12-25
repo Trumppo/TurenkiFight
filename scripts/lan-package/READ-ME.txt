@@ -1,0 +1,18 @@
+TurenkiFight - LAN party (host computer, 64-bit Windows 10 or newer)
+
+Nothing needs to be installed, and playing needs no internet connection.
+
+1. Extract the whole ZIP file (right-click, "Extract All").
+2. Double-click host-lan.cmd in the extracted folder.
+   If Windows warns about an unknown publisher, choose "More info" and
+   "Run anyway" (or "Run").
+3. When the firewall asks about Node.js, allow it on private networks.
+4. Open the address the window prints (for example http://192.168.1.20:8787/)
+   in every player's browser, yours too, and choose ONLINE.
+5. To stop, type quit and press Enter.
+
+Traffic is unencrypted and nobody is authenticated: use a network you trust
+and do not forward the port to the internet.
+
+The whole guide: docs\LAN_PARTY_GUIDE.en.md (opens in Notepad).
+Licenses: the licenses folder. Version: VERSION.txt.

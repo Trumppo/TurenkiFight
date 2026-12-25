@@ -1,0 +1,49 @@
+name: LAN package
+
+# Builds the downloadable Windows package of the LAN host, starts it from a clean
+# folder and keeps it as a workflow artifact. It publishes no release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/lan-package.yml'
+      - 'scripts/packageLan.mjs'
+      - 'scripts/lan-package/**'
+      - 'tests/package/**'
+      - 'vitest.package.config.ts'
+      - 'server/**'
+      - 'src/**'
+      - 'public/**'
+      - '*.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'docs/LAN_PARTY_GUIDE.*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run package:lan
+        env:
+          LAN_PACKAGE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: npm run test:lan-package
+      # The folder, not the ZIP: the artifact download is itself a ZIP, so the
+      # host extracts once and finds host-lan.cmd.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurenkiFight-LAN-win-x64
+          path: artifacts/lan-package/TurenkiFight-LAN-win-x64/
+          if-no-files-found: error
+          retention-days: 30

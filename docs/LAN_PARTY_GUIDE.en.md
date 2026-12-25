@@ -4,9 +4,14 @@
 
 ## Host (a Windows PC)
 
-**You need:** [Node.js](https://nodejs.org/) 22 or newer (LTS), the game files (`git clone` or the GitHub ZIP, **fully extracted**) and an internet connection for the first start.
+**The downloadable package (easiest).** You only need 64-bit Windows 10 or newer: no Node, git or installation, and no internet connection while playing.
 
-1. Double-click `host-lan.cmd`. The first run downloads the libraries; every run builds the game before starting.
+- Download: on the game's GitHub page **Actions** → **LAN package** → the latest green `main` run → **Artifacts** → `TurenkiFight-LAN-win-x64`. Downloading needs a GitHub account, and the package is kept there for 30 days. The ZIP can be passed on, for example on a USB stick.
+- **Extract the whole ZIP** (right-click → *Extract All*) before starting.
+
+**Or from the source.** You need [Node.js](https://nodejs.org/) 22 or newer (LTS), the game files (`git clone` or the GitHub ZIP, **fully extracted**) and an internet connection for the first start.
+
+1. Double-click `host-lan.cmd`. If Windows warns about an unknown publisher, choose **More info** and **Run anyway** (or **Run**). From the source, the first run downloads the libraries and every run builds the game before starting.
 2. When Windows Firewall asks about Node.js, allow it on **private** networks. The network must be set to *Private* in Windows.
 3. The window prints an address such as `http://192.168.1.20:8787/`. Give it to the others. If it does not work, try the other addresses listed.
 4. Keep the window open and do not let the PC sleep. Do not select text in the window: that can pause the server (press Esc). To stop, type `quit` + Enter.
@@ -47,6 +52,7 @@ The browser only notices a gamepad after you press a button on it in the game wi
 **Nobody needs to reload the page.** The result screen has two buttons:
 
 - **PELAA UUDESTAAN** (play again): the same match again at once.
+- **Series:** the creator can choose best of 3 or best of 5 under **Series**. The button then reads **SEURAAVA OTTELU** (next match) and **UUSI SARJA** (new series) once it is decided; the score shows during play and on the result card. Returning to the lobby resets the series.
 - **TAKAISIN AULAAN** (back to lobby, shown to the room creator): everyone returns to the lobby of the same room. Seats, names and fighters stay. The creator can change mode, arena, duration and the number of players and bots; then everyone presses **READY** again and the creator **HOST START**. The lobby says what it is waiting for.
 
 Anyone can press **PELAA UUDESTAAN** while everyone is present. If someone is missing, they or a new player can take the free slot with **JOIN ROOM** (a seat dropped mid-match is first held for that browser for 30 seconds). Otherwise only the room creator can start without them (at least 2 players; in Wave the slot becomes an enemy).

@@ -1,4 +1,5 @@
 import type { BotDifficulty } from '../simulation/matchOptions';
+import type { SeriesLength, SeriesState } from '../simulation/series';
 import type { StateSnapshot } from '../protocol/stateSnapshot';
 import { isRejoinToken, isRoomCode, normalizeRoomCode, type RoomConfiguration } from '../session/sessionEnvelope';
 import { cleanDisplayName, isLookId, type LookId, type PlayerIdentity } from '../session/playerIdentity';
@@ -130,6 +131,7 @@ export type OnlineLobbyState = {
   readonly botDifficulty: BotDifficulty;
   readonly items: boolean;
   readonly hazards: boolean;
+  readonly seriesLength: SeriesLength;
 };
 
 const ROOM_ID = 'match';
@@ -186,7 +188,7 @@ export class OnlineMatchController {
   private playerIdValue = '';
   private roomCodeValue = '';
   private urlValue = '';
-  private lobbyStateValue: OnlineLobbyState = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true };
+  private lobbyStateValue: OnlineLobbyState = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true, seriesLength: 1 };
 
   private statusValue: OnlineStatus = { state: 'idle', message: 'Not connected.' };
   private snapshots: TimedSnapshot[] = [];
@@ -210,6 +212,7 @@ export class OnlineMatchController {
   private matchStartValue: MatchStartInfo | null = null;
   private matchStartedAt: number | null = null;
   private matchResultValue: WsMatchResult | null = null;
+  private seriesValue: SeriesState | null = null;
   private rematchRefusedCodeValue: string | null = null;
   private nextTick = 0;
   private inputBudget = ONLINE_INPUT_BURST;
@@ -258,6 +261,8 @@ export class OnlineMatchController {
   get matchStart(): MatchStartInfo | null { return this.matchStartValue; }
   /** Server-authored result of the last finished match; the client never ranks. */
   get matchResult(): WsMatchResult | null { return this.matchResultValue; }
+  /** Running score of the room's series; null in a single-match room. */
+  get series(): SeriesState | null { return this.seriesValue; }
   /** Typed server denial for the most recent rematch request, if refused. */
   get rematchRefusedCode(): string | null { return this.rematchRefusedCodeValue; }
   /** Server-authored names and costumes by slot; a missing slot wears its default. */
@@ -394,7 +399,13 @@ export class OnlineMatchController {
           botDifficulty: state.botDifficulty,
           items: state.items,
           hazards: state.hazards,
+          seriesLength: state.seriesLength,
         };
+        this.emitStatus();
+      },
+      onSeries: series => {
+        if (attempt !== this.attemptToken) return;
+        this.seriesValue = series;
         this.emitStatus();
       },
       onMatchStart: info => {
@@ -495,6 +506,7 @@ export class OnlineMatchController {
         this.lastSnapshotAt = null;
         this.matchStartedAt = null;
         this.matchResultValue = null;
+        this.seriesValue = null;
         this.rematchRefusedCodeValue = null;
         this.lastDetail = undefined;
         this.setStatus('joined', 'Back in the room lobby.');
@@ -712,8 +724,9 @@ export class OnlineMatchController {
     this.matchStartValue = null;
     this.matchStartedAt = null;
     this.matchResultValue = null;
+    this.seriesValue = null;
     this.identityMap = new Map();
-    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true };
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true, seriesLength: 1 };
     this.rematchRefusedCodeValue = null;
     this.nextTick = 0;
     this.roomCodeValue = '';
@@ -859,6 +872,7 @@ export class OnlineMatchController {
     this.matchStartValue = null;
     this.matchStartedAt = null;
     this.matchResultValue = null;
+    this.seriesValue = null;
     this.rematchRefusedCodeValue = null;
     this.eventsDelivered = false;
     this.nextTick = 0;
@@ -871,8 +885,9 @@ export class OnlineMatchController {
     this.terminal = false;
     this.disconnecting = false;
     this.roomCodeValue = '';
+    this.seriesValue = null;
     this.identityMap = new Map();
-    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true };
+    this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true, seriesLength: 1 };
   }
 
   /** Drops a finished socket so this page can connect again without a reload. */

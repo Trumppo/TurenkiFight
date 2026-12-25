@@ -3,6 +3,7 @@ import { MODE_IDS, matchDurationTicks, type MatchDurationMinutes } from '../../s
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
 import { botInput, matchBotSeed } from '../../src/game/input/botPolicy';
 import { matchOptionsSetup, type BotDifficulty } from '../../src/game/simulation/matchOptions';
+import { matchWinnerSide, newSeries, recordMatch, type SeriesLength, type SeriesState } from '../../src/game/simulation/series';
 import { cleanDisplayName, lookArchetypes, type PlayerIdentity } from '../../src/game/session/playerIdentity';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
@@ -205,6 +206,11 @@ export class AuthoritativeWsSession {
   private botDifficulty: BotDifficulty = 'normal';
   private items = true;
   private hazards = true;
+  private seriesLength: SeriesLength = 1;
+  /** The running score; reset in the lobby. */
+  private series: SeriesState = newSeries(1);
+  /** Who sat on a seat when it last won, so that no one else inherits its wins. */
+  private readonly seriesOwners = new Map<string, string>();
   private readonly snapshotInterval: number;
   private readonly snapshotHz: SnapshotHz;
   private readonly maxLead: number;
@@ -536,6 +542,7 @@ export class AuthoritativeWsSession {
         // duplicate fighter or roster entry exists because the same slots were
         // transferred, not reallocated.
         this.emit(connectionId, this.matchStartMessage());
+        this.emitSeries(connectionId);
         this.emit(connectionId, { version: 1, kind: 'snapshot', snapshot: this.snapshot() });
         return result;
       }
@@ -618,6 +625,7 @@ export class AuthoritativeWsSession {
       if (config.mode !== this.mode || config.arena !== this.arena ||
           (config.botDifficulty ?? 'normal') !== this.botDifficulty || (config.items ?? true) !== this.items ||
           (config.hazards ?? true) !== this.hazards ||
+          (config.seriesLength ?? 1) !== this.seriesLength ||
           config.durationMinutes !== this.durationMinutes || config.playerCount !== this.playerIds.length ||
           (config.botCount ?? 0) !== this.botCount) {
         // Everyone agreed to a different match.
@@ -707,6 +715,7 @@ export class AuthoritativeWsSession {
     this.eventLog.length = 0;
     this.unsentEvents = [];
     if (this.lobbyAgain) this.matchId += 1;
+    this.resetSeries();
     // Inputs are addressed to ticks, so a later match carries on from the last.
     const startTick = this.gateway.nextTick;
     if (this.mode === 'wave') {
@@ -732,6 +741,7 @@ export class AuthoritativeWsSession {
     }
     this.setPhase('running');
     this.emitMatchStart();
+    this.emitSeries(null);
     return true;
   }
 
@@ -765,6 +775,9 @@ export class AuthoritativeWsSession {
     this.inputHold.clear();
     // Chosen while held seats are still held, so no bot takes one.
     this.matchBots = this.plannedBots();
+    // A decided series is over: the rematch opens a new one.
+    if (this.series.winner !== null) this.resetSeries();
+    else this.pruneSeries();
     // A seat still held for someone absent is freed: the match starts without them.
     this.releaseReservations();
     const claimed = this.claimedPlayerIds();
@@ -790,6 +803,7 @@ export class AuthoritativeWsSession {
     this.rematchInProgress = true;
     this.setPhase('running');
     this.emitMatchStart();
+    this.emitSeries(null);
     // Clients ignore roster changes on the results screen, so repeat it here.
     this.emitRoster();
   }
@@ -803,6 +817,7 @@ export class AuthoritativeWsSession {
     this.waveTeams = null;
     this.lastMatchEnd = null;
     this.readys.clear();
+    this.resetSeries();
     this.state = this.createLobbyState();
     this.state.tick = this.gateway.nextTick;
     this.setPhase('lobby');
@@ -824,6 +839,9 @@ export class AuthoritativeWsSession {
   private showResults(connectionId: string, slots: readonly string[]): void {
     this.emit(connectionId, this.matchStartMessage());
     this.emit(connectionId, { version: 1, kind: 'snapshot', snapshot: this.snapshot() });
+    // A newcomer on a seat must not find the previous player's wins on it.
+    if (this.pruneSeries()) this.emitSeries(null);
+    else this.emitSeries(connectionId);
     if (this.lastMatchEnd !== null) this.emit(connectionId, this.lastMatchEnd);
     let renamed = false;
     for (const playerId of slots) renamed = this.identities.delete(playerId) || renamed;
@@ -876,12 +894,15 @@ export class AuthoritativeWsSession {
         snapshotSent = true;
       }
       this.setPhase('results');
+      const outcome = computeMatchResult(this.state, this.eventLog);
+      // The score goes first, so the result card never shows the old one.
+      this.recordSeriesMatch(outcome.reason, outcome.winner);
       this.lastMatchEnd = {
         version: 1,
         kind: 'match-end',
         tick: this.state.tick,
         result: {
-          ...computeMatchResult(this.state, this.eventLog),
+          ...outcome,
           ...(this.matchBots.length === 0 ? {} : { botPlayerIds: [...this.matchBots] }),
         },
       };
@@ -1195,6 +1216,7 @@ export class AuthoritativeWsSession {
       arena: this.arena,
       ...(bots.length === 0 ? {} : { botPlayerIds: bots }),
       ...this.matchOptions(),
+      ...(this.seriesLength === 1 ? {} : { seriesLength: this.seriesLength }),
     });
     this.emitIdentities(owned);
   }
@@ -1238,6 +1260,8 @@ export class AuthoritativeWsSession {
     this.botDifficulty = config.botDifficulty ?? 'normal';
     this.items = config.items ?? true;
     this.hazards = config.hazards ?? true;
+    this.seriesLength = config.seriesLength ?? 1;
+    this.resetSeries();
     this.state = this.createLobbyState();
   }
 
@@ -1255,6 +1279,51 @@ export class AuthoritativeWsSession {
   /** The room's options that differ from the defaults, for a new state or the lobby. */
   private matchOptions() {
     return matchOptionsSetup({ botDifficulty: this.botDifficulty, items: this.items, hazards: this.hazards });
+  }
+
+  private resetSeries(): void {
+    this.series = newSeries(this.seriesLength);
+    this.seriesOwners.clear();
+  }
+
+  private recordSeriesMatch(reason: GameEvent['reason'] & string, winner: string | null): void {
+    if (this.series.length === 1) return;
+    const side = matchWinnerSide(this.mode, reason, winner);
+    this.series = recordMatch(this.series, side);
+    const owner = side === null || this.mode === 'wave' ? null : this.seatOwner(side);
+    if (owner !== null) this.seriesOwners.set(side as string, owner);
+    this.emitSeries(null);
+  }
+
+  /** Who is on a seat now: the bot, or the human's rejoin token or connection; null when empty. */
+  private seatOwner(playerId: string): string | null {
+    if (this.matchBots.includes(playerId)) return 'bot';
+    for (const [connectionId, slots] of this.ownership) {
+      if (slots.includes(playerId)) return this.rejoinTokens.get(connectionId) ?? connectionId;
+    }
+    return null;
+  }
+
+  /** Drops the wins of every seat that someone else has taken. True when any were. */
+  private pruneSeries(): boolean {
+    if (this.series.winner !== null) return false;
+    const standings = this.series.standings.filter(({ id }) => {
+      const owner = this.seriesOwners.get(id);
+      const now = owner === undefined ? null : this.seatOwner(id);
+      return now === null || now === owner;
+    });
+    if (standings.length === this.series.standings.length) return false;
+    for (const { id } of this.series.standings) {
+      if (!standings.some(entry => entry.id === id)) this.seriesOwners.delete(id);
+    }
+    this.series = { ...this.series, standings };
+    return true;
+  }
+
+  private emitSeries(target: string | null): void {
+    const { length, ...score } = this.series;
+    if (length === 1) return;
+    this.emit(target, { version: 1, kind: 'series', length, ...score });
   }
 
   private readyPlayerIds(): string[] {

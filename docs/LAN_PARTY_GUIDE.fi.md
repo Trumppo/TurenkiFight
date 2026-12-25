@@ -4,9 +4,14 @@
 
 ## Isäntä (Windows-kone)
 
-**Tarvitset:** [Node.js](https://nodejs.org/) 22 tai uudemman (LTS), pelin tiedostot (`git clone` tai GitHubin ZIP, **purettuna kokonaan**) ja internetyhteyden ensimmäiseen käynnistykseen.
+**Ladattava paketti (helpoin).** Tarvitset vain 64-bittisen Windows 10:n tai uudemman: ei Nodea, gitiä eikä asennusta, eikä pelatessa internetyhteyttä.
 
-1. Kaksoisnapsauta `host-lan.cmd`. Ensimmäinen kerta lataa kirjastot; joka kerta peli rakennetaan ennen käynnistystä.
+- Lataa: pelin GitHub-sivulla **Actions** → **LAN package** → uusin vihreä `main`-ajo → **Artifacts** → `TurenkiFight-LAN-win-x64`. Lataus vaatii GitHub-tilin, ja paketti säilyy siellä 30 päivää. ZIP-tiedoston voi antaa eteenpäin esimerkiksi USB-tikulla.
+- **Pura koko ZIP** (hiiren oikea → *Pura kaikki*) ennen käynnistystä.
+
+**Tai lähdekoodista.** Tarvitset [Node.js](https://nodejs.org/) 22 tai uudemman (LTS), pelin tiedostot (`git clone` tai GitHubin ZIP, **purettuna kokonaan**) ja internetyhteyden ensimmäiseen käynnistykseen.
+
+1. Kaksoisnapsauta `host-lan.cmd`. Jos Windows varoittaa tuntemattomasta julkaisijasta, valitse **Lisätietoja** ja **Suorita silti** (tai **Suorita**). Lähdekoodista ajettaessa ensimmäinen kerta lataa kirjastot, ja joka kerta peli rakennetaan ennen käynnistystä.
 2. Kun Windowsin palomuuri kysyy Node.js:stä, salli se **yksityisissä** verkoissa. Verkon tulee olla Windowsissa tyyppiä *Yksityinen*.
 3. Ikkunaan tulostuu osoite, esim. `http://192.168.1.20:8787/`. Anna se muille. Jos se ei toimi, kokeile listan muita osoitteita.
 4. Pidä ikkuna auki ja estä koneen nukahtaminen. Älä maalaa ikkunan tekstiä: se voi pysäyttää palvelimen (paina Esc). Lopetus: kirjoita `quit` + Enter.
@@ -47,6 +52,7 @@ Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Oh
 **Sivua ei tarvitse ladata uudelleen.** Tulosruudussa on kaksi nappia:
 
 - **PELAA UUDESTAAN**: sama ottelu heti uudelleen.
+- **Ottelusarja:** luoja voi valita **Series**-kohdasta paras kolmesta tai paras viidestä. Silloin nappi on **SEURAAVA OTTELU** ja sarjan ratkettua **UUSI SARJA**, ja tilanne näkyy pelin aikana ja tulosruudussa. Paluu aulaan nollaa sarjan.
 - **TAKAISIN AULAAN** (näkyy huoneen luojalle): kaikki palaavat saman huoneen aulaan. Paikat, nimet ja hahmot säilyvät. Luoja voi vaihtaa muodon, areenan, keston sekä pelaaja- ja bottimäärän, minkä jälkeen kaikki painavat taas **READY** ja luoja **HOST START**. Aulan tila kertoo, mitä odotetaan.
 
 **PELAA UUDESTAAN** käy keneltä tahansa, kun kaikki ovat paikalla. Jos joku puuttuu, hän tai uusi pelaaja voi liittyä vapaalle paikalle **JOIN ROOM** -valinnalla (kesken pelin katkenneen paikka on ensin 30 sekuntia varattu hänen selaimelleen). Muuten vain huoneen luoja voi aloittaa ilman puuttuvaa (vähintään 2 pelaajaa; Wavessa paikka muuttuu viholliseksi).

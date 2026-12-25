@@ -3180,3 +3180,61 @@ tasks:
     out_of_scope: [special-moves, new-art, protocol-messages, transport]
     notes: "Owner request via the planning session, 2026-12-24. Do not merge without the owner."
     last_updated: "2026-12-24"
+
+  - id: LAN-PACKAGE
+    title: Downloadable Windows package of the LAN host (WP7, package only)
+    assigned_role: coder-session
+    session_id: coder-session-20261225-lan-package
+    status: review
+    branch: logic/lan-package
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/263"
+    priority: P2
+    specification: docs/LONG_TERM_PLAN.md
+    depends_on: [LAN-ROBUSTNESS-N1]
+    scope: [scripts/packageLan.mjs, scripts/lan-package, tests/package, vitest.package.config.ts, .github/workflows/lan-package.yml, package.json, README.md, docs/LAN_PARTY_GUIDE.fi.md, docs/LAN_PARTY_GUIDE.en.md, docs/LONG_TERM_PLAN.md, tests/m15-online-wave.test.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A host extracts a ZIP and double-clicks, without git, npm or an installed Node
+      - The Node runtime comes from nodejs.org, its checksum is verified and the licenses are included
+      - A script and a GitHub Actions workflow build it and keep it as an artifact, without publishing a release
+      - A test starts the package from a clean folder, serves the client and plays a match
+      - The LAN guides describe the package
+    out_of_scope: [internet-play, releases, repository-settings, protocol, transport, simulation, installer, code-signing]
+    last_updated: "2026-12-25"
+
+  - id: AUDIO-CANDIDATES
+    title: Listening comparison of current, CC0 and new generated sounds and music
+    assigned_role: coder-session
+    session_id: coder-session-20261225-audio-candidates
+    status: review
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/261"
+    priority: P2
+    specification: docs/M7_AUDIO_PLAN.md
+    branch: graphics/audio-candidates
+    depends_on: [M7-AUDIO-MIX]
+    scope: [audio-lab.html, audio-lab, src/audioLab.ts, src/dev/audioLab, scripts/audio, tests, LICENSE-ASSETS, docs/M7_AUDIO_PLAN.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A development page plays punch, heavy hit, throw, knockout and looping music as current, CC0 and newly generated options
+      - At least three original brisk songs with drums, bass, melody and A and B sections
+      - Every third-party file has its source and CC0 licence recorded
+      - The game's sounds and production build are unchanged
+    out_of_scope: [changing-game-sounds, simulation, protocol, paid-assets]
+    notes: "Owner feedback 2026-12-25. The owner listens and chooses; do not merge without the owner."
+
+  - id: MATCH-SERIES
+    title: Play a series of matches with a running score (WP3)
+    assigned_role: coder-session
+    session_id: coder-session-20261225-match-series
+    status: review
+    priority: P2
+    specification: docs/MATCH_SERIES.md
+    branch: logic/match-series
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/264"
+    depends_on: [MATCH-OPTIONS-N3]
+    scope: [src, server/ws, index.html, online.html, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Single match by default; best of 3 and best of 5 chosen locally and by the online room creator
+      - The score shows in the HUD and on the result screen, and the series champion is celebrated
+      - Wave is scored by team; returning to the lobby resets the series
+      - The simulation and single-match wire bytes are unchanged
+    out_of_scope: [simulation-changes, tournaments, new-art, new-audio, transport]
+    last_updated: "2026-12-25"

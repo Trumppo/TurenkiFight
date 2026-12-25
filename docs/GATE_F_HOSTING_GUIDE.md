@@ -6,7 +6,9 @@ This guide covers the current single-room authoritative server. It is intended f
 
 To hand out: the one-page LAN party guide in [Finnish](LAN_PARTY_GUIDE.fi.md) or [English](LAN_PARTY_GUIDE.en.md).
 
-On a Windows PC with [Node.js](https://nodejs.org/) 22 or newer and this repository:
+Without installing anything, use the downloadable Windows package: the `TurenkiFight-LAN-win-x64` artifact of the **LAN package** workflow (`.github/workflows/lan-package.yml`, built by `scripts/packageLan.mjs` with the official Node.js runtime, checksum pinned in the script). Extract it and double-click `host-lan.cmd`. It runs the same LAN host as below without the build step.
+
+Or, on a Windows PC with [Node.js](https://nodejs.org/) 22 or newer and this repository:
 
 - double-click `host-lan.cmd`, or
 - run `npm ci` once and then `npm run serve:lan`.
