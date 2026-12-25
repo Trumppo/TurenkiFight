@@ -5,6 +5,9 @@
  *
  *   PLAYWRIGHT_PORT=4731 npx vite-node benchmarks/feel/measureOnlineFeel.ts
  *
+ * `FEEL_SCENARIO=<0-4>` runs one scenario, `FEEL_VARIANT=before|after` one side. A row whose `server Hz` is well
+ * under 60 was starved by other work on the machine and says nothing.
+ *
  * "before" is `?predict=off&lead=fixed` with `--input-hold=0`. P2 is a client
  * without a page, so only one browser page is drawn. `fps` tells how well the
  * machine kept up; compare rows of the same run only.
@@ -69,8 +72,9 @@ async function main(): Promise<void> {
   const browser = await chromium.launch();
   const rows: Record<string, string | number>[] = [];
   try {
-    for (const [oneWay, jitter, stall] of SCENARIOS) {
-      for (const variant of ['before', 'after'] as const) {
+    const only = process.env.FEEL_SCENARIO;
+    for (const [oneWay, jitter, stall] of only === undefined ? SCENARIOS : [SCENARIOS[Number(only)]!]) {
+      for (const variant of (['before', 'after'] as const).filter(v => !process.env.FEEL_VARIANT || v === process.env.FEEL_VARIANT)) {
         const server = await startMatchServer({
           host: '127.0.0.1', port: 0, playerIds: ['P1', 'P2'], snapshotHz: 20,
           startDelayMs: 100, firstTickDelayMs: 100, inputHoldTicks: variant === 'before' ? 0 : undefined,
@@ -99,11 +103,41 @@ async function main(): Promise<void> {
           const room = server.room;
           const stepOnce = room.stepOnce.bind(room);
           room.stepOnce = () => { const result = stepOnce(); ticks?.push(serverX()); return result; };
+          const startedAt = performance.now();
+          const startedTick = room.tick;
+          let lag = 0;
+          let beat = performance.now();
+          const heart = setInterval(() => {
+            const now = performance.now();
+            lag = Math.max(lag, now - beat - 20);
+            beat = now;
+          }, 20);
 
+          // Input frames the server refused, by reason.
+          const refused: Record<string, number> = {};
+          const handle = room.handleMessage.bind(room);
+          room.handleMessage = (connection, data) => {
+            const result = handle(connection, data);
+            if (result && !result.accepted) refused[result.code] = (refused[result.code] ?? 0) + 1;
+            return result;
+          };
+          const diagnose = () => own.evaluate(`(() => {
+            const c = window.__turenkiOnline.controller;
+            return { nextTick: c.nextTick, snapshotTick: c.latestTick, rtt: c.rttSamples.map(Math.round),
+              sent: c.inputsSent, answered: c.inputsAnswered, age: Math.round(c.linkInfo().lastSnapshotAgeMs),
+              detail: c.status.detail ?? '', x: ${OWN_X} };
+          })()`);
           const waits: number[] = [];
           for (let trial = 0; trial < TRIALS; trial += 1) {
             const code = trial % 2 ? 'KeyA' : 'KeyD';
-            waits.push(await response(own, code));
+            const before = { ...refused };
+            const waited = await response(own, code);
+            waits.push(waited);
+            if (waited > 1000) {
+              process.stderr.write(`SLOW PRESS ${trial} ${variant} ${Math.round(waited)} ms ${code} ` +
+                `serverTick=${room.tick} serverX=${serverX()} refused=${JSON.stringify(refused)} was=${JSON.stringify(before)} ` +
+                `${JSON.stringify(await diagnose())}\n`);
+            }
             await sleep(150);
             await own.evaluate(press('keyup', code));
             await sleep(600);
@@ -142,6 +176,9 @@ async function main(): Promise<void> {
             largest = Math.max(largest, ...drawn.map(Math.abs));
             settled.push(Math.abs(xs.at(-1)! - Math.round(serverX())));
           }
+          clearInterval(heart);
+          const serverHz = (room.tick - startedTick) / ((performance.now() - startedAt) / 1000);
+          const rttAfter = await own.evaluate(`window.__turenkiOnline.rttMs`) as number;
           const row = {
             'added one-way ms': `${oneWay}+0..${jitter}${stall ? `, ${stall} stall/${STALL_EVERY_MS}` : ''}`,
             variant,
@@ -155,6 +192,12 @@ async function main(): Promise<void> {
             'largest step px': largest,
             'settled error px': Math.max(...settled),
             fps: Math.round(samples / LEGS / ((LEG_MS + 900) / 1000)),
+            'server Hz': Math.round(serverHz),
+            'node max lag ms': Math.round(lag),
+            'RTT after ms': Math.round(rttAfter),
+            client: await own.evaluate(`window.__turenkiOnline.state`) as string,
+            'slow presses': waits.filter(wait => wait > 1000).length,
+            refused: JSON.stringify(refused),
           };
           rows.push(row);
           process.stdout.write(`${JSON.stringify(row)}\n`);

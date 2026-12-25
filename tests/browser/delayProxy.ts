@@ -17,16 +17,26 @@ export function startDelayProxy(target: number, oneWayMs: number, jitterMs = 0, 
     return oneWayMs + (seed / 2147483647) * jitterMs;
   };
   const sockets = new Set<net.Socket>();
+  // One queue and one timer per direction: a timer per chunk may fire out of
+  // order when several are due together, which TCP never does.
   const pipe = (from: net.Socket, to: net.Socket) => {
-    let last = 0;
+    const queue: { due: number; chunk: Buffer }[] = [];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const flush = (): void => {
+      timer = null;
+      while (queue.length > 0 && queue[0]!.due <= performance.now()) {
+        const { chunk } = queue.shift()!;
+        if (!to.destroyed) to.write(chunk);
+      }
+      if (queue.length > 0) timer = setTimeout(flush, queue[0]!.due - performance.now());
+    };
     sockets.add(from);
-    from.on('data', chunk => {
+    from.on('data', (chunk: Buffer) => {
       if (oneWayMs === 0 && jitterMs === 0 && stallMs === 0) { to.write(chunk); return; }
-      const now = performance.now();
-      let due = Math.max(now + delay(), last);
+      let due = Math.max(performance.now() + delay(), queue.at(-1)?.due ?? 0);
       if (stallMs > 0 && due % STALL_EVERY_MS < stallMs) due += stallMs - (due % STALL_EVERY_MS);
-      last = due;
-      setTimeout(() => { if (!to.destroyed) to.write(chunk); }, due - now);
+      queue.push({ due, chunk });
+      timer ??= setTimeout(flush, due - performance.now());
     });
     from.on('close', () => to.destroy());
     from.on('error', () => to.destroy());

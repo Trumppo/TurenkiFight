@@ -3076,14 +3076,19 @@ tasks:
   - id: ONLINE-FEEL-N8
     title: Own-fighter prediction and tolerance for delayed input
     assigned_role: coder-session
-    status: backlog
+    session_id: ses_d56c2e90fffe7niUVlF4OFupWs
+    status: review
+    branch: logic/online-feel-n8
+    pull_request: null
     priority: P2
-    specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
+    specification: docs/ONLINE_FEEL.md
     depends_on: []
-    scope: [src, server, tests, docs]
+    scope: [src, server, tests, benchmarks, docs, online.html, README.md, .github/AGENT_TASKS.yaml]
     acceptance:
       - Server authority unchanged, measured with added delay on one machine
-
+    out_of_scope: [simulation-changes, protocol-changes, transport, hit-prediction, lag-compensation]
+    notes: "Measured on one machine with artificial delay only. Do not merge without the owner."
+    last_updated: "2026-12-25"
   - id: PLAN-LONG-TERM
     title: Rewrite the long-term goals and work packages
     assigned_role: planning-session

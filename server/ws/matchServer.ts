@@ -525,7 +525,7 @@ function phaseMessage(phase: string, startMode: MatchStartMode, mode: ModeId): s
         ? 'roster complete; type "start" and press Enter to begin'
         : 'roster complete; starting the match';
     case 'running':
-      return 'match running; authoritative 60 Hz ticks with no prediction';
+      return 'match running; authoritative 60 Hz ticks';
     case 'results':
       return 'match finished; session stays open until the host leaves or the server stops';
     case 'closed':

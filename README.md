@@ -61,7 +61,7 @@ The command prints exactly one machine-readable ready line on stdout (for exampl
 
 A connection beyond the configured cap is closed before registration with close code `1008`. A non-host disconnect during a match reserves the slot for 30 seconds for the same browser (a stored random token) with the same room code; if the host disconnects, the session closes (`host-lost`) rather than migrating authority.
 
-**Security and latency:** without `--cert`/`--key`, `ws://` is unencrypted and should be limited to a trusted LAN/VPN, never exposed to the open internet. TLS/WSS uses operator-managed certificates; room codes and rate limits do not authenticate users. The online client at `/online.html` renders snapshots by interpolation, shows RTT, and shows the authoritative result plus an optional rematch control. There is no client prediction, and no real-link performance is claimed.
+**Security and latency:** without `--cert`/`--key`, `ws://` is unencrypted and should be limited to a trusted LAN/VPN, never exposed to the open internet. TLS/WSS uses operator-managed certificates; room codes and rate limits do not authenticate users. The online client at `/online.html` renders snapshots by interpolation, shows RTT, and shows the authoritative result plus an optional rematch control. The player's own movement is drawn ahead of the server from the input already sent, while hits, health and everybody else come only from the server ([online feel](docs/ONLINE_FEEL.md)). No real-link performance is claimed.
 
 ## Design and project status
 

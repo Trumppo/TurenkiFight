@@ -261,14 +261,17 @@ function link(oneWayMs: number, jitterMs: number, options: OnlineMatchOptions = 
     }
     while (down.length && down[0]!.due <= Date.now()) handlers.onMessage(down.shift()!.data);
   };
-  /** One millisecond at a time, the server ticking at 60 Hz. */
-  let elapsed = 0;
-  let ticks = 0;
+  /** One millisecond at a time, the server ticking at `serverHz`. */
+  let serverHz = TICK_RATE;
+  let due = 0;
+  let stalled = 0;
   const run = (ms: number): void => {
     for (let passed = 0; passed < ms; passed += 1) {
       vi.advanceTimersByTime(1);
-      elapsed += 1;
-      while (ticks < Math.floor(elapsed / TICK_MS)) { ticks += 1; room.stepOnce(); }
+      // A stalled server neither ticks nor reads or sends, and drops the ticks.
+      if (stalled > 0) { stalled -= 1; continue; }
+      due += serverHz / 1000;
+      while (due >= 1) { due -= 1; room.stepOnce(); }
       deliver();
     }
   };
@@ -285,6 +288,14 @@ function link(oneWayMs: number, jitterMs: number, options: OnlineMatchOptions = 
   const serverX = () => own(room.snapshot().state).x;
   return {
     controller, run, shownX, serverX,
+    setServerHz(hz: number): void { serverHz = hz; },
+    stallServer(ms: number): void { stalled = ms; run(ms); },
+    /** Share of input frames refused while `ms` pass. */
+    refusedDuring(ms: number): number {
+      const from = { accepted, refused };
+      run(ms);
+      return (refused - from.refused) / Math.max(1, refused - from.refused + accepted - from.accepted);
+    },
     press(next: Partial<Keys>): void { keys = { ...NEUTRAL, ...next }; },
     counts: () => ({ accepted, refused }),
     /** Milliseconds from a key press until the drawn own fighter moves. */
@@ -324,6 +335,26 @@ describe('a delayed and jittery link', () => {
       expect(play.shownX()).toBeCloseTo(play.serverX(), 1);
       play.controller.disconnect();
     });
+
+  it.each([55, 45, 30])('keeps the input arriving while the server only manages %i Hz', hz => {
+    const play = link(40, 10);
+    play.setServerHz(hz);
+    play.run(2000);
+    play.press({ moveX: 1 });
+    expect(play.refusedDuring(2000)).toBeLessThan(0.1);
+    play.controller.disconnect();
+  });
+
+  it.each([100, 250, 420, 1000])('takes input again soon after the server stood still for %i ms', ms => {
+    const play = link(40, 10);
+    play.stallServer(ms);
+    play.run(400);
+    play.press({ moveX: 1 });
+    const from = play.serverX();
+    expect(play.refusedDuring(1000)).toBeLessThan(0.1);
+    expect(play.serverX() - from).toBeGreaterThan(60);
+    play.controller.disconnect();
+  });
 
   it('can be switched off', () => {
     const play = link(75, 0, { prediction: false, adaptiveLead: false }, 0);

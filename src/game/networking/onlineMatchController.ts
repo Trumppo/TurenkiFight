@@ -455,7 +455,7 @@ export class OnlineMatchController {
         }
         // Late input and a match completing under our feet are expected races,
         // not reasons to tear down a healthy link.
-        if (error.code === 'late-tick' || error.code === 'tick-out-of-window' ||
+        if (error.code === 'late-tick' || error.code === 'future-tick' ||
             error.code === 'match-complete' || error.code === 'not-started') {
           this.emitStatus();
           return;
@@ -808,7 +808,7 @@ export class OnlineMatchController {
     const estimate = this.adaptiveLead && this.rttSamples.length > 0 ? this.serverClock.tickAt(now) : null;
     if (estimate !== null) {
       // The tick the server will be at when a frame sent now gets there.
-      const arrival = Math.floor(estimate + (baseRtt(this.rttSamples) * TICK_RATE) / 1000);
+      const arrival = Math.floor(estimate + this.serverClock.ticksIn(baseRtt(this.rttSamples)));
       earliest = Math.max(earliest, Math.min(arrival, serverTick + MAX_AHEAD_TICKS - MAX_INPUT_LEAD));
       lead = arrival + leadMarginTicks(this.rttSamples);
     }
