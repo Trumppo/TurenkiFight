@@ -172,6 +172,13 @@ test('the development sound board plays every cue without audio errors', async (
   await expect(page.locator('#audio-mute')).toBeVisible();
   const buttons = page.locator('#sounds button[data-sound]');
   await expect(page.locator('[data-sound="body-land"]')).toBeVisible();
+  // Every song is listed by its name, so it can be auditioned and culled.
+  await expect(page.locator('#sounds button[data-song]')).toHaveText([
+    'Asemalaituri', 'Mopokuja', 'Torikahakka', 'Hiidenjoen humppa', 'Sokeritehtaan yövuoro', 'Kalpalinnan rinne',
+    'Meskun shuffle', 'Välituntiryntäys', 'Työväentalon tango', 'Pomon jyrä',
+  ]);
+  await page.locator('[data-song="mesku"]').click();
+  await expect(page.locator('#song-playing')).toContainText('Meskun shuffle');
   for (let index = 0; index < await buttons.count(); index++) await buttons.nth(index).click();
   expect(errors).toEqual([]);
 });

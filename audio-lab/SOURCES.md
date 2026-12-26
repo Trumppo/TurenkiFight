@@ -26,4 +26,6 @@ Processing with ffmpeg: effects had leading silence removed, were lowered 3 dB, 
 
 The option C effects (`src/game/presentation/audio/soundBank.ts`) and the songs Asemalaituri, Mopokuja and
 Torikahakka (`src/game/presentation/audio/songs.ts`) are original work made for this project, with no
-samples and no borrowed melodies, dedicated under CC0 1.0 (see `LICENSE-ASSETS`).
+samples and no borrowed melodies, dedicated under CC0 1.0 (see `LICENSE-ASSETS`). The same holds for the
+songs added in MUSIC-MORE: Hiidenjoen humppa, Sokeritehtaan yövuoro, Kalpalinnan rinne, Meskun shuffle,
+Välituntiryntäys, Työväentalon tango and Pomon jyrä.

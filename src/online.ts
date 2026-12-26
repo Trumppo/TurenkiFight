@@ -920,6 +920,7 @@ if (import.meta.env.DEV) {
     controller,
     arenaId(): string { return onlineScene.debugArenaId(); },
     arenaBackdropTexture(): string | null { return onlineScene.debugArenaBackdropTexture(); },
+    song(): string | null { return onlineScene.audioDiagnostics().song; },
     get state(): OnlineConnectionState { return controller.connectionState; },
     get snapshotCount(): number { return controller.snapshotCount; },
     get rttMs(): number | null { return controller.rttMs; },
@@ -991,7 +992,7 @@ if (import.meta.env.DEV) {
     },
     audioDiagnostics(): ReturnType<OnlineScene['audioDiagnostics']> {
       const scene = game.scene.getScene('OnlineScene') as OnlineScene | null;
-      return scene?.audioDiagnostics() ?? { state: 'not-ready', muted: false, volume: 0.55, cueCounts: {} };
+      return scene?.audioDiagnostics() ?? { state: 'not-ready', song: null, muted: false, volume: 0.55, cueCounts: {} };
     },
     arenaTextureExists(): boolean {
       const scene = game.scene.getScene('OnlineScene');

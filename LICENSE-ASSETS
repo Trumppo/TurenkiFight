@@ -29,6 +29,9 @@ This file covers the creative work instead:
   songs Asemalaituri, Mopokuja and Torikahakka in `src/game/presentation/audio/songs.ts`, generated at run
   time, original work made for this project with no recordings, samples or existing melodies, CC0 1.0
   (they replace the earlier placeholder definitions listed above),
+- the songs added in MUSIC-MORE, in the same file: Hiidenjoen humppa, Sokeritehtaan yövuoro, Kalpalinnan rinne,
+  Meskun shuffle, Välituntiryntäys, Työväentalon tango and the boss song Pomon jyrä, likewise original work made
+  for this project with no recordings, samples or existing melodies, CC0 1.0,
 - the audio candidates of the development listening page: the third-party files in `audio-lab/samples/`, which their authors
   published as CC0 1.0 (sources in `audio-lab/SOURCES.md`),
 - screenshots and visual captures under `docs/` and `artifacts/`.

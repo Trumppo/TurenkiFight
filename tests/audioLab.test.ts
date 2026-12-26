@@ -34,8 +34,8 @@ describe('audio candidates', () => {
     expect(view.getInt16(46, true)).toBe(32767);
   });
 
-  it('has three brisk songs with eight-bar A and B sections and every part', () => {
-    expect(SONGS).toHaveLength(3);
+  it('has ten brisk songs with eight-bar A and B sections and every part', () => {
+    expect(SONGS).toHaveLength(10);
     for (const song of SONGS) {
       expect(song.tempoBpm, song.id).toBeGreaterThanOrEqual(140);
       expect([song.a.length, song.b.length], song.id).toEqual([8, 8]);
@@ -46,16 +46,14 @@ describe('audio candidates', () => {
       // The B section is its own melody, not a repeat of A.
       expect(song.b.map(bar => bar.melody)).not.toEqual(song.a.map(bar => bar.melody));
     }
-    expect(new Set(SONGS.map(song => JSON.stringify(song.a))).size).toBe(3);
+    expect(new Set(SONGS.map(song => JSON.stringify(song.a))).size).toBe(10);
   });
 
-  it('renders each song to exactly one loop that stays within full scale', () => {
-    for (const song of SONGS) {
-      const samples = renderSong(song);
-      expect(samples.length, song.id).toBe(Math.round(songSeconds(song) * SAMPLE_RATE));
-      expect(peakOf(samples), song.id).toBeLessThanOrEqual(1);
-      expect(peakOf(samples), song.id).toBeGreaterThan(0.5);
-    }
+  it.each(SONGS.map(song => [song.id, song] as const))('renders %s to exactly one loop within full scale', (_id, song) => {
+    const samples = renderSong(song);
+    expect(samples.length).toBe(Math.round(songSeconds(song) * SAMPLE_RATE));
+    expect(peakOf(samples)).toBeLessThanOrEqual(1);
+    expect(peakOf(samples)).toBeGreaterThan(0.5);
   });
 
   it('lists every committed sample with its source and keeps the page out of the game build', () => {

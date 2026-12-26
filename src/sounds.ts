@@ -3,12 +3,12 @@ import { createAudioPresentation } from './game/presentation/audio/audioControls
 import type { AudioCue } from './game/presentation/audio/cueBridge';
 import type { MusicScene } from './game/presentation/audio/mixLevels';
 import { CUE_SOUNDS } from './game/presentation/audio/soundBank';
-import { SONG_IDS, type SongId } from './game/presentation/audio/songs';
+import { SONGS, type SongId } from './game/presentation/audio/songs';
 
 const { director } = createAudioPresentation(document.querySelector('.page-header'));
 const root = document.querySelector('#sounds')!;
 
-function group(title: string, names: readonly string[], play: (name: string) => void): void {
+function group(title: string, names: readonly string[], play: (name: string) => void): HTMLElement {
   const section = document.createElement('section');
   const heading = document.createElement('h2');
   heading.textContent = title;
@@ -22,8 +22,23 @@ function group(title: string, names: readonly string[], play: (name: string) => 
     return button;
   }));
   root.append(section);
+  return section;
 }
 
 group('Effects', Object.keys(CUE_SOUNDS), name => director.playCue(name as AudioCue));
-group('Song', SONG_IDS, name => director.selectSong(name as SongId));
+const playing = document.createElement('p');
+playing.id = 'song-playing';
+const songs = group('Song', SONGS.map(song => song.id), name => {
+  director.selectSong(name as SongId);
+  const song = SONGS.find(each => each.id === name)!;
+  playing.textContent = `Playing: ${song.title} (${song.description})`;
+});
+// Listed by name, so that the owner can say which ones to drop.
+songs.querySelectorAll('button').forEach(button => {
+  const song = SONGS.find(each => each.id === button.dataset.sound)!;
+  button.dataset.song = song.id;
+  button.textContent = song.title;
+  button.title = song.description;
+});
+songs.append(playing);
 group('Music level', ['lobby', 'fight', 'results'], name => director.setMusicScene(name as MusicScene));

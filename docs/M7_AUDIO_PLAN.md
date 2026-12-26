@@ -121,6 +121,35 @@ The owner chose option C of the listening page. It supersedes the placeholder vo
   visibility state; a real tab switch has not been tried).
 - **Listening:** `npm run dev`, then `/sounds.html` (every cue and song).
 
+## 2g. MUSIC-MORE, 2026-12-26: more songs
+
+The owner liked the three songs of 2f and asked for more. This replaces the song choice described in 2f.
+
+| Song | BPM | Key | Groove |
+| --- | --- | --- | --- |
+| Asemalaituri | 152 | A minor | straight rock |
+| Mopokuja | 170 | E minor | broken beat |
+| Torikahakka | 144 | C major | four on the floor |
+| Hiidenjoen humppa | 162 | G major | humppa oom-pah |
+| Sokeritehtaan yövuoro | 140 | D minor | half-time, 16th hats |
+| Kalpalinnan rinne | 178 | D major | breakbeat |
+| Meskun shuffle | 156 | E major | swung boogie (`swing` in the song) |
+| Välituntiryntäys | 168 | F major | ska |
+| Työväentalon tango | 146 | B minor | tango march |
+| Pomon jyrä (boss) | 184 | F# minor | double kick |
+
+- **Rotation:** each new match takes a random song of the nine that have not played in this round, never the one
+  just heard. The round is kept in `localStorage` (`turenkifight.music.played.v1`), so a reload continues it.
+  The lobby song on page load does not count as played.
+- **Boss:** Pomon jyrä starts with the boss warning of the wave mode, stays through the results, and ends in the
+  lobby or the next match. It is not part of the rotation. Local and online use the same rule.
+- **Levels:** every song renders to the same whole-loop RMS (0.14) as the first three. The first three render
+  sample for sample as before.
+- **Memory:** songs are rendered when first needed instead of all after the first gesture.
+- **Listening and culling:** `npm run dev`, then `/audio-lab.html` (songs C1-C10 with names, one at a time, with a
+  stop button) or `/sounds.html` (Song buttons, through the game's own mix).
+- **Not listened to:** the agent cannot hear the songs. Taste and balance by ear are the owner's to judge.
+
 ## 3. Acceptance criteria
 
 1. Music starts after the first user gesture and loops without gaps or clicks; it stops or ducks when

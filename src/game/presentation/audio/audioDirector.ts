@@ -3,7 +3,7 @@ import type { AudioCue } from './cueBridge';
 import { limiterCurve } from './outputLimiter';
 import { CUE_SOUNDS } from './soundBank';
 import { cueSamples, prepareSounds, songSamples } from './soundStore';
-import { SONG_IDS, type SongId } from './songs';
+import { BOSS_SONG_ID, ROTATION_SONG_IDS, SONG_IDS, type SongId } from './songs';
 import { SAMPLE_RATE } from './synthKit';
 import { VoiceLimiter } from './voiceLimiter';
 import {
@@ -14,6 +14,8 @@ import {
 export const AUDIO_SETTINGS_KEY = 'turenkifight.audio.v1';
 /** The song of the last match, so that the next page load does not start with a repeat. */
 export const MUSIC_SONG_KEY = 'turenkifight.music.v1';
+/** The match songs already played in this round of the rotation. */
+export const MUSIC_PLAYED_KEY = 'turenkifight.music.played.v1';
 /** A hidden page fades out for this long before the audio clock is suspended. */
 export const PAGE_FADE_MS = 100;
 export type AudioSettings = { muted: boolean; volume: number };
@@ -39,10 +41,18 @@ function browserStorage(): StorageLike | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
 }
 
-/** A song that is neither the one of the last match nor the one playing now. */
-function nextSong(random: () => number, ...taken: readonly (SongId | null)[]): SongId {
-  const free = SONG_IDS.filter(id => !taken.includes(id));
-  return free[Math.min(free.length - 1, Math.floor(random() * free.length))]!;
+/** One of the offered songs that is not taken, or any of them when all are. */
+function pickSong(random: () => number, offered: readonly SongId[], ...taken: readonly (SongId | null)[]): SongId {
+  const free = offered.filter(id => !taken.includes(id));
+  const from = free.length ? free : offered;
+  return from[Math.min(from.length - 1, Math.floor(random() * from.length))]!;
+}
+
+function readPlayed(storage: StorageLike | null): SongId[] {
+  try {
+    const stored: unknown = JSON.parse(storage?.getItem(MUSIC_PLAYED_KEY) ?? 'null');
+    return Array.isArray(stored) ? ROTATION_SONG_IDS.filter(id => stored.includes(id)) : [];
+  } catch { return []; }
 }
 
 function readSong(storage: StorageLike | null): SongId | null {
@@ -84,8 +94,11 @@ export class AudioDirector {
   private readonly loops = new Map<AudioBufferSourceNode, GainNode>();
   private playing: { id: SongId; source: AudioBufferSourceNode; level: GainNode } | null = null;
   private requestedSong: SongId | null = null;
+  /** The song of the lobby and of the matches; the boss song plays over it. */
   private song: SongId;
   private matchSong: SongId | null;
+  private played: SongId[];
+  private boss = false;
   private readonly sources = new Set<AudioScheduledSourceNode>();
   private readonly voiceNodes = new Set<AudioNode>();
   /** Voices of the results phrase, which may still be queued when a new match begins. */
@@ -118,8 +131,10 @@ export class AudioDirector {
     this.random = options.random ?? Math.random;
     this.currentSettings = readSettings(this.storage);
     this.matchSong = readSong(this.storage);
-    // The lobby may play any of the songs.
-    this.song = nextSong(this.random);
+    this.played = readPlayed(this.storage);
+    // The lobby may play any rotation song, but not the only one the round still owes a match.
+    const owed = this.unplayed();
+    this.song = pickSong(this.random, ROTATION_SONG_IDS, owed.length === 1 ? owed[0]! : null);
     this.target?.addEventListener('keydown', this.onGesture);
     this.target?.addEventListener('pointerdown', this.onGesture);
     this.target?.addEventListener('touchstart', this.onGesture);
@@ -197,29 +212,49 @@ export class AudioDirector {
 
   get musicScene(): MusicScene { return this.scene; }
   /** The song that plays, or that will play once it is rendered. */
-  get musicSong(): SongId { return this.song; }
+  get musicSong(): SongId { return this.boss ? BOSS_SONG_ID : this.song; }
 
   /**
-   * Fades the music to the level of the scene, and gives each new match another song than the
-   * last one had. Safe to call every frame: only a real change does anything.
+   * Fades the music to the level of the scene, gives each new match the next song of the
+   * rotation and brings in the boss song. Safe to call every frame: only a real change does
+   * anything. The boss song stays through the results until the lobby or the next match.
    */
-  setMusicScene(scene: MusicScene): void {
-    if (scene === this.scene) return;
-    const newMatch = scene === 'fight';
-    if (this.scene === 'results') this.stopFlourish();
-    this.scene = scene;
-    this.applyMusicGain(MUSIC_FADE_SECONDS);
-    if (newMatch) this.selectSong(nextSong(this.random, this.matchSong, this.song), true);
+  setMusicScene(scene: MusicScene, bossFight = false): void {
+    const changed = scene !== this.scene;
+    const newMatch = changed && scene === 'fight';
+    const boss = scene !== 'lobby' && ((!newMatch && this.boss) || (scene === 'fight' && bossFight));
+    if (!changed && boss === this.boss) return;
+    if (changed) {
+      if (this.scene === 'results') this.stopFlourish();
+      this.scene = scene;
+      this.applyMusicGain(MUSIC_FADE_SECONDS);
+    }
+    this.boss = boss;
+    if (newMatch) this.takeMatchSong();
+    this.playSong();
   }
 
   /** Changes the loop; the sound board uses it to audition a song. */
-  selectSong(id: SongId, forMatch = false): void {
+  selectSong(id: SongId): void {
     this.song = id;
-    if (forMatch) {
-      this.matchSong = id;
-      try { this.storage?.setItem(MUSIC_SONG_KEY, id); } catch { /* unavailable or quota-limited storage */ }
-    }
+    this.boss = false;
     this.playSong();
+  }
+
+  private unplayed(): SongId[] {
+    return ROTATION_SONG_IDS.filter(id => !this.played.includes(id));
+  }
+
+  /** Every rotation song is played once before any repeats, and never twice in a row. */
+  private takeMatchSong(): void {
+    if (!this.unplayed().length) this.played = [];
+    this.song = pickSong(this.random, this.unplayed(), this.matchSong, this.song);
+    this.matchSong = this.song;
+    this.played.push(this.song);
+    try {
+      this.storage?.setItem(MUSIC_SONG_KEY, this.song);
+      this.storage?.setItem(MUSIC_PLAYED_KEY, JSON.stringify(this.played));
+    } catch { /* unavailable or quota-limited storage */ }
   }
 
   /** Two-state form used by the online scene. */
@@ -305,12 +340,10 @@ export class AudioDirector {
 
   private startAudio(): void {
     this.playSong();
-    // Only the game's own renderer has a worker to warm up.
+    // Only the game's own renderer has a worker to warm up. Songs are rendered when first
+    // needed, so that the ones not heard take no memory.
     if (this.songRenderer === songSamples) {
-      prepareSounds([
-        ...(Object.keys(CUE_SOUNDS) as AudioCue[]).map(id => ({ kind: 'cue' as const, id })),
-        ...SONG_IDS.map(id => ({ kind: 'song' as const, id })),
-      ]);
+      prepareSounds((Object.keys(CUE_SOUNDS) as AudioCue[]).map(id => ({ kind: 'cue' as const, id })));
     }
   }
 
@@ -327,7 +360,7 @@ export class AudioDirector {
 
   /** Starts the chosen song when it is rendered; until then the previous one keeps playing. */
   private playSong(): void {
-    const id = this.song;
+    const id = this.musicSong;
     if (!this.context || this.disposed || this.hidden || this.context.state !== 'running' ||
         this.playing?.id === id || this.requestedSong === id) return;
     const failed = (error: unknown): void => {
@@ -337,7 +370,7 @@ export class AudioDirector {
     const start = (samples: Float32Array): void => {
       if (this.requestedSong === id) this.requestedSong = null;
       // A later choice or a shutdown may have overtaken the render.
-      if (this.disposed || this.song !== id || this.playing?.id === id) return;
+      if (this.disposed || this.musicSong !== id || this.playing?.id === id) return;
       try { this.startLoop(id, this.buffer(this.songBuffers, id, () => samples)); }
       catch (error) { failed(error); }
     };
@@ -372,6 +405,8 @@ export class AudioDirector {
     }
     this.loops.set(source, level);
     this.playing = { id, source, level };
+    // A source keeps its own buffer; a song heard again is copied from the rendered samples.
+    for (const key of this.songBuffers.keys()) if (key !== id) this.songBuffers.delete(key);
     source.start(now);
   }
 
