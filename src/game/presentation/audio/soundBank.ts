@@ -47,6 +47,16 @@ const phrase = (notes: readonly (readonly [number, number, number])[], gain: num
     { source: 'triangle', frequency: frequency / 2, start, duration, gain: gain * 1.1, attack: 0.006, release: 0.04 },
   ]);
 
+/** The announcer's "ding-dong", which opens every call of the match. */
+export const CALL_CHIME: readonly Layer[] = [
+  ...ring(1318.5, 0, 0.16, 0.5),
+  ...ring(1046.5, 0.13, 0.24, 0.5),
+];
+/** The call that follows the chime starts this much later. */
+const AFTER_CHIME = 0.3;
+const called = (layers: readonly Layer[]): readonly Layer[] =>
+  [...CALL_CHIME, ...layers.map(layer => ({ ...layer, start: (layer.start ?? 0) + AFTER_CHIME }))];
+
 export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
   // The four the owner chose.
   hit: { level: 0.22, layers: [
@@ -209,12 +219,18 @@ export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
     hiss(0.5, 0.5, highpass(4200), { seed: 109 }),
     ...phrase([[523.25, 0, 0.09], [783.99, 0.09, 0.09], [1046.5, 0.18, 0.3]], 0.32),
   ] },
-  'time-warning': { level: 0.17, layers: [
+  // The countdown of a match begins.
+  'call-start': { level: 0.16, layers: [
+    ...CALL_CHIME,
+    ...ring(1318.5, 0.34, 0.3, 0.4),
+  ] },
+  // Ten seconds left, or the boss is coming.
+  'time-warning': { level: 0.17, layers: called([
     ...phrase([[987.77, 0, 0.09], [987.77, 0.14, 0.09], [1318.5, 0.28, 0.14]], 0.34),
     click(3000, 0.4),
     click(3000, 0.4, 0.14),
     click(3000, 0.4, 0.28),
-  ] },
+  ]) },
   // The end horn.
   'match-end': { level: 0.2, layers: [
     { source: 'saw', frequency: 349.23, endFrequency: 270, duration: 0.55, gain: 0.45, attack: 0.02, release: 0.14, filter: lowpass(1900) },
@@ -222,12 +238,12 @@ export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
     thump(110, 40, 0.3, 0.7),
     hiss(0.3, 0.4, highpass(4000), { seed: 113 }),
   ] },
-  victory: { level: 0.2, layers: [
+  victory: { level: 0.2, layers: called([
     ...phrase([[523.25, 0, 0.11], [659.25, 0.105, 0.11], [783.99, 0.21, 0.11], [1046.5, 0.315, 0.45]], 0.32),
     ...phrase([[659.25, 0.315, 0.45], [783.99, 0.315, 0.45]], 0.14),
     thump(120, 48, 0.25, 0.6, { start: 0.315 }),
     hiss(0.5, 0.35, highpass(4500), { start: 0.315, seed: 127 }),
-  ] },
+  ]) },
   // A wave match lost: three falling notes.
   defeat: { level: 0.18, layers: [
     ...phrase([[392, 0, 0.17], [311.13, 0.17, 0.17], [233.08, 0.34, 0.5]], 0.32),

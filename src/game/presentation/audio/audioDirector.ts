@@ -1,13 +1,16 @@
+import { isAmbienceId, type AmbienceId } from './ambience';
 import { playAudioBuffer } from './audioAssetPlayer';
 import type { AudioCue } from './cueBridge';
 import { limiterCurve } from './outputLimiter';
+import { SHOUT_IDS, SHOUT_SOUNDS, type ShoutId, type ShoutKind } from './shoutBank';
 import { CUE_SOUNDS } from './soundBank';
-import { cueSamples, prepareSounds, songSamples } from './soundStore';
+import { ambienceSamples, cueSamples, prepareSounds, shoutSamples, songSamples } from './soundStore';
 import { BOSS_SONG_ID, ROTATION_SONG_IDS, SONG_IDS, type SongId } from './songs';
 import { SAMPLE_RATE } from './synthKit';
 import { VoiceLimiter } from './voiceLimiter';
+import type { LookId } from '../../session/playerIdentity';
 import {
-  DEFAULT_MASTER_VOLUME, LIMITER_RANGE, MUSIC_BUS_LEVEL, MUSIC_FADE_SECONDS, MUSIC_SCENE_LEVELS, SFX_BUS_LEVEL,
+  AMBIENCE_BUS_LEVEL, AMBIENCE_FADE_SECONDS, AMBIENCE_SCENE_LEVELS, SHOUT_VOICES, DEFAULT_MASTER_VOLUME, LIMITER_RANGE, MUSIC_BUS_LEVEL, MUSIC_FADE_SECONDS, MUSIC_SCENE_LEVELS, SFX_BUS_LEVEL,
   SONG_CHANGE_SECONDS, type MusicScene,
 } from './mixLevels';
 
@@ -16,6 +19,8 @@ export const AUDIO_SETTINGS_KEY = 'turenkifight.audio.v1';
 export const MUSIC_SONG_KEY = 'turenkifight.music.v1';
 /** The match songs already played in this round of the rotation. */
 export const MUSIC_PLAYED_KEY = 'turenkifight.music.played.v1';
+/** `off` when the player has switched the shouts off; the effects stay. */
+export const SHOUTS_STORAGE_KEY = 'turenkifight.shouts.v1';
 /** A hidden page fades out for this long before the audio clock is suspended. */
 export const PAGE_FADE_MS = 100;
 export type AudioSettings = { muted: boolean; volume: number };
@@ -32,6 +37,7 @@ type AudioDirectorOptions = {
   visibilityTarget?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null;
   /** Tests replace the song renderer; the game renders in a worker. */
   songRenderer?: (id: SongId) => Float32Array | Promise<Float32Array>;
+  ambienceRenderer?: (id: AmbienceId) => Float32Array | Promise<Float32Array>;
   random?: () => number;
 };
 
@@ -81,6 +87,14 @@ export class AudioDirector {
   private readonly target: AudioDirectorOptions['gestureTarget'];
   private readonly songRenderer: (id: SongId) => Float32Array | Promise<Float32Array>;
   private readonly random: () => number;
+  private readonly ambienceRenderer: (id: AmbienceId) => Float32Array | Promise<Float32Array>;
+  private ambienceBus: GainNode | null = null;
+  private ambienceId: AmbienceId | null = null;
+  private ambiencePlaying: { id: AmbienceId; source: AudioBufferSourceNode; level: GainNode } | null = null;
+  private ambienceRequested: AmbienceId | null = null;
+  private shoutsEnabled: boolean;
+  private readonly shoutBuffers = new Map<ShoutId, AudioBuffer>();
+  private shouting: { source: AudioScheduledSourceNode; end: number }[] = [];
   private currentSettings: AudioSettings;
   private context: AudioContextLike | null = null;
   private masterBus: GainNode | null = null;
@@ -128,7 +142,10 @@ export class AudioDirector {
       ? (typeof document === 'undefined' ? null : document) : options.visibilityTarget;
     this.page?.addEventListener('visibilitychange', this.onVisibility);
     this.songRenderer = options.songRenderer ?? songSamples;
+    this.ambienceRenderer = options.ambienceRenderer ?? ambienceSamples;
     this.random = options.random ?? Math.random;
+    try { this.shoutsEnabled = this.storage?.getItem(SHOUTS_STORAGE_KEY) !== 'off'; }
+    catch { this.shoutsEnabled = true; }
     this.currentSettings = readSettings(this.storage);
     this.matchSong = readSong(this.storage);
     this.played = readPlayed(this.storage);
@@ -210,6 +227,47 @@ export class AudioDirector {
     } catch (error) { this.reportAudioFailure('An audio cue failed; gameplay will continue silently.', error); }
   }
 
+  get shouts(): boolean { return this.shoutsEnabled; }
+
+  setShouts(enabled: boolean): void {
+    this.shoutsEnabled = enabled;
+    try { this.storage?.setItem(SHOUTS_STORAGE_KEY, enabled ? 'on' : 'off'); } catch { /* unavailable or quota-limited storage */ }
+    if (enabled) return;
+    for (const { source } of this.shouting) {
+      try { source.stop(); } catch { /* already ended */ }
+    }
+    this.shouting = [];
+  }
+
+  /** The voice of a costume. Few at once, so that a brawl does not turn into a choir. */
+  playShout(look: LookId, kind: ShoutKind): void {
+    if (!this.shoutsEnabled || !this.context || !this.sfxBus || this.disposed || this.hidden ||
+        this.currentSettings.muted || this.context.state !== 'running') return;
+    const now = this.context.currentTime;
+    this.shouting = this.shouting.filter(voice => voice.end > now);
+    if (this.shouting.length >= SHOUT_VOICES + (kind === 'ko' ? 1 : 0)) return;
+    const id: ShoutId = `${look}-${kind}`;
+    const seconds = Math.max(...SHOUT_SOUNDS[id].layers.map(layer => (layer.start ?? 0) + layer.duration));
+    try {
+      playAudioBuffer(this.context, this.sfxBus, this.buffer(this.shoutBuffers, id, shoutSamples),
+        (source, nodes) => {
+          this.shouting.push({ source, end: now + seconds });
+          this.track(source, nodes);
+        }, now + 0.004);
+    } catch (error) { this.reportAudioFailure('A shout failed; gameplay will continue silently.', error); }
+  }
+
+  /** The arena whose background is wanted, or none. */
+  get ambience(): AmbienceId | null { return this.ambienceId; }
+
+  /** Safe to call every frame: only a change of arena does anything. */
+  setAmbience(arena: string | null): void {
+    const id = isAmbienceId(arena) ? arena : null;
+    if (id === this.ambienceId) return;
+    this.ambienceId = id;
+    this.playAmbience();
+  }
+
   get musicScene(): MusicScene { return this.scene; }
   /** The song that plays, or that will play once it is rendered. */
   get musicSong(): SongId { return this.boss ? BOSS_SONG_ID : this.song; }
@@ -228,6 +286,7 @@ export class AudioDirector {
       if (this.scene === 'results') this.stopFlourish();
       this.scene = scene;
       this.applyMusicGain(MUSIC_FADE_SECONDS);
+      this.applyAmbienceGain(MUSIC_FADE_SECONDS);
     }
     this.boss = boss;
     if (newMatch) this.takeMatchSong();
@@ -275,6 +334,11 @@ export class AudioDirector {
     }
     this.loops.clear();
     this.playing = null;
+    this.ambiencePlaying = null;
+    this.shouting = [];
+    this.shoutBuffers.clear();
+    try { this.ambienceBus?.disconnect(); } catch { /* already disconnected */ }
+    this.ambienceBus = null;
     this.cueBuffers.clear();
     this.songBuffers.clear();
     for (const source of this.sources) {
@@ -316,6 +380,7 @@ export class AudioDirector {
     this.sources.clear();
     this.voiceNodes.clear();
     this.flourishSources.clear();
+    this.shouting = [];
     this.limiter.clear();
     setTimeout(() => {
       // The page may have come back, or the audio been disposed, during the fade.
@@ -340,10 +405,14 @@ export class AudioDirector {
 
   private startAudio(): void {
     this.playSong();
+    this.playAmbience();
     // Only the game's own renderer has a worker to warm up. Songs are rendered when first
     // needed, so that the ones not heard take no memory.
     if (this.songRenderer === songSamples) {
-      prepareSounds((Object.keys(CUE_SOUNDS) as AudioCue[]).map(id => ({ kind: 'cue' as const, id })));
+      prepareSounds([
+        ...(Object.keys(CUE_SOUNDS) as AudioCue[]).map(id => ({ kind: 'cue' as const, id })),
+        ...SHOUT_IDS.map(id => ({ kind: 'shout' as const, id })),
+      ]);
     }
   }
 
@@ -408,6 +477,73 @@ export class AudioDirector {
     // A source keeps its own buffer; a song heard again is copied from the rendered samples.
     for (const key of this.songBuffers.keys()) if (key !== id) this.songBuffers.delete(key);
     source.start(now);
+  }
+
+  /** Starts the arena's loop once it is rendered and fades the previous one out. */
+  private playAmbience(): void {
+    const id = this.ambienceId;
+    const context = this.context;
+    if (!context || this.disposed || this.hidden || context.state !== 'running') return;
+    if (id === null) { this.stopAmbience(); return; }
+    if (this.ambiencePlaying?.id === id || this.ambienceRequested === id) return;
+    const failed = (error: unknown): void => {
+      this.ambienceRequested = null;
+      this.reportAudioFailure('Arena sounds failed; gameplay will continue silently.', error);
+    };
+    const start = (samples: Float32Array): void => {
+      if (this.ambienceRequested === id) this.ambienceRequested = null;
+      // A later choice or a shutdown may have overtaken the render.
+      if (this.disposed || this.context !== context || this.ambienceId !== id || this.ambiencePlaying?.id === id) return;
+      try {
+        this.stopAmbience();
+        if (!this.ambienceBus) {
+          this.ambienceBus = context.createGain();
+          this.ambienceBus.connect(this.masterBus!);
+          this.ambienceBus.gain.setValueAtTime(AMBIENCE_BUS_LEVEL * AMBIENCE_SCENE_LEVELS[this.scene], context.currentTime);
+        }
+        const source = context.createBufferSource();
+        const level = context.createGain();
+        const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
+        buffer.getChannelData(0).set(samples);
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(level);
+        level.connect(this.ambienceBus);
+        level.gain.setValueAtTime(0.0001, context.currentTime);
+        level.gain.linearRampToValueAtTime(1, context.currentTime + AMBIENCE_FADE_SECONDS);
+        source.onended = () => {
+          this.loops.delete(source);
+          try { source.disconnect(); level.disconnect(); } catch { /* already disconnected */ }
+        };
+        this.loops.set(source, level);
+        this.ambiencePlaying = { id, source, level };
+        source.start(context.currentTime);
+      } catch (error) { failed(error); }
+    };
+    try {
+      this.ambienceRequested = id;
+      const samples = this.ambienceRenderer(id);
+      if (samples instanceof Float32Array) start(samples);
+      else void samples.then(start, failed);
+    } catch (error) { failed(error); }
+  }
+
+  private stopAmbience(): void {
+    const old = this.ambiencePlaying;
+    if (!old) return;
+    this.ambiencePlaying = null;
+    const now = this.context!.currentTime;
+    old.level.gain.cancelScheduledValues(now);
+    old.level.gain.setTargetAtTime(0, now, AMBIENCE_FADE_SECONDS / 4);
+    old.source.stop(now + AMBIENCE_FADE_SECONDS);
+  }
+
+  private applyAmbienceGain(timeConstant: number): void {
+    const gain = this.ambienceBus?.gain;
+    if (!gain) return;
+    const now = this.context?.currentTime ?? 0;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(AMBIENCE_BUS_LEVEL * AMBIENCE_SCENE_LEVELS[this.scene], now, timeConstant);
   }
 
   private track(source: AudioScheduledSourceNode, ownedNodes: readonly AudioNode[] = []): void {

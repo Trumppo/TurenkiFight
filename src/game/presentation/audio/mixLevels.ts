@@ -19,6 +19,18 @@ export const MUSIC_SCENE_LEVELS: Readonly<Record<MusicScene, number>> = {
   results: 0.22,
 };
 
+/**
+ * The arena's background loop: whole-loop RMS of the rendered samples, then its own bus. In a
+ * fight it lies over 9 dB under the music, and it shares master volume, mute and hidden page.
+ */
+export const AMBIENCE_LOUDNESS = 0.02;
+export const AMBIENCE_BUS_LEVEL = 1;
+export const AMBIENCE_SCENE_LEVELS: Readonly<Record<MusicScene, number>> = { lobby: 0.7, fight: 1, results: 0.5 };
+export const AMBIENCE_FADE_SECONDS = 1;
+
+/** Shouts at once; a knockout may be one more. */
+export const SHOUT_VOICES = 2;
+
 /** Time constant of a music level change, long enough to be heard as a fade and not a cut. */
 export const MUSIC_FADE_SECONDS = 0.25;
 
@@ -57,6 +69,6 @@ export const CUE_LIMITS: Readonly<Record<AudioCue, CueLimit>> = {
   // Each recharges for eight seconds, so two of one kind at once is plenty.
   'special-spin': normal(2), 'special-pounce': normal(2), 'special-quake': normal(2), 'special-staff': normal(2),
   'special-whistle': normal(2), 'special-handbag': normal(2), 'special-slide': normal(2), 'special-rush': normal(2),
-  ko: high(2), 'match-start': high(1), 'time-warning': high(1), 'match-end': high(1),
+  ko: high(2), 'match-start': high(1), 'time-warning': high(1), 'match-end': high(1), 'call-start': high(1),
   victory: high(1), defeat: high(1), confirm: high(1),
 };

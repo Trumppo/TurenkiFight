@@ -35,6 +35,8 @@ This file covers the creative work instead:
 - the special move animations in `public/assets/specials/`, drawn by `scripts/art/specials.mjs` with the
   fighters' own skeleton, and the eight special move sounds in `soundBank.ts`, original work with no
   third-party material, CC0 1.0,
+- the costume shouts (`shoutBank.ts`), the arena background loops (`ambience.ts`) and the announcer chime, all
+  synthesized at run time, original work with no recordings, samples or speech synthesis, CC0 1.0,
 - the audio candidates of the development listening page: the third-party files in `audio-lab/samples/`, which their authors
   published as CC0 1.0 (sources in `audio-lab/SOURCES.md`),
 - screenshots and visual captures under `docs/` and `artifacts/`.
