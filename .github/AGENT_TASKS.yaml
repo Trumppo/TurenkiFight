@@ -3378,3 +3378,25 @@ tasks:
     out_of_scope: [simulation, protocol, transport, sound-effects, sample-files]
     notes: "Owner request 2026-12-26. Do not merge without the owner."
     last_updated: "2026-12-26"
+
+  - id: PRACTICE-MODE
+    title: Local practice mode with a chosen opponent, items and a move list
+    assigned_role: coder-session
+    session_id: coder-session-20261226-practice-mode
+    status: review
+    priority: P1
+    specification: docs/PRACTICE_MODE.md
+    branch: logic/practice-mode
+    pull_request: ""
+    depends_on: []
+    scope: [src/game/simulation/practice.ts, src/game/presentation, index.html, src/style.css, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - No time limit, score or knockout; health and the guard cooldown come back
+      - The opponent stands, blocks or is a bot, as chosen
+      - Any item can be chosen; it does not time out and is replaced when thrown away
+      - The move list for the keyboard and a gamepad is visible during practice
+      - Keyboard and gamepad can leave to the lobby, which keeps its seats
+      - The match simulation and the protocol are unchanged
+    out_of_scope: [online, protocol, transport, step.ts, special-moves]
+    notes: "Owner approval 2026-12-26. Special moves and their cooldown reset are added once that work is merged. Do not merge without the owner."
+    last_updated: "2026-12-26"

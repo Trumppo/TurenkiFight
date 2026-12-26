@@ -19,7 +19,13 @@ import {
   KEYBOARD_BINDINGS, KEYBOARD_SLOTS, KeyboardMappingStore, bindingLabel, displayKey,
   keyboardPlayerInput, type KeyboardBinding, type KeyboardSlot,
 } from '../input/keyboardMapping';
-import { GAMEPAD_BUTTONS, gamepadPlayerInput } from '../input/gamepadMapping';
+import { GAMEPAD_BUTTONS, gamepadPlayerInput, withGamepads } from '../input/gamepadMapping';
+import {
+  PRACTICE_BEHAVIOURS, PRACTICE_OPPONENT, PRACTICE_PLAYER, createPracticeSession, setPracticeBehaviour, setPracticeItem,
+  stepPractice, type PracticeBehaviour, type PracticeSession,
+} from '../simulation/practice';
+import { ITEM_KINDS } from '../simulation/items';
+import { PRACTICE_BEHAVIOUR_NAMES, PracticePanel } from './practicePanel';
 import { botInput } from '../input/botPolicy';
 import { localBotSeed } from './localBotSeed';
 import {
@@ -196,6 +202,12 @@ export class StationScene extends Phaser.Scene {
   private matchOptions: LocalMatchOptions = loadMatchOptions();
   /** Running score of the current series (WP3); a lobby always starts a new one. */
   private series: SeriesState = newSeries(1);
+  /** A practice match while one is on; state is then its state. */
+  private practice?: PracticeSession;
+  /** The lobby seats to come back to. */
+  private practiceReturnIds: string[] = [];
+  private practicePanel?: PracticePanel;
+  private readonly practicePad = new PadMenuReader();
   private lastBotAdd = false;
   private lastBotRemove = false;
   private lastAllBots = false;
@@ -325,6 +337,9 @@ export class StationScene extends Phaser.Scene {
       }
       this.reducedMotionQuery = undefined;
       this.reducedMotionListener = undefined;
+      this.practicePanel?.destroy();
+      this.practicePanel = undefined;
+      this.practice = undefined;
       this.audioBridge?.reset();
       this.audio?.dispose();
       this.combatFeedbackGraphics?.destroy();
@@ -443,6 +458,7 @@ export class StationScene extends Phaser.Scene {
     // Explicit reset (Esc / HUD button). It runs before the other edge-triggered
     // actions and re-arms their "already handled" flags, so a held Start, Join
     // or bot key cannot immediately re-apply the action the reset just undid.
+    if (this.practice) this.readPracticePads(pads);
     const resetKey = this.keys.ESC.isDown;
     if (resetKey && !this.lastResetKey) this.resetLocal();
     this.lastResetKey = resetKey;
@@ -454,10 +470,16 @@ export class StationScene extends Phaser.Scene {
     this.lastKeyboardJoin = keyboardJoin;
     // B/V remain keyboard shortcuts for filling/removing bot slots.
     const addBot = this.keys.B.isDown;
-    if (addBot && !this.lastBotAdd) this.addBotSlot();
+    if (addBot && !this.lastBotAdd) {
+      if (this.practice) this.cyclePracticeBehaviour();
+      else this.addBotSlot();
+    }
     this.lastBotAdd = addBot;
     const removeBot = this.keys.V.isDown;
-    if (removeBot && !this.lastBotRemove) this.removeBotSlot();
+    if (removeBot && !this.lastBotRemove) {
+      if (this.practice) this.cyclePracticeItem();
+      else this.removeBotSlot();
+    }
     this.lastBotRemove = removeBot;
     const allBots = this.keys.O.isDown;
     if (allBots && !this.lastAllBots) this.startAllBotMatch();
@@ -495,6 +517,7 @@ export class StationScene extends Phaser.Scene {
     });
     for (const pad of pads) this.lastPadStart.set(pad.index, !!pad.buttons[GAMEPAD_BUTTONS.start]?.pressed);
     const start = this.keys.ENTER.isDown;
+    if (this.practice && start && !this.lastStart) this.restartPractice();
     if (((start && !this.lastStart) || padHostStart) && (this.state.phase === 'results' || this.canStartLocalMatch())) this.startLocalMatch();
     this.lastStart = start;
     // A finished match is terminal for the presentation loop. `step` keeps its
@@ -515,9 +538,13 @@ export class StationScene extends Phaser.Scene {
       const interval = 1000 / TICK_RATE;
       while (this.elapsedMs >= interval) {
         const previousPhase = this.state.phase;
-        this.state = step(this.state, this.readInputs(pads));
+        if (this.practice) {
+          this.practice = stepPractice(this.practice, this.readPracticeInputs(pads));
+          this.state = this.practice.state;
+        } else this.state = step(this.state, this.readInputs(pads));
         this.combatFeedback.observe(this.state);
-        if (previousPhase === 'fighting' || this.state.phase === 'fighting' || this.state.phase === 'results') {
+        // Practice has no results and no end, so it keeps no history.
+        if (!this.practice && (previousPhase === 'fighting' || this.state.phase === 'fighting' || this.state.phase === 'results')) {
           this.matchEvents.push(...this.state.events);
         }
         this.observeAudio(this.state);
@@ -569,6 +596,10 @@ export class StationScene extends Phaser.Scene {
    */
   private resetLocal(): void {
     if (!this.canResetLocal()) return;
+    if (this.practice) {
+      this.leavePractice();
+      return;
+    }
     const clearingLobby = this.state.phase === 'lobby';
     const clearingAllBotMatch = this.allBotMatch && !clearingLobby;
     const ids = clearingLobby || clearingAllBotMatch ? ['P1'] : this.state.fighters.map(fighter => fighter.id);
@@ -640,6 +671,124 @@ export class StationScene extends Phaser.Scene {
     this.combatFeedback.reset();
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
+  }
+
+  /** From the lobby: the host against one opponent, with the fighters chosen for P1 and P2. */
+  private startPractice(behaviour: PracticeBehaviour = 'stand'): void {
+    if (this.state.phase !== 'lobby') return;
+    this.practiceReturnIds = this.state.fighters.map(fighter => fighter.id);
+    this.botSeed = localBotSeed(window.location.search);
+    this.practice = createPracticeSession(this.practiceSetup(), behaviour);
+    this.presentPracticeStart();
+  }
+
+  private practiceSetup() {
+    const { botDifficulty, hazards } = this.matchOptions;
+    const arena = this.simulationArenaId();
+    return {
+      archetypes: lookArchetypes([PRACTICE_PLAYER, PRACTICE_OPPONENT], id => this.characterFor(id)),
+      ...(arena ? { arena } : {}),
+      botDifficulty, hazards,
+    };
+  }
+
+  /** Both back to their marks, with the same opponent and item. */
+  private restartPractice(): void {
+    if (!this.practice) return;
+    this.practice = createPracticeSession(this.practiceSetup(), this.practice.behaviour, this.practice.item);
+    this.presentPracticeStart();
+  }
+
+  private presentPracticeStart(): void {
+    this.state = this.practice!.state;
+    this.paused = false;
+    this.elapsedMs = 0;
+    this.audioBridge?.reset();
+    this.previous.clear();
+    this.hitFlash.clear();
+    this.combatFeedback.reset();
+    this.lastDrawTick = undefined;
+    this.lastHazardFeedbackTick = -1;
+    // What is held now started the practice; it does not act in it.
+    this.lastStart = this.keys?.ENTER?.isDown ?? false;
+    this.drawFighters();
+    this.fitCanvas();
+  }
+
+  private leavePractice(): void {
+    this.practice = undefined;
+    this.practicePanel?.hide();
+    this.practicePad.reset();
+    this.paused = false;
+    this.elapsedMs = 0;
+    this.state = this.createLobbyState(this.practiceReturnIds);
+    this.previous.clear();
+    this.hitFlash.clear();
+    this.combatFeedback.reset();
+    this.lastDrawTick = undefined;
+    this.lastHazardFeedbackTick = -1;
+    this.audioBridge?.reset();
+    this.audio?.director.setMusicScene('lobby');
+    this.lastStart = this.keys?.ENTER?.isDown ?? false;
+    this.drawFighters();
+    this.fitCanvas();
+  }
+
+  /**
+   * The practice panel takes room under the match. The new size is read first:
+   * `refresh` alone scales to the old one and then stores the new as seen.
+   */
+  private fitCanvas(): void {
+    this.scale.getParentBounds();
+    this.scale.refresh();
+  }
+
+  private cyclePracticeBehaviour(): void {
+    if (!this.practice) return;
+    const next = PRACTICE_BEHAVIOURS[(PRACTICE_BEHAVIOURS.indexOf(this.practice.behaviour) + 1) % PRACTICE_BEHAVIOURS.length]!;
+    this.practice = setPracticeBehaviour(this.practice, next);
+    this.drawFighters();
+  }
+
+  private cyclePracticeItem(): void {
+    if (!this.practice) return;
+    const items = [null, ...ITEM_KINDS];
+    this.choosePracticeItem(items[(items.indexOf(this.practice.item) + 1) % items.length]!);
+  }
+
+  private choosePracticeItem(item: PracticeSession['item']): void {
+    if (!this.practice) return;
+    this.practice = setPracticeItem(this.practice, item);
+    this.state = this.practice.state;
+    this.drawFighters();
+  }
+
+  /** LB and RB change the opponent and the item, Start restarts and View leaves. */
+  private readPracticePads(pads: readonly Gamepad[]): void {
+    for (const { action } of this.practicePad.read(pads)) {
+      if (action === 'previous-fighter') this.cyclePracticeBehaviour();
+      else if (action === 'next-fighter') this.cyclePracticeItem();
+    }
+    for (const pad of pads) {
+      const view = !!pad.buttons[GAMEPAD_BUTTONS.join]?.pressed;
+      const start = !!pad.buttons[GAMEPAD_BUTTONS.start]?.pressed;
+      const freshView = view && !this.lastJoinButtons.get(pad.index);
+      const freshStart = start && !this.lastPadStart.get(pad.index);
+      // Recorded here, so that the lobby does not read the same press again.
+      this.lastJoinButtons.set(pad.index, view);
+      this.lastPadStart.set(pad.index, start);
+      if (freshView) this.resetLocal();
+      else if (freshStart) this.restartPractice();
+    }
+  }
+
+  /** The keyboard player and every pad drive the player; the bot drives the opponent. */
+  private readPracticeInputs(pads: Gamepad[]): PlayerInput[] {
+    const keyboard = keyboardPlayerInput(PRACTICE_PLAYER, code => this.isKeyboardCodeDown(code),
+      this.keyboardStore.layoutFor(PRACTICE_PLAYER));
+    const inputs = [withGamepads(keyboard, pads)];
+    if (this.practice?.behaviour === 'bot') inputs.push(botInput(this.state, PRACTICE_OPPONENT, this.botSeed));
+    return inputs;
   }
 
   /** Fill P1-P8 with bots and immediately begin the countdown. */
@@ -1205,6 +1354,20 @@ export class StationScene extends Phaser.Scene {
       this.togglePause();
       pauseButton.blur();
     });
+    this.practicePanel = new PracticePanel({
+      behaviour: behaviour => {
+        if (this.practice) this.practice = setPracticeBehaviour(this.practice, behaviour);
+        this.drawFighters();
+      },
+      item: item => this.choosePracticeItem(item),
+      reset: () => this.restartPractice(),
+      leave: () => this.resetLocal(),
+    });
+    const practiceButton = document.getElementById('practice-match') as HTMLButtonElement | null;
+    practiceButton?.addEventListener('click', () => {
+      practiceButton.blur();
+      this.startPractice();
+    });
     allBotsButton?.addEventListener('click', () => {
       this.startAllBotMatch();
       allBotsButton.blur();
@@ -1334,6 +1497,10 @@ export class StationScene extends Phaser.Scene {
     if (keyboardEditor) keyboardEditor.hidden = this.state.phase !== 'lobby';
     if (this.state.phase !== 'lobby') this.keyboardCapture = undefined;
     if (this.state.phase !== 'results' && !document.getElementById('victory-reveal')?.hidden) this.hideVictoryReveal();
+    if (this.practice) {
+      this.renderPracticeHud(hud);
+      return;
+    }
     const seconds = Math.ceil(this.state.remainingTicks / TICK_RATE);
     const timerText = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
     if (hud.timer.textContent !== timerText) hud.timer.textContent = timerText;
@@ -1597,6 +1764,52 @@ export class StationScene extends Phaser.Scene {
     hud.status.classList.toggle('is-paused', this.paused && this.canPauseLocal());
     if (hud.status.getAttribute('aria-label') !== fullStatusText) hud.status.setAttribute('aria-label', fullStatusText);
     if (hud.status.title !== fullStatusText) hud.status.title = fullStatusText;
+  }
+
+  /** No clock and no score: two cards with health, and the practice panel. */
+  private renderPracticeHud(hud: NonNullable<StationScene['domHud']>): void {
+    const practice = this.practice!;
+    this.practicePanel?.show(practice.behaviour, practice.item, this.keyboardStore.layoutFor(PRACTICE_PLAYER));
+    const set = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
+    set(hud.timer, '∞');
+    const paused = this.paused;
+    const full = paused ? 'PRACTICE PAUSED · PRESS P OR RESUME'
+      : 'PRACTICE · ESC / VIEW: LOBBY · ENTER / START: RESTART · B / LB: OPPONENT · V / RB: ITEM';
+    set(hud.status, paused ? 'PRACTICE PAUSED' : 'PRACTICE');
+    hud.status.classList.remove('is-wave-lobby', 'is-results');
+    hud.status.classList.toggle('is-paused', paused);
+    hud.status.setAttribute('aria-label', full);
+    hud.status.title = full;
+    for (const panel of [hud.allBotsPanel, hud.lobbySummary, hud.seriesStatus, hud.waveStatus, hud.waveHelp, hud.zoneStatus]) {
+      if (panel) panel.hidden = true;
+    }
+    if (hud.resetButton) {
+      hud.resetButton.disabled = false;
+      hud.resetButton.title = 'Back to the lobby (Esc)';
+      hud.resetButton.setAttribute('aria-label', hud.resetButton.title);
+    }
+    if (hud.pauseButton) {
+      hud.pauseButton.disabled = false;
+      hud.pauseButton.textContent = paused ? 'RESUME' : 'PAUSE';
+      hud.pauseButton.setAttribute('aria-pressed', String(paused));
+    }
+    hud.playerList.classList.remove('mode-specific', 'has-alias');
+    for (const [id, nodes] of hud.players) {
+      const fighter = this.state.fighters.find(f => f.id === id);
+      nodes.root.hidden = !fighter;
+      nodes.root.classList.remove('is-empty', 'is-eliminated', 'is-zone-danger', 'is-lobby-slot', 'is-bot');
+      delete nodes.root.dataset.bot;
+      for (const control of [nodes.preview, nodes.alias, nodes.ready, nodes.action, nodes.character.parentElement!]) {
+        control.hidden = true;
+      }
+      if (!fighter) continue;
+      const name = id === PRACTICE_PLAYER ? this.displayIdentity(id)
+        : `${id} ${PRACTICE_BEHAVIOUR_NAMES[practice.behaviour].toUpperCase()}`;
+      set(nodes.name, name);
+      set(nodes.health, `HP ${fighter.health}`);
+      nodes.health.title = `HP ${fighter.health}`;
+      nodes.root.setAttribute('aria-label', `${name}, health ${fighter.health}`);
+    }
   }
 
   private gamepadSlotFor(id: string): number | undefined {

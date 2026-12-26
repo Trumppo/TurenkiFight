@@ -34,6 +34,8 @@ test('the arrow keys and Enter set up and start a match', async ({ page }) => {
   // Nothing can start yet, so the all-bot button is the first control in use.
   await expect(page.locator('#all-bots-match')).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#practice-match')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(page.locator('#game-mode')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#game-mode')).toHaveValue('last-man-standing');
@@ -71,6 +73,8 @@ test('a gamepad changes the settings, the arena and the fighter', async ({ page 
   await enterLocalGame(page, '/');
   await press(13);
   await expect(page.locator('#all-bots-match')).toBeFocused();
+  await press(13);
+  await expect(page.locator('#practice-match')).toBeFocused();
   await press(13);
   await press(15);
   await expect(page.locator('#game-mode')).toHaveValue('last-man-standing');
