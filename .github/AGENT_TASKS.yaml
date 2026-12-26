@@ -3409,6 +3409,7 @@ tasks:
     priority: P1
     specification: docs/SPECIAL_MOVES.md
     branch: logic/special-moves
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/274"
     depends_on: []
     scope: [src/game, server/ws, scripts/art, public/assets/specials, tests, docs, index.html, online.html, src/online.ts, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
     acceptance:
