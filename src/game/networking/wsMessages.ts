@@ -9,6 +9,7 @@ import type { EndReason, GameEvent, PlayerId } from '../simulation/types';
 import { MODE_IDS, MATCH_DURATION_MINUTES, type MatchDurationMinutes } from '../simulation/modes';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../simulation/arenas';
 import { isChosenBotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
+import { STAT_KEYS, type FighterStats } from '../simulation/matchStats';
 import { isChosenSeriesLength, winsNeeded, type ChosenSeriesLength, type SeriesState } from '../simulation/series';
 
 /**
@@ -34,6 +35,8 @@ export type SnapshotHz = (typeof SUPPORTED_SNAPSHOT_HZ)[number];
  * query, and an older client never sends it, so it never sees the message.
  */
 export const EVENTS_QUERY = 'events';
+/** The same way, `?stats=1` asks for a `match-stats` message before each `match-end`. */
+export const STATS_QUERY = 'stats';
 /** Every tick of the longest snapshot interval at its fullest. */
 const MAX_EVENTS_PER_MESSAGE = MAX_EVENTS_PER_BATCH * (TICK_RATE / SUPPORTED_SNAPSHOT_HZ[0]);
 
@@ -53,6 +56,7 @@ export const WS_SERVER_MESSAGE_KINDS = [
   'session-closed',
   'lobby-return',
   'series',
+  'match-stats',
 ] as const;
 export type WsServerMessageKind = (typeof WS_SERVER_MESSAGE_KINDS)[number];
 
@@ -84,7 +88,12 @@ export type WsMatchResult = {
 /** Server-authored name and costume of one slot. Slots without one wear their default. */
 export type WsPlayerIdentity = PlayerIdentity & { playerId: string };
 
+/** What the server counted for one fighter (`simulation/matchStats.ts`). */
+export type WsStatsRow = FighterStats & { playerId: PlayerId };
+
 export type WsServerMessage =
+  /** The finished match and, in a series, the sum so far. */
+  | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'match-stats'; match: WsStatsRow[]; series?: WsStatsRow[] }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'identities'; players: WsPlayerIdentity[] }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'welcome'; connectionId: string; roomId: string }
   | { version: typeof WS_SERVER_PROTOCOL_VERSION; kind: 'join-result'; accepted: boolean; playerIds: string[]; code?: string }
@@ -294,6 +303,22 @@ function parseSeries(value: Record<string, unknown>): WsServerMessage {
   return { version: WS_SERVER_PROTOCOL_VERSION, kind: 'series', length, played, standings: entries, winner };
 }
 
+function parseStatsRows(value: unknown): WsStatsRow[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PLAYERS_PER_FRAME) {
+    throw new Error('Malformed server message');
+  }
+  const seen = new Set<string>();
+  return value.map((entry: unknown) => {
+    if (!isRecord(entry) || !keys(entry, ['playerId', ...STAT_KEYS]) ||
+        !isSessionIdentifier(entry.playerId) || seen.has(entry.playerId) ||
+        !STAT_KEYS.every(key => nonnegative(entry[key]))) {
+      throw new Error('Malformed server message');
+    }
+    seen.add(entry.playerId);
+    return { playerId: entry.playerId, ...Object.fromEntries(STAT_KEYS.map(key => [key, entry[key]])) as FighterStats };
+  });
+}
+
 function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsServerMessage {
   if (!isRecord(value) || value.version !== WS_SERVER_PROTOCOL_VERSION || typeof value.kind !== 'string') {
     throw new Error('Unsupported server message');
@@ -359,6 +384,16 @@ function parseServerMessage(value: unknown, roster?: ReadonlySet<string>): WsSer
     }
     case 'series':
       return parseSeries(value);
+    case 'match-stats':
+      if (!keys(value, own(value, 'series') ? ['version', 'kind', 'match', 'series'] : ['version', 'kind', 'match'])) {
+        throw new Error('Malformed server message');
+      }
+      return {
+        version: WS_SERVER_PROTOCOL_VERSION,
+        kind: 'match-stats',
+        match: parseStatsRows(value.match),
+        ...(own(value, 'series') ? { series: parseStatsRows(value.series) } : {}),
+      };
     case 'match-start':
       if (!keys(value, own(value, 'matchId')
         ? ['version', 'kind', 'startTick', 'tickRate', 'snapshotHz', 'matchId']
