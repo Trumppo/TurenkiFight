@@ -124,7 +124,7 @@ function totalAttackTicks(move: Move): number {
  * current cooldown behind, so a nonzero residual cooldown is valid state and
  * must not be tied to `attackFrames`.
  */
-const MAX_ATTACK_TICKS = Math.max(...COMBAT_MOVES.map(totalAttackTicks));
+const MAX_ATTACK_TICKS = Math.max(...COMBAT_MOVES.filter(move => !isSpecialMove(move)).map(totalAttackTicks));
 
 /**
  * Every label `step()` can write into `previousButtons`: the enabled combat
@@ -215,7 +215,8 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
   if (has(x, 'thrownBy') !== has(x, 'thrownVx') || (has(x, 'carriedBy') && has(x, 'thrownBy'))) return null;
   if (has(x, 'thrownVx') && (!finite(x.thrownVx) ||
       ![BODY_THROW_SPEED_X, STANDING_THROW_SPEED_X].includes(Math.abs(x.thrownVx as number)))) return null;
-  if (!nonnegative(x.attackCooldown) || x.attackCooldown > MAX_ATTACK_TICKS) return null;
+  if (!nonnegative(x.attackCooldown) || x.attackCooldown > (isSpecialMove(x.special)
+      ? Math.max(MAX_ATTACK_TICKS, totalAttackTicks(x.special)) : MAX_ATTACK_TICKS)) return null;
   if (!coherentAttack(x.attackMove, x.attackFrames)) return null;
   if (!strings(x.hitTargets) || x.hitTargets.length > MAX_SNAPSHOT_FIGHTERS || !buttons(x.previousButtons)) return null;
 

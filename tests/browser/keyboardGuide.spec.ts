@@ -36,7 +36,7 @@ test('keyboard guide labels keyboard, gamepad and bot slots without obscuring th
   await expect(rows.nth(6)).toContainText('Torjunta');
   await expect(rows.nth(6).locator('td')).toHaveText(['F + SPACE', 'L + K', '—', '—', 'X + A / button 2 + 0']);
   await expect(rows.nth(7)).toContainText('Erikoisliike');
-  await expect(rows.nth(7).locator('td')).toHaveText(['G + SPACE', 'J + K', '-', '-', 'B + A / button 1 + 0']);
+  await expect(rows.nth(7).locator('td')).toHaveText(['G + SPACE', 'J + K', '—', '—', 'B + A / button 1 + 0']);
   await expect(rows.nth(8)).toContainText('Shift');
   await expect(rows.nth(9)).toContainText('Enter');
   await expect(rows.nth(10)).toContainText('Tauko / jatka');

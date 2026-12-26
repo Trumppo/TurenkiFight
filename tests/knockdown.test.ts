@@ -54,7 +54,8 @@ const held = (holder: string, x = 120): SimObject =>
 describe('knockdown triggers', () => {
   it('keeps the triggers and timings as data', () => {
     expect(KNOCKDOWN_MOVES).toEqual(
-      { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false, poke: false, sweep: true, heave: false });
+      { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false, poke: false, sweep: true, heave: false,
+        spin: false, pounce: true, quake: true, staff: false, whistle: false, handbag: false, slide: true, rush: false });
     expect(KNOCKDOWN_TICKS).toBe(72);
     expect(KNOCKDOWN_PROTECTION_TICKS).toBe(30);
   });

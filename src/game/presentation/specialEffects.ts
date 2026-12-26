@@ -158,12 +158,20 @@ function drawDaze(air: Graphics, fighter: Fighter, tick: number, still: boolean)
   }
 }
 
+/** Half-width of the sparkle per row away from its middle: thin points, so it is no plus sign. */
+const STAR_ROWS = { small: [5, 3, 1, 1, 0, 0], big: [7, 4, 2, 1, 1, 0, 0, 0] } as const;
+
 /** A four-pointed star: the special move is charged. */
 function drawReady(air: Graphics, at: { x: number; y: number }, tick: number, still: boolean): void {
-  const big = !still && Math.floor(tick / 20) % 2 === 1;
-  const x = Math.round(at.x), y = Math.round(at.y), r = big ? 5 : 4;
-  air.fillStyle(0x101820, 1).fillRect(x - 2, y - r - 1, 5, r * 2 + 3).fillRect(x - r - 1, y - 2, r * 2 + 3, 5);
-  air.fillStyle(0x6cf2ff, 1).fillRect(x - 1, y - r, 3, r * 2 + 1).fillRect(x - r, y - 1, r * 2 + 1, 3);
+  const rows = STAR_ROWS[!still && Math.floor(tick / 20) % 2 === 1 ? 'big' : 'small'];
+  const x = Math.round(at.x), y = Math.round(at.y), last = rows.length - 1;
+  const each = (draw: (dy: number, half: number) => void) => {
+    for (let dy = -last; dy <= last; dy++) draw(dy, rows[Math.abs(dy)]!);
+  };
+  air.fillStyle(0x101820, 1);
+  each((dy, half) => air.fillRect(x - half - 1, y + dy - 1, half * 2 + 3, 3));
+  air.fillStyle(0x6cf2ff, 1);
+  each((dy, half) => air.fillRect(x - half, y + dy, half * 2 + 1, 1));
   air.fillStyle(0xffffff, 1).fillRect(x - 1, y - 1, 3, 3);
 }
 

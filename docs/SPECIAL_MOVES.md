@@ -42,6 +42,10 @@ Times are ticks (60 per second), distances logical px. "Reach" is ahead / behind
 - **Ready mark:** a blue star beside the fighter's name tag, pulsing. Still with reduced motion or effects off, which also reduce each move to the outline of its hit area.
 - One synthesizer sound per move, heard when it starts.
 
+## Practice mode
+
+The move list shows the special move of the costume worn, with its keys and pad buttons. The player's move is ready again as soon as it ends, and a daze has no immunity after it; a bot opponent recharges as in a match ([PRACTICE_MODE.md](PRACTICE_MODE.md)).
+
 ## Network and bots
 
 - No protocol version or transport change. Snapshots gain the optional fighter fields `special`, `specialCooldown` and `dazeFrames`, and events may carry the eight move names. A state without specials has the same bytes as before. Host and players must run the same build.

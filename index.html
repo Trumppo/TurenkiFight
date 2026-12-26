@@ -112,11 +112,21 @@
           <p class="victory-skip">PRESS ANY KEY OR CLICK TO CONTINUE</p>
         </section>
       </div>
+      <section id="practice-panel" class="practice-panel menu-panel" aria-label="Practice" hidden>
+        <div class="practice-controls">
+          <label>OPPONENT <kbd>B</kbd> <kbd>LB</kbd> <select id="practice-behaviour" aria-label="Practice opponent"></select></label>
+          <label>ITEM <kbd>V</kbd> <kbd>RB</kbd> <select id="practice-item" aria-label="Practice item"></select></label>
+          <button id="practice-reset" type="button">RESTART <kbd>Enter</kbd> <kbd>Start</kbd></button>
+          <button id="practice-leave" type="button">LOBBY <kbd>Esc</kbd> <kbd>View</kbd></button>
+        </div>
+        <ul id="practice-moves" class="practice-moves" aria-label="Moves: keyboard and gamepad"></ul>
+      </section>
       <section id="lobby-actions" class="lobby-actions menu-panel" aria-label="Local match actions">
         <p id="lobby-summary" class="lobby-summary" aria-live="polite"></p>
         <div class="lobby-go">
           <button id="start-match" class="lobby-start" type="button">START MATCH</button>
           <button id="all-bots-match" type="button" aria-label="Start an all-bot match. P1 is bot-driven. Keyboard shortcut O.">ALL BOTS · P1 BOT <kbd>O</kbd></button>
+          <button id="practice-match" type="button">PRACTICE</button>
         </div>
         <div class="menu-groups">
           <fieldset class="menu-group">
