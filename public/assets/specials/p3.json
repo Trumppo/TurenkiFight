@@ -1,0 +1,180 @@
+{
+ "frames": [
+  {
+   "filename": "p3 (special) 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 100,
+   "hand": {
+    "x": 111,
+    "y": 19,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p3 (special) 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 166.66666666666666,
+   "hand": {
+    "x": 104,
+    "y": 12,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p3 (special) 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 50,
+   "hand": {
+    "x": 116,
+    "y": 100,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p3 (special) 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 216.66666666666666,
+   "hand": {
+    "x": 115,
+    "y": 102,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p3 (special) 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 183.33333333333334,
+   "hand": {
+    "x": 123,
+    "y": 65,
+    "angle": 45,
+    "front": true
+   }
+  }
+ ],
+ "meta": {
+  "app": "TurenkiFight scripts/art/specials.mjs",
+  "version": "1.0",
+  "image": "p3.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 800,
+   "h": 112
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "special",
+    "from": 0,
+    "to": 4,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "pivot",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 80,
+       "y": 108,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

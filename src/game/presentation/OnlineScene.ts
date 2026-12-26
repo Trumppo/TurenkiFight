@@ -28,6 +28,7 @@ import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } fro
 import { TeamFieldMarks } from './teamMarker';
 import { CombatFeedbackState } from './combatFeedback';
 import { effectsLevel } from './effectsSettings';
+import { drawSpecials, type SpecialDrawn } from './specialEffects';
 import { applyShake, shakeFor, type ShakePlan } from './impactEffects';
 import type { PlayerIdentity } from '../session/playerIdentity';
 
@@ -70,6 +71,9 @@ export class OnlineScene extends Phaser.Scene {
   private nameTags = new Map<string, Phaser.GameObjects.Text>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
   private readonly fighterArt = new FighterArt(this);
+  private specialGround?: Phaser.GameObjects.Graphics;
+  private specialAir?: Phaser.GameObjects.Graphics;
+  private specialDrawn: SpecialDrawn = { ready: [], dazed: [], moves: [] };
   private stationLayers?: StationLayers;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
@@ -460,7 +464,18 @@ export class OnlineScene extends Phaser.Scene {
     }
     if (state) this.fighterArt.placeCarried(state.fighters);
     this.fighterArt.drawStars(state?.tick ?? 0, reducedMotion);
+    this.specialGround ??= this.add.graphics().setDepth(120);
+    this.specialAir ??= this.add.graphics().setDepth(999_000);
+    this.specialDrawn = drawSpecials(this.specialGround, this.specialAir, state,
+      fighter => localFighterMarkerPosition(fighter, fighter.id,
+        sheetKoAnchor(this, this.controller.identities.get(fighter.id)?.look ?? fighter.id)),
+      reducedMotion, effectsLevel());
     this.itemPresentation?.draw(state);
+  }
+
+  /** Read-only special move draw diagnostics for browser checks. */
+  debugSpecials(): SpecialDrawn {
+    return this.specialDrawn;
   }
 
   private drawZone(state: GameState | null): void {

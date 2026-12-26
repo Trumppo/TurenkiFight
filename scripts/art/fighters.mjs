@@ -507,6 +507,8 @@ export function renderPose(spec, look = LOOKS.P1) {
   part(img, 'skin', [cap(lerp(pose.chest, pose.neck, 0.55), pose.neck, B.neck ?? B.chest * 0.45, (B.neck ?? B.chest * 0.45) * 0.9)], { dim: 1 });
   drawHead(img, pose);
   drawArm(img, pose, 'near');
+  // Something held or swung in this pose, placed on the fists.
+  pose.prop?.(kit(img, pose), { near: solveArm(pose.near).fist, far: solveArm(pose.far).fist });
   outline(img);
   return img;
 }
@@ -516,7 +518,7 @@ export function renderPose(spec, look = LOOKS.P1) {
  * cell coordinates, so a frame reads like a storyboard. "near" is the rear,
  * viewer-side arm and leg; "far" is the lead side.
  */
-function pose({ p, c, neck, nh, fh, na, fa, ns, fs, nb = 1, fb = 1, nk = -1, fk = -1, nf, ff, nfist, ffist, ...rest }) {
+export function pose({ p, c, neck, nh, fh, na, fa, ns, fs, nb = 1, fb = 1, nk = -1, fk = -1, nf, ff, nfist, ffist, ...rest }) {
   const up = unit(p, c);
   const n = neck ?? [c[0] + up[0] * 11.5 + 1.5, c[1] + up[1] * 11.5];
   return {

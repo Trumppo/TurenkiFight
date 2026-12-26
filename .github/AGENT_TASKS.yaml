@@ -3378,3 +3378,23 @@ tasks:
     out_of_scope: [simulation, protocol, transport, sound-effects, sample-files]
     notes: "Owner request 2026-12-26. Do not merge without the owner."
     last_updated: "2026-12-26"
+
+  - id: SPECIAL-MOVES
+    title: One special move per costume (kick and jump)
+    assigned_role: coder-session
+    session_id: coder-session-20261226-special-moves
+    status: review
+    priority: P1
+    specification: docs/SPECIAL_MOVES.md
+    branch: logic/special-moves
+    depends_on: []
+    scope: [src/game, server/ws, scripts/art, public/assets/specials, tests, docs, index.html, online.html, src/online.ts, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Kick and jump start the own special move, about 8 s of recharge and a visible ready mark
+      - Eight moves by costume; guard, knockdown protection, teams and the boss apply and no lock can be chained
+      - Values are data, bots use the moves and no costume or type dominates in measured bot matches
+      - Local and online play, snapshot validation and prediction handle the moves
+      - Own poses, effects and synthesizer sounds; controls documented on both pages and in the LAN guides
+    out_of_scope: [protocol-version, transport, lobby-redesign, training-mode]
+    notes: "Owner decision 2026-12-26. Do not merge without the owner."
+    last_updated: "2026-12-26"

@@ -1,0 +1,152 @@
+{
+ "frames": [
+  {
+   "filename": "p2 (special) 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 133.33333333333334,
+   "hand": {
+    "x": 114,
+    "y": 78,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p2 (special) 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 200,
+   "hand": {
+    "x": 109,
+    "y": 24,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p2 (special) 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 300,
+   "hand": {
+    "x": 84,
+    "y": 27,
+    "angle": 45,
+    "front": true
+   }
+  },
+  {
+   "filename": "p2 (special) 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 112
+   },
+   "duration": 233.33333333333334,
+   "hand": {
+    "x": 116,
+    "y": 73,
+    "angle": 45,
+    "front": true
+   }
+  }
+ ],
+ "meta": {
+  "app": "TurenkiFight scripts/art/specials.mjs",
+  "version": "1.0",
+  "image": "p2.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 640,
+   "h": 112
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "special",
+    "from": 0,
+    "to": 3,
+    "direction": "forward"
+   }
+  ],
+  "slices": [
+   {
+    "name": "pivot",
+    "color": "#0000ffff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 80,
+       "y": 108,
+       "w": 1,
+       "h": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

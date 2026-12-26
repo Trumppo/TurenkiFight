@@ -4,6 +4,7 @@
  * snapshot carries, so local and online play hear the same. Read-only and pure.
  */
 import { isGuarding } from '../../simulation/closeCombat';
+import { isSpecialMove } from '../../simulation/specials';
 import type { Fighter, GameState } from '../../simulation/types';
 import type { AudioCue } from './cueBridge';
 
@@ -34,6 +35,8 @@ export function fighterCues(previous: GameState, state: GameState): AudioCue[] {
   for (const fighter of state.fighters) {
     const old = before.get(fighter.id);
     if (!old) continue;
+    // Heard when the move starts; its sound carries its own timing.
+    if (old.attackMove !== fighter.attackMove && isSpecialMove(fighter.attackMove)) cues.push(`special-${fighter.attackMove}`);
     const inHands = fighter.carriedBy !== undefined || fighter.thrownBy !== undefined;
     if ((!old.throwFrames && fighter.throwFrames) || (!old.grabFrames && fighter.grabFrames)) cues.push('grab');
     if (old.thrownBy === undefined && fighter.thrownBy !== undefined) cues.push('body-throw');
@@ -44,7 +47,7 @@ export function fighterCues(previous: GameState, state: GameState): AudioCue[] {
       cues.push('knockdown');
     }
     // A body being lifted leaves the floor without jumping.
-    if (old.z <= 0 && fighter.z > 0 && !inHands) cues.push('jump');
+    if (old.z <= 0 && fighter.z > 0 && !inHands && fighter.attackMove !== 'pounce') cues.push('jump');
     if (!isGuarding(old) && isGuarding(fighter)) cues.push('guard');
     if (blocked(old, fighter, before, state.fighters)) cues.push('block');
   }

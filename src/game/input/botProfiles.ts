@@ -104,6 +104,8 @@ export const BOT_TUNING = {
   /** A standing opponent this close on x may be walked up to and thrown. */
   standingGrabApproach: 40,
   standingGrabPeriod: 24,
+  /** Ticks per decision about using a ready special move. */
+  specialPeriod: 30,
   /** A guard only loses to a throw. */
   guardedGrabChance: 0.8,
 } as const;
@@ -122,6 +124,8 @@ export type BotProfile = {
   /** Share of noticed threats it steps or hops out of. */
   readonly dodgeChance: number;
   readonly guardChance: number;
+  /** Share of decision windows in which a ready special move in reach is used. */
+  readonly specialChance: number;
   readonly standingGrabChance: number;
   readonly bodyGrabChance: number;
   /** Manhattan px within which a downed opponent is worth picking up. */
@@ -145,35 +149,35 @@ export const BOT_PROFILES: Readonly<Record<BotPersonality, BotProfile>> = {
   /** Comes straight at you and keeps hitting. */
   brawler: {
     tactics: { press: 0.55, flank: 0.3, circle: 0.1, space: 0.05 },
-    aggression: 0.85, mistakeChance: 0.08, reactionTicks: 5, dodgeChance: 0.15, guardChance: 0.2,
+    aggression: 0.85, mistakeChance: 0.08, reactionTicks: 5, dodgeChance: 0.15, guardChance: 0.2, specialChance: 0.6,
     standingGrabChance: 0.12, bodyGrabChance: 0.5, bodyGrabRadius: 64, itemRadius: 110, itemChance: 0.5, itemBeforeFightRadius: 0,
     jumpInChance: 0.1, approachJumpChance: 0.4, evasiveJumpChance: 0.3, bounceChance: 0.08,
   },
   /** Circles, backs off, guards and steps out of the way. */
   dodger: {
     tactics: { press: 0.15, flank: 0.25, circle: 0.3, space: 0.3 },
-    aggression: 0.65, mistakeChance: 0.08, reactionTicks: 3, dodgeChance: 0.6, guardChance: 0.4,
+    aggression: 0.65, mistakeChance: 0.08, reactionTicks: 3, dodgeChance: 0.6, guardChance: 0.4, specialChance: 0.5,
     standingGrabChance: 0.06, bodyGrabChance: 0.35, bodyGrabRadius: 64, itemRadius: 110, itemChance: 0.45, itemBeforeFightRadius: 0,
     jumpInChance: 0.06, approachJumpChance: 0.3, evasiveJumpChance: 0.7, bounceChance: 0.2,
   },
   /** Goes across the whole arena for items and uses them. */
   collector: {
     tactics: { press: 0.3, flank: 0.3, circle: 0.2, space: 0.2 },
-    aggression: 0.65, mistakeChance: 0.12, reactionTicks: 5, dodgeChance: 0.25, guardChance: 0.2,
+    aggression: 0.65, mistakeChance: 0.12, reactionTicks: 5, dodgeChance: 0.25, guardChance: 0.2, specialChance: 0.5,
     standingGrabChance: 0.08, bodyGrabChance: 0.4, bodyGrabRadius: 64, itemRadius: 400, itemChance: 1, itemBeforeFightRadius: 120,
     jumpInChance: 0.07, approachJumpChance: 0.4, evasiveJumpChance: 0.4, bounceChance: 0.12,
   },
   /** Throws whatever it can get hold of: items, bodies and opponents. */
   thrower: {
     tactics: { press: 0.3, flank: 0.3, circle: 0.25, space: 0.15 },
-    aggression: 0.65, mistakeChance: 0.12, reactionTicks: 5, dodgeChance: 0.2, guardChance: 0.2,
+    aggression: 0.65, mistakeChance: 0.12, reactionTicks: 5, dodgeChance: 0.2, guardChance: 0.2, specialChance: 0.5,
     standingGrabChance: 0.35, bodyGrabChance: 0.9, bodyGrabRadius: 110, itemRadius: 220, itemChance: 0.8, itemBeforeFightRadius: 0,
     jumpInChance: 0.06, approachJumpChance: 0.3, evasiveJumpChance: 0.4, bounceChance: 0.08,
   },
   /** Bounces around and attacks from the air. */
   jumper: {
     tactics: { press: 0.3, flank: 0.25, circle: 0.35, space: 0.1 },
-    aggression: 0.7, mistakeChance: 0.12, reactionTicks: 5, dodgeChance: 0.25, guardChance: 0.12,
+    aggression: 0.7, mistakeChance: 0.12, reactionTicks: 5, dodgeChance: 0.25, guardChance: 0.12, specialChance: 0.55,
     standingGrabChance: 0.08, bodyGrabChance: 0.4, bodyGrabRadius: 64, itemRadius: 110, itemChance: 0.5, itemBeforeFightRadius: 0,
     jumpInChance: 0.28, approachJumpChance: 0.85, evasiveJumpChance: 0.8, bounceChance: 0.6,
   },
@@ -186,7 +190,7 @@ export const BOT_PROFILES: Readonly<Record<BotPersonality, BotProfile>> = {
  * walking straight in. Normal changes nothing.
  */
 type ScaledBy = 'aggression' | 'dodgeChance' | 'guardChance' | 'standingGrabChance' | 'bodyGrabChance'
-  | 'itemChance' | 'jumpInChance';
+  | 'itemChance' | 'jumpInChance' | 'specialChance';
 export type BotDifficultyTuning = {
   readonly times: Readonly<Partial<Record<ScaledBy, number>>>;
   readonly plus: Readonly<{ mistakeChance?: number; reactionTicks?: number }>;
@@ -198,7 +202,7 @@ export const BOT_DIFFICULTIES: Readonly<Record<Exclude<BotDifficulty, 'normal'>,
   easy: {
     times: {
       aggression: 0.5, dodgeChance: 0.3, guardChance: 0.25, standingGrabChance: 0.4, bodyGrabChance: 0.5,
-      itemChance: 0.6, jumpInChance: 0.5,
+      itemChance: 0.6, jumpInChance: 0.5, specialChance: 0.4,
     },
     plus: { mistakeChance: 0.2, reactionTicks: 8 },
   },
@@ -209,7 +213,7 @@ export const BOT_DIFFICULTIES: Readonly<Record<Exclude<BotDifficulty, 'normal'>,
   hard: {
     times: {
       aggression: 1.4, dodgeChance: 1.3, guardChance: 1.4, standingGrabChance: 0.5, bodyGrabChance: 0.5,
-      jumpInChance: 2,
+      jumpInChance: 2, specialChance: 1.4,
     },
     plus: { mistakeChance: -0.08, reactionTicks: -4 },
     press: 0.75,

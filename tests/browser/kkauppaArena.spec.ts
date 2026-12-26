@@ -266,8 +266,9 @@ test('station keeps default state bytes and has no shelf band', async ({ page })
     scene.scene.pause('StationScene');
     scene.startLocalMatch();
     const actual = scene.state;
-    // The default costumes carry their fighter type: P1 reach, P2 balanced (N2).
-    const expected = simulation.createState(['P1', 'P2'], 'countdown', { archetypes: { P1: 'reach' } });
+    // The default costumes carry their fighter type (P1 reach, P2 balanced, N2) and special move.
+    const expected = simulation.createState(['P1', 'P2'], 'countdown',
+      { archetypes: { P1: 'reach' }, specials: { P1: 'spin', P2: 'pounce' } });
     scene.arenaTelegraph.update(0, actual.phase === 'fighting', actual.arena);
     return {
       arena: actual.arena,

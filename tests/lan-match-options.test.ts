@@ -7,7 +7,7 @@ import {
   type ClientSessionEnvelope,
   type RoomConfiguration,
 } from '../src/game/session/sessionEnvelope';
-import { lookArchetypes } from '../src/game/session/playerIdentity';
+import { lookArchetypes, lookSpecials } from '../src/game/session/playerIdentity';
 import { COUNTDOWN_TICKS, createState, step } from '../src/game/simulation/step';
 import type { GameState } from '../src/game/simulation/types';
 import { AuthoritativeWsSession, DEFAULT_WAVE_BOT_SEED } from '../server/ws/authoritativeWsSession';
@@ -101,7 +101,7 @@ describe('match options in a room', () => {
     const ids = ['P1', 'P2', 'P3', 'P4'];
     let expected = createState({
       ids, phase: 'countdown', durationMinutes: 1, botDifficulty: 'easy', items: false,
-      archetypes: lookArchetypes(ids, id => id),
+      archetypes: lookArchetypes(ids, id => id), specials: lookSpecials(ids, id => id),
     });
     for (let tick = 0; tick < COUNTDOWN_TICKS + 900; tick += 1) {
       expected = step(expected, ['P2', 'P3', 'P4'].map(id => botInput(expected, id, DEFAULT_WAVE_BOT_SEED)));

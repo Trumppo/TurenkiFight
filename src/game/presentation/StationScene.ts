@@ -8,7 +8,7 @@ import {
 } from './localFighterArt';
 import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
 import { preloadStationLayers, StationLayers } from './stationLayers';
-import { isLookId, LOOK_IDS, lookArchetypes, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
+import { isLookId, LOOK_IDS, lookArchetypes, lookSpecials, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPose';
 import { createRetroP1Textures } from './retroPrototype';
@@ -46,6 +46,7 @@ import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHa
 import { StationEventPresentation } from './stationEvent';
 import { CombatFeedbackState } from './combatFeedback';
 import { effectsLevel } from './effectsSettings';
+import { drawSpecials, type SpecialDrawn } from './specialEffects';
 import { applyShake, shakeFor, type PunchReason, type ShakePlan } from './impactEffects';
 
 const PLAYER_IDS = Array.from({ length: MAX_PLAYERS }, (_, index) => `P${index + 1}`);
@@ -143,6 +144,9 @@ export class StationScene extends Phaser.Scene {
   private shadows = new Map<string, Phaser.GameObjects.Ellipse>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
   private readonly fighterArt = new FighterArt(this);
+  private specialGround?: Phaser.GameObjects.Graphics;
+  private specialAir?: Phaser.GameObjects.Graphics;
+  private specialDrawn: SpecialDrawn = { ready: [], dazed: [], moves: [] };
   private stationLayers?: StationLayers;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
@@ -620,8 +624,9 @@ export class StationScene extends Phaser.Scene {
     this.botSeed = localBotSeed(window.location.search);
     this.state = createState(ids, 'countdown', {
       mode: this.selectedMode,
-      // The costume decides the fighter type for the whole match.
+      // The costume decides the fighter type and special move for the whole match.
       archetypes: lookArchetypes(ids, id => this.characterFor(id)),
+      specials: lookSpecials(ids, id => this.characterFor(id)),
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
       ...localMatchSetup(this.matchOptions),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
@@ -1020,6 +1025,7 @@ export class StationScene extends Phaser.Scene {
     }
     this.fighterArt.placeCarried(this.state.fighters);
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
+    this.drawSpecialEffects(reducedMotion);
     this.bossBanner.update(this, this.state, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);
@@ -1028,6 +1034,20 @@ export class StationScene extends Phaser.Scene {
     this.applyPunch(reducedMotion);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion, effectsLevel());
     this.renderDomHud();
+  }
+
+  private drawSpecialEffects(reducedMotion: boolean): void {
+    // Under the fighters and above them; both belong to the scene that made them.
+    this.specialGround ??= this.add.graphics().setDepth(120);
+    this.specialAir ??= this.add.graphics().setDepth(999_000);
+    this.specialDrawn = drawSpecials(this.specialGround, this.specialAir, this.state,
+      fighter => localFighterMarkerPosition(fighter, fighter.id, sheetKoAnchor(this, this.characterFor(fighter.id))),
+      reducedMotion, effectsLevel());
+  }
+
+  /** Read-only special move draw diagnostics for browser checks. */
+  debugSpecials(): SpecialDrawn {
+    return this.specialDrawn;
   }
 
   /** Read-only item draw diagnostics for browser visual QA. */
@@ -1294,8 +1314,8 @@ export class StationScene extends Phaser.Scene {
         header.insertBefore(cell, header.cells[3] ?? null);
       }
       const rows = Array.from(table.tBodies[0]?.rows ?? []);
-      // The key rows and the two chord rows have a column per keyboard player.
-      for (const row of rows.slice(0, 7)) {
+      // The key rows and the three chord rows have a column per keyboard player.
+      for (const row of rows.slice(0, 8)) {
         row.insertCell(3);
         row.insertCell(4);
       }
@@ -1314,6 +1334,7 @@ export class StationScene extends Phaser.Scene {
         [layout.moveY[0], layout.moveX[0], layout.moveY[1], layout.moveX[1]].filter(Boolean).map(displayKey).join(' / ') || '—',
         displayKey(layout.jump) || '—', displayKey(layout.punch) || '—', displayKey(layout.kick) || '—',
         displayKey(layout.jumpkick) || '—', chord(layout.punch, layout.kick), chord(layout.punch, layout.jump),
+        chord(layout.kick, layout.jump),
       ];
       values.forEach((value, index) => {
         const cell = rows[index]?.cells[column];
