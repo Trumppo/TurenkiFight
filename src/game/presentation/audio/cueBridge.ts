@@ -1,12 +1,14 @@
-import type { GameEvent, GameState, ObjectKind, SpecialMove } from '../../simulation/types';
+import type { GameEvent, GameState, ObjectKind, PlayerId, SpecialMove } from '../../simulation/types';
 import { itemTransitions, rememberItems } from '../itemTransitions';
 import { fighterCues } from './combatCues';
+import type { ShoutKind } from './shoutBank';
+import { Shouts } from './shouts';
 import { snapshotTransitions } from '../snapshotTransitions';
 import { bossView } from '../waveBoss';
 
 export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'join' |
   'match-start' | 'time-warning' | 'match-end' | 'victory' | 'confirm' |
-  'item-pickup' | 'item-throw' | 'item-break' | 'item-expire' | 'racket-hit' | 'shop-bell' | 'station-train' |
+  'call-start' | 'item-pickup' | 'item-throw' | 'item-break' | 'item-expire' | 'racket-hit' | 'shop-bell' | 'station-train' |
   'train-horn' | 'train-pass' | 'letka-call' | 'letka-stomp' | 'moped-buzz' | 'moped-pass' |
   'school-bell' | 'rush-feet' |
   'umbrella-hit' | 'broom-hit' | 'chair-crash' | 'crate-clatter' |
@@ -39,13 +41,16 @@ export class CueBridge {
   private previous: GameState | null = null;
   private readonly seenEvents = new Set<string>();
   private readonly recentEventKeys: string[] = [];
+  private readonly shouts: Shouts | null;
 
   /**
    * `sparseEvents` is for online snapshots, which skip most event ticks: combat
    * and match-start cues are then read from state changes instead of events.
    */
   constructor(private readonly emit: (cue: AudioCue) => void, private readonly announceInitialRoster = false,
-    private readonly sparseEvents = false) {}
+    private readonly sparseEvents = false, shout?: (fighter: PlayerId, kind: ShoutKind) => void) {
+    this.shouts = shout ? new Shouts(shout) : null;
+  }
 
   /**
    * `delivered` is every event since the last call, from a server that sends
@@ -53,6 +58,8 @@ export class CueBridge {
    */
   observe(state: GameState, delivered: readonly GameEvent[] | null = null): void {
     const previous = this.previous;
+    // The announcer calls the match as its countdown begins.
+    if (state.phase === 'countdown' && previous?.phase !== 'countdown') this.emit('call-start');
     if (this.sparseEvents && previous && !delivered) {
       for (const transition of snapshotTransitions(previous, state)) {
         if (transition.type === 'hit') {
@@ -84,6 +91,7 @@ export class CueBridge {
       const known = new Set(previous.fighters.map(fighter => fighter.id));
       for (const fighter of state.fighters) if (!known.has(fighter.id)) this.emit('join');
       for (const cue of fighterCues(previous, state)) this.emit(cue);
+      this.shouts?.observe(previous, state);
       if (previous.remainingTicks > 600 && state.remainingTicks <= 600 && state.remainingTicks > 0) this.emit('time-warning');
       if (previous.phase === 'results' && state.phase !== 'results') this.emit('confirm');
       // The boss wave is announced once, when its pause begins.
@@ -101,5 +109,6 @@ export class CueBridge {
     this.previous = null;
     this.seenEvents.clear();
     this.recentEventKeys.length = 0;
+    this.shouts?.reset();
   }
 }

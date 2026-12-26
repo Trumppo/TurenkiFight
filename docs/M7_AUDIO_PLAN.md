@@ -150,6 +150,25 @@ The owner liked the three songs of 2f and asked for more. This replaces the song
   stop button) or `/sounds.html` (Song buttons, through the game's own mix).
 - **Not listened to:** the agent cannot hear the songs. Taste and balance by ear are the owner's to judge.
 
+## 2h. AMBIENCE-VOICES, 2026-12-26: shouts, arena backgrounds and announcer calls
+
+Presentation only; the simulation and the protocol are unchanged. Everything is synthesized at run time (CC0).
+
+- **Shouts** (`shoutBank.ts`, `shouts.ts`): each of the eight costumes has its own attack, special, hit and knockout
+  voice (a buzzing source through two vowel formants, no words). Every 4th attack and every 3rd hit of a fighter
+  is heard, the first included, at most once per 2.5 s per fighter and 0.67 s for the whole crowd. Every special
+  and knockout is heard. At most two shouts play at once, three with a knockout. Wave enemies are silent.
+  The `VOX` button beside `MUTE` switches only the shouts off (`turenkifight.shouts.v1`).
+- **Arena backgrounds** (`ambience.ts`): a 16 s seamless loop each for the station, the workers' hall, the shop,
+  Mesku and the school yard. Whole-loop RMS 0.02 on its own bus, lobby 0.7, fight 1, results 0.5: over 9 dB
+  under the music of a fight. Master volume, mute and the hidden page apply. Online it starts with the first
+  match state; the form and the room lobby are silent.
+- **Announcer:** a two-tone chime. It is heard when a countdown begins (new cue `call-start`) and opens the
+  ten-second warning (also the boss warning) and the winner fanfare, which therefore start 0.3 s later. The
+  server's first online match has no countdown, so it has only the starting gong.
+- **Listening:** `npm run dev`, then `/sounds.html`: Announcer, Shouts per costume and Arena background.
+- **Not listened to:** the agent cannot hear; taste and balance are the owner's to judge.
+
 ## 3. Acceptance criteria
 
 1. Music starts after the first user gesture and loops without gaps or clicks; it stops or ducks when

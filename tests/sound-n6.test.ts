@@ -147,7 +147,8 @@ describe('throws, knockdown and guard', () => {
     const rematch = createState(['P1', 'P2'], 'countdown');
     rematch.tick = 130;
     Object.assign(rematch.fighters[0]!, { guardFrames: GUARD_TICKS, throwFrames: 10 } satisfies Partial<Fighter>);
-    expect(hear([finished, rematch])).toEqual(['confirm']);
+    // Only the announcer's call for the new countdown and the lobby-style confirmation.
+    expect(hear([finished, rematch])).toEqual(['call-start', 'confirm']);
   });
 });
 

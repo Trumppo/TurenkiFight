@@ -20,6 +20,7 @@ describe('audio cue bridge', () => {
       'umbrella-hit', 'broom-hit', 'chair-crash', 'crate-clatter',
       'special-spin', 'special-pounce', 'special-quake', 'special-staff', 'special-whistle', 'special-handbag',
       'special-slide', 'special-rush',
+      'call-start',
     ].sort());
     for (const sound of Object.values(CUE_SOUNDS)) {
       expect(sound.level).toBeGreaterThan(0);

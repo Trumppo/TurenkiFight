@@ -30,7 +30,7 @@ import { CombatFeedbackState } from './combatFeedback';
 import { effectsLevel } from './effectsSettings';
 import { drawSpecials, type SpecialDrawn } from './specialEffects';
 import { applyShake, shakeFor, type ShakePlan } from './impactEffects';
-import type { PlayerIdentity } from '../session/playerIdentity';
+import { isLookId, type PlayerIdentity } from '../session/playerIdentity';
 
 type HudCard = { root: HTMLElement; name: HTMLElement; score: HTMLElement; health: HTMLElement };
 
@@ -153,7 +153,10 @@ export class OnlineScene extends Phaser.Scene {
     this.itemPresentation = new ObjectPresentation(this, this.fighterArt);
     this.initDomHud();
     this.audio = createAudioPresentation(audioControlsHost());
-    this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), true, true);
+    this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), true, true, (id, kind) => {
+      const look = this.controller.identities.get(id)?.look ?? id;
+      if (isLookId(look)) this.audio?.director.playShout(look, kind);
+    });
     const status = document.getElementById('station-event-status');
     if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
     this.arenaTelegraph = new ArenaTelegraphPresentation(this, cue => this.playAudioCue(cue));
@@ -200,6 +203,8 @@ export class OnlineScene extends Phaser.Scene {
     this.audio?.director.setMusicScene(
       state?.phase === 'results' ? 'results' : !state || state.phase === 'lobby' ? 'lobby' : 'fight',
       bossView(state).kind !== 'none');
+    // The arena is heard once there is a match; the form and the room lobby stay quiet.
+    this.audio?.director.setAmbience(state ? this.activeArenaId : null);
     // After the music scene: leaving `results` cancels a queued fanfare.
     const result = this.controller.matchResult;
     if (state?.phase === 'results' && result && result !== this.fanfareResult) {

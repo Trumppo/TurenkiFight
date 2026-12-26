@@ -316,7 +316,12 @@ export class StationScene extends Phaser.Scene {
     // above the playfield on narrow screens.
     this.initDomHud();
     this.audio ??= createAudioPresentation(audioControlsHost());
-    this.audioBridge = new CueBridge(cue => this.playAudioCue(cue));
+    this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), false, false,
+      (id, kind) => {
+        const look = this.characterFor(id);
+        if (isLookId(look)) this.audio?.director.playShout(look, kind);
+      });
+    this.audio.director.setAmbience(this.arenaSelection.manifest.id);
     if (this.arenaSelection.manifest.id === 'station') {
       const status = document.getElementById('station-event-status');
       if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
