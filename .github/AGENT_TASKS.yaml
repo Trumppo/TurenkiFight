@@ -3431,7 +3431,7 @@ tasks:
     priority: P2
     specification: docs/MATCH_STATS.md
     branch: logic/match-stats
-    pull_request: ""
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/276"
     depends_on: []
     scope: [src/game/simulation/matchStats.ts, src/game/presentation, src/game/networking, server/ws, src/online.ts, src/style.css, tests, docs, .github/AGENT_TASKS.yaml]
     acceptance:
