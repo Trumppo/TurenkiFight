@@ -3431,6 +3431,7 @@ tasks:
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/ambience-voices
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/275"
     depends_on: []
     scope: [src/game/presentation, src/sounds.ts, tests, docs/M7_AUDIO_PLAN.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
     acceptance:
