@@ -164,3 +164,10 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - MUSIC-MORE adds six rotation songs and a boss song in the same style. The match songs come in random order
   with no repeat before every one has played.
 - Status: implemented, **not yet listened to by anyone**. The owner culls by name on the listening page.
+
+## Owner decision 2026-12-26: local practice mode
+
+- Approved: a local practice mode with no time limit or score, a chosen opponent behaviour (stands, blocks or
+  bot), health and cooldowns that come back, a chosen item, a visible move list for keys and gamepad and a way
+  back to the lobby.
+- Status: implemented in PRACTICE-MODE ([practice mode](PRACTICE_MODE.md)); not yet playtested by the owner.
