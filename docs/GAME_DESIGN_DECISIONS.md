@@ -157,3 +157,10 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   style. The song changes from match to match, never the same twice in a row, and the lobby plays one of them.
 - Status: decision recorded and implemented in AUDIO-ADOPT. The owner has not yet listened to the other
   effects or to the mix in the game.
+
+## Owner request 2026-12-26: more songs like the three
+
+- The owner liked the three generated songs and wants more of them; the boss fight may have a harder one.
+- MUSIC-MORE adds six rotation songs and a boss song in the same style. The match songs come in random order
+  with no repeat before every one has played.
+- Status: implemented, **not yet listened to by anyone**. The owner culls by name on the listening page.

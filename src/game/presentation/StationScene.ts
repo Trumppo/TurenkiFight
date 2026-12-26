@@ -40,7 +40,7 @@ import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { countdownStatus } from './countdownStatus';
-import { BossBanner, presentBossHud, waveCountdownText } from './waveBoss';
+import { BossBanner, bossView, presentBossHud, waveCountdownText } from './waveBoss';
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
@@ -894,7 +894,8 @@ export class StationScene extends Phaser.Scene {
   private observeAudio(state: GameState): void {
     this.audioBridge?.observe(state);
     this.audio?.director.setMusicScene(
-      state.phase === 'results' ? 'results' : state.phase === 'lobby' ? 'lobby' : 'fight');
+      state.phase === 'results' ? 'results' : state.phase === 'lobby' ? 'lobby' : 'fight',
+      bossView(state).kind !== 'none');
   }
 
   private readInputs(pads: Gamepad[]): PlayerInput[] {

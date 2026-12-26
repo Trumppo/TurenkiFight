@@ -37,10 +37,15 @@ function show(page: Page, moment: 'middle' | 'warning' | 'boss') {
     scene.botSlots = new Set(['P2', 'P3']);
     scene.state = state;
     scene.drawFighters();
+    // `update` is held, so the audio is shown the state here.
+    scene.observeAudio(state);
     scene.scene.pause();
     return { kinds: state.fighters.map((fighter: any) => fighter.enemy ?? null) };
   }, { moment });
 }
+
+const localSong = (page: Page) => page.evaluate(() =>
+  (window as any).__turenkiGame.scene.getScene('StationScene').audio.director.musicSong as string);
 
 const textures = (page: Page) => page.evaluate(() => {
   const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
@@ -75,6 +80,8 @@ for (const viewport of [
     await enterLocalGame(page, viewport.url);
     await show(page, 'warning');
     await expect(page.locator('#wave-countdown')).toHaveText('WARNING: BOSS IN 3');
+    // The warning already brings in the boss song.
+    expect(await localSong(page)).toBe('pomo');
     await expect(page.locator('#wave-status')).toHaveClass(/is-boss-warning/);
     await expect(page.locator('#wave-boss')).toBeHidden();
     expect(await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene')
@@ -136,6 +143,8 @@ test('online: a real server warns of the boss and then brings it in', async ({ p
     await expect.poll(() => room.state?.phase).toMatch(/countdown|fighting/);
     endCountdown(server);
     await expect.poll(() => room.state.phase).toBe('fighting');
+    const onlineSong = () => page.evaluate(() => (window as any).__turenkiOnline.song() as string);
+    await expect.poll(onlineSong).not.toBe('pomo');
 
     for (const fighter of room.state.fighters.filter(item => item.team === 'enemies')) {
       fighter.eliminated = true;
@@ -144,6 +153,7 @@ test('online: a real server warns of the boss and then brings it in', async ({ p
     room.state.wave = { index: 2, countdownTicks: 180, remaining: 0 };
     holdAt = state => state.wave!.countdownTicks <= 160;
     await expect(page.locator('#wave-countdown')).toHaveText('WARNING: BOSS IN 3');
+    await expect.poll(onlineSong).toBe('pomo');
     await expect(page.locator('#wave-boss')).toBeHidden();
     await page.screenshot({ path: join(screenshotDir, 'n7-online-warning-1280x720.png') });
 

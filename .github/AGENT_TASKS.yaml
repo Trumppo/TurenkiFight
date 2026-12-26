@@ -3357,3 +3357,24 @@ tasks:
     out_of_scope: [simulation, protocol, transport, scenes, visual-effects, sample-files]
     notes: "Owner decision 2026-12-25. Do not merge without the owner."
     last_updated: "2026-12-25"
+
+  - id: MUSIC-MORE
+    title: Six more songs like the chosen three and a boss fight song
+    assigned_role: coder-session
+    session_id: coder-session-20261226-music-more
+    status: review
+    priority: P2
+    specification: docs/M7_AUDIO_PLAN.md
+    branch: graphics/music-more
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/272"
+    depends_on: [AUDIO-ADOPT]
+    scope: [src/game/presentation, src/sounds.ts, src/online.ts, sounds.html, audio-lab.html, audio-lab/SOURCES.md, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Six new original songs with their own names, keys, tempos and grooves, at the level of the first three
+      - Match songs come in random order and none repeats before all have played
+      - The boss fight has its own harder song, locally and online
+      - The development listening pages list every song by name
+      - The simulation and the protocol are unchanged and the licence is recorded
+    out_of_scope: [simulation, protocol, transport, sound-effects, sample-files]
+    notes: "Owner request 2026-12-26. Do not merge without the owner."
+    last_updated: "2026-12-26"

@@ -3,7 +3,7 @@ import { MUSIC_SONG_KEY } from '../src/game/presentation/audio/audioDirector';
 import type { AudioCue } from '../src/game/presentation/audio/cueBridge';
 import { CUE_SOUNDS } from '../src/game/presentation/audio/soundBank';
 import { renderSound } from '../src/game/presentation/audio/soundRenderer';
-import { SONGS, SONG_IDS, type SongId } from '../src/game/presentation/audio/songs';
+import { ROTATION_SONG_IDS, SONGS, SONG_IDS, type SongId } from '../src/game/presentation/audio/songs';
 import { SAMPLE_RATE, loudestRms, peakOf } from '../src/game/presentation/audio/synthKit';
 import { cueSeconds } from '../src/game/presentation/audio/voiceLimiter';
 import { MemoryStorage, testDirector, unlockedDirector } from './fakeAudio';
@@ -57,15 +57,17 @@ describe('layered sound bank', () => {
     expect(cueSeconds('heavy-hit')).toBeLessThan(cueSeconds('ko'));
   });
 
-  it('renders the three chosen songs as seamless loops at one common loudness', () => {
-    expect(SONG_IDS).toEqual(['asemalaituri', 'mopokuja', 'torikahakka']);
+  it('keeps the three songs the owner chose first in the list', () => {
+    expect(SONG_IDS.slice(0, 3)).toEqual(['asemalaituri', 'mopokuja', 'torikahakka']);
     expect(SONGS.map(song => song.id)).toEqual(SONG_IDS);
-    for (const id of SONG_IDS) {
-      const samples = renderSound({ kind: 'song', id });
-      expect(samples.length / SAMPLE_RATE, id).toBeGreaterThan(20);
-      expect(peakOf(samples), id).toBeLessThanOrEqual(0.97 + 1e-6);
-      expect(loudestRms(samples, samples.length / SAMPLE_RATE), id).toBeCloseTo(0.14, 2);
-    }
+  });
+
+  // One test per song: together they take longer than one test may.
+  it.each(SONG_IDS)('renders %s as a loop at the common loudness', id => {
+    const samples = renderSound({ kind: 'song', id });
+    expect(samples.length / SAMPLE_RATE).toBeGreaterThan(20);
+    expect(peakOf(samples)).toBeLessThanOrEqual(0.97 + 1e-6);
+    expect(loudestRms(samples, samples.length / SAMPLE_RATE)).toBeCloseTo(0.14, 2);
   });
 });
 
@@ -108,9 +110,9 @@ describe('audible mix and output safety', () => {
 describe('match music', () => {
   const songOf = (director: { musicSong: SongId }): SongId => director.musicSong;
 
-  it('loops one of the three songs in the lobby', async () => {
+  it('loops one of the rotation songs in the lobby', async () => {
     const { context, director } = await unlockedDirector();
-    expect(SONG_IDS).toContain(songOf(director));
+    expect(ROTATION_SONG_IDS).toContain(songOf(director));
     expect(context.music()).toHaveLength(1);
     expect(context.music()[0]!.loop).toBe(true);
     await director.unlock();
@@ -136,7 +138,7 @@ describe('match music', () => {
       expect(songOf(director)).toBe(matches.at(-1));
     }
     matches.slice(1).forEach((song, index) => expect(song).not.toBe(matches[index]));
-    expect(new Set(matches).size).toBe(3);
+    expect(new Set(matches).size).toBe(ROTATION_SONG_IDS.length);
     // Every replaced loop was told to stop; only the last one still runs.
     expect(context.music().filter(source => source.stops.length === 0)).toHaveLength(1);
     director.dispose();

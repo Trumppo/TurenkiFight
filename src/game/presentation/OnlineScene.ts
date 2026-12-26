@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { GameEvent, GameState, Fighter, ModeId } from '../simulation/types';
 import { matchTick } from '../simulation/matchTick';
 import { countdownStatus } from './countdownStatus';
-import { BossBanner, presentBossHud, waveCountdownText } from './waveBoss';
+import { BossBanner, bossView, presentBossHud, waveCountdownText } from './waveBoss';
 import { TICK_RATE, WAVE_RULES } from '../simulation/step';
 import type { OnlineMatchController } from '../networking/onlineMatchController';
 import { publicAssetUrl } from './visualAssets';
@@ -194,7 +194,8 @@ export class OnlineScene extends Phaser.Scene {
     else this.audioBridge?.reset();
     // No snapshot means the form or the room lobby, including after LEAVE.
     this.audio?.director.setMusicScene(
-      state?.phase === 'results' ? 'results' : !state || state.phase === 'lobby' ? 'lobby' : 'fight');
+      state?.phase === 'results' ? 'results' : !state || state.phase === 'lobby' ? 'lobby' : 'fight',
+      bossView(state).kind !== 'none');
     // After the music scene: leaving `results` cancels a queued fanfare.
     const result = this.controller.matchResult;
     if (state?.phase === 'results' && result && result !== this.fanfareResult) {
@@ -249,10 +250,11 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   /** Read-only audio diagnostics used by browser QA; no simulation state is exposed. */
-  audioDiagnostics(): { state: string; muted: boolean; volume: number; cueCounts: Partial<Record<AudioCue, number>> } {
+  audioDiagnostics(): { state: string; song: string | null; muted: boolean; volume: number; cueCounts: Partial<Record<AudioCue, number>> } {
     const settings = this.audio?.director.settings;
     return {
-      state: this.audio?.director.contextState ?? 'not-created', muted: settings?.muted ?? false,
+      state: this.audio?.director.contextState ?? 'not-created', song: this.audio?.director.musicSong ?? null,
+      muted: settings?.muted ?? false,
       volume: settings?.volume ?? 0.55, cueCounts: { ...this.audioCueCounts },
     };
   }

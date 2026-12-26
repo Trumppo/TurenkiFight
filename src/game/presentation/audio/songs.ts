@@ -1,6 +1,7 @@
 /**
- * The game's three songs, original loops made for this project: drums, bass, lead melody and a chord part, each
- * with an eight-bar A section and an eight-bar B section. No borrowed melodies.
+ * The game's songs, original loops made for this project: drums, bass, lead melody and a chord part, each
+ * with an eight-bar A section and an eight-bar B section. No borrowed melodies. Nine of them rotate between
+ * matches; the last one belongs to the boss fight.
  *
  * A bar is sixteen 16th-note steps. Melody: a note name starts a note, `-` holds it,
  * `.` is a rest. Drums: `x` is a hit.
@@ -13,14 +14,21 @@ export type Bar = {
   readonly melody: string;
 };
 
-export const SONG_IDS = ['asemalaituri', 'mopokuja', 'torikahakka'] as const;
+export const SONG_IDS = [
+  'asemalaituri', 'mopokuja', 'torikahakka', 'hiidenjoki', 'yovuoro', 'kalpalinna', 'mesku', 'valitunti',
+  'tyovaentalo', 'pomo',
+] as const;
 export type SongId = typeof SONG_IDS[number];
+export const BOSS_SONG_ID: SongId = 'pomo';
+export const ROTATION_SONG_IDS: readonly SongId[] = SONG_IDS.filter(id => id !== BOSS_SONG_ID);
 
 export type Song = {
   readonly id: SongId;
   readonly title: string;
   readonly description: string;
   readonly tempoBpm: number;
+  /** How late the off-beat eighths come, 0 (straight) to 1. About 0.65 is a triplet shuffle. */
+  readonly swing?: number;
   readonly drums: { readonly kick: string; readonly snare: string; readonly hat: string; readonly fill: string };
   /** Sixteen steps of semitones above the chord root, `.` for a rest. */
   readonly bass: string;
@@ -124,6 +132,211 @@ export const SONGS: readonly Song[] = [
       bar('G', 'D6 - . D6 . . B5 - D6 - . . G5 - B5 -'),
     ],
   },
+  {
+    id: 'hiidenjoki',
+    title: 'Hiidenjoen humppa',
+    description: '162 BPM, G-duuri: humpan um-pah, basso kvinttiä vuorotellen, haitarimainen keinuva melodia',
+    tempoBpm: 162,
+    drums: { kick: 'x.......x.......', snare: '....x.......x...', hat: '..xx..x...xx..x.', fill: '....x.......x.xx' },
+    bass: '0 . . . 7 . . . 0 . . . 7 . . .',
+    comp: { a: '..x...x...x...x.', b: '..x...xx..x...xx' },
+    a: [
+      bar('G', 'D5 . D5 E5 D5 - B4 - G4 - B4 - D5 - . .'),
+      bar('G', 'G5 - F#5 G5 E5 - D5 - B4 - D5 - G5 - . .'),
+      bar('D', 'A5 . A5 B5 A5 - F#5 - D5 - F#5 - A5 - . .'),
+      bar('D', 'C6 - B5 A5 B5 - A5 - F#5 - E5 - D5 - . .'),
+      bar('D', 'D5 . D5 E5 F#5 - A5 - D6 - A5 - F#5 - . .'),
+      bar('A', 'E5 - F#5 - G5 - F#5 - E5 - C#5 - A4 - . .'),
+      bar('G', 'B4 - D5 - G5 - B5 - A5 - G5 - E5 - D5 -'),
+      bar('G', 'G5 - - - D5 - B4 - G5 - - . . . . .'),
+    ],
+    b: [
+      bar('C', 'E5 - G5 - C6 - - - B5 - C6 - G5 - . .'),
+      bar('C', 'E6 - D6 - C6 - G5 - A5 - G5 - E5 - . .'),
+      bar('G', 'D5 - G5 - B5 - - - A5 - B5 - G5 - . .'),
+      bar('G', 'D6 - B5 - G5 - D5 - E5 - D5 - B4 - . .'),
+      bar('C', 'C6 . C6 . B5 - C6 - E6 - C6 - G5 - . .'),
+      bar('G', 'B5 . B5 . A5 - B5 - D6 - B5 - G5 - . .'),
+      bar('D', 'A5 - F#5 - D5 - A5 - C6 - B5 - A5 - F#5 -'),
+      bar('G', 'G5 - B5 - D6 - - - G6 - - . . . . .'),
+    ],
+  },
+  {
+    id: 'yovuoro',
+    title: 'Sokeritehtaan yövuoro',
+    description: '140 BPM, d-molli: puolitahtinen konekomppi, 16-osien pelti, synkkä ja jyräävä',
+    tempoBpm: 140,
+    drums: { kick: 'x.....x...x.....', snare: '........x.......', hat: 'xxxxxxxxxxxxxxxx', fill: '........x.xxx.xx' },
+    bass: '0 . . 0 . . 0 . 12 . 0 . . 7 . .',
+    comp: { a: 'x.x..x..x.x..x..', b: '...x...x...x...x' },
+    a: [
+      bar('Dm', 'D5 . A4 . D5 . F5 - E5 . D5 . A4 - . .'),
+      bar('Dm', 'D5 . A4 . D5 . F5 - G5 . F5 . E5 - . .'),
+      bar('A#', 'D5 . F5 . A#5 - - - A5 . F5 . D5 - . .'),
+      bar('C', 'E5 . G5 . C6 - - - A#5 . G5 . E5 - . .'),
+      bar('Dm', 'D5 . A4 . D5 . F5 - A5 . F5 . D5 - . .'),
+      bar('Dm', 'A5 . A5 . G5 . F5 - E5 . F5 . D5 - . .'),
+      bar('Gm', 'G5 - A#5 - D6 - - - C6 . A#5 . G5 - . .'),
+      bar('A', 'E5 - - - C#5 - - - A4 - C#5 - E5 - G5 -'),
+    ],
+    b: [
+      bar('Gm', 'A#5 - - - - - D6 - - - A#5 - G5 - - -'),
+      bar('Dm', 'A5 - - - - - F5 - - - A5 - D6 - - -'),
+      bar('A#', 'F6 - - - D6 - A#5 - - - D6 - F6 - - -'),
+      bar('A', 'E6 - - - - - C#6 - - - A5 - E5 - . .'),
+      bar('Gm', 'D6 . D6 . . A#5 . G5 D6 . D6 . . A#5 . G5'),
+      bar('Dm', 'F6 . F6 . . D6 . A5 F6 . F6 . . D6 . A5'),
+      bar('A', 'E6 - C#6 - A5 - E5 - G5 - A5 - C#6 - E6 -'),
+      bar('A', 'A5 - - - - - - - . . C#5 - E5 - A5 -'),
+    ],
+  },
+  {
+    id: 'kalpalinna',
+    title: 'Kalpalinnan rinne',
+    description: '178 BPM, D-duuri: kiitävä breakbeat, pitkät liitävät sävelet ja alamäkijuoksutukset',
+    tempoBpm: 178,
+    drums: { kick: 'x.........x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.xxx.', fill: '....x..x..x.xxxx' },
+    bass: '0 . . . . . 0 . 12 . 0 . . . 7 .',
+    comp: { a: 'x.....x.....x...', b: 'x.x.x.x.x.x.x.x.' },
+    a: [
+      bar('D', 'F#5 - - - A5 - - - D6 - - - C#6 - A5 -'),
+      bar('A', 'E5 - - - A5 - - - C#6 - - - B5 - A5 -'),
+      bar('Bm', 'F#5 - - - B5 - - - D6 - - - C#6 - B5 -'),
+      bar('G', 'D6 - C#6 - B5 - A5 - G5 - - - . . . .'),
+      bar('D', 'F#5 - - - A5 - - - D6 - - - E6 - F#6 -'),
+      bar('A', 'E6 - - - C#6 - - - A5 - - - E5 - A5 -'),
+      bar('G', 'B5 - - - D6 - - - G6 - - - D6 - B5 -'),
+      bar('A', 'A5 - B5 - C#6 - D6 - E6 - - - - - . .'),
+    ],
+    b: [
+      bar('G', 'G5 B5 D6 - B5 - G5 - A5 - B5 - D6 - . .'),
+      bar('D', 'F#5 A5 D6 - A5 - F#5 - G5 - F#5 - D5 - . .'),
+      bar('Em', 'E5 G5 B5 - G5 - E5 - F#5 - G5 - B5 - . .'),
+      bar('A', 'E5 A5 C#6 - A5 - E5 - B5 - C#6 - E6 - . .'),
+      bar('G', 'D6 C#6 B5 A5 G5 - - - B5 A5 G5 F#5 G5 - . .'),
+      bar('D', 'A5 G5 F#5 E5 D5 - - - F#5 G5 A5 B5 A5 - . .'),
+      bar('A', 'C#6 B5 A5 G5 A5 - - - C#6 - E6 - A6 - - -'),
+      bar('A', 'A5 - - - E5 - - - A4 - C#5 - E5 - A5 -'),
+    ],
+  },
+  {
+    id: 'mesku',
+    title: 'Meskun shuffle',
+    description: '156 BPM, E-duuri: keinuva shuffle, kävelevä boogiebasso ja bluesin siniset sävelet',
+    tempoBpm: 156,
+    swing: 0.65,
+    drums: { kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', fill: '....x...x.x.x.xx' },
+    bass: '0 . 0 . 4 . 4 . 7 . 7 . 9 . 7 .',
+    comp: { a: '..x.......x.....', b: 'x...x...x...x...' },
+    a: [
+      bar('E', 'B4 - E5 - G#5 - B5 - C#6 - B5 - G#5 - . .'),
+      bar('E', 'D6 - C#6 - B5 - G#5 - E5 - . . G5 G#5 - .'),
+      bar('E', 'B4 - E5 - G#5 - B5 - D6 - C#6 - B5 - . .'),
+      bar('E', 'E6 - - - D6 - B5 - . . G#5 - B5 - . .'),
+      bar('A', 'A5 . . . C#6 - E6 - F#6 - E6 - C#6 - . .'),
+      bar('A', 'G6 - F#6 - E6 - C#6 - A5 - . . C#6 - A5 -'),
+      bar('E', 'G#5 - B5 - E6 - - - D6 - C#6 - B5 - . .'),
+      bar('E', 'G5 G#5 - . E5 - B4 - E5 - - - . . . .'),
+    ],
+    b: [
+      bar('B', 'F#5 . B5 . D#6 - - - . . C#6 - B5 - . .'),
+      bar('A', 'E5 . A5 . C#6 - - - . . B5 - A5 - . .'),
+      bar('E', 'G#5 - . G#5 B5 - . G#5 E5 - . B4 E5 - . .'),
+      bar('E', 'B5 - . B5 D6 - . B5 G#5 - . E5 B5 - . .'),
+      bar('B', 'D#6 - - - B5 - F#5 - A5 - B5 - D#6 - F#6 -'),
+      bar('A', 'E6 - - - C#6 - A5 - G5 - A5 - C#6 - E6 -'),
+      bar('B', 'F#6 . D#6 . B5 . A5 . F#6 . D#6 . B5 . A5 .'),
+      bar('B', 'B5 - - - - - - - . . F#5 - A5 - B5 -'),
+    ],
+  },
+  {
+    id: 'valitunti',
+    title: 'Välituntiryntäys',
+    description: '168 BPM, F-duuri: ska, soinnut takapotkulla, kävelevä basso ja torvimaiset pätkät',
+    tempoBpm: 168,
+    drums: { kick: 'x.....x.x.......', snare: '....x.......x..x', hat: 'x.xxx.xxx.xxx.xx', fill: 'x.x.x.x.xxxxxxxx' },
+    bass: '0 . . . 7 . 5 . 12 . . . 7 . 5 .',
+    comp: { a: '..x...x...x...x.', b: '..xx..xx..xx..xx' },
+    a: [
+      bar('F', 'F5 . . A5 . . C6 - A5 . F5 . . . . .'),
+      bar('F', 'F5 . . A5 . . C6 - D6 . C6 . A5 - . .'),
+      bar('A#', 'F5 . . A#5 . . D6 - C6 . A#5 . F5 - . .'),
+      bar('C', 'E5 . . G5 . . C6 - A#5 . G5 . E5 - . .'),
+      bar('F', 'F5 . . A5 . . C6 - F6 . C6 . A5 . . .'),
+      bar('Dm', 'D5 . . F5 . . A5 - D6 . C6 . A5 - . .'),
+      bar('A#', 'A#5 . D6 . F6 - - - D6 . A#5 . F5 - . .'),
+      bar('C', 'G5 . C6 . E6 - - - . . C5 E5 G5 - A#5 -'),
+    ],
+    b: [
+      bar('Dm', 'A5 - - - D6 - - - F6 - E6 - D6 - . .'),
+      bar('A#', 'F6 - - - D6 - - - A#5 - C6 - D6 - . .'),
+      bar('F', 'C6 - - - A5 - - - F5 - G5 - A5 - . .'),
+      bar('C', 'G5 - - - E5 - - - C5 - E5 - G5 - . .'),
+      bar('Dm', 'D6 . D6 . D6 . C6 . A5 . . . F5 . A5 .'),
+      bar('A#', 'D6 . D6 . D6 . C6 . A#5 . . . F5 . A#5 .'),
+      bar('C', 'E6 . E6 . E6 . D6 . C6 . . . G5 . C6 .'),
+      bar('C', 'E6 - D6 - C6 - A#5 - G5 - E5 - C5 - . .'),
+    ],
+  },
+  {
+    id: 'tyovaentalo',
+    title: 'Työväentalon tango',
+    description: '146 BPM, h-molli: tangon napakka marssikomppi, synkopoitu virveli, dramaattinen melodia',
+    tempoBpm: 146,
+    drums: { kick: 'x...x...x...x...', snare: '......x.......xx', hat: 'x...x...x...x.x.', fill: 'x...x...x.xxxxxx' },
+    bass: '0 . . . 0 . . . 0 . . . 7 . 12 .',
+    comp: { a: 'x...x...x...x.x.', b: 'x..x..x.x...x...' },
+    a: [
+      bar('Bm', 'F#5 - - - - - D5 F#5 B5 - - - . . A#5 B5'),
+      bar('Bm', 'D6 - C#6 - B5 - F#5 - D5 - - - . . . .'),
+      bar('F#', 'C#5 - - - - - E5 F#5 A#5 - - - . . G5 A#5'),
+      bar('F#', 'C#6 - - - A#5 - F#5 - E5 - F#5 - . . . .'),
+      bar('F#', 'F#5 - A#5 - C#6 - E6 - D6 - C#6 - A#5 - . .'),
+      bar('F#', 'E6 - - D6 C#6 - - A#5 F#5 - - - . . A#5 -'),
+      bar('Bm', 'B5 - - - F#6 - - - E6 - D6 - C#6 - B5 -'),
+      bar('Bm', 'B5 - F#5 - D5 - C#5 - B4 - . . B5 . . .'),
+    ],
+    b: [
+      bar('Em', 'G5 - - - B5 - E6 - D6 - E6 - B5 - . .'),
+      bar('Bm', 'F#5 - - - B5 - D6 - C#6 - D6 - B5 - . .'),
+      bar('F#', 'A#5 - - B5 C#6 - - E6 D6 - C#6 - A#5 - . .'),
+      bar('Bm', 'B5 - - - - - - - . . D5 - F#5 - B5 -'),
+      bar('Em', 'E6 - - F#6 G6 - - F#6 E6 - D6 - B5 - . .'),
+      bar('Bm', 'D6 - - E6 F#6 - - E6 D6 - C#6 - B5 - . .'),
+      bar('F#', 'C#6 . C#6 . C#6 - A#5 - F#5 - A#5 - C#6 - E6 -'),
+      bar('F#', 'F#6 - - - E6 - C#6 - A#5 - F#5 - . . . .'),
+    ],
+  },
+  // The boss fight's song; it is not part of the rotation between matches.
+  {
+    id: 'pomo',
+    title: 'Pomon jyrä',
+    description: '184 BPM, fis-molli: pomotaistelu, tuplabasari, jyskyttävä 16-osabasso, uhkaava riffi',
+    tempoBpm: 184,
+    drums: { kick: 'x.x...x.x.x...xx', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', fill: 'x.x.xxxxxxxxxxxx' },
+    bass: '0 0 12 0 0 12 0 0 12 0 0 12 0 0 7 0',
+    comp: { a: 'x..x..x...x.x...', b: 'x.x.x.x.x.x.x.x.' },
+    a: [
+      bar('F#m', 'F#5 F#5 . F#5 G5 - F#5 - . . C#5 - F#5 - . .'),
+      bar('F#m', 'F#5 F#5 . F#5 A5 - G5 - F#5 - E5 - C#5 - . .'),
+      bar('G', 'G5 G5 . G5 B5 - A5 - G5 - D5 - G5 - B5 -'),
+      bar('F#m', 'A5 - G5 - F#5 - - - . . C#5 E5 F#5 - . .'),
+      bar('F#m', 'F#5 F#5 . F#5 G5 - F#5 - . . C#6 - F#5 - . .'),
+      bar('F#m', 'C#6 C#6 . C#6 D6 - C#6 - A5 - F#5 - C#5 - . .'),
+      bar('D', 'D6 - - - A5 - F#5 - D6 - - - C#6 - D6 -'),
+      bar('C#', 'C#6 - - - G#5 - F5 - G#5 - C#6 - F6 - . .'),
+    ],
+    b: [
+      bar('Bm', 'B5 - D6 - F#6 - - - E6 - D6 - B5 - . .'),
+      bar('G', 'B5 - D6 - G6 - - - F#6 - D6 - B5 - . .'),
+      bar('F#m', 'A5 - C#6 - F#6 - - - G6 - F#6 - C#6 - . .'),
+      bar('C#', 'F6 - - - C#6 - - - G#5 - - - F5 - G#5 -'),
+      bar('Bm', 'F#6 . F#6 . D6 . B5 . F#6 . F#6 . D6 . B5 .'),
+      bar('G', 'G6 . G6 . D6 . B5 . G6 . G6 . D6 . B5 .'),
+      bar('C#', 'G#5 - C#6 - F6 - C#6 - G#6 - F6 - C#6 - G#5 -'),
+      bar('C#', 'C#6 . C#6 . C#6 . . . C#5 F5 G#5 C#6 F6 - G#6 -'),
+    ],
+  },
 ];
 
 const PITCH_CLASS: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -178,12 +391,19 @@ export function stepSeconds(song: Song): number { return 60 / song.tempoBpm / 4;
 
 export function songSeconds(song: Song): number { return (song.a.length + song.b.length) * 16 * stepSeconds(song); }
 
+/** When a 16th step sounds. Swing delays the middle of each beat and stretches the steps around it. */
+export function stepTime(song: Song, index: number): number {
+  const inBeat = index % 4;
+  const late = (song.swing ?? 0) * (inBeat <= 2 ? inBeat : 4 - inBeat) / 2;
+  return (index + late) * stepSeconds(song);
+}
+
 /** Renders one loop. Tails wrap to the start, so the buffer repeats without a seam. */
 export function renderSong(song: Song): Float32Array {
   const bars = [...song.a, ...song.b];
   const step = stepSeconds(song);
   const out = new Float32Array(Math.round(songSeconds(song) * SAMPLE_RATE));
-  const at = (index: number): number => Math.round(index * step * SAMPLE_RATE);
+  const at = (index: number): number => Math.round(stepTime(song, index) * SAMPLE_RATE);
   const drums = { kick: renderLayers(KICK), snare: renderLayers(SNARE), hat: renderLayers(HAT), crash: renderLayers(CRASH) };
   const hits = (pattern: string, barStart: number, samples: Float32Array, gain: number): void => {
     for (let i = 0; i < 16; i++) if (pattern[i] === 'x') mixInto(out, samples, at(barStart + i), gain * (i % 4 === 0 ? 1 : 0.85), true);
