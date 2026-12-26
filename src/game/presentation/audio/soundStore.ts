@@ -2,7 +2,9 @@
  * Rendered samples, made once per page. The worker fills the store in the background; a cue
  * that is needed before its turn is rendered on the spot, which takes a few milliseconds.
  */
+import type { AmbienceId } from './ambience';
 import type { AudioCue } from './cueBridge';
+import type { ShoutId } from './shoutBank';
 import { renderSound, type RenderJob } from './soundRenderer';
 import type { SongId } from './songs';
 
@@ -53,16 +55,20 @@ export function prepareSounds(jobs: readonly RenderJob[]): void {
   jobs.forEach(request);
 }
 
-export function cueSamples(cue: AudioCue): Float32Array {
-  const job: RenderJob = { kind: 'cue', id: cue };
+function short(job: RenderJob): Float32Array {
   let samples = store.get(keyOf(job));
   if (!samples) store.set(keyOf(job), samples = renderSound(job));
   return samples;
 }
 
+export const cueSamples = (id: AudioCue): Float32Array => short({ kind: 'cue', id });
+export const shoutSamples = (id: ShoutId): Float32Array => short({ kind: 'shout', id });
+
+export const songSamples = (id: SongId): Float32Array | Promise<Float32Array> => long({ kind: 'song', id });
+export const ambienceSamples = (id: AmbienceId): Float32Array | Promise<Float32Array> => long({ kind: 'ambience', id });
+
 /** The samples at once when they exist or there is no worker, otherwise when the worker is done. */
-export function songSamples(id: SongId): Float32Array | Promise<Float32Array> {
-  const job: RenderJob = { kind: 'song', id };
+function long(job: RenderJob): Float32Array | Promise<Float32Array> {
   const key = keyOf(job);
   const ready = store.get(key);
   if (ready) return ready;

@@ -3423,6 +3423,28 @@ tasks:
     notes: "Owner decision 2026-12-26. Do not merge without the owner."
     last_updated: "2026-12-26"
 
+  - id: AMBIENCE-VOICES
+    title: Costume shouts, arena background sounds and announcer calls
+    assigned_role: coder-session
+    session_id: coder-session-20261226-ambience-voices
+    status: review
+    priority: P2
+    specification: docs/M7_AUDIO_PLAN.md
+    branch: graphics/ambience-voices
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/275"
+    depends_on: []
+    scope: [src/game/presentation, src/sounds.ts, tests, docs/M7_AUDIO_PLAN.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Each costume has its own synthesized attack, special, hit and knockout shout, used sparingly
+      - The shouts have their own remembered on and off switch
+      - The five arenas have a quiet background loop that does not cover the music
+      - Short announcer calls mark the match start, the last ten seconds and the winner, without speech synthesis
+      - Mute, volume and the hidden page work as before; the sound board plays everything
+      - The simulation and the protocol are unchanged and the licence is recorded
+    out_of_scope: [simulation, protocol, transport, speech-synthesis, sample-files]
+    notes: "Owner request 2026-12-26. Do not merge without the owner."
+    last_updated: "2026-12-26"
+
   - id: MATCH-STATS
     title: Statistics and fun prizes on the result card, summed over a series
     assigned_role: coder-session
