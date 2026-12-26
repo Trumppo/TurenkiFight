@@ -15,6 +15,7 @@ import { KEYBOARD_LAYOUTS, keyboardPlayerInput } from './game/input/keyboardMapp
 import { GAMEPAD_BUTTONS, withGamepads } from './game/input/gamepadMapping';
 import { VIEWPORT } from './game/presentation/viewport';
 import { menuStep, PadMenuReader } from './game/presentation/menuNav';
+import { StatsPanel, STATS_KEY, STATS_PAD_BUTTON } from './game/presentation/statsPanel';
 import { playerColor } from './game/presentation/visualTheme';
 import { arenaBackdropTextureKey, resolveArenaSelection } from './game/presentation/arenaVisuals';
 import {
@@ -207,6 +208,7 @@ function press(...buttons: HTMLButtonElement[]): void {
 // Back the way from the result card to the lobby.
 let padStartHeld = false;
 let padBackHeld = false;
+let padStatsHeld = false;
 // The D-pad and A fill in the join form and the room lobby; nothing during a match.
 const padMenu = new PadMenuReader();
 let padInMenu = false;
@@ -234,6 +236,9 @@ function pollGamepadButtons(): void {
   // A field the pad itself chose does not hold Start back.
   if (start && !padStartHeld && (padInMenu || !fieldActive())) press(readyButton, hostStartButton, rematchButton);
   if (back && !padBackHeld && !fieldActive()) press(lobbyButton);
+  const stats = down(STATS_PAD_BUTTON);
+  if (stats && !padStatsHeld && !resultCard.hidden && !fieldActive()) resultStats.next();
+  padStatsHeld = stats;
   padStartHeld = start;
   padBackHeld = back;
 }
@@ -244,6 +249,7 @@ window.addEventListener('keydown', event => {
   if (event.repeat || resultCard.hidden || typingTarget(event.target)) return;
   if (event.code === 'Enter' || event.code === 'NumpadEnter') press(rematchButton);
   else if (event.code === 'Escape') press(lobbyButton);
+  else if (event.code === STATS_KEY) resultStats.next();
 });
 
 // A clicked audio control must give the keyboard back: otherwise the game keys
@@ -391,6 +397,7 @@ function hideResultCard(): void {
     setText(resultWinner, '');
     setText(resultReason, '');
     resultWinner.removeAttribute('aria-label');
+    resultStats.reset();
   }
   if (fightHud.hidden) fightHud.hidden = false;
   renderedResultKey = '';
@@ -420,6 +427,8 @@ function reveal(key: string): void {
 document.addEventListener('keydown', finishReveal);
 document.addEventListener('click', finishReveal);
 
+const resultStats = new StatsPanel(resultCard, document.getElementById('online-rematch-status'),
+  resultCard.querySelector('.online-result-actions'));
 const playerColorCss = (id: string): string => `#${playerColor(id).toString(16).padStart(6, '0')}`;
 
 /** Displays only server-authored match-end fields. No ranking is reconstructed here. */
@@ -474,6 +483,7 @@ function updateResultCard(): void {
   const mode = controller.latestState()?.mode ?? 'score-brawl';
   const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal, series, identities: [...controller.resultIdentities] });
   if (result) reveal(JSON.stringify([controller.matchStart?.matchId ?? null, result]));
+  resultStats.update(controller.matchStats, playerLabel, playerColorCss);
   if (renderedResultKey === cardKey) return;
   renderedResultKey = cardKey;
   clearResultRows();

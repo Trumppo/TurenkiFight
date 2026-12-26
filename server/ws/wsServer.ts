@@ -5,7 +5,7 @@ import { createSecureContext } from 'node:tls';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { TICK_RATE } from '../../src/game/simulation/step';
 import type { ModeId } from '../../src/game/simulation/types';
-import { encodeWsServerMessage, EVENTS_QUERY, type SnapshotHz } from '../../src/game/networking/wsMessages';
+import { encodeWsServerMessage, EVENTS_QUERY, STATS_QUERY, type SnapshotHz } from '../../src/game/networking/wsMessages';
 import { MAX_SESSION_ENVELOPE_BYTES } from '../../src/game/session/sessionEnvelope';
 import type { SessionEnvelopeResult } from '../../src/game/session/sessionEnvelopeGateway';
 import {
@@ -196,11 +196,11 @@ function rawBytes(data: RawData): Uint8Array {
 
 function projectionMessage(message: string): boolean {
   return message === 'snapshot' || message === 'match-start' || message === 'match-end' || message === 'run-complete' ||
-    message === 'series';
+    message === 'series' || message === 'match-stats';
 }
 
-function wantsEvents(url = '/'): boolean {
-  return new URLSearchParams(url.slice(url.indexOf('?') + 1)).get(EVENTS_QUERY) === '1';
+function asksFor(query: string, url = '/'): boolean {
+  return new URLSearchParams(url.slice(url.indexOf('?') + 1)).get(query) === '1';
 }
 
 function envelopeEvent(connectionId: string, result: SessionEnvelopeResult): WsServerEnvelopeEvent {
@@ -615,7 +615,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     sockets.set(connectionId, socket);
     if (messagePolicy !== null) guards.set(connectionId, new ClientMessageGuard(messagePolicy));
     try {
-      room.addConnection(connectionId, { events: wantsEvents(request.url) });
+      room.addConnection(connectionId, { events: asksFor(EVENTS_QUERY, request.url), stats: asksFor(STATS_QUERY, request.url) });
     } catch {
       sockets.delete(connectionId);
       guards.delete(connectionId);

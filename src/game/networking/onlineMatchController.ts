@@ -15,7 +15,8 @@ import { baseRtt, leadMarginTicks, MAX_AHEAD_TICKS, ServerClockEstimate } from '
 import { OwnFighterPrediction } from './ownPrediction';
 import { NetDiagnostics } from './netDiagnostics';
 import type { SessionClientHandlers } from './wsSessionClient';
-import { EVENTS_QUERY, type SnapshotHz, type WsMatchResult } from './wsMessages';
+import { EVENTS_QUERY, STATS_QUERY, type SnapshotHz, type WsMatchResult, type WsStatsRow } from './wsMessages';
+import type { MatchStats } from '../simulation/matchStats';
 
 /**
  * Browser online match client: one authoritative WebSocket session. The only
@@ -217,6 +218,7 @@ export class OnlineMatchController {
   private matchStartValue: MatchStartInfo | null = null;
   private matchStartedAt: number | null = null;
   private matchResultValue: WsMatchResult | null = null;
+  private matchStatsValue: { match: MatchStats; series: MatchStats | null } | null = null;
   private seriesValue: SeriesState | null = null;
   private rematchRefusedCodeValue: string | null = null;
   private nextTick = 0;
@@ -267,6 +269,8 @@ export class OnlineMatchController {
   get matchStart(): MatchStartInfo | null { return this.matchStartValue; }
   /** Server-authored result of the last finished match; the client never ranks. */
   get matchResult(): WsMatchResult | null { return this.matchResultValue; }
+  /** What the server counted in the finished match; null with an older server. */
+  get matchStats(): { match: MatchStats; series: MatchStats | null } | null { return this.matchStatsValue; }
   /** Running score of the room's series; null in a single-match room. */
   get series(): SeriesState | null { return this.seriesValue; }
   /** Typed server denial for the most recent rematch request, if refused. */
@@ -431,6 +435,7 @@ export class OnlineMatchController {
           this.matchResultValue = null;
         }
         this.forgetTiming();
+        this.matchStatsValue = null;
         this.rematchRefusedCodeValue = null;
         this.matchStartValue = { ...info };
         this.matchStartedAt = this.clock();
@@ -444,6 +449,13 @@ export class OnlineMatchController {
         this.startInputTimer();
         // A finished match stopped the pings; a rematch needs them again.
         if (this.pingTimer === null) this.startPingTimer();
+      },
+      onMatchStats: (match, series) => {
+        if (attempt !== this.attemptToken) return;
+        const table = (rows: readonly WsStatsRow[]): MatchStats =>
+          Object.fromEntries(rows.map(({ playerId, ...stats }) => [playerId, stats]));
+        this.matchStatsValue = { match: table(match), series: series === null ? null : table(series) };
+        this.emitStatus();
       },
       onEvents: events => {
         if (attempt !== this.attemptToken) return;
@@ -518,6 +530,7 @@ export class OnlineMatchController {
         this.lastSnapshotAt = null;
         this.matchStartedAt = null;
         this.matchResultValue = null;
+        this.matchStatsValue = null;
         this.seriesValue = null;
         this.rematchRefusedCodeValue = null;
         this.lastDetail = undefined;
@@ -590,7 +603,7 @@ export class OnlineMatchController {
     const open = (): void => {
       try {
         const session = openBrowserSession({
-          url: `${this.urlValue}${parsed.pathname === '/' ? '/' : ''}?${EVENTS_QUERY}=1`,
+          url: `${this.urlValue}${parsed.pathname === '/' ? '/' : ''}?${EVENTS_QUERY}=1&${STATS_QUERY}=1`,
           roomId: ROOM_ID,
           handlers,
           ...(this.socketFactory === undefined ? {} : { socketFactory: this.socketFactory }),
@@ -757,6 +770,7 @@ export class OnlineMatchController {
     this.matchStartValue = null;
     this.matchStartedAt = null;
     this.matchResultValue = null;
+    this.matchStatsValue = null;
     this.seriesValue = null;
     this.identityMap = new Map();
     this.lobbyStateValue = { requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], hostPlayerId: null, mode: 'score-brawl', arena: 'station', durationMinutes: 2, botPlayerIds: [], botDifficulty: 'normal', items: true, hazards: true, seriesLength: 1 };
@@ -911,6 +925,7 @@ export class OnlineMatchController {
     this.matchStartValue = null;
     this.matchStartedAt = null;
     this.matchResultValue = null;
+    this.matchStatsValue = null;
     this.seriesValue = null;
     this.rematchRefusedCodeValue = null;
     this.eventsDelivered = false;

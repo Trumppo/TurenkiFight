@@ -34,6 +34,8 @@ import {
 import { rankedWinner, rankMatch } from '../simulation/ranking';
 import { matchWinnerSide, newSeries, recordMatch, type SeriesState } from '../simulation/series';
 import { seriesHudText, seriesKicker, seriesResultText } from './seriesText';
+import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '../simulation/matchStats';
+import { StatsPanel, STATS_KEY, STATS_PAD_BUTTON } from './statsPanel';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
@@ -206,6 +208,11 @@ export class StationScene extends Phaser.Scene {
   private matchOptions: LocalMatchOptions = loadMatchOptions();
   /** Running score of the current series (WP3); a lobby always starts a new one. */
   private series: SeriesState = newSeries(1);
+  /** Counted tick by tick from the start of a match; null outside one. */
+  private matchStats: MatchStats | null = null;
+  private seriesStats: MatchStats = {};
+  private statsPanel?: StatsPanel;
+  private lastStatsButton = false;
   /** A practice match while one is on; state is then its state. */
   private practice?: PracticeSession;
   /** The lobby seats to come back to. */
@@ -427,6 +434,7 @@ export class StationScene extends Phaser.Scene {
         return;
       }
       this.finishReveal();
+      if (event.code === STATS_KEY && !event.repeat && this.state.phase === 'results') this.statsPanel?.next();
     };
     this.revealClickHandler = () => this.finishReveal();
     document.addEventListener('keydown', this.revealKeyHandler);
@@ -536,6 +544,9 @@ export class StationScene extends Phaser.Scene {
     // fixed-step accumulator below; results does not step at all.
     if (this.state.phase === 'results') {
       if (!this.resultPresentationReady) this.prepareResultsPresentation();
+      const statsButton = pads.some(pad => pad.buttons[STATS_PAD_BUTTON]?.pressed);
+      if (statsButton && !this.lastStatsButton) this.statsPanel?.next();
+      this.lastStatsButton = statsButton;
       // Do not bank wall time while the results screen is open: a rematch must
       // start from an empty accumulator rather than a catch-up burst.
       this.elapsedMs = 0;
@@ -550,7 +561,11 @@ export class StationScene extends Phaser.Scene {
         if (this.practice) {
           this.practice = stepPractice(this.practice, this.readPracticeInputs(pads));
           this.state = this.practice.state;
-        } else this.state = step(this.state, this.readInputs(pads));
+        } else {
+          const before = this.state;
+          this.state = step(before, this.readInputs(pads));
+          if (this.matchStats) recordTick(this.matchStats, before, this.state);
+        }
         this.combatFeedback.observe(this.state);
         // Practice has no results and no end, so it keeps no history.
         if (!this.practice && (previousPhase === 'fighting' || this.state.phase === 'fighting' || this.state.phase === 'results')) {
@@ -624,6 +639,8 @@ export class StationScene extends Phaser.Scene {
     this.paused = false;
     this.state = this.createLobbyState(ids);
     this.series = newSeries(this.matchOptions.seriesLength);
+    this.matchStats = null;
+    this.seriesStats = {};
     this.lastResult = undefined;
     this.matchEvents = [];
     this.resultRanking = undefined;
@@ -656,7 +673,10 @@ export class StationScene extends Phaser.Scene {
     if (this.state.phase === 'lobby' && !this.canStartLocalMatch()) return;
     const ids = this.state.fighters.map(f => f.id);
     // A rematch carries the score on; a match from the lobby or after a decided series opens a new one.
-    if (this.state.phase === 'lobby' || this.series.winner !== null) this.series = newSeries(this.matchOptions.seriesLength);
+    if (this.state.phase === 'lobby' || this.series.winner !== null) {
+      this.series = newSeries(this.matchOptions.seriesLength);
+      this.seriesStats = {};
+    }
     this.botSeed = localBotSeed(window.location.search);
     this.state = createState(ids, 'countdown', {
       mode: this.selectedMode,
@@ -667,6 +687,9 @@ export class StationScene extends Phaser.Scene {
       ...localMatchSetup(this.matchOptions),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
     });
+    this.matchStats = createMatchStats(this.state);
+    // A button still held from the fight is not a press on the result card.
+    this.lastStatsButton = true;
     this.paused = false;
     this.elapsedMs = 0;
     this.lastResult = undefined;
@@ -1859,6 +1882,7 @@ export class StationScene extends Phaser.Scene {
     if (this.series.length > 1) {
       this.series = recordMatch(this.series, matchWinnerSide(
         this.lastResult.mode, this.lastResult.reason, rankedWinner(this.resultRanking, events)));
+      if (this.matchStats) this.seriesStats = addMatchStats(this.seriesStats, this.matchStats);
     }
     this.populateVictoryReveal(this.resultRanking, end);
   }
@@ -1878,6 +1902,10 @@ export class StationScene extends Phaser.Scene {
       }
     }
     this.presentSeries(panel);
+    this.statsPanel ??= new StatsPanel(panel, panel.querySelector('.victory-skip'));
+    this.statsPanel.update(this.matchStats === null ? null
+      : { match: this.matchStats, series: this.series.length > 1 ? this.seriesStats : null },
+    id => this.displayIdentity(id), id => this.playerColorCss(id));
     panel.hidden = false;
     panel.classList.remove('is-revealing');
     panel.classList.add('is-results');
@@ -1979,6 +2007,7 @@ export class StationScene extends Phaser.Scene {
     this.clearRevealTimer();
     const panel = document.getElementById('victory-reveal');
     panel?.classList.remove('is-revealing', 'is-results', 'is-champion');
+    this.statsPanel?.reset();
     if (panel) panel.hidden = true;
   }
 

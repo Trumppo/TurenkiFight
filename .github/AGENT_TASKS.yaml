@@ -3444,3 +3444,23 @@ tasks:
     out_of_scope: [simulation, protocol, transport, speech-synthesis, sample-files]
     notes: "Owner request 2026-12-26. Do not merge without the owner."
     last_updated: "2026-12-26"
+
+  - id: MATCH-STATS
+    title: Statistics and fun prizes on the result card, summed over a series
+    assigned_role: coder-session
+    session_id: coder-session-20261226-match-stats
+    status: review
+    priority: P2
+    specification: docs/MATCH_STATS.md
+    branch: logic/match-stats
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/276"
+    depends_on: []
+    scope: [src/game/simulation/matchStats.ts, src/game/presentation, src/game/networking, server/ws, src/online.ts, src/style.css, tests, docs, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Hits, hits taken, damage, throws, special moves, items, knockouts and blocks per player, with a few prizes
+      - Local and online, on the result card and summed over a series
+      - The server counts every tick; snapshot bytes and the simulation are unchanged
+      - Eight players fit at 640x360
+    out_of_scope: [step.ts, snapshot-format, audio]
+    notes: "Owner request 2026-12-26. Do not merge without the owner."
+    last_updated: "2026-12-26"

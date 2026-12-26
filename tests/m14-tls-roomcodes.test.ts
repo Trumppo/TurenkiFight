@@ -468,8 +468,8 @@ describe('M14 client scheme and room-code join', () => {
     });
     try {
       controller.connect({ url: 'ws://127.0.0.1:8787', playerId: 'P1', roomCode: 'ab12c' });
-      // The query asks the server for the events between snapshots.
-      expect(capturedUrl).toBe('ws://127.0.0.1:8787/?events=1');
+      // The query asks the server for the events between snapshots and the match statistics.
+      expect(capturedUrl).toBe('ws://127.0.0.1:8787/?events=1&stats=1');
       expect(controller.roomCode).toBe('AB12C');
       handlers?.onOpen();
       expect(sent).toHaveLength(1);

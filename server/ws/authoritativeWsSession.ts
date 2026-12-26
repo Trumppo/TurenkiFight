@@ -32,6 +32,7 @@ import {
   type WsServerMessage,
 } from '../../src/game/networking/wsMessages';
 import { computeMatchResult } from './matchResult';
+import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '../../src/game/simulation/matchStats';
 
 /**
  * Authoritative in-process session for the architecture-A WebSocket prototype.
@@ -195,6 +196,8 @@ const wireState = (state: GameState): GameState => {
   return clone;
 };
 
+const statsRows = (stats: MatchStats) => Object.entries(stats).map(([playerId, entry]) => ({ playerId, ...entry }));
+
 export class AuthoritativeWsSession {
   private readonly gateway: SessionEnvelopeGateway;
   private readonly roomId: string;
@@ -214,6 +217,12 @@ export class AuthoritativeWsSession {
   private series: SeriesState = newSeries(1);
   /** Who sat on a seat when it last won, so that no one else inherits its wins. */
   private readonly seriesOwners = new Map<string, string>();
+  /** Counted tick by tick; the sum is kept per seat for as long as its owner sits there. */
+  private matchStats: MatchStats = {};
+  private seriesStats: MatchStats = {};
+  private readonly statsOwners = new Map<string, string>();
+  private lastMatchStats: WsServerMessage | null = null;
+  private readonly statsListeners = new Set<string>();
   private readonly snapshotInterval: number;
   private readonly snapshotHz: SnapshotHz;
   private readonly maxLead: number;
@@ -367,13 +376,14 @@ export class AuthoritativeWsSession {
   }
 
   /** Registers transport-accepted socket identity. The client never supplies this ID. */
-  addConnection(connectionId: string, options: { events?: boolean } = {}): void {
+  addConnection(connectionId: string, options: { events?: boolean; stats?: boolean } = {}): void {
     if (!isSessionIdentifier(connectionId)) throw new Error('Invalid trusted connection ID');
     if (this.connections.has(connectionId)) throw new Error('Connection already registered');
     if (this.phaseValue === 'closed') throw new Error('Session is closed');
     this.expireReservations();
     this.connections.add(connectionId);
     if (options.events === true) this.eventListeners.add(connectionId);
+    if (options.stats === true) this.statsListeners.add(connectionId);
     this.emit(connectionId, {
       version: 1,
       kind: 'welcome',
@@ -747,6 +757,7 @@ export class AuthoritativeWsSession {
         ...this.matchOptions(),
       });
     }
+    this.beginStats();
     this.setPhase('running');
     this.emitMatchStart();
     this.emitSeries(null);
@@ -785,7 +796,10 @@ export class AuthoritativeWsSession {
     this.matchBots = this.plannedBots();
     // A decided series is over: the rematch opens a new one.
     if (this.series.winner !== null) this.resetSeries();
-    else this.pruneSeries();
+    else {
+      this.pruneSeries();
+      this.pruneStats();
+    }
     // A seat still held for someone absent is freed: the match starts without them.
     this.releaseReservations();
     const claimed = this.claimedPlayerIds();
@@ -809,6 +823,7 @@ export class AuthoritativeWsSession {
       startTick,
     });
     this.rematchInProgress = true;
+    this.beginStats();
     this.setPhase('running');
     this.emitMatchStart();
     this.emitSeries(null);
@@ -824,6 +839,7 @@ export class AuthoritativeWsSession {
     this.matchBots = [];
     this.waveTeams = null;
     this.lastMatchEnd = null;
+    this.lastMatchStats = null;
     this.readys.clear();
     this.resetSeries();
     this.state = this.createLobbyState();
@@ -850,6 +866,8 @@ export class AuthoritativeWsSession {
     // A newcomer on a seat must not find the previous player's wins on it.
     if (this.pruneSeries()) this.emitSeries(null);
     else this.emitSeries(connectionId);
+    if (this.series.winner === null && this.pruneStats()) this.emitStats(null);
+    else this.emitStats(connectionId);
     if (this.lastMatchEnd !== null) this.emit(connectionId, this.lastMatchEnd);
     let renamed = false;
     for (const playerId of slots) renamed = this.identities.delete(playerId) || renamed;
@@ -884,7 +902,9 @@ export class AuthoritativeWsSession {
     }
     const frame = this.gateway.consume();
     const connected = new Set([...this.ownership.values()].flat());
-    this.state = step(this.state, this.tickInputs(this.inputHold.fill(frame.inputs, connected)));
+    const previous = this.state;
+    this.state = step(previous, this.tickInputs(this.inputHold.fill(frame.inputs, connected)));
+    recordTick(this.matchStats, previous, this.state);
     // The rematch idempotency window closes once the new match actually ticks.
     this.rematchInProgress = false;
     this.eventLog.push(...this.state.events);
@@ -905,6 +925,7 @@ export class AuthoritativeWsSession {
       const outcome = computeMatchResult(this.state, this.eventLog);
       // The score goes first, so the result card never shows the old one.
       this.recordSeriesMatch(outcome.reason, outcome.winner);
+      this.recordStats();
       this.lastMatchEnd = {
         version: 1,
         kind: 'match-end',
@@ -940,6 +961,7 @@ export class AuthoritativeWsSession {
     this.expireReservations();
     if (!this.connections.delete(connectionId)) return [];
     this.eventListeners.delete(connectionId);
+    this.statsListeners.delete(connectionId);
     this.readys.delete(connectionId);
     const rejoinToken = this.rejoinTokens.get(connectionId);
     this.rejoinTokens.delete(connectionId);
@@ -1029,6 +1051,7 @@ export class AuthoritativeWsSession {
     this.rejoinTokens.clear();
     this.connections.clear();
     this.eventListeners.clear();
+    this.statsListeners.clear();
     this.ownership.clear();
     this.phaseValue = 'closed';
     this.emit(null, { version: 1, kind: 'session-closed', reason });
@@ -1312,6 +1335,8 @@ export class AuthoritativeWsSession {
   private resetSeries(): void {
     this.series = newSeries(this.seriesLength);
     this.seriesOwners.clear();
+    this.seriesStats = {};
+    this.statsOwners.clear();
   }
 
   private recordSeriesMatch(reason: GameEvent['reason'] & string, winner: string | null): void {
@@ -1352,6 +1377,48 @@ export class AuthoritativeWsSession {
     const { length, ...score } = this.series;
     if (length === 1) return;
     this.emit(target, { version: 1, kind: 'series', length, ...score });
+  }
+
+  /** A new match: an empty table, and a note of who sits where. */
+  private beginStats(): void {
+    this.matchStats = createMatchStats(this.state);
+    this.lastMatchStats = null;
+    for (const id of Object.keys(this.matchStats)) {
+      const owner = this.seatOwner(id);
+      // Someone new on a seat starts from nothing, also after a decided series.
+      if (owner !== null && this.statsOwners.has(id) && this.statsOwners.get(id) !== owner) delete this.seriesStats[id];
+      if (owner !== null) this.statsOwners.set(id, owner);
+    }
+  }
+
+  /** Drops the totals of every seat that someone else has taken. True when any were. */
+  private pruneStats(): boolean {
+    const taken = Object.keys(this.seriesStats).filter(id => {
+      const owner = this.statsOwners.get(id);
+      const now = this.seatOwner(id);
+      return owner !== undefined && now !== null && now !== owner;
+    });
+    for (const id of taken) {
+      delete this.seriesStats[id];
+      this.statsOwners.delete(id);
+    }
+    return taken.length > 0;
+  }
+
+  private recordStats(): void {
+    if (this.series.length > 1) this.seriesStats = addMatchStats(this.seriesStats, this.matchStats);
+    this.lastMatchStats = { version: 1, kind: 'match-stats', match: statsRows(this.matchStats) };
+    this.emitStats(null);
+  }
+
+  /** The finished match's figures, with the totals as they stand now. */
+  private emitStats(target: string | null): void {
+    if (this.lastMatchStats === null || this.lastMatchStats.kind !== 'match-stats') return;
+    const series = statsRows(this.seriesStats);
+    const message: WsServerMessage = { ...this.lastMatchStats, ...(series.length ? { series } : {}) };
+    for (const connectionId of target === null ? this.statsListeners : [target]) {
+      if (this.statsListeners.has(connectionId)) this.emit(connectionId, message);
+    }
   }
 
   private readyPlayerIds(): string[] {

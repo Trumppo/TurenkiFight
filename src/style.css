@@ -838,3 +838,23 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 @media (max-width: 600px) {
   body.practice-active #game { width: 100%; }
 }
+
+/* Match statistics: a second view of the same result card. */
+.stats-toggle { z-index: 1; flex: 0 0 auto; min-height: 22px; padding: 1px 10px; font: 800 14px/1.2 monospace; color: #fff1b7; background: #192836; border: 1px solid #d8b76f; cursor: pointer; }
+.stats-toggle[hidden], .match-stats[hidden] { display: none; }
+.match-stats { z-index: 1; width: 100%; max-width: 100%; min-height: 0; overflow: auto; }
+.match-stats h3 { margin: 0 0 2px; color: #f1d38b; font-size: 14px; letter-spacing: .1em; }
+.match-stats table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 16px; }
+.match-stats th, .match-stats td { padding: 0 3px; text-align: right; white-space: nowrap; }
+.match-stats thead th { color: #f1d38b; border-bottom: 1px solid #aa925f; }
+.match-stats th:first-child { max-width: 120px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.match-stats td { color: #dbe5e4; }
+.stats-awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin: 3px 0 0; padding: 0; list-style: none; color: #fff1c9; font-size: 14px; line-height: 16px; }
+.stats-awards strong { color: #ffd45e; }
+.victory-reveal.is-stats { top: 50%; width: min(96%, 760px); max-height: calc(100% - 8px); gap: 3px; padding: 4px 6px; }
+.victory-reveal.is-stats > :not(.match-stats, .stats-toggle), .online-result.is-stats > :is(.online-result-winner, .online-result-reason, .online-result-ties, .online-result-podium, .online-result-rest, .online-result-kicker, .online-result-next, .victory-series, .series-champion) { display: none; }
+@media (max-width: 600px) {
+  .match-stats table { font-size: 10px; }
+  .match-stats th, .match-stats td { padding: 0 1px; }
+  .match-stats th:first-child { max-width: 72px; }
+}

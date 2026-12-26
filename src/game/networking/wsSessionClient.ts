@@ -19,6 +19,7 @@ import {
   type WsPlayerIdentity,
   type WsServerMessage,
 } from './wsMessages';
+import type { WsStatsRow } from './wsMessages';
 import type { LookId } from '../session/playerIdentity';
 
 /**
@@ -48,6 +49,7 @@ export type SessionClientHandlers = {
   onSnapshot?: (snapshot: StateSnapshot) => void;
   /** Events up to the snapshot that follows; only when the address asked for them. */
   onEvents?: (events: readonly GameEvent[]) => void;
+  onMatchStats?: (match: readonly WsStatsRow[], series: readonly WsStatsRow[] | null) => void;
   onError?: (error: { code: string; message: string; targetTick?: number }) => void;
   onPong?: (sequence: number) => void;
   /** `result` is the server-authored ranking; absent on the legacy message. */
@@ -286,6 +288,9 @@ export class SessionClientCore {
         this.snapshot = message.snapshot;
         this.handlers.onSnapshot?.(message.snapshot);
         return;
+      case 'match-stats':
+        this.handlers.onMatchStats?.(message.match, message.series ?? null);
+        break;
       case 'events':
         this.handlers.onEvents?.(message.events);
         return;
