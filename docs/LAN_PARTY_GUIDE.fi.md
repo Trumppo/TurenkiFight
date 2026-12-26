@@ -40,10 +40,26 @@ Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai F
 | Poimi esine | kävele sen yli | kävele sen yli |
 | Heitä esine kädestä; vapain käsin heitä lähellä edessä oleva vastustaja (kaatunut nostetaan) | F + G yhtä aikaa | X + B / neliö + ympyrä |
 | Torjunta: lyhyt, suojaa joka suunnasta iskuilta ja esineiltä, ei heitoilta | F + välilyönti yhtä aikaa | X + A / neliö + risti |
+| Erikoisliike: hahmon oma, latautuu 8 s (sininen tähti nimilapun vieressä = valmis) | G + välilyönti yhtä aikaa | B + A / ympyrä + risti |
 | READY, HOST START, PELAA UUDESTAAN | hiirellä (PELAA UUDESTAAN myös Enter) | Start / Options |
 | TAKAISIN AULAAN (huoneen luoja) | hiirellä tai Esc | Back / Share |
 
 Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Ohjain ei toimi, kun nimikenttä tai valikko on valittuna. Huoneeseen liitytään hiirellä tai näppäimistöllä.
+
+**Erikoisliikkeet** tulevat puvun mukaan:
+
+| Puku | Liike |
+| --- | --- |
+| RED COAT | Takinpyörähdys: osuu ympärillä |
+| BLUE JACKET | Pomppupotku: pitkä loikka ja potku alas, kaataa |
+| RED HOOD | Maanjäristys: isku maahan, lähellä olevat kaatuvat (hyppää yli) |
+| GREEN COAT | Kepinheilautus: pitkä kaari, työntää kauas |
+| STATION MASTER | Pillin vihellys: lähellä olevat pysähtyvät hetkeksi |
+| KIOSK VENDOR | Käsilaukkumylly: pyörii eteenpäin, monta osumaa |
+| HOODED STUDENT | Liukutaklaus: nopea liuku, kaataa (hyppää yli) |
+| COMMUTER | Ajopuskuri: pitkä suora syöksy |
+
+Torjunta pysäyttää erikoisliikkeen, kaatunutta se ei satuta, joukkuetoveriin se ei osu eikä pomo kaadu tai pysähdy. Osuma ennen loppua katkaisee liikkeen, ja lataus kuluu silti.
 
 **Areenan vaarat:** asemalla ohittaa juna, työväentalon pihan poikki tanssii letka, Meskun kadulla ajaa mopoletka, koulun pihan poikki ryntää välitunnille lähtevä porukka ja K-kaupassa hylly romahtaa. Lattiaan syttyy varoituskaista ennen kuin vaara satuttaa: siirry pois siitä. Vaarat saa pois huoneen asetuksesta **Arena events**: Off.
 

@@ -7,6 +7,8 @@
  * remain the only identity the simulation knows.
  */
 import { ARCHETYPES, type ArchetypeId } from '../simulation/archetypes';
+import { SPECIALS } from '../simulation/specials';
+import type { SpecialMove } from '../simulation/types';
 
 export const DISPLAY_NAME_MAX_CODE_POINTS = 12;
 /** Largest raw name accepted on the wire, in UTF-16 units, before cleaning. */
@@ -33,13 +35,19 @@ export const LOOK_ARCHETYPES: Record<LookId, ArchetypeId> = {
   P8: 'fast', // COMMUTER: lanky, long brisk steps
 };
 
+/** The special move of each costume (owner decision 2026-12-26). */
+export const LOOK_SPECIALS: Record<LookId, SpecialMove> = {
+  P1: 'spin', P2: 'pounce', P3: 'quake', P4: 'staff', P5: 'whistle', P6: 'handbag', P7: 'slide', P8: 'rush',
+};
+
 /** How the fighter choice names the type of a costume. */
 export const lookTypeLabel = (look: LookId): string => LOOK_ARCHETYPES[look].toUpperCase();
 
 /** What the type does, read from its data. */
 export function lookTypeSummary(look: LookId): string {
   const { speedPct, damagePct, knockbackPct, reachPx } = ARCHETYPES[LOOK_ARCHETYPES[look]];
-  return `speed ${speedPct}%, damage ${damagePct}%, pushed ${knockbackPct}%, reach ${reachPx < 0 ? '' : '+'}${reachPx} px`;
+  return `speed ${speedPct}%, damage ${damagePct}%, pushed ${knockbackPct}%, reach ${reachPx < 0 ? '' : '+'}${reachPx} px; ` +
+    `special (kick+jump): ${SPECIALS[LOOK_SPECIALS[look]].name}`;
 }
 
 /** Match configuration for the costumes each player wears. */
@@ -48,6 +56,14 @@ export const lookArchetypes = (
 ): Record<string, ArchetypeId> => Object.fromEntries(playerIds.map(playerId => {
   const look = lookOf(playerId);
   return [playerId, isLookId(look) ? LOOK_ARCHETYPES[look] : 'balanced'];
+}));
+
+/** Match configuration for the special moves of the costumes worn; an unknown look has none. */
+export const lookSpecials = (
+  playerIds: readonly string[], lookOf: (playerId: string) => string,
+): Record<string, SpecialMove> => Object.fromEntries(playerIds.flatMap(playerId => {
+  const look = lookOf(playerId);
+  return isLookId(look) ? [[playerId, LOOK_SPECIALS[look]]] : [];
 }));
 
 export type PlayerIdentity = { readonly name: string; readonly look: LookId };

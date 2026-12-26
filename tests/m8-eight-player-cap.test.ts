@@ -54,14 +54,15 @@ describe('M8 eight-player cap through the authoritative session', () => {
     // Measured, not estimated: authoritative session snapshot at tick 3.
     // M11's optional counters are absent before the first hit. Stage N2 adds the
     // fighter type of each default costume (six of the eight are not balanced),
-    // which grew the earlier pins of 2083/2126.
+    // which grew the earlier pins of 2083/2126. Each costume also brings its
+    // special move (SPECIAL-MOVES), which grew the pins of 2201/2244.
     expect(decoded.snapshot.state.fighters.map(fighter => fighter.archetype ?? 'balanced')).toEqual(
       ['reach', 'balanced', 'heavy', 'balanced', 'reach', 'heavy', 'fast', 'fast']);
-    expect(byteLength(canonical)).toBe(2201);
-    expect(byteLength(serverMessage)).toBe(2244);
+    expect(byteLength(canonical)).toBe(2348);
+    expect(byteLength(serverMessage)).toBe(2391);
     expect(byteLength(canonical)).toBeLessThan(MAX_SNAPSHOT_BYTES);
-    expect(sha256(canonical)).toBe('a118dcce6f415c9d101c5b34a1a4c78f434659d849560b6aceb1c5c4f180bb60');
-    expect(sha256(serverMessage)).toBe('9eb6908804fdd3e7976166eefd45981c5f68c0ae0fc41c96d7f50ab115024d1c');
+    expect(sha256(canonical)).toBe('aa0b0826a380d157eacaac0d78fe474189ecee16955196d04bfbf8348aee2e5a');
+    expect(sha256(serverMessage)).toBe('d8bd4096aa8b7afd60c4fcb7dc31424b2e33ccf67e211ccce8590f0f005c7020');
   });
 
   it('rejects a nine-player session roster and a nine-slot match server', async () => {

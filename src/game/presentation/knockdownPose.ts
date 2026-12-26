@@ -16,8 +16,9 @@ import {
   GUARD_ACTIVE_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_TICKS, isGuarding,
 } from '../simulation/closeCombat';
 import { isThrowMove } from '../simulation/items';
+import { isSpecialMove } from '../simulation/specials';
 import { KNOCKDOWN_TICKS, MOVES } from '../simulation/step';
-import type { Fighter, Move } from '../simulation/types';
+import type { Fighter, Move, SpecialMove } from '../simulation/types';
 import type { FighterPose } from './fighterSprites';
 
 export type KnockdownTag = 'knockdown' | 'down' | 'getup' | 'grab' | 'lift' | 'throw-body' | 'carried' | 'thrown' | 'guard' | 'swing' | 'throw';
@@ -71,9 +72,16 @@ function grabStage(left: number): { tag: 'grab' | 'throw-body'; progress: number
 const itemTag = (move: Move | null | undefined): 'swing' | 'throw' | undefined =>
   move === 'swing' || move === 'sweep' ? 'swing' : isThrowMove(move) ? 'throw' : undefined;
 
+/** What art without special move frames of its own shows in their place. */
+const SPECIAL_STRIKES: Readonly<Record<SpecialMove, 'punch' | 'kick' | 'jumpkick'>> = {
+  spin: 'punch', pounce: 'jumpkick', quake: 'punch', staff: 'punch', whistle: 'punch', handbag: 'punch', slide: 'kick',
+  rush: 'punch',
+};
+
 /** The strike pose of an attack, for the moves that show one. */
 export function strikePose(move: Move | null): 'punch' | 'kick' | 'jumpkick' | undefined {
   if (move === 'poke') return 'punch';
+  if (isSpecialMove(move)) return SPECIAL_STRIKES[move];
   return move === 'punch' || move === 'kick' || move === 'jumpkick' ? move : undefined;
 }
 

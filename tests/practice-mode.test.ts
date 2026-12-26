@@ -7,6 +7,7 @@ import { GUARD_COOLDOWN_TICKS, isGuarding } from '../src/game/simulation/closeCo
 import { ITEM_GROUND_TICKS, ITEM_KINDS, ITEM_LIFETIME_TICKS, itemDeadline } from '../src/game/simulation/items';
 import { MATCH_TICKS, OBJECT_SPAWN_TABLE } from '../src/game/simulation/step';
 import { botInput } from '../src/game/input/botPolicy';
+import { DAZE_IMMUNITY_TICKS, WHISTLE_DAZE_TICKS, isDazed } from '../src/game/simulation/specials';
 import type { Fighter, PlayerInput } from '../src/game/simulation/types';
 
 const neutral = (playerId: string): PlayerInput => ({ playerId, moveX: 0, moveY: 0, jump: false });
@@ -123,6 +124,42 @@ describe('practice opponent', () => {
       session = stepPractice(session, [neutral('P1'), botInput(session.state, 'P2', 7)]);
     }
     expect(fighter(session, 'P2').x).toBeLessThan(startX);
+  });
+});
+
+describe('practice special moves', () => {
+  const special = (): PracticeSession =>
+    run(createPracticeSession({ specials: { P1: 'spin', P2: 'whistle' } }), 1, [press({})]);
+  const chord = { kick: true, jump: true };
+
+  it('lets the player use the special move again as soon as it ends', () => {
+    let session = tap(special(), chord, 60);
+    expect(fighter(session, 'P1').specialCooldown).toBeUndefined();
+    session = stepPractice(session, [press(chord)]);
+    expect(fighter(session, 'P1').attackMove).toBe('spin');
+  });
+
+  it('leaves the bot opponent its recharge', () => {
+    let session = setPracticeBehaviour(special(), 'bot');
+    session = stepPractice(session, [neutral('P1'), { ...neutral('P2'), ...chord }]);
+    session = run(session, 120);
+    expect(fighter(session, 'P2').specialCooldown).toBeGreaterThan(0);
+  });
+
+  it('can whistle the standing opponent again right after the daze', () => {
+    const start = close(createPracticeSession({ specials: { P1: 'whistle' } }));
+    let session = tap(run(start, 1, [press({})]), chord, 30);
+    expect(isDazed(fighter(session, 'P2'))).toBe(true);
+    session = run(session, WHISTLE_DAZE_TICKS + 30, [press({})]);
+    expect(fighter(session, 'P2').dazeFrames).toBeUndefined();
+  });
+
+  it('keeps a whistled blocking opponent from guarding through the daze', () => {
+    let session = setPracticeBehaviour(close(), 'block');
+    session = stepPractice(patch(session, 'P2', { dazeFrames: DAZE_IMMUNITY_TICKS + 20 }), []);
+    expect(isGuarding(fighter(session, 'P2'))).toBe(false);
+    session = run(session, 30);
+    expect(isGuarding(fighter(session, 'P2'))).toBe(true);
   });
 });
 

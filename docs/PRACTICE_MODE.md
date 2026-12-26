@@ -13,6 +13,9 @@ lobby with the seats it was started from.
 - Health is full again 1.5 s after the last damage, and at once below 40, so
   nobody is knocked out.
 - The guard's cooldown is dropped. Its active time and recovery are as in a match.
+- The player's special move ([SPECIAL_MOVES.md](SPECIAL_MOVES.md)) is ready
+  again at once, so it can be repeated as soon as it ends. A bot opponent keeps
+  the 8 s recharge, as in a match. A whistle daze has no immunity after it.
 - The opponent **stands** (faces the player and does nothing), **blocks** (a guard
   that does not end; a throw still gets through) or is a **bot** at the lobby's
   bot level.
@@ -23,7 +26,8 @@ lobby with the seats it was started from.
 ## Controls
 
 The panel under the match has the same choices as the keys, and the move list with
-the keyboard player's current bindings and the gamepad buttons. Every connected
+the keyboard player's current bindings and the gamepad buttons, including the
+special move of the costume worn. Every connected
 gamepad drives the player.
 
 | Action | Keyboard | Gamepad |

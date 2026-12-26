@@ -1,4 +1,4 @@
-import type { GameEvent, GameState, ObjectKind } from '../../simulation/types';
+import type { GameEvent, GameState, ObjectKind, SpecialMove } from '../../simulation/types';
 import { itemTransitions, rememberItems } from '../itemTransitions';
 import { fighterCues } from './combatCues';
 import { snapshotTransitions } from '../snapshotTransitions';
@@ -10,12 +10,14 @@ export type AudioCue = 'hit' | 'kick' | 'jump' | 'land' | 'ko' | 'respawn' | 'jo
   'train-horn' | 'train-pass' | 'letka-call' | 'letka-stomp' | 'moped-buzz' | 'moped-pass' |
   'school-bell' | 'rush-feet' |
   'umbrella-hit' | 'broom-hit' | 'chair-crash' | 'crate-clatter' |
-  'heavy-hit' | 'grab' | 'body-throw' | 'body-land' | 'knockdown' | 'guard' | 'block' | 'defeat';
+  'heavy-hit' | 'grab' | 'body-throw' | 'body-land' | 'knockdown' | 'guard' | 'block' | 'defeat' |
+  `special-${SpecialMove}`;
 
 /** By weight. A thrown item or a throw is heavy; an unknown move sounds like a punch. */
 const hitCue = (move: GameEvent['move'] | null): AudioCue =>
   move === 'swing' ? 'racket-hit' : move === 'poke' ? 'umbrella-hit' : move === 'sweep' ? 'broom-hit' :
-    move === 'jumpkick' || move === 'throw' ? 'heavy-hit' : move === 'kick' ? 'kick' : 'hit';
+    move === 'jumpkick' || move === 'throw' || move === 'pounce' || move === 'quake' || move === 'staff' ||
+    move === 'slide' || move === 'rush' ? 'heavy-hit' : move === 'kick' || move === 'spin' ? 'kick' : 'hit';
 /** What a thrown item of each kind sounds like when it lands or hits. */
 const BREAK_CUES: Readonly<Record<ObjectKind, AudioCue>> = {
   bottle: 'item-break', racket: 'racket-hit', umbrella: 'umbrella-hit', broom: 'broom-hit',

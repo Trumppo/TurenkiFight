@@ -4,6 +4,7 @@ import { archetypeStats, reachBonus } from '../simulation/archetypes';
 import { BODY_PICKUP_TICKS, GRAB_REACH_Y, canLift, isInGrabReach, throwPhase } from '../simulation/bodyThrow';
 import { canGrabStanding, isGuardRooted } from '../simulation/closeCombat';
 import { matchTick } from '../simulation/matchTick';
+import { isDazed, isSpecialReady, specialOf, specialRange } from '../simulation/specials';
 import { usesItems } from '../simulation/waveEnemies';
 import type { Fighter, GameState, PlayerInput, SimObject } from '../simulation/types';
 import { BOT_TUNING, type BotProfile } from './botProfiles';
@@ -69,7 +70,7 @@ function isCornered(self: Fighter, target: Fighter): boolean {
 
 /** Rooted by an own throw or guard. */
 function isBusy(self: Fighter): boolean {
-  return !!self.throwFrames || !!self.grabFrames || isGuardRooted(self);
+  return !!self.throwFrames || !!self.grabFrames || isGuardRooted(self) || isDazed(self) || !!specialOf(self.attackMove);
 }
 
 /** True while none of the buttons is held, so pressing them is a fresh chord. */
@@ -278,7 +279,10 @@ function incomingStrike(self: Fighter, attacker: Fighter, profile: BotProfile): 
   const elapsed = move.startup + move.active + move.recovery - attacker.attackFrames;
   const dx = (self.x - attacker.x) * attacker.facing;
   if (elapsed < profile.reactionTicks || elapsed >= move.startup) return undefined;
-  if (dx <= 0 || dx > move.reach + reachBonus(attacker, attacker.attackMove) || Math.abs(self.y - attacker.y) > move.depth) return undefined;
+  const special = specialOf(attacker.attackMove);
+  // A special may reach behind, and a travelling one far ahead of where it starts.
+  const reach = move.reach + reachBonus(attacker, attacker.attackMove) + (special ? special.travel * special.active : 0);
+  if ((special ? dx < -special.behind : dx <= 0) || dx > reach || Math.abs(self.y - attacker.y) > move.depth) return undefined;
   return { elapsed };
 }
 
@@ -335,6 +339,33 @@ function wantsStandingGrab(state: GameState, self: Fighter, target: Fighter, see
   const window = Math.floor(matchTick(state) / BOT_TUNING.standingGrabPeriod);
   const chance = isGuardRooted(target) ? BOT_TUNING.guardedGrabChance : botProfile(state, self.id, seed).standingGrabChance;
   return noise(seed, self.id, window, 11) < chance;
+}
+
+/**
+ * Kick and jump together when the own special move is ready and an opponent
+ * stands where it would reach. The choice holds for one decision window.
+ */
+function specialInput(state: GameState, self: Fighter, seed: number): PlayerInput | undefined {
+  if (!canAct(self) || !isSpecialReady(self) || !released(self, 'punch', 'kick', 'jump')) return undefined;
+  const profile = botProfile(state, self.id, seed);
+  const window = windowAt(seed, self.id, matchTick(state), BOT_TUNING.specialPeriod, 50);
+  if (noise(seed, self.id, window, 51) >= profile.specialChance) return undefined;
+  const special = specialOf(self.special!)!;
+  const range = specialRange(self.special!);
+  // A leap comes down well past its starting point.
+  const nearest = special.leap ? special.reach : -special.behind;
+  const reachable = state.fighters.some(other => {
+    if (!isOpponent(self, other) || !isTargetable(other) || other.protection > 0) return false;
+    const dx = (other.x - self.x) * self.facing;
+    return dx >= nearest && dx <= range && Math.abs(other.y - self.y) <= special.depth * 0.75 && other.z <= special.height;
+  });
+  if (!reachable) return undefined;
+  // A charge does not steer around danger, so it is not started toward it.
+  if (special.travel) {
+    const end = { x: self.x + self.facing * special.travel * special.active, y: self.y };
+    if (isUnsafe(end, botDanger(state, profile))) return undefined;
+  }
+  return { ...botNeutralInput(self.id), kick: true, jump: true };
 }
 
 /** Walk up to the body or opponent, then press punch and kick together. */
@@ -394,6 +425,8 @@ export function botInput(state: GameState, playerId: string, seed: number): Play
   if (isBusy(self)) return botNeutralInput(playerId);
   const guarded = guardInput(state, self, seed);
   if (guarded) return guarded;
+  const special = specialInput(state, self, seed);
+  if (special) return special;
   if (target && wantsStandingGrab(state, self, target, seed)) return grabInput(self, target);
   const body = bodyToLift(state, self, target, seed);
   if (body) return grabInput(self, body);

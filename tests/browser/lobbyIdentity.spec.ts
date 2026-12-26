@@ -44,7 +44,7 @@ test('results title, podium, later places, status line and cards show the alias 
   await expect(page.locator('#victory-reveal b, #player-hud b')).toHaveCount(0);
 });
 
-test('identical inputs give identical states and events whatever the alias and look of one fighter type', async ({ page, context }) => {
+test('identical inputs give identical states and events whatever the aliases of the chosen costumes', async ({ page, context }) => {
   test.setTimeout(240_000); // Two complete matches, hashed after every tick.
   async function run(target: Page, custom: boolean) {
     await enterLocalGame(target);
@@ -55,8 +55,9 @@ test('identical inputs give identical states and events whatever the alias and l
     for (const id of ['P3', 'P4']) await card(target, id).locator('.hud-slot-action').click();
     for (const [index, id] of ['P1', 'P2', 'P3', 'P4'].entries()) {
       await card(target, id).locator('.hud-alias').fill(custom ? `Nimi ${index}` : '');
-      // Another costume of the same fighter type: only the look may differ.
-      await card(target, id).locator('.hud-character-select').selectOption(custom ? ['P5', 'P4', 'P6', 'P2'][index]! : id);
+      // Costumes other than the slot's own. A costume carries its fighter type and special move,
+      // so both runs wear the same ones and only the alias differs.
+      await card(target, id).locator('.hud-character-select').selectOption(['P5', 'P4', 'P6', 'P2'][index]!);
     }
     await readyRoster(target, 4, 'P1', 'P2');
     return target.evaluate(() => {
@@ -106,9 +107,11 @@ test('identical inputs give identical states and events whatever the alias and l
   // The presentation really differs between the runs.
   expect(plain.name).toBe('P1');
   expect(custom.name).toBe('Nimi 0 · P1');
-  expect(plain.texture).toMatch(/^sheet-fighter-P1-/);
+  expect(plain.texture).toMatch(/^sheet-fighter-P5-/);
   expect(custom.texture).toMatch(/^sheet-fighter-P5-/);
-  // The simulation does not.
+  // The simulation does not, and the chosen costumes reached it.
+  expect(JSON.parse(plain.serialized).fighters.map((f: { special?: string }) => f.special))
+    .toEqual(['whistle', 'staff', 'handbag', 'pounce']);
   expect(plain.hashes.length).toBeGreaterThan(1000);
   expect(custom.hashes).toEqual(plain.hashes);
   expect(custom.serialized).toBe(plain.serialized);

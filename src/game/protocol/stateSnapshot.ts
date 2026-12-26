@@ -7,6 +7,9 @@ import {
   GUARD_COOLDOWN_TICKS, GUARD_TICKS, STANDING_THROW_RECOVERY_TICKS, STANDING_THROW_SPEED_X, STANDING_THROW_TICKS,
 } from '../simulation/closeCombat';
 import { isArchetypeId } from '../simulation/archetypes';
+import {
+  DAZE_IMMUNITY_TICKS, SPECIAL_COOLDOWN_TICKS, WHISTLE_DAZE_TICKS, isDazed, isSpecialMove,
+} from '../simulation/specials';
 import { enemyMaxHealth, isEnemyKind, type EnemyKind } from '../simulation/waveEnemies';
 import { isChosenBotDifficulty, type ChosenBotDifficulty } from '../simulation/matchOptions';
 import { ITEM_DROP_BLOCK_TICKS, ITEM_KINDS, ITEM_LIFETIME_TICKS } from '../simulation/items';
@@ -72,9 +75,10 @@ const requiredFighterKeys = ['id', 'x', 'y', 'z', 'vz', 'facing', 'health', 'sco
   'attackCooldown', 'attackFrames', 'attackMove', 'hitTargets', 'hitstun', 'koTimer', 'protection', 'previousButtons'];
 const modeFighterKeys = ['eliminated', 'frags', 'deaths', 'damageDealt'];
 /** Fighter counters that are omitted at zero; absent means zero. */
-const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity', 'guardFrames', 'grabFrames'];
+const zeroOmittedKeys = ['knockback', 'downTicks', 'throwFrames', 'grabImmunity', 'guardFrames', 'grabFrames',
+  'specialCooldown', 'dazeFrames'];
 /** Optional fighter fields: the counters above, throw links, and `team` outside team modes. */
-const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team', 'archetype', 'enemy'];
+const optionalFighterKeys = [...zeroOmittedKeys, 'throwTarget', 'grabTarget', 'carriedBy', 'thrownBy', 'thrownVx', 'team', 'archetype', 'enemy', 'special'];
 const fighterKeys = [...requiredFighterKeys, ...modeFighterKeys, ...optionalFighterKeys];
 const requiredStateKeys = ['tick', 'fighters', 'phase', 'countdownTicks', 'remainingTicks', 'events'];
 /** Optional state fields: omitted when zero/empty, for default match options, or outside wave mode for `wave`. */
@@ -120,7 +124,7 @@ function totalAttackTicks(move: Move): number {
  * current cooldown behind, so a nonzero residual cooldown is valid state and
  * must not be tied to `attackFrames`.
  */
-const MAX_ATTACK_TICKS = Math.max(...COMBAT_MOVES.map(totalAttackTicks));
+const MAX_ATTACK_TICKS = Math.max(...COMBAT_MOVES.filter(move => !isSpecialMove(move)).map(totalAttackTicks));
 
 /**
  * Every label `step()` can write into `previousButtons`: the enabled combat
@@ -195,13 +199,24 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     if (x.guardFrames > GUARD_COOLDOWN_TICKS && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null ||
         x.downTicks || x.throwFrames || x.grabFrames)) return null;
   }
+  if (has(x, 'special') && !isSpecialMove(x.special)) return null;
+  if (has(x, 'specialCooldown') && (!nonnegative(x.specialCooldown) || x.specialCooldown > SPECIAL_COOLDOWN_TICKS ||
+      !has(x, 'special'))) return null;
+  // A fighter only ever performs their own special move.
+  if (isSpecialMove(x.attackMove) && x.attackMove !== x.special) return null;
+  if (has(x, 'dazeFrames')) {
+    if (!nonnegative(x.dazeFrames) || x.dazeFrames > WHISTLE_DAZE_TICKS + DAZE_IMMUNITY_TICKS) return null;
+    if (isDazed(x as Fighter) && (x.health === 0 || x.koTimer !== 0 || x.attackMove !== null || x.throwFrames ||
+        x.grabFrames)) return null;
+  }
   if (['throwTarget', 'grabTarget', 'carriedBy', 'thrownBy'].some(key => has(x, key) && !string(x[key]))) return null;
   // A body in the hands or in flight is always knocked down.
   if ((has(x, 'carriedBy') || has(x, 'thrownBy')) && !x.downTicks) return null;
   if (has(x, 'thrownBy') !== has(x, 'thrownVx') || (has(x, 'carriedBy') && has(x, 'thrownBy'))) return null;
   if (has(x, 'thrownVx') && (!finite(x.thrownVx) ||
       ![BODY_THROW_SPEED_X, STANDING_THROW_SPEED_X].includes(Math.abs(x.thrownVx as number)))) return null;
-  if (!nonnegative(x.attackCooldown) || x.attackCooldown > MAX_ATTACK_TICKS) return null;
+  if (!nonnegative(x.attackCooldown) || x.attackCooldown > (isSpecialMove(x.special)
+      ? Math.max(MAX_ATTACK_TICKS, totalAttackTicks(x.special)) : MAX_ATTACK_TICKS)) return null;
   if (!coherentAttack(x.attackMove, x.attackFrames)) return null;
   if (!strings(x.hitTargets) || x.hitTargets.length > MAX_SNAPSHOT_FIGHTERS || !buttons(x.previousButtons)) return null;
 
@@ -276,6 +291,9 @@ function parseFighter(value: unknown, mode: ModeId | undefined): Fighter | null 
     ...(has(x, 'team') ? { team: x.team as Team } : {}),
     ...(has(x, 'archetype') ? { archetype: x.archetype as Fighter['archetype'] } : {}),
     ...(has(x, 'enemy') ? { enemy: x.enemy as EnemyKind } : {}),
+    ...(has(x, 'special') ? { special: x.special as Fighter['special'] } : {}),
+    ...(x.specialCooldown ? { specialCooldown: x.specialCooldown as number } : {}),
+    ...(x.dazeFrames ? { dazeFrames: x.dazeFrames as number } : {}),
   };
 }
 

@@ -40,10 +40,26 @@ One player per computer, on the same network, with a current browser (Chrome, Ed
 | Pick up an item | walk over it | walk over it |
 | Throw your item; with free hands, throw a close opponent in front (a downed one is lifted) | F + G together | X + B / Square + Circle |
 | Guard: short, stops strikes and items from every side, not throws | F + Space together | X + A / Square + Cross |
+| Special move: the costume's own, 8 s charge (blue star by the name tag = ready) | G + Space together | B + A / Circle + Cross |
 | READY, HOST START, PELAA UUDESTAAN (play again) | mouse (Enter also plays again) | Start / Options |
 | TAKAISIN AULAAN (back to lobby, room creator) | mouse or Esc | Back / Share |
 
 The browser only notices a gamepad after you press a button on it in the game window. The pad does nothing while the name field or a dropdown is selected. Join the room with the mouse or keyboard.
+
+**Special moves** come with the costume:
+
+| Costume | Move |
+| --- | --- |
+| RED COAT | Coat spin: hits all around |
+| BLUE JACKET | Pounce kick: a long leap and a kick down, knocks down |
+| RED HOOD | Ground quake: a slam that floors those nearby (jump over it) |
+| GREEN COAT | Stick swing: a wide arc that shoves far |
+| STATION MASTER | Whistle: those nearby stop for a moment |
+| KIOSK VENDOR | Handbag whirl: spins forward, several hits |
+| HOODED STUDENT | Slide tackle: a fast slide that knocks down (jump over it) |
+| COMMUTER | Bumper charge: a long straight rush |
+
+A guard stops a special move, it does not hurt a downed fighter or a teammate, and the boss is neither floored nor stopped. A hit before the move ends cancels it, and the charge is spent.
 
 **Arena hazards:** a train passes at the station, a dance line crosses the work hall yard, mopeds ride past Mesku, the recess rush runs across the school yard and the K-kauppa shelf collapses. A warning band lights up on the floor before it hurts: step out of it. To play without them, set the room option **Arena events** to Off.
 

@@ -55,8 +55,9 @@ export const ENTRANCE_PUNCH: Punch = { reason: 'entrance', duration: 220, intens
 
 /** A move unknown to the observer (a projectile seen only as damage) reads as medium. */
 export function hitStrength(move?: Move): HitStrength {
-  if (move === 'punch' || move === 'poke') return 'light';
-  if (move === 'jumpkick' || move === 'sweep' || move === 'throw') return 'heavy';
+  if (move === 'punch' || move === 'poke' || move === 'handbag' || move === 'whistle') return 'light';
+  if (move === 'jumpkick' || move === 'sweep' || move === 'throw' || move === 'pounce' || move === 'quake' ||
+      move === 'staff' || move === 'slide' || move === 'rush') return 'heavy';
   return 'medium';
 }
 

@@ -26,10 +26,14 @@ test('practice starts from the lobby with the move list, a chosen opponent and i
   await expect(page.locator('.hud-score:visible')).toHaveCount(0);
   await expect(page.locator('#lobby-actions')).toBeHidden();
   const moves = page.locator('#practice-moves li');
-  await expect(moves).toHaveCount(7);
+  await expect(moves).toHaveCount(8);
   await expect(moves.nth(2)).toContainText('F');
   await expect(moves.nth(6)).toContainText('F + SPACE');
   await expect(moves.nth(6)).toContainText('X + A');
+  // The special move of the costume P1 wears, with its keys and pad buttons.
+  await expect(moves.nth(7)).toContainText('SPECIAL: Takinpyörähdys (RED COAT)');
+  await expect(moves.nth(7)).toContainText('G + SPACE');
+  await expect(moves.nth(7)).toContainText('B + A');
   // The list is read while playing: it is on screen without scrolling.
   await expect(page.locator('#practice-panel')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#game canvas')).toBeInViewport({ ratio: 1 });
@@ -120,7 +124,7 @@ for (const size of [{ width: 640, height: 360 }, { width: 390, height: 780 }]) {
   test(`practice fits ${size.width}x${size.height} without a sideways scroll`, async ({ page }, info) => {
     await page.setViewportSize(size);
     await startPractice(page);
-    await expect(page.locator('#practice-moves li')).toHaveCount(7);
+    await expect(page.locator('#practice-moves li')).toHaveCount(8);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page.locator('#game canvas')).toBeInViewport();
     await page.screenshot({ path: info.outputPath(`practice-${size.width}x${size.height}.png`), fullPage: true });

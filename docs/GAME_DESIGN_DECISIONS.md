@@ -171,3 +171,16 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   bot), health and cooldowns that come back, a chosen item, a visible move list for keys and gamepad and a way
   back to the lobby.
 - Status: implemented in PRACTICE-MODE ([practice mode](PRACTICE_MODE.md)); not yet playtested by the owner.
+
+## Owner decision 2026-12-26: special moves
+
+- The owner approved ("Tehdään") one special move per costume, the step postponed earlier in this document.
+- Control: kick and jump together, with no new button, buffered like the other chords. About 8 s of recharge and
+  a visible "ready" mark.
+- Moves: P1 coat spin (Takinpyörähdys, hits around), P2 pounce kick (Pomppupotku, long leap and a kick down),
+  P3 ground quake (Maanjäristys, those nearby fall), P4 stick swing (Kepinheilautus, long arc, shoves far),
+  P5 whistle (Pillin vihellys, those nearby stop briefly), P6 handbag whirl (Käsilaukkumylly, spins forward,
+  several hits), P7 slide tackle (Liukutaklaus, knocks down), P8 bumper charge (Ajopuskuri, long straight rush).
+- Guard, knockdown protection, teams and the boss apply; no endlessly chainable lock. Values are data and
+  moderate, bots use the moves, and no costume or type may dominate in measured bot matches.
+- Status: owner decision recorded. Values and measurements: [SPECIAL_MOVES.md](SPECIAL_MOVES.md).

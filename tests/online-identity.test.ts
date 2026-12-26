@@ -196,9 +196,10 @@ describe('authoritative identity', () => {
     return { trace, events: room.session.orderedEvents(), end: room.last('match-end') };
   }
 
-  it('lets a name never, and a look only through its fighter type, change the match', () => {
-    // P6 and P3 are both heavy, P1 and P5 both reach: same types, same match.
-    expect(play(['P5', 'P6'], ['Make', 'Liisa'])).toEqual(play(['P1', 'P3'], ['', '']));
+  it('lets a name never, and a look only through its fighter type and special move, change the match', () => {
+    expect(play(['P1', 'P3'], ['Make', 'Liisa'])).toEqual(play(['P1', 'P3'], ['', '']));
+    // P6 and P3 are both heavy: the same type with another special move.
+    expect(play(['P1', 'P6'], ['', '']).trace[0]).not.toBe(play(['P1', 'P3'], ['', '']).trace[0]);
     expect(play(['P5', 'P7'], ['', '']).trace[0]).not.toBe(play(['P1', 'P3'], ['', '']).trace[0]);
   });
 

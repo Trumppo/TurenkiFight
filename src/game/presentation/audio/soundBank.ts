@@ -235,6 +235,62 @@ export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
     hiss(0.3, 0.4, lowpass(900, 200), { start: 0.34, seed: 131 }),
   ] },
 
+  // The special moves. Each is heard from its start, so the impact waits for the wind-up.
+  // A coat whirling around twice.
+  'special-spin': { level: 0.18, layers: [
+    hiss(0.2, 1.4, bandpass(500, 2.2, 2600), { start: 0.1, attack: 0.08, decay: undefined, release: 0.08, seed: 227 }),
+    hiss(0.18, 1.2, bandpass(2400, 2.2, 600), { start: 0.26, attack: 0.05, decay: undefined, release: 0.1, seed: 229 }),
+    tone(392, 0.1, 0.09, 0.2, { endFrequency: 660 }),
+  ] },
+  // A springing leap.
+  'special-pounce': { level: 0.18, layers: [
+    { source: 'pulse', duty: 0.25, start: 0.12, frequency: 220, endFrequency: 990, duration: 0.2, gain: 0.4, attack: 0.01, release: 0.06 },
+    { source: 'triangle', start: 0.34, frequency: 990, endFrequency: 330, duration: 0.24, gain: 0.4, attack: 0.02, release: 0.08 },
+    hiss(0.22, 0.8, bandpass(700, 2, 2400), { start: 0.14, attack: 0.12, decay: undefined, release: 0.08, seed: 233 }),
+  ] },
+  // A rising strain, then the floor gives a long low rumble.
+  'special-quake': { level: 0.3, layers: [
+    { source: 'saw', frequency: 90, endFrequency: 180, duration: 0.25, gain: 0.25, attack: 0.05, release: 0.04, filter: lowpass(700) },
+    click(1100, 0.7, 0.27),
+    thump(95, 28, 0.6, 1, { start: 0.27, drive: 2.4 }),
+    hiss(0.55, 1.4, lowpass(1000, 90), { start: 0.27, seed: 239 }),
+    thump(70, 30, 0.2, 0.6, { start: 0.5 }),
+  ] },
+  // A long stick cutting the air.
+  'special-staff': { level: 0.19, layers: [
+    hiss(0.18, 1.6, bandpass(350, 3, 3200), { start: 0.12, attack: 0.1, decay: undefined, release: 0.05, seed: 241 }),
+    hiss(0.14, 1.1, bandpass(3000, 2, 500), { start: 0.29, seed: 251 }),
+    { source: 'triangle', start: 0.27, frequency: 300, endFrequency: 190, duration: 0.1, gain: 0.4, decay: 0.03 },
+  ] },
+  // The station master's pea whistle: two trilling blasts.
+  'special-whistle': { level: 0.2, layers: [0.3, 0.52].flatMap((start, i): Layer[] => [
+    { source: 'sine', frequency: 2350, start, duration: i ? 0.34 : 0.16, gain: 0.6, attack: 0.012, release: 0.05,
+      vibrato: { rate: 34, depth: 0.045, delay: 0 } },
+    { source: 'sine', frequency: 3130, start, duration: i ? 0.34 : 0.16, gain: 0.25, attack: 0.012, release: 0.05,
+      vibrato: { rate: 34, depth: 0.045, delay: 0 } },
+    { source: 'noise', start, duration: i ? 0.3 : 0.14, gain: 0.25, attack: 0.02, release: 0.06, seed: 257, filter: bandpass(2600, 3) },
+  ]) },
+  // The bag going round and round.
+  'special-handbag': { level: 0.16, layers: [0.12, 0.29, 0.46].flatMap((start, i): Layer[] => [
+    hiss(0.16, 1.3, bandpass(400, 2.4, 1900), { start, attack: 0.09, decay: undefined, release: 0.05, seed: 263 + i }),
+    { source: 'triangle', start: start + 0.11, frequency: 520 - i * 40, endFrequency: 400 - i * 40, duration: 0.05, gain: 0.25, decay: 0.015 },
+  ]) },
+  // Soles scraping along the platform.
+  'special-slide': { level: 0.17, layers: [
+    hiss(0.38, 1.3, bandpass(2600, 1.2, 900), { start: 0.08, attack: 0.03, decay: undefined, release: 0.14, seed: 269 }),
+    hiss(0.34, 0.6, highpass(4500), { start: 0.1, attack: 0.02, decay: undefined, release: 0.14, seed: 271 }),
+    thump(120, 60, 0.1, 0.5, { start: 0.08 }),
+  ] },
+  // Running feet under a short two-note hoot.
+  'special-rush': { level: 0.2, layers: [
+    { source: 'saw', frequency: 220, start: 0, duration: 0.2, gain: 0.3, attack: 0.02, release: 0.05, filter: lowpass(1800) },
+    { source: 'saw', frequency: 277.18, start: 0, duration: 0.2, gain: 0.25, attack: 0.02, release: 0.05, filter: lowpass(1800) },
+    ...[0.24, 0.33, 0.42, 0.51, 0.6, 0.69].flatMap((start, i) => [
+      thump(140, 60, 0.08, 0.8, { start }),
+      hiss(0.05, 0.6, lowpass(1800, 400), { start, seed: 277 + i }),
+    ]),
+  ] },
+
   // The arenas and their events.
   'shop-bell': { level: 0.12, layers: [
     ...ring(783.99, 0, 0.35, 0.6),

@@ -1,4 +1,4 @@
-import type { ArenaId, Direction, Fighter, GameState, PlayerInput, Move, GameEvent, ModeId, EndReason, PlayerId, SimObject, Team, WaveRules, WaveState } from './types';
+import type { ArenaId, Direction, Fighter, GameState, PlayerInput, Move, GameEvent, ModeId, EndReason, PlayerId, SimObject, SpecialMove, Team, WaveRules, WaveState } from './types';
 import { aliveCount, modeRules, modeWinner, matchDurationTicks, type MatchDurationMinutes } from './modes';
 import { activeHazard, arenaRules, isHazardDamageTick, isInsideHazardBand } from './arenas';
 import { isZoneDamageTick, zoneRangeAt, ZONE_DAMAGE_HP } from './zone';
@@ -20,6 +20,10 @@ import {
   throwMoveOf,
 } from './items';
 import { enemyMaxHealth, isArmoured, waveLineup, type WaveEnemy } from './waveEnemies';
+import {
+  DAZE_IMMUNITY_TICKS, SPECIAL_CHORD_TICKS, SPECIAL_COOLDOWN_TICKS, breakDaze, isDazed, isSpecialMove, isSpecialReady,
+  perSpecial, specialOf,
+} from './specials';
 export { THROW_HIT_RADIUS, THROW_SPEED_X, THROW_START_VZ, THROW_START_Z } from './items';
 export { MATCH_TICKS } from './modes';
 export type { ArchetypeId } from './archetypes';
@@ -51,6 +55,8 @@ export type MatchSetup = {
   teams?: Readonly<Record<PlayerId, Team>>;
   /** Fighter types (stage N2); an omitted fighter is balanced. */
   archetypes?: Readonly<Record<PlayerId, ArchetypeId>>;
+  /** Costume special moves; an omitted fighter has none, and wave enemies never get one. */
+  specials?: Readonly<Record<PlayerId, SpecialMove>>;
 };
 export const TICK_RATE = 60;
 export const COUNTDOWN_TICKS = 180;
@@ -84,6 +90,8 @@ export const MOVES: Record<Move, { startup: number; active: number; recovery: nu
   sweep: { startup: 18, active: 8, recovery: 26, damage: 18, points: 180, reach: 52, depth: 30, height: 12 },
   // The chair's wind-up, in place of `toss`.
   heave: { startup: 16, active: 1, recovery: 22, damage: 0, points: 0, reach: 0, depth: 0, height: 0 },
+  ...perSpecial(({ startup, active, recovery, damage, points, reach, depth, height }) =>
+    ({ startup, active, recovery, damage, points, reach, depth, height })),
 };
 /**
  * Arcade-feel constants (M11). All of them advance with the fixed tick; none
@@ -102,7 +110,8 @@ export const MOVES: Record<Move, { startup: number; active: number; recovery: nu
 export const HIT_STOP_TICKS = 3;
 export const KO_HIT_STOP_TICKS = 5;
 export const HITSTUN_TICKS = 8;
-export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3, swing: 8, toss: 0, poke: 10, sweep: 6, heave: 0 };
+export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4, jumpkick: 6, throw: 3, swing: 8, toss: 0, poke: 10, sweep: 6, heave: 0,
+  ...perSpecial(special => special.push) };
 /**
  * Knockdown (slice 1 of the approved design, 2026-12-24). A surviving target of
  * a move marked here falls; there is no roll and no random critical hit.
@@ -115,7 +124,8 @@ export const KNOCKBACK_PX: Readonly<Record<Move, number>> = { punch: 2, kick: 4,
  *   on standing up (0.5 s, lost by attacking), so knockdowns cannot be chained.
  */
 export const KNOCKDOWN_MOVES: Readonly<Record<Move, boolean>> =
-  { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false, poke: false, sweep: true, heave: false };
+  { punch: false, kick: false, jumpkick: true, throw: true, swing: false, toss: false, poke: false, sweep: true, heave: false,
+    ...perSpecial(special => special.knockdown) };
 export const KNOCKDOWN_TICKS = 72;
 export const KNOCKDOWN_PROTECTION_TICKS = 30;
 /**
@@ -261,6 +271,22 @@ function isGuardChord(fighter: Fighter, pressed: readonly string[]): boolean {
   return move === null && fighter.vz > 0 && sinceJump <= GUARD_CHORD_TICKS && pressed.includes('punch');
 }
 /**
+ * Kick and jump ask for the special move like punch and jump ask for a guard:
+ * together, or the second within `SPECIAL_CHORD_TICKS`. A kick still winding up
+ * and a jump just started are taken back.
+ */
+function isSpecialChord(fighter: Fighter, pressed: readonly string[]): boolean {
+  const held = fighter.previousButtons;
+  if (!isSpecialReady(fighter) || !held.includes('kick') || !held.includes('jump')) return false;
+  const move = fighter.attackMove;
+  if (fighter.z === 0 && fighter.vz === 0) {
+    if (move === null) return pressed.includes('kick') && pressed.includes('jump');
+    return move === 'kick' && attackElapsed(fighter) <= SPECIAL_CHORD_TICKS && pressed.includes('jump');
+  }
+  const sinceJump = Math.round((JUMP_VZ - fighter.vz) / FIGHTER_GRAVITY);
+  return move === null && fighter.vz > 0 && sinceJump <= SPECIAL_CHORD_TICKS && pressed.includes('kick');
+}
+/**
  * Match creation accepts either the historical positional form
  * (`createState(ids, phase)`) or a setup object (`createState({ mode })`).
  * Score Brawl is the default and omits `mode` so the state keeps its canonical
@@ -308,6 +334,14 @@ export function createState(
       if (!isArchetypeId(archetype)) throw new Error('Invalid archetype');
     }
   }
+  const specials = setup.specials;
+  if (specials) {
+    const roster = new Set(ids);
+    for (const [id, special] of Object.entries(specials)) {
+      if (!roster.has(id)) throw new Error('Special move assignment contains an unknown player');
+      if (!isSpecialMove(special)) throw new Error('Invalid special move');
+    }
+  }
   const wave = rules.wave;
   if (wave) {
     if (!teams) throw new Error('Wave mode requires a team assignment');
@@ -328,6 +362,7 @@ export function createState(
     hitTargets: [], hitstun: 0, koTimer: 0, protection: 0, previousButtons: [], ...extras,
     ...(teams?.[id] ? { team: teams[id] } : {}),
     ...(archetypes?.[id] && archetypes[id] !== 'balanced' ? { archetype: archetypes[id] } : {}),
+    ...(specials?.[id] && !(wave && teams![id] === wave.enemyTeam) ? { special: specials[id] } : {}),
   }));
   let waveState: WaveState | undefined;
   if (wave) {
@@ -381,6 +416,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (copy.grabImmunity === 0) delete copy.grabImmunity;
     if (copy.guardFrames === 0) delete copy.guardFrames;
     if (copy.grabFrames === 0) delete copy.grabFrames;
+    if (copy.specialCooldown === 0) delete copy.specialCooldown;
+    if (copy.dazeFrames === 0) delete copy.dazeFrames;
     return copy;
   });
   const next: GameState = { ...state, tick: state.tick + 1, fighters, events: [],
@@ -426,6 +463,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     delete target.thrownVx;
     delete target.grabImmunity;
     delete target.guardFrames;
+    delete target.dazeFrames;
     // Wave enemies leave the current wave instead of respawning. The wave
     // lifecycle revives the active slots when the next wave starts.
     if (wave && target.team === wave.enemyTeam) {
@@ -452,6 +490,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     target.attackCooldown = 0;
     target.vz = Math.min(target.vz, 0);
     breakGuard(target);
+    breakDaze(target);
   };
   /**
    * Shared hit resolution for fighter attacks and thrown objects. Scoring,
@@ -496,7 +535,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       breakGuard(target);
       // A hit during the wind-up keeps the item in the hand. A heavy item's
       // wind-up carries on; only a knockdown or a knockout ends it.
-      if (isThrowMove(target.attackMove) && !isArmouredMove(target.attackMove)) {
+      // A special move is cancelled the same way, its charge spent.
+      if (isSpecialMove(target.attackMove) || (isThrowMove(target.attackMove) && !isArmouredMove(target.attackMove))) {
         target.attackMove = null;
         target.attackFrames = 0;
         target.attackCooldown = 0;
@@ -504,6 +544,16 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       if (KNOCKDOWN_MOVES[move] && !isArmoured(target)) knockDown(target);
       next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, HIT_STOP_TICKS);
     }
+  };
+  /** Stops a fighter for a moment; whatever they were doing ends. Not the boss, and not twice in a row. */
+  const daze = (target: Fighter, ticks: number) => {
+    if (target.koTimer || target.eliminated || target.dazeFrames || isArmoured(target)) return;
+    target.dazeFrames = ticks + DAZE_IMMUNITY_TICKS;
+    target.attackMove = null;
+    target.attackFrames = 0;
+    target.attackCooldown = 0;
+    cancelThrow(target, fighters);
+    breakGuard(target);
   };
   /** A guarded strike or bottle: no HP, only a small push and the freeze that sells it. */
   const block = (target: Fighter, facing: Direction) => {
@@ -539,6 +589,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   for (const f of fighters) {
     // An eliminated fighter is out: no movement, attacks, edge detection or respawn.
     if (f.eliminated) continue;
+    // The special recharges through a knockout too; hit stop pauses it.
+    if (!frozen && f.specialCooldown && !--f.specialCooldown) delete f.specialCooldown;
     const i = byId.get(f.id);
     let pressed: string[] = [];
     let jumpPressed = false;
@@ -585,10 +637,12 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (f.guardFrames && !--f.guardFrames) delete f.guardFrames;
     const down = (f.downTicks ?? 0) > 0;
     if (f.grabImmunity && !--f.grabImmunity) delete f.grabImmunity;
-    if (i && !stunned && !down && f.throwFrames) {
+    const dazed = isDazed(f);
+    if (f.dazeFrames && !--f.dazeFrames) delete f.dazeFrames;
+    if (i && !stunned && !down && !dazed && f.throwFrames) {
       // Rooted while picking up or throwing; a carried body can be aimed.
       if (throwPhase(f) === 'carry' && i.moveX) f.facing = i.moveX;
-    } else if (i && !stunned && !down && !f.grabFrames && !isGuardRooted(f)) {
+    } else if (i && !stunned && !down && !dazed && !f.grabFrames && !isGuardRooted(f) && !isSpecialMove(f.attackMove)) {
       const scale = i.moveX && i.moveY ? Math.SQRT1_2 : 1;
       const carried = heldBy(f.id);
       const speed = FIGHTER_SPEED * (archetypeStats(f).speedPct / 100) *
@@ -604,6 +658,11 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
         f.attackCooldown = 0;
         f.z = 0;
         f.vz = 0;
+      } else if (isSpecialChord(f, pressed)) {
+        startAttack(f, f.special!);
+        f.specialCooldown = SPECIAL_COOLDOWN_TICKS;
+        f.z = 0;
+        f.vz = 0;
       } else {
         if (jumpPressed && f.z === 0 && !f.attackMove) f.vz = JUMP_VZ;
         if (f.z === 0 && f.vz === 0 && isThrowChord(f, pressed)) chorded.add(f.id);
@@ -617,6 +676,16 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       }
     }
     if (isBodyInHands(f)) continue;
+    // A special move carries its fighter by itself.
+    const special = specialOf(f.attackMove);
+    if (special) {
+      const since = attackElapsed(f) - special.startup;
+      if (since === 0 && special.leap) f.vz = special.leap;
+      if (since >= 0 && since < special.active) {
+        if (special.travel) f.x = clampX(f.x + f.facing * special.travel);
+        if (special.rehit && since > 0 && since % special.rehit === 0) f.hitTargets = [];
+      }
+    }
     f.z = Math.max(0, f.z+f.vz);
     f.vz = f.z === 0 ? 0 : f.vz-FIGHTER_GRAVITY;
     if (down && f.z === 0) {
@@ -662,12 +731,15 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     if (a.eliminated || !a.attackMove || a.koTimer) continue;
     const m=MOVES[a.attackMove], elapsed=m.startup+m.active+m.recovery-a.attackFrames;
     if (elapsed < m.startup || elapsed >= m.startup+m.active) continue;
+    const special = specialOf(a.attackMove);
+    // A leap kicks downwards: nothing is hit while it still rises.
+    if (special?.leap && a.vz > 0) continue;
     for (const t of fighters) {
       if (a.id === t.id || t.koTimer || t.eliminated || t.protection || t.downTicks || a.hitTargets.includes(t.id)) continue;
       // A teammate is never a target, so no auto-target and no friendly fire.
       if (sameTeam(a, t)) continue;
       const dx=(t.x-a.x)*a.facing;
-      if (dx > 0 && dx <= m.reach + reachBonus(a, a.attackMove) && Math.abs(t.y-a.y) <= m.depth && Math.abs(t.z-a.z) <= m.height) hits.push({attacker:a,target:t,move:a.attackMove});
+      if ((special ? dx >= -special.behind : dx > 0) && dx <= m.reach + reachBonus(a, a.attackMove) && Math.abs(t.y-a.y) <= m.depth && Math.abs(t.z-a.z) <= m.height) hits.push({attacker:a,target:t,move:a.attackMove});
     }
   }
   hits.sort((a,b)=>a.attacker.id.localeCompare(b.attacker.id)||a.target.id.localeCompare(b.target.id));
@@ -679,8 +751,14 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
     // Eliminated fighters are no longer valid targets, even later in the same tick.
     if (t.eliminated) continue;
     a.hitTargets.push(t.id);
-    if (isGuarding(t)) block(t, a.facing);
-    else applyHit(a, t, move);
+    const special = specialOf(move);
+    // A move that reaches behind pushes away from its fighter.
+    const away: Direction = special?.behind && t.x !== a.x ? (t.x > a.x ? 1 : -1) : a.facing;
+    if (isGuarding(t)) block(t, away);
+    else {
+      applyHit(a, t, move, away);
+      if (special?.daze) daze(t, special.daze);
+    }
   }
   // Throws and flying bodies pause with hit stop, like the fighters.
   if (!frozen) advanceStandingThrows(fighters, gripping, (thrower, victim) => {

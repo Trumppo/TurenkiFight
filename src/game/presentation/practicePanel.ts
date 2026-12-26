@@ -3,16 +3,18 @@
  * the move list of the keyboard player and a gamepad. Presentation only.
  */
 import { displayKey, type KeyboardLayout } from '../input/keyboardMapping';
+import { isLookId, LOOK_NAMES, LOOK_SPECIALS } from '../session/playerIdentity';
 import { PRACTICE_BEHAVIOURS, type PracticeBehaviour } from '../simulation/practice';
 import { ITEM_KINDS } from '../simulation/items';
+import { SPECIALS } from '../simulation/specials';
 import type { ObjectKind } from '../simulation/types';
 
 export type PracticeMove = { readonly name: string; readonly keys: string; readonly pad: string };
 
 export const PRACTICE_BEHAVIOUR_NAMES: Record<PracticeBehaviour, string> = { stand: 'Stands', block: 'Blocks', bot: 'Bot' };
 
-/** The moves with the keys the player has now. A new move is one row here. */
-export function practiceMoves(layout: KeyboardLayout): PracticeMove[] {
+/** The moves with the keys and the costume the player has now. A new move is one row here. */
+export function practiceMoves(layout: KeyboardLayout, look: string): PracticeMove[] {
   const key = (code: string): string => displayKey(code) || '—';
   const chord = (a: string, b: string): string => `${key(a)} + ${key(b)}`;
   return [
@@ -23,6 +25,8 @@ export function practiceMoves(layout: KeyboardLayout): PracticeMove[] {
     { name: 'JUMP KICK (in the air)', keys: key(layout.jumpkick), pad: 'Y' },
     { name: 'THROW ITEM OR FOE', keys: chord(layout.punch, layout.kick), pad: 'X + B' },
     { name: 'GUARD', keys: chord(layout.punch, layout.jump), pad: 'X + A' },
+    ...(isLookId(look) ? [{ name: `SPECIAL: ${SPECIALS[LOOK_SPECIALS[look]].name} (${LOOK_NAMES[look]})`,
+      keys: chord(layout.kick, layout.jump), pad: 'B + A' }] : []),
   ];
 }
 
@@ -61,12 +65,12 @@ export class PracticePanel {
     }
   }
 
-  show(behaviour: PracticeBehaviour, item: ObjectKind | null, layout: KeyboardLayout): void {
+  show(behaviour: PracticeBehaviour, item: ObjectKind | null, layout: KeyboardLayout, look: string): void {
     document.body.classList.add('practice-active');
     if (this.root) this.root.hidden = false;
     if (this.behaviour && this.behaviour.value !== behaviour) this.behaviour.value = behaviour;
     if (this.item && this.item.value !== (item ?? '')) this.item.value = item ?? '';
-    const moves = practiceMoves(layout);
+    const moves = practiceMoves(layout, look);
     const drawn = JSON.stringify(moves);
     if (!this.moves || drawn === this.shownMoves) return;
     this.shownMoves = drawn;

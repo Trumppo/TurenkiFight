@@ -2,12 +2,14 @@
  * Local practice (docs/PRACTICE_MODE.md). Headless and deterministic: an
  * ordinary `step` followed by the practice rules, so the match simulation is
  * not changed. There is no clock, no score and no knockout; health and cooldowns
- * come back, and the chosen item never runs out.
+ * come back (the player's special move is ready at once), and the chosen item
+ * never runs out.
  */
 import { GUARD_COOLDOWN_TICKS, GUARD_TICKS } from './closeCombat';
 import { createState, step, type MatchSetup } from './step';
 import type { Fighter, GameState, ObjectKind, PlayerId, PlayerInput, SimObject } from './types';
 import { ITEM_LIFETIME_TICKS } from './items';
+import { isDazed } from './specials';
 
 export const PRACTICE_PLAYER = 'P1';
 export const PRACTICE_OPPONENT = 'P2';
@@ -21,7 +23,7 @@ export const PRACTICE_HP_FLOOR = 40;
 /** A thrown or broken item is replaced after this long. */
 export const PRACTICE_ITEM_RESTOCK_TICKS = 60;
 
-export type PracticeSetup = Pick<MatchSetup, 'archetypes' | 'arena' | 'hazards' | 'botDifficulty'>;
+export type PracticeSetup = Pick<MatchSetup, 'archetypes' | 'specials' | 'arena' | 'hazards' | 'botDifficulty'>;
 
 export type PracticeSession = {
   readonly state: GameState;
@@ -64,7 +66,8 @@ export function setPracticeItem(session: PracticeSession, item: ObjectKind | nul
 
 const canRaiseGuard = (fighter: Fighter): boolean =>
   !fighter.koTimer && !fighter.downTicks && !fighter.hitstun && fighter.z === 0 && fighter.vz === 0 &&
-  fighter.carriedBy === undefined && fighter.thrownBy === undefined && !fighter.grabFrames && !fighter.throwFrames;
+  fighter.carriedBy === undefined && fighter.thrownBy === undefined && !fighter.grabFrames && !fighter.throwFrames &&
+  !isDazed(fighter);
 
 /** A standing or blocking opponent turns to the player and does nothing else. */
 function poseOpponent(state: GameState, behaviour: PracticeBehaviour): GameState {
@@ -101,6 +104,10 @@ export function stepPractice(session: PracticeSession, inputs: PlayerInput[]): P
     }
     // The guard's recovery still happens; only the wait for the next one goes.
     if (fighter.guardFrames && fighter.guardFrames <= GUARD_COOLDOWN_TICKS) delete fighter.guardFrames;
+    // The player's special move is ready again at once; a bot recharges as in a match.
+    if (fighter.id === PRACTICE_PLAYER) delete fighter.specialCooldown;
+    // A daze runs its course, without the immunity after it.
+    if (fighter.dazeFrames && !isDazed(fighter)) delete fighter.dazeFrames;
   }
   for (const object of next.objects ?? []) {
     delete object.spawnTick;

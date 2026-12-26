@@ -8,7 +8,7 @@
  */
 import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
-import type { Fighter, Move } from '../simulation/types';
+import type { Fighter, Move, SpecialMove } from '../simulation/types';
 import type { EnemyKind } from '../simulation/waveEnemies';
 import { POSES, type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, progressFrame, type KnockdownTag } from './knockdownPose';
@@ -17,6 +17,7 @@ import {
 } from './localFighterArt';
 import { frameAt, parseSpriteSheet, type SheetAnchor, type SheetFrame, type SpriteSheet } from './spriteSheet';
 import { publicAssetUrl } from './visualAssets';
+import { specialProgress, spinFacing } from './specialEffects';
 import { VIEWPORT } from './viewport';
 
 /** Looks that ship a sheet. Paths are relative to the Vite public root. */
@@ -30,6 +31,16 @@ export const ENEMY_SHEETS: Readonly<Record<EnemyKind, { image: string; data: str
   bruiser: { image: 'assets/enemies/bruiser.png', data: 'assets/enemies/bruiser.json' },
   boss: { image: 'assets/enemies/boss.png', data: 'assets/enemies/boss.json' },
 };
+/**
+ * The special move of each costume, on a sheet of its own with one tag,
+ * `special` (`scripts/art/specials.mjs`). Without it the fighter strikes with
+ * its ordinary frames.
+ */
+export const SPECIAL_SHEETS: Readonly<Record<string, { image: string; data: string }>> = Object.fromEntries(
+  Object.keys(FIGHTER_SHEETS).map(look => [look,
+    { image: `assets/specials/${look.toLowerCase()}.png`, data: `assets/specials/${look.toLowerCase()}.json` }]),
+);
+const specialKey = (look: string) => `special-${look}`;
 const allSheets = () => Object.entries({ ...FIGHTER_SHEETS, ...ENEMY_SHEETS });
 export const SHEET_TAGS = ['idle', 'walk', 'jump', 'punch', 'kick', 'jumpkick', 'hit', 'ko'] as const;
 export type SheetTag = (typeof SHEET_TAGS)[number];
@@ -65,7 +76,7 @@ export const SHEET_SCALE = VIEWPORT.logicalWidth / 640;
 /** Vertical speed a jump starts with in the simulation; only picks the jump frame. */
 const JUMP_VZ = 5.2;
 
-export const sheetFighterKey = (look: string, pose: FighterPose | ActionTag, frame: number) =>
+export const sheetFighterKey = (look: string, pose: FighterPose | ActionTag | SpecialMove, frame: number) =>
   `sheet-fighter-${look}-${pose}-${frame}`;
 const sheetPortraitKey = (look: string) => `sheet-fighter-${look}-portrait`;
 const sourceKey = (look: string) => `sheet-source-${look}`;
@@ -121,7 +132,7 @@ function cutFrame(scene: Phaser.Scene, source: HTMLImageElement, key: string,
 
 export function preloadFighterSheets(scene: Phaser.Scene): void {
   if (!pixelArtEnabled(window.location.search)) return;
-  for (const [look, paths] of allSheets()) {
+  for (const [look, paths] of [...allSheets(), ...Object.entries(SPECIAL_SHEETS).map(([id, paths]) => [specialKey(id), paths] as const)]) {
     scene.load.image(sourceKey(look), publicAssetUrl(import.meta.env.BASE_URL, paths.image));
     scene.load.json(dataKey(look), publicAssetUrl(import.meta.env.BASE_URL, paths.data));
   }
@@ -154,6 +165,22 @@ export function createFighterSheets(scene: Phaser.Scene): void {
       loaded.set(look, { sheet, source });
     } catch (error) {
       console.warn(`Fighter sheet ${look} unavailable, using built-in art:`, error);
+    }
+  }
+  for (const look of Object.keys(SPECIAL_SHEETS)) {
+    const key = specialKey(look);
+    if (loaded.has(key)) continue;
+    try {
+      if (!scene.textures.exists(sourceKey(key))) throw new Error('image not loaded');
+      const sheet = parseSpriteSheet(scene.cache.json.get(dataKey(key)));
+      const source = scene.textures.get(sourceKey(key)).getSourceImage() as HTMLImageElement;
+      const run = sheet.tags.get('special');
+      if (!run?.length || run.some(f => f.x + f.w > source.width || f.y + f.h > source.height)) {
+        throw new Error('missing or misplaced special frames');
+      }
+      loaded.set(key, { sheet, source });
+    } catch (error) {
+      console.warn(`Special move sheet ${look} unavailable, using ordinary strikes:`, error);
     }
   }
 }
@@ -267,6 +294,8 @@ export class FighterArt {
   oriented(fighter: Fighter, fighters: readonly Fighter[]): Fighter {
     const carrier = fighter.carriedBy ? fighters.find(f => f.id === fighter.carriedBy) : undefined;
     let facing = carrier?.facing;
+    const spin = spinFacing(fighter);
+    if (spin) return spin === fighter.facing ? fighter : { ...fighter, facing: spin };
     if (fighter.thrownBy) facing = (fighter.thrownVx ?? 0) < 0 ? -1 : 1;
     if (facing) this.flung.set(fighter.id, facing);
     else if (fighter.downTicks && !fighter.koTimer) facing = this.flung.get(fighter.id);
@@ -359,6 +388,25 @@ export class FighterArt {
           dx: (hand.x - 44) * LOCAL_FIGHTER_SCALE * side, dy: (hand.y - 112) * LOCAL_FIGHTER_SCALE,
         });
       }
+      return;
+    }
+
+    // A special move shows its own frames; the costume owns the move, so a sheet matches.
+    const special = !down && pose !== 'ko' && pose !== 'hit' ? specialProgress(fighter) : undefined;
+    const moveSheet = special && sheets.get(this.scene.textures)?.get(specialKey(look));
+    if (special && moveSheet) {
+      const run = moveSheet.sheet.tags.get('special')!;
+      const index = frameAt(run, (special.elapsed + 0.5) * 1000 / TICK_RATE, false);
+      const pivot = pivotOf(sheet);
+      const texture = sheetFighterKey(look, special.move, index);
+      cutFrame(this.scene, moveSheet.source, texture, run[index]!);
+      const x = pivot.x / run[index]!.w;
+      sprite.setTexture(texture).setOrigin(fighter.facing < 0 ? 1 - x : x, pivot.y / run[index]!.h).setScale(SHEET_SCALE);
+      const hand = run[index]!.hand ?? lostHand(pivot);
+      this.grips.set(fighter.id, {
+        sprite, texture, px: hand.x, py: hand.y, angle: hand.angle * side, front: hand.front,
+        dx: (hand.x - pivot.x) * SHEET_SCALE * side, dy: (hand.y - pivot.y) * SHEET_SCALE,
+      });
       return;
     }
 

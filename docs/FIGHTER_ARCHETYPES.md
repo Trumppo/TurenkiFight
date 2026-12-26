@@ -1,7 +1,8 @@
 # Fighter types (stage N2)
 
 The four types approved in [GAME_DESIGN_DECISIONS.md](GAME_DESIGN_DECISIONS.md): balanced, fast, heavy and reach.
-Each of the eight costumes has one. Special moves are not part of this stage.
+Each of the eight costumes has one. The special move each costume also brings is in
+[SPECIAL_MOVES.md](SPECIAL_MOVES.md); the measurements below were made before it.
 
 ## Values
 

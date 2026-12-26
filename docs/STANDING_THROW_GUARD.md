@@ -9,6 +9,8 @@ Implements the third slice of the approved design in [GAME_DESIGN_DECISIONS.md](
 | Standing throw | F + G | L + J | X + B |
 | Guard | F + Space | L + K | X + A |
 
+Kick and jump together is the third chord, the costume's special move ([SPECIAL_MOVES.md](SPECIAL_MOVES.md)).
+
 No new button. The two buttons are pressed together, or the second follows within 4 ticks (67 ms) while the first is still held.
 
 ## Standing throw

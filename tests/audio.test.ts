@@ -18,6 +18,8 @@ describe('audio cue bridge', () => {
       'train-horn', 'train-pass', 'letka-call', 'letka-stomp', 'moped-buzz', 'moped-pass',
       'school-bell', 'rush-feet',
       'umbrella-hit', 'broom-hit', 'chair-crash', 'crate-clatter',
+      'special-spin', 'special-pounce', 'special-quake', 'special-staff', 'special-whistle', 'special-handbag',
+      'special-slide', 'special-rush',
     ].sort());
     for (const sound of Object.values(CUE_SOUNDS)) {
       expect(sound.level).toBeGreaterThan(0);

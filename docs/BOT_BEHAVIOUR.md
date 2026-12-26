@@ -22,7 +22,8 @@ Owner feedback (2026-12-24): bots should move far more, use the whole move set, 
 
 - **Footwork:** comes straight in, comes in at an angle through depth, goes around to the other side, or backs off and weaves. Between two opponents it weaves instead of backing into the second one.
 - **Jumps:** jump-ins with a jump kick, approach hops, hops when hurt or cornered, and bouncing near an opponent.
-- **Moves:** punch, kick, jump kick, guard, standing throw, picking up and throwing a downed fighter, swinging and throwing items.
+- **Moves:** punch, kick, jump kick, guard, standing throw, picking up and throwing a downed fighter, swinging and throwing items, the costume's special move.
+- **Special moves:** once per decision window (`specialPeriod`, 30 ticks) a ready move is used with chance `specialChance` if an opponent stands where it would reach; a leap or a charge is not started toward danger ([SPECIAL_MOVES.md](SPECIAL_MOVES.md)).
 - **Items:** walks to them, leaves a far one to a fighter standing much closer, and skips those on dangerous ground.
 - **Reactions:** after `reactionTicks` it may guard a strike, or step or hop out of the way of a strike, a thrown item or a thrown body.
 - **Danger:** leaves an arena event's band (see `ARENA_EVENTS.md`) during the warning, does not start a grab or a lift whose walk would end in or cross it, and stays inside the Deathmatch zone, including the next stage.
@@ -40,6 +41,7 @@ Dealt by roster order from a start the seed picks, so five neighbouring slots ar
 | reactionTicks | 5 | 3 | 5 | 5 | 5 |
 | dodgeChance | 0.15 | 0.60 | 0.25 | 0.20 | 0.25 |
 | guardChance | 0.20 | 0.40 | 0.20 | 0.20 | 0.12 |
+| specialChance | 0.60 | 0.50 | 0.50 | 0.50 | 0.55 |
 | standingGrabChance | 0.12 | 0.06 | 0.08 | 0.35 | 0.08 |
 | bodyGrabChance / Radius | 0.5 / 64 | 0.35 / 64 | 0.4 / 64 | 0.9 / 110 | 0.4 / 64 |
 | itemRadius / itemChance | 110 / 0.5 | 110 / 0.45 | 400 / 1 | 220 / 0.8 | 110 / 0.5 |
@@ -62,6 +64,7 @@ The lobby chooses **easy**, **normal** or **hard** for every bot of a match, wav
 | standingGrabChance / bodyGrabChance | × 0.4 / × 0.5 | × 0.5 / × 0.5 |
 | itemChance | × 0.6 | unchanged |
 | jumpInChance | × 0.5 | × 2 |
+| specialChance | × 0.4 | × 1.4 |
 | circling and keeping distance turned into pressing | none | 75 % |
 
 Measured in one-minute Score Brawl bot matches on the station, half the roster on each level and every seed played both ways round (ratio of points for 2 / 4 / 8 players): normal against easy 1.32 / 1.29 / 1.20, hard against normal 1.23 / 1.20 / 1.25, hard against easy 1.64 / 1.53 / 1.56. This is bots against bots; how the levels feel against people is unmeasured. `tests/match-options.test.ts` keeps the order.

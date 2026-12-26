@@ -8,7 +8,7 @@ import {
   type RoomConfiguration,
 } from '../src/game/session/sessionEnvelope';
 import { createState } from '../src/game/simulation/step';
-import { lookArchetypes } from '../src/game/session/playerIdentity';
+import { lookArchetypes, lookSpecials } from '../src/game/session/playerIdentity';
 import { AuthoritativeWsSession, type WsSessionOptions } from '../server/ws/authoritativeWsSession';
 import { startMatchServer, type MatchServerHandle } from '../server/ws/matchServer';
 
@@ -165,7 +165,7 @@ describe('rematch without a missing player', () => {
     // Exactly the state a two-fighter match would start from: no idle dummy.
     const expected = createState({
       ids: ['P1', 'P2'], phase: 'countdown', durationMinutes: 1, startTick: tick,
-      archetypes: lookArchetypes(['P1', 'P2'], id => id),
+      archetypes: lookArchetypes(['P1', 'P2'], id => id), specials: lookSpecials(['P1', 'P2'], id => id),
     });
     expect(room.session.snapshot().state).toEqual(expected);
     // Nobody slips into the running match.

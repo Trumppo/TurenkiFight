@@ -4,7 +4,7 @@ import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/aren
 import { botInput, matchBotSeed } from '../../src/game/input/botPolicy';
 import { matchOptionsSetup, type BotDifficulty } from '../../src/game/simulation/matchOptions';
 import { matchWinnerSide, newSeries, recordMatch, type SeriesLength, type SeriesState } from '../../src/game/simulation/series';
-import { cleanDisplayName, lookArchetypes, type PlayerIdentity } from '../../src/game/session/playerIdentity';
+import { cleanDisplayName, lookArchetypes, lookSpecials, type PlayerIdentity } from '../../src/game/session/playerIdentity';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../src/game/protocol/players';
 import type { GameEvent, GameState, ModeId, PlayerInput, Team } from '../../src/game/simulation/types';
 import { DEFAULT_MAX_INPUT_LEAD_TICKS } from '../../src/game/session/sessionInputBuffer';
@@ -144,8 +144,9 @@ export type WsSessionOptions = {
    */
   openingCountdown?: boolean;
   /**
-   * For benchmarks: false plays every fighter as balanced, as their pinned
-   * references do. Default true: the costume decides the fighter type.
+   * For benchmarks: false plays every fighter as balanced and without a
+   * special move, as their pinned references do. Default true: the costume
+   * decides both.
    */
   fighterTypes?: boolean;
   /**
@@ -734,14 +735,14 @@ export class AuthoritativeWsSession {
       this.waveTeams = teams;
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: 'wave', teams, startTick,
-        archetypes: this.archetypesFor(this.playerIds),
+        ...this.costumeRules(this.playerIds),
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
         ...this.matchOptions(),
       });
     } else {
       this.state = createState({
         ids: [...this.playerIds], phase: this.openingPhase, mode: this.mode, startTick,
-        archetypes: this.archetypesFor(this.playerIds),
+        ...this.costumeRules(this.playerIds),
         ...(this.arena === 'station' ? {} : { arena: this.arena }), durationMinutes: this.durationMinutes,
         ...this.matchOptions(),
       });
@@ -798,7 +799,7 @@ export class AuthoritativeWsSession {
     this.state = createState({
       // Wave keeps every slot, so a vacated one turns into a bot enemy.
       ids,
-      archetypes: this.archetypesFor(ids),
+      ...this.costumeRules(ids),
       phase: 'countdown',
       mode: this.mode,
       ...(teams === null ? {} : { teams }),
@@ -1247,10 +1248,11 @@ export class AuthoritativeWsSession {
     this.emitIdentities(owned);
   }
 
-  /** Fighter types for a new match, from the costumes everyone is shown. */
-  private archetypesFor(playerIds: readonly string[]) {
+  /** Fighter types and special moves for a new match, from the costumes everyone is shown. */
+  private costumeRules(playerIds: readonly string[]) {
     if (!this.fighterTypes) return {};
-    return lookArchetypes(playerIds, playerId => this.identities.get(playerId)?.look ?? playerId);
+    const lookOf = (playerId: string) => this.identities.get(playerId)?.look ?? playerId;
+    return { archetypes: lookArchetypes(playerIds, lookOf), specials: lookSpecials(playerIds, lookOf) };
   }
 
   private emitIdentities(claimed: ReadonlySet<string>): void {
