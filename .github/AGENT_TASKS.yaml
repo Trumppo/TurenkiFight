@@ -3387,7 +3387,7 @@ tasks:
     priority: P1
     specification: docs/PRACTICE_MODE.md
     branch: logic/practice-mode
-    pull_request: ""
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/273"
     depends_on: []
     scope: [src/game/simulation/practice.ts, src/game/presentation, index.html, src/style.css, tests, docs, README.md, .github/AGENT_TASKS.yaml]
     acceptance:
