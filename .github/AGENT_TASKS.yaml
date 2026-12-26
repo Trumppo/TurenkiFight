@@ -3362,10 +3362,11 @@ tasks:
     title: Six more songs like the chosen three and a boss fight song
     assigned_role: coder-session
     session_id: coder-session-20261226-music-more
-    status: in_progress
+    status: review
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/music-more
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/272"
     depends_on: [AUDIO-ADOPT]
     scope: [src/game/presentation, src/sounds.ts, src/online.ts, sounds.html, audio-lab.html, audio-lab/SOURCES.md, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
     acceptance:
