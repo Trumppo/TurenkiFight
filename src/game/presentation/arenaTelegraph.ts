@@ -21,7 +21,7 @@ type EventSkin = {
   readonly activeCue: AudioCue | null;
   /** The shelf is a fixed prop, so its place stays marked between events. */
   readonly alwaysMarked: boolean;
-  /** What crosses the arena, right to left; frames are swapped as it goes. */
+  /** What drives in, stands through the danger and leaves; frames are swapped as it goes. Drawn facing left. */
   readonly art: { readonly frames: readonly string[]; readonly feetY: number; readonly depth: number } | null;
 };
 
@@ -48,8 +48,14 @@ export const EVENT_SKINS: Readonly<Record<ArenaRuleId, EventSkin>> = {
   },
 };
 
-/** The art starts crossing this long before it hurts, so it is seen arriving. */
-export const EVENT_LEAD_TICKS = 30;
+/** The art drives in over the last ticks of the warning and is in place when the danger starts. */
+export const EVENT_ARRIVAL_TICKS = 30;
+/** It drives out over the last ticks of the danger and is gone when the danger ends. */
+export const EVENT_DEPARTURE_TICKS = 30;
+/** A picture longer than the screen stops with its front this far inside the edge. */
+const EVENT_STOP_INSET = 16;
+/** Art standing in front of the lane lets the fighters behind it show through. */
+const FRONT_ART_ALPHA = 0.7;
 /** One art texel per render pixel. */
 const ART_SCALE = VIEWPORT.logicalWidth / 640;
 const artKey = (name: string): string => `arena-event-${name}`;
@@ -69,18 +75,34 @@ function loadEventArt(scene: Phaser.Scene): void {
   scene.load.start();
 }
 
+/** Which way the event of this tick travels: -1 is leftwards. It alternates from cycle to cycle. */
+export function eventDirection(tick: number, hazard: ArenaHazard): -1 | 1 {
+  return Math.floor(tick / hazard.periodTicks) % 2 === 0 ? -1 : 1;
+}
+
 /**
- * Left edge of the crossing art at `phaseTick`, or null while nothing crosses.
- * It enters at the right edge and has left at the left one when the event ends.
+ * Left edge of the art at `tick`, or null while it is away. It comes in from one
+ * side during the end of the warning, stands through the danger and goes out on
+ * the other side just as the danger ends. A pure function of the match tick.
  */
-export function eventArtX(phaseTick: number, hazard: ArenaHazard, width: number, reducedMotion: boolean): number | null {
+export function eventArtX(tick: number, hazard: ArenaHazard, width: number, reducedMotion: boolean): number | null {
   const activeStart = hazardActiveStart(hazard);
-  // Without motion it simply stands in the middle while it is dangerous.
-  if (reducedMotion) return phaseTick >= activeStart ? (VIEWPORT.logicalWidth - width) / 2 : null;
-  const start = activeStart - EVENT_LEAD_TICKS;
-  if (phaseTick < start) return null;
-  const progress = (phaseTick - start) / (hazard.periodTicks - start);
-  return Math.round(VIEWPORT.logicalWidth - (VIEWPORT.logicalWidth + width) * progress);
+  const phaseTick = tick % hazard.periodTicks;
+  if (phaseTick < activeStart - (reducedMotion ? 0 : EVENT_ARRIVAL_TICKS)) return null;
+  const screen = VIEWPORT.logicalWidth;
+  // Worked out for leftward travel and mirrored for the other way.
+  const stop = width > screen ? EVENT_STOP_INSET : (screen - width) / 2;
+  let x = stop;
+  if (!reducedMotion) {
+    const leaving = phaseTick - (hazard.periodTicks - EVENT_DEPARTURE_TICKS);
+    // The power keeps a visible step next to the stop, so it arrives exactly on time.
+    if (phaseTick < activeStart) {
+      x += (screen - stop) * ((activeStart - phaseTick) / EVENT_ARRIVAL_TICKS) ** 1.5;
+    } else if (leaving > 0) {
+      x -= (stop + width) * (leaving / EVENT_DEPARTURE_TICKS) ** 1.5;
+    }
+  }
+  return Math.round(eventDirection(tick, hazard) < 0 ? x : screen - width - x);
 }
 
 /**
@@ -100,12 +122,16 @@ export class ArenaTelegraphPresentation {
   private damageUntilTick = -1;
   private lastActiveCueCycle = -1;
   private art?: Phaser.GameObjects.Image;
+  /** The lane's edges again, over art that would otherwise cover them. */
+  private readonly laneEdge: Phaser.GameObjects.Graphics;
+  private direction: -1 | 1 = -1;
   private artName: string | null = null;
 
   constructor(private readonly scene: Phaser.Scene, private readonly playCue: (cue: AudioCue) => void) {
     // The marking sits just above the composite backdrop but below fighters,
     // shadows and the mode-zone overlay. Integer drawing keeps it pixel crisp.
     this.band = scene.add.graphics().setDepth(123).setVisible(false);
+    this.laneEdge = scene.add.graphics().setVisible(false);
     // In world coordinates, which are the logical viewport: the zoomed camera
     // would push a screen-sized frame out of sight.
     this.damageEdge = scene.add.graphics().setDepth(1_000_000).setVisible(false);
@@ -136,6 +162,7 @@ export class ArenaTelegraphPresentation {
       this.lastActiveCueCycle = -1;
       this.damageUntilTick = -1;
     }
+    this.direction = hazard ? eventDirection(tick, hazard) : -1;
     this.drawArt(tick, fighting ? hazard : null, skin, reducedMotion);
 
     if (this.bandVisible && hazard) {
@@ -170,10 +197,12 @@ export class ArenaTelegraphPresentation {
         const shift = reducedMotion ? 0 : Math.floor(phaseTick / 4) % 12;
         const middle = Math.round((band.minY + band.maxY) / 2);
         this.band.lineStyle(2, 0xfff1b7, warning && !pulse ? 0.55 : 0.95);
+        // Drawn for leftward travel, mirrored across the band for the other way.
+        const at = (x: number): number => this.direction < 0 ? x : 2 * left + width - x;
         for (let x = left + width - 12 - shift; x > left + 6; x -= 48) {
           for (const dx of [0, 8]) {
-            this.band.lineBetween(x + dx, middle - 5, x + dx - 5, middle);
-            this.band.lineBetween(x + dx - 5, middle, x + dx, middle + 5);
+            this.band.lineBetween(at(x + dx), middle - 5, at(x + dx - 5), middle);
+            this.band.lineBetween(at(x + dx - 5), middle, at(x + dx), middle + 5);
           }
         }
       } else {
@@ -226,17 +255,27 @@ export class ArenaTelegraphPresentation {
   private drawArt(tick: number, hazard: ArenaHazard | null, skin: EventSkin, reducedMotion: boolean): void {
     const art = skin.art;
     this.artName = null;
+    this.laneEdge.clear().setVisible(false);
     if (art && hazard) {
       const phaseTick = tick % hazard.periodTicks;
       const name = art.frames[reducedMotion ? 0 : Math.floor(phaseTick / 8) % art.frames.length]!;
       const key = artKey(name);
       if (this.scene.textures.exists(key)) {
         const width = this.scene.textures.get(key).getSourceImage().width * ART_SCALE;
-        const x = eventArtX(phaseTick, hazard, width, reducedMotion);
+        const x = eventArtX(tick, hazard, width, reducedMotion);
         if (x !== null) {
           this.art ??= this.scene.add.image(0, 0, key).setOrigin(0, 1).setScale(ART_SCALE).setName('arena-event-art');
-          this.art.setTexture(key).setPosition(x, art.feetY).setDepth(art.depth);
+          // In front of the lane it must not hide who is standing there, nor the red.
+          const inFront = art.depth > this.band.depth;
+          this.art.setTexture(key).setPosition(x, art.feetY).setDepth(art.depth)
+            .setFlipX(this.direction > 0).setAlpha(inFront ? FRONT_ART_ALPHA : 1);
           this.artName = name;
+          if (inFront && this.phase === 'active') {
+            const { minY, maxY } = hazard.band;
+            this.laneEdge.setVisible(true).setDepth(art.depth + 0.5).lineStyle(1, 0xf35445, 0.98);
+            this.laneEdge.lineBetween(16, minY, 368, minY);
+            this.laneEdge.lineBetween(16, maxY, 368, maxY);
+          }
         }
       }
     }
@@ -248,9 +287,18 @@ export class ArenaTelegraphPresentation {
     if (Number.isFinite(tick)) this.damageUntilTick = Math.max(this.damageUntilTick, tick + 18);
   }
 
-  diagnostics(): { active: boolean; phase: HazardPhase; bandVisible: boolean; warningStart: number; cueCount: number; damageFeedback: boolean; art: string | null } {
+  diagnostics(): {
+    active: boolean; phase: HazardPhase; bandVisible: boolean; warningStart: number; cueCount: number; damageFeedback: boolean;
+    art: string | null;
+    /** Where and how the art is drawn; absent from a scene's stand-in before the art exists. */
+    artX?: number | null; artMirrored?: boolean; laneEdge?: boolean; direction?: -1 | 1;
+  } {
     return {
       art: this.artName,
+      artX: this.artName === null ? null : this.art!.x,
+      artMirrored: this.artName !== null && this.art!.flipX,
+      laneEdge: this.laneEdge.visible,
+      direction: this.direction,
       active: this.phase === 'warning',
       phase: this.phase,
       bandVisible: this.bandVisible,
@@ -262,6 +310,7 @@ export class ArenaTelegraphPresentation {
 
   destroy(): void {
     this.band.destroy();
+    this.laneEdge.destroy();
     this.damageEdge.destroy();
     this.label.destroy();
     this.art?.destroy();
