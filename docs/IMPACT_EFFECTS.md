@@ -27,7 +27,7 @@ It is read from the observed state, not from an event, because a block raises no
 - **Strike:** an attack lists a guarding fighter in its hit list, and nothing shows that they were hurt. A repeating special that strikes a guard again marks it again.
 - **Thrown item:** an item disappears where its flight reaches a guarding fighter. This works at the arena edge too, where a block pushes nothing.
 
-No movement of the guarding fighter is read, so the smoothed positions of an online view cannot make a mark.
+No movement of the guarding fighter is read. Online, the block is read from the latest snapshot as received, not from the smoothed and predicted picture that is drawn, so the mark can show up to one snapshot interval before the drawn push. Snapshots arrive in order (a repeated or older one is dropped), and a new match or the lobby forgets the last one.
 
 ## Setting
 
@@ -51,6 +51,7 @@ The screen flash is one translucent overlay that fades out in 120 ms. Its opacit
 
 - `src/game/presentation/impactEffects.ts`: weights, burst and shake values, flash limit.
 - `src/game/presentation/combatFeedback.ts`: the live effects and their drawing.
+- `src/game/presentation/OnlineScene.ts`: passes the snapshot as received for the block reading.
 - `src/game/presentation/effectsSettings.ts`: the level, its storage and its button.
 - `src/game/presentation/audio/combatCues.ts`: `blockedFighters`, the reading of a block.
 - Tests: `tests/impact-effects.test.ts`, `tests/browser/impact-effects.spec.ts`.
@@ -58,8 +59,8 @@ The screen flash is one translucent overlay that fades out in 120 ms. Its opacit
 ## Limitations
 
 - A server that sends no event batches gives no move for a hit seen only as lost health; its burst is sized by the damage.
-- **Online, a blocked thrown item shows no mark** when the server sends event batches, as the current one does: the online scene then gives the effects the fighters and events only, not the items. Blocked strikes are marked online. The block sound is unchanged.
-- A block is not marked if the same fighter was also hurt before the next snapshot, or after more than half a second without one. Rarely, this hides a real block; it was not measured on a real network.
+- Snapshots skip ticks, so a block is inferred. It is left unmarked if the same fighter was also hurt before the next snapshot, if more than half a second passed without one, or if a thrower turned before a point-blank throw was seen to break. A guard raised and ended entirely between two seen snapshots cannot be seen either. Not measured on a real network.
+- A blocked item followed across several ticks uses the guard's position at the later snapshot. No wrong mark is known from this, but the reading is an inference, not an event.
 - The block sound is read by its own, older rule. A blocked item at the arena edge shows a mark locally but makes no sound.
 - The feel has not been judged by players; the values above are a first pass.
 

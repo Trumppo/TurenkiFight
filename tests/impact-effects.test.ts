@@ -485,9 +485,75 @@ describe('block mark', () => {
     expect(blocks(states, 3)).toEqual(['P2']);
   });
 
-  it('cannot see a blocked item in the slim view of an online client with delivered events', () => {
+  it('sees a blocked item beside the slim view only through the snapshot as received', () => {
     const states = run(withBottle(duel(40)), 40, against({ punch: true }, 1));
-    expect(blocks(states.map(slim) as GameState[])).toEqual([]);
+    for (const [guards, expected] of [[false, []], [true, ['P2']]] as const) {
+      const feedback = new CombatFeedbackState();
+      const seen = new Set<string>();
+      for (const state of states.filter(state => state.tick % 3 === 0)) {
+        feedback.observe(slim(state), guards ? state : undefined);
+        feedback.diagnostics().blockTargets.forEach(id => seen.add(id));
+      }
+      expect([...seen]).toEqual(expected);
+    }
+  });
+
+  it('marks a blocked bottle once at every snapshot rate the server offers', () => {
+    for (const interval of [2, 3, 6]) {
+      for (const gap of [9, 40, 60]) {
+        const states = run(withBottle(duel(gap)), 60, against({ punch: true }, 1));
+        // A bottle that arrives after the guard has ended is a hit, not a block.
+        const guarded = states.at(-1)!.fighters[1]!.health === 100;
+        expect([interval, gap, blocks(states, interval)]).toEqual([interval, gap, guarded ? ['P2'] : []]);
+      }
+    }
+  });
+
+  it('marks nothing for an item that only vanished', () => {
+    const states = run(withBottle(duel(40)), 40, against({ punch: true }, 1));
+    // The last snapshot of the flight, just short of the guard.
+    const flying = states.filter(state => state.objects?.[0]?.state === 'airborne').at(-1)!;
+    const gone = (from: GameState, ticks: number): GameState => {
+      const after = structuredClone(from);
+      after.tick += ticks;
+      delete after.objects;
+      return after;
+    };
+    // The control: a flying item gone beside a guard was blocked.
+    expect(blockedFighters(flying, gone(flying, 6)).map(fighter => fighter.id)).toEqual(['P2']);
+    // A new match or the lobby clears items.
+    expect(blockedFighters(flying, { ...gone(flying, 6), phase: 'countdown' })).toEqual([]);
+    expect(blockedFighters({ ...flying, phase: 'results' }, gone(flying, 6))).toEqual([]);
+    // An older or a repeated snapshot says nothing.
+    expect(blockedFighters(gone(flying, 6), flying)).toEqual([]);
+    expect(blockedFighters(flying, gone(flying, 0))).toEqual([]);
+
+    // Held in a wind-up, then gone: broken at point blank, unless it had run out
+    // of time or the thrower has turned away.
+    const held = withBottle(duel(9));
+    Object.assign(held, { tick: 10 });
+    Object.assign(held.fighters[0]!, { attackMove: 'toss', attackFrames: 10 });
+    held.fighters[1]!.guardFrames = GUARD_TICKS;
+    expect(blockedFighters(held, gone(held, 6)).map(fighter => fighter.id)).toEqual(['P2']);
+    const expired = structuredClone(held);
+    expired.objects![0]!.expiresAt = 12;
+    expect(blockedFighters(expired, gone(expired, 6))).toEqual([]);
+    const turned = gone(held, 6);
+    turned.fighters[0]!.facing = -1;
+    expect(blockedFighters(held, turned)).toEqual([]);
+  });
+
+  it('ends a followed flight at the arena edge', () => {
+    // Beyond the guard's reach on the wall side of a bottle that already left.
+    const before = withBottle(duel(0, true));
+    Object.assign(before.fighters[0]!, { x: 100 });
+    before.fighters[1]!.guardFrames = GUARD_TICKS;
+    before.objects = [{ id: 'O1', kind: 'bottle', x: 8, y: 160, z: 20, vx: -3, vz: 0, state: 'airborne', holder: 'P1' }];
+    before.fighters[1]!.x = -4;
+    const after = structuredClone(before);
+    after.tick = 6;
+    delete after.objects;
+    expect(blockedFighters(before, after)).toEqual([]);
   });
 
   it('marks nothing without a block', () => {

@@ -8,7 +8,7 @@ import { sameTeam } from '../../simulation/bodyThrow';
 import { GUARD_PUSHBACK_PX, isGuarding } from '../../simulation/closeCombat';
 import { isThrowMove, ITEM_RULES } from '../../simulation/items';
 import { isSpecialMove, specialOf } from '../../simulation/specials';
-import { OBJECT_GRAVITY, THROW_HIT_HEIGHT } from '../../simulation/step';
+import { ARENA_BOUNDS, OBJECT_GRAVITY, THROW_HIT_HEIGHT } from '../../simulation/step';
 import type { Fighter, GameState, SimObject } from '../../simulation/types';
 import type { AudioCue } from './cueBridge';
 
@@ -72,8 +72,11 @@ function itemBlocker(item: SimObject, previous: GuardView, state: GuardView,
   const thrower = item.holder === undefined ? undefined : before.get(item.holder);
   if (!thrower) return undefined;
   const { flight } = ITEM_RULES[item.kind];
-  // An item can leave the hand and break between two observations.
-  const launched = item.state === 'held' && isThrowMove(thrower.attackMove);
+  // An item can leave the hand and break between two observations. One whose time
+  // ran out, or whose thrower has turned since, is not worth guessing about.
+  const launched = item.state === 'held' && isThrowMove(thrower.attackMove) &&
+    !(item.expiresAt !== undefined && state.tick >= item.expiresAt) &&
+    state.fighters.find(fighter => fighter.id === thrower.id)?.facing === thrower.facing;
   if (item.state !== 'airborne' && !launched) return undefined;
   let x = launched ? thrower.x : item.x;
   let z = launched ? flight.startZ : item.z;
@@ -95,7 +98,11 @@ function itemBlocker(item: SimObject, previous: GuardView, state: GuardView,
       (wasHit(fighter) || (!fighter.protection && !fighter.downTicks && !fighter.koTimer && !fighter.eliminated)) &&
       Math.abs(from(fighter) - x) <= flight.hitRadius && Math.abs(fighter.y - y) <= flight.hitRadius &&
       Math.abs(fighter.z - z) <= THROW_HIT_HEIGHT);
-    if (!reached.length) continue;
+    if (!reached.length) {
+      // Past the arena edge the flight is over.
+      if (x < ARENA_BOUNDS.minX || x > ARENA_BOUNDS.maxX) return undefined;
+      continue;
+    }
     // Anyone hurt on the way may be what broke it: mark nobody rather than guess.
     if (reached.some(wasHit)) return undefined;
     const distance = (fighter: Fighter): number => Math.abs(from(fighter) - x) + Math.abs(fighter.y - y);

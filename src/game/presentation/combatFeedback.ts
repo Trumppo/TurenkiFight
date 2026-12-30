@@ -112,8 +112,11 @@ export class CombatFeedbackState {
   private lastEventTick = -1;
   private bursts = 0;
 
-  /** Without `phase` and `objects` only blocked strikes are read, not blocked items. */
-  observe(state: Pick<GameState, 'tick' | 'events' | 'fighters'> & GuardView): void {
+  /**
+   * Blocks are read from `guards`, by default `state` itself. Without its
+   * `phase` and `objects` only blocked strikes are seen, not blocked items.
+   */
+  observe(state: Pick<GameState, 'tick' | 'events' | 'fighters'> & GuardView, guards: GuardView = state): void {
     if (state.tick < this.lastEventTick) {
       this.seenEvents.clear();
       this.bodies.clear();
@@ -136,7 +139,12 @@ export class CombatFeedbackState {
       }
     });
     for (const fighter of state.fighters) this.observeBody(fighter);
-    this.observeGuards(state);
+    this.observeGuards(guards);
+  }
+
+  /** The observed match is gone: the next one is not compared with it. */
+  forgetGuards(): void {
+    this.guards = null;
   }
 
   /** Existing online health-delta fallback for snapshots without their event batch. */
