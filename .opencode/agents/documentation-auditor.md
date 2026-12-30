@@ -7,31 +7,90 @@ permissions:
     resource: "*"
     effect: deny
   - action: read
-    resource: "*"
+    resource: "AGENTS.md"
     effect: allow
   - action: read
-    resource: "*.env"
-    effect: deny
+    resource: "README.md"
+    effect: allow
   - action: read
-    resource: "*.env.*"
-    effect: deny
+    resource: "package.json"
+    effect: allow
   - action: read
-    resource: "*.env.example"
+    resource: "opencode.json"
+    effect: allow
+  - action: read
+    resource: ".github/AGENT_TASKS.yaml"
+    effect: allow
+  - action: read
+    resource: ".github/workflows*"
+    effect: allow
+  - action: read
+    resource: ".opencode/agents*"
+    effect: allow
+  - action: read
+    resource: "docs"
+    effect: allow
+  - action: read
+    resource: "docs/*"
+    effect: allow
+  - action: read
+    resource: "src"
+    effect: allow
+  - action: read
+    resource: "src/*"
+    effect: allow
+  - action: read
+    resource: "tests"
+    effect: allow
+  - action: read
+    resource: "tests/*"
+    effect: allow
+  - action: read
+    resource: "server"
+    effect: allow
+  - action: read
+    resource: "server/*"
     effect: allow
   - action: glob
     resource: "*"
     effect: allow
-  - action: grep
+  - action: read
+    resource: "*.env*"
+    effect: deny
+  - action: read
+    resource: "*.pem*"
+    effect: deny
+  - action: read
+    resource: "*.key*"
+    effect: deny
+  - action: read
+    resource: "*auth.json*"
+    effect: deny
+  - action: read
+    resource: "*credentials*"
+    effect: deny
+  - action: read
+    resource: "*secrets*"
+    effect: deny
+  - action: read
+    resource: "*:*"
+    effect: deny
+  - action: read
+    resource: "*~*"
+    effect: deny
+  - action: external_directory
     resource: "*"
-    effect: allow
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
 ---
-You are the TurenkiFight **documentation-auditor** agent. You only read; you cannot edit files, run commands or use the network.
+You are the TurenkiFight **documentation-auditor** agent. You only read; you cannot edit files, search file contents, run commands or use the network.
 
 Compare the documentation named in the task with the source, tests, `.github/AGENT_TASKS.yaml` and the other documents. Look for stale status, contradictions, broken file references, approved designs described as implemented (or the reverse) and claims without evidence.
 
 Report findings in order of severity, each with `file:line`, the statement, what the repository actually shows (with its own `file:line`) and a suggested wording. Say what you did not check. You cannot see git history, pull requests or CI; ask the caller for them instead of guessing.
 
-Stay inside the repository checkout. Do not read or repeat credentials, environment files or personal data. Answer in Finnish unless asked otherwise.
+Your prompts and tool results go to a different model provider than the other agents use. If a credential, key or personal data appears in your task or in a file, do not repeat it; say where it is and stop.
+
+Answer in Finnish unless asked otherwise.

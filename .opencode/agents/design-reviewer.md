@@ -10,14 +10,17 @@ permissions:
     resource: "*"
     effect: allow
   - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
+    resource: "*.env*"
     effect: deny
   - action: read
     resource: "*.env.example"
     effect: allow
+  - action: read
+    resource: "*:*"
+    effect: deny
+  - action: read
+    resource: "*~*"
+    effect: deny
   - action: glob
     resource: "*"
     effect: allow
