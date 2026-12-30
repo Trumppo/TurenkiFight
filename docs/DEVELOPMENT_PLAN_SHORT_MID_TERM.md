@@ -8,8 +8,9 @@
 - Gate G and LAN release 1.0 were accepted by the owner's declaration of 2026-12-24
   ([decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues)). It is
   not test evidence.
-- Stages N1-N8 and several later features are merged; see [next stages](#next-stages-planned-2026-12-24). They have no
-  separate owner acceptance.
+- Stages N1-N6 were merged on 2026-12-24, the day of that decision; the records do not show whether they came before or
+  after it. N7, N8 and the later features were merged on 2026-12-25 or later and are not covered by it. None has a
+  separate owner acceptance; see [next stages](#next-stages-planned-2026-12-24).
 - On 2026-12-30 the owner reported a small playtest and that the game seems good, and separately mentioned the
   different character animations and the special moves. No detailed results or separate acceptance were given.
 - Network performance is `NOT_MEASURED`.
@@ -206,7 +207,9 @@ contents are designer recommendations; each stage is delivered in small reviewed
 | N7 Wave mode depth | Enemy types and a boss on the last wave | Three waves stay winnable alone with bots | #262 |
 | N8 Online feel | Prediction of the own fighter and tolerance for delayed input | Deterministic authority unchanged; measured on one machine with added delay | #266 |
 
-Merged means in `main`, not accepted by the owner. N8 was measured on one machine with artificial delay
+Merged means in `main`. N1-N6 (#252, #254, #256-#259) were merged on 2026-12-24, so their relation to that day's
+acceptance is unclear; N7 and N8 (#262, #266) were merged on 2026-12-25 and are not covered by it. None has a separate
+acceptance. N8 was measured on one machine with artificial delay
 ([online feel](ONLINE_FEEL.md)); that is not a network result.
 
 Also merged since: series of matches (#264), school yard arena (#265), LAN package (#263), menu and result polish

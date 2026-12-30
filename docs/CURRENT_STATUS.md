@@ -34,16 +34,29 @@ two-computer, gamepad or audio check.
 The 2026-12-30 report has no detailed results, no tested version and no full list of what was tried. Mentioning the
 animations and special moves is not a recorded test of them or a separate acceptance of any milestone or feature.
 
-## Delivered after the 2026-12-24 acceptance
+## Changes merged from 2026-12-24 onwards
 
-These are merged and are not covered by that decision. No separate owner acceptance is recorded for them. Where the
-[decisions](GAME_DESIGN_DECISIONS.md) approve a feature (audio on 2026-12-25; more songs, practice mode and special
-moves on 2026-12-26), that is approval to build it.
+The 2026-12-24 decision records a date, not a time. It names Gate G, LAN release 1.0 and the M10-M13 playtests, and
+otherwise refers to the work done so far. No separate owner acceptance is recorded for the changes below. Where the
+[decisions](GAME_DESIGN_DECISIONS.md) approve a feature (combat slices on 2026-12-24; audio on 2026-12-25; more
+songs, practice mode and special moves on 2026-12-26), that is approval to build it.
+
+### Merged on 2026-12-24: relation to that day's acceptance unclear
+
+The records do not show whether these came before or after the decision.
 
 | Work | Pull requests |
 | --- | --- |
+| Knockdown, throws, guard, item rules and stage items | #239, #240, #244, #246, #249 |
+| Pixel-art fighters and items, team marks, arena art and the työväentalo arena | #235, #237, #238, #241, #242, #245, #247, #248 |
 | Livelier bots | #250 |
-| Stages N1-N8 ([plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md#next-stages-planned-2026-12-24)) | #252, #254, #256-#259, #262, #266 |
+| Stages N1-N6 ([plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md#next-stages-planned-2026-12-24)) | #252, #254, #256-#259 |
+
+### Merged on 2026-12-25 or later: not covered by that decision
+
+| Work | Pull requests |
+| --- | --- |
+| Stages N7 and N8 | #262, #266 |
 | Series of matches, school yard arena, LAN package, lobby and result polish | #263-#265, #267 |
 | Network diagnostics, impact effects | #268, #269 |
 | Generated sounds and songs, shouts and arena sound | #261, #270, #272, #275 |
@@ -74,5 +87,5 @@ review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these 
 Designer suggestions, not approved work:
 
 1. The [two-computer test](LAN_DIAGNOSTICS.fi.md), which would give the first network figures.
-2. A listening and playtest round on what arrived after 2026-12-24, with the tested version noted.
+2. A listening and playtest round on what arrived from 2026-12-24 onwards, with the tested version noted.
 3. Bring the task queue's statuses up to date.
