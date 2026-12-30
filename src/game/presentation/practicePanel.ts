@@ -18,7 +18,7 @@ export function practiceMoves(layout: KeyboardLayout, look: string): PracticeMov
   const key = (code: string): string => displayKey(code) || '—';
   const chord = (a: string, b: string): string => `${key(a)} + ${key(b)}`;
   return [
-    { name: 'MOVE', keys: [layout.moveY[0], layout.moveX[0], layout.moveY[1], layout.moveX[1]].map(key).join(' '), pad: 'Left stick' },
+    { name: 'MOVE', keys: [layout.moveY[0], layout.moveX[0], layout.moveY[1], layout.moveX[1]].map(key).join(' '), pad: 'Left stick / D-pad' },
     { name: 'JUMP', keys: key(layout.jump), pad: 'A' },
     { name: 'PUNCH / USE ITEM', keys: key(layout.punch), pad: 'X' },
     { name: 'KICK', keys: key(layout.kick), pad: 'B' },
