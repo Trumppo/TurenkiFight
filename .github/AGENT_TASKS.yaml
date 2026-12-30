@@ -3469,21 +3469,21 @@ tasks:
     title: Specialist OpenCode agents and documented model roles
     assigned_role: coder-session
     session_id: coder-session-20261230-agent-model-roles
-    status: review
+    status: blocked
     priority: P2
     specification: docs/AGENT_MODEL_ROLES.md
     branch: designer/agent-model-roles
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/279"
     depends_on: []
-    scope: [.opencode/agents, .opencode/plugins, opencode.json, AGENTS.md, docs/AGENT_MODEL_ROLES.md, scripts/verify-agent-permissions.mjs, .github/AGENT_TASKS.yaml]
+    scope: [.opencode/agents, .opencode/plugins, opencode.json, AGENTS.md, docs/AGENT_MODEL_ROLES.md, scripts/verify-agent-permissions.mjs, tests/agent-path-guard.test.ts, .github/AGENT_TASKS.yaml]
     acceptance:
-      - The four new agents load with their stated models and only the designer is given explicit launch rights
-      - deepseek-coder has no shell, MCP, grep, glob or external directory access and reads and edits only the listed paths
-      - No new agent has grep or glob, and none can read or edit through a link; without the guard plugin they cannot read
-      - scripts/verify-agent-permissions.mjs passes against a local model without provider accounts
-      - Both DeepSeek agents need the owner's approval at launch
+      - The new agent definitions have their stated models, only the designer is given explicit launch rights, and every launch of the four asks for approval
+      - deepseek-coder and documentation-auditor are disabled and cannot be launched, also with --auto, until the owner's privacy decision
+      - None of the four is given a shell, grep, glob or MCP tool; deepseek-coder's edit rules list only src, tests and server
+      - The path guard refuses junctions, symlinks and hard-linked files that exist when it checks (best effort, not isolation) and leaves other agents and actions unchanged
       - No existing agent gains a permission
       - Open gaps are documented and no provider access is claimed without a request
+      - "UNMET (blocker): none of the new agents can read or edit through a link. A permission hook cannot bind the later file open"
     out_of_scope: [game code, repository settings, provider credentials, hardening existing agents]
-    notes: "Owner-approved agent addition. Independent tester failed 6d5ea64 and fdfd964; fixes await re-review. Do not merge without tester PASS and CI."
-    last_updated: "2026-12-30"
+    notes: "Blocked. Independent tester failed 6d5ea64, fdfd964 and cc22db7. The unmet criterion cannot be met with permission rules or a hook; the owner decides whether the best-effort scope under the documented conditions of use is acceptable, and separately what instruction files may reach the DeepSeek provider. Do not merge without tester PASS, CI and that decision."
+    last_updated: "2026-12-31"

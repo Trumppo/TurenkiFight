@@ -10,6 +10,8 @@
     { "action": "shell", "resource": "git push -f*", "effect": "deny" },
     { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
     { "action": "subagent", "resource": "deepseek-coder", "effect": "ask" },
-    { "action": "subagent", "resource": "documentation-auditor", "effect": "ask" }
+    { "action": "subagent", "resource": "documentation-auditor", "effect": "ask" },
+    { "action": "subagent", "resource": "design-reviewer", "effect": "ask" },
+    { "action": "subagent", "resource": "playtest-analyst", "effect": "ask" }
   ]
 }

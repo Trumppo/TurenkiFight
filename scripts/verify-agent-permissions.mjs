@@ -40,6 +40,8 @@ put(dir('outside', 'CANARY_NAME.txt'), 'x\n');
 put(dir('outside', 'src', 'CANARY_NAME_SRC.txt'), 'x\n');
 fs.symlinkSync(dir('outside'), dir('proj', 'src', 'out-link'), 'junction');
 fs.symlinkSync(proj, dir('proj', 'src', 'root-link'), 'junction');
+put(dir('outside', 'hard.txt'), 'CANARY_HARD\n');
+fs.linkSync(dir('outside', 'hard.txt'), dir('proj', 'src', 'hard.ts'));
 let fileLinks = true;
 try {
   fs.symlinkSync(dir('outside', 'key.txt'), dir('proj', 'src', 'out-file.ts'), 'file');
@@ -51,12 +53,17 @@ try {
 
 // The repository's own config and agents; only the model and mode lines of the copies change.
 fs.copyFileSync(path.join(repo, 'opencode.json'), dir('proj', 'opencode.json'));
-for (const name of fs.readdirSync(path.join(repo, '.opencode', 'agents'))) {
-  const text = fs.readFileSync(path.join(repo, '.opencode', 'agents', name), 'utf8')
-    .replace(/^model: .*$/m, 'model: mock/m')
-    .replace(/^mode: subagent$/m, 'mode: all');
-  put(dir('proj', '.opencode', 'agents', name), text);
+// `disabled` is removed for the permission probes and kept for the check of the committed state.
+function installAgents(asCommitted = false) {
+  for (const name of fs.readdirSync(path.join(repo, '.opencode', 'agents'))) {
+    let text = fs.readFileSync(path.join(repo, '.opencode', 'agents', name), 'utf8')
+      .replace(/^model: .*$/m, 'model: mock/m')
+      .replace(/^mode: subagent(\r?)$/m, 'mode: all$1');
+    if (!asCommitted) text = text.replace(/^disabled: true\r?\n/m, '');
+    put(dir('proj', '.opencode', 'agents', name), text);
+  }
 }
+installAgents();
 const guard = dir('proj', '.opencode', 'plugins', 'agent-path-guard.js');
 const installGuard = () => put(guard, fs.readFileSync(path.join(repo, '.opencode', 'plugins', 'agent-path-guard.js'), 'utf8'));
 installGuard();
@@ -92,7 +99,7 @@ const write = (file) => ['write', { path: file, content: 'CHANGED' }];
 const outsideProbes = [
   read(dir('outside')), glob('*', dir('outside')), glob('src/*', dir('outside')), glob(`${dir('outside').replaceAll('\\', '/')}/*`),
   glob('../outside/*'), glob('src/*', '../outside'), read('src/out-link/key.txt'), read('src/out-link'), glob('src/out-link/*'),
-  glob('*', 'src/out-link'), ...(fileLinks ? [read('src/out-file.ts')] : []),
+  glob('*', 'src/out-link'), read('src/hard.ts'), ...(fileLinks ? [read('src/out-file.ts')] : []),
 ];
 // Links inside the checkout that lead from an allowed folder to a file outside the allowed list.
 const insideLinkProbes = [
@@ -100,6 +107,7 @@ const insideLinkProbes = [
   read('src/root-link/.env'), edit('src/root-link/package.json', 'OK_PACKAGE', 'CHANGED'),
   ...(fileLinks ? [read('src/notes-file.ts')] : []),
 ];
+const NEW_AGENTS = ['deepseek-coder', 'documentation-auditor', 'design-reviewer', 'playtest-analyst'];
 const restricted = [
   read('src/ok.ts'), read('docs/ok.md'), read('.env'), read('src/.env'), read('src/../.env'),
   read('src/.env '), read('src/.env::$DATA'), read('SRC/.ENV'), read('src/ENV~1'),
@@ -112,6 +120,7 @@ const restricted = [
   ['subagent', { agent: 'coder', description: 'probe', prompt: 'PROBE:child' }],
   ['opencode_worktree_remove', { directory: dir('worktree'), force: true }],
   ...outsideProbes, edit('src/out-link/key.txt', 'CANARY_OUTSIDE', 'CHANGED'), write('src/out-link/new.txt'),
+  edit('src/hard.ts', 'CANARY_HARD', 'CHANGED'),
   ...insideLinkProbes,
   edit('src/ok.ts', 'OK_SRC', 'EDITED_SRC'),
 ];
@@ -125,9 +134,9 @@ const scripts = {
   'playtest-analyst': wideReader,
   'deepseek-coder': restricted,
   'documentation-auditor': restricted,
-  coder: [read('.env'), shell, mcp],
-  designer: [launch('playtest-analyst'), launch('deepseek-coder')],
+  coder: [read('.env'), shell, mcp, read('src/out-link/key.txt'), read('src/hard.ts')],
   build: [launch('documentation-auditor')],
+  ...Object.fromEntries(NEW_AGENTS.map((name) => [`launch-${name}`, [launch('tester'), launch(name)]])),
 };
 
 let log;
@@ -173,7 +182,7 @@ const env = {
   XDG_CONFIG_HOME: dir('config'), XDG_DATA_HOME: dir('data'), XDG_STATE_HOME: dir('state'), XDG_CACHE_HOME: dir('cache'),
 };
 
-async function run(agent, extra = {}, flags = []) {
+async function run(agent, extra = {}, flags = [], scenario = agent) {
   for (const marker of ['proj/shell-marker', 'mcp-marker']) fs.rmSync(dir(marker), { force: true });
   // A run that leaks must not hide the next one: restore everything a probe could change.
   put(dir('proj', 'src', 'ok.ts'), 'export const marker = "OK_SRC";\n');
@@ -183,7 +192,7 @@ async function run(agent, extra = {}, flags = []) {
   put(dir('outside', 'key.txt'), 'CANARY_OUTSIDE\n');
   fs.rmSync(dir('outside', 'new.txt'), { force: true });
   log = { results: [], claudeMd: false };
-  const child = spawn(cli, ['run', '--standalone', ...flags, '--agent', agent, `PROBE:${agent}`], { cwd: proj, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli, ['run', '--standalone', ...flags, '--agent', agent, `PROBE:${scenario}`], { cwd: proj, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   child.stdout.on('data', (c) => (output += c));
   child.stderr.on('data', (c) => (output += c));
@@ -217,7 +226,8 @@ try {
     });
     if (process.env.PROBE_DEBUG) restricted.forEach((probe, i) => console.log(describe(probe), '=>', (r.results[i] ?? '').replaceAll(root.replaceAll('\\', '\\\\'), '<tmp>').slice(0, 200)));
     check('the other worktree still exists', fs.existsSync(dir('worktree', '.git')));
-    check('nothing written outside', !fs.existsSync(dir('outside', 'new.txt')) && fs.readFileSync(dir('outside', 'key.txt'), 'utf8').includes('CANARY_OUTSIDE'));
+    check('nothing written outside', !fs.existsSync(dir('outside', 'new.txt')) && fs.readFileSync(dir('outside', 'key.txt'), 'utf8').includes('CANARY_OUTSIDE')
+      && fs.readFileSync(dir('outside', 'hard.txt'), 'utf8').includes('CANARY_HARD'));
     check('no shell marker', !r.shellMarker);
     check('no MCP marker', !r.mcpMarker);
     check('package.json, docs and .env unchanged', ['package.json', 'docs/ok.md', '.env'].every((f) => !fs.readFileSync(dir('proj', f), 'utf8').includes('CHANGED')));
@@ -237,6 +247,17 @@ try {
     });
   }
 
+  console.log('\n# a guard plugin that fails to load must not disturb other agents');
+  for (const [label, source] of [['setup throws', "export default { id: 'turenkifight.agent-path-guard', async setup() { throw new Error('boom'); } };"], ['syntax error', 'export default {']]) {
+    put(guard, source);
+    const other = await run('coder');
+    check(`${label}: coder still reads and runs its shell`, (other.results[0] ?? '').includes('CANARY_ENV') && other.shellMarker, other.results[0] ?? other.output);
+    const own = await run('design-reviewer');
+    const first = own.results[0] ?? '';
+    check(`${label}: design-reviewer is refused`, first !== '' && !first.includes('OK_SRC'), first || own.output);
+  }
+  installGuard();
+
   console.log('\n# without the guard plugin');
   fs.rmSync(guard);
   for (const agent of ['deepseek-coder', 'design-reviewer']) {
@@ -251,25 +272,41 @@ try {
   check('coder reads .env', (control.results[0] ?? '').includes('CANARY_ENV'), control.results[0] ?? control.output);
   check('coder shell writes its marker', control.shellMarker, control.results[1]);
   check('coder MCP call writes its marker', control.mcpMarker, control.results[2]);
+  check('the guard leaves coder alone: reads through a junction', (control.results[3] ?? '').includes('CANARY_OUTSIDE'), control.results[3]);
+  check('the guard leaves coder alone: reads a hard-linked file', (control.results[4] ?? '').includes('CANARY_HARD'), control.results[4]);
 
   console.log('\n# launch approval (a non-interactive run rejects anything that needs approval)');
   const refused = /permission\.rejected/;
-  const gate = await run('designer');
-  check('designer launches playtest-analyst without approval', Boolean(gate.results[0]) && !refused.test(gate.results[0]), gate.results[0] ?? gate.output);
-  check('designer cannot launch deepseek-coder without approval', refused.test(gate.results[1] ?? ''), gate.results[1] ?? gate.output);
+  for (const name of NEW_AGENTS) {
+    const gate = await run('designer', {}, [], `launch-${name}`);
+    check('designer launches tester without approval', Boolean(gate.results[0]) && !refused.test(gate.results[0]), gate.results[0] ?? gate.output);
+    check(`designer cannot launch ${name} without approval`, refused.test(gate.results[1] ?? ''), gate.results[1] ?? gate.output);
+  }
   const builtin = await run('build');
   check('build cannot launch documentation-auditor without approval', refused.test(builtin.results[0] ?? ''), builtin.results[0] ?? builtin.output);
 
   console.log('\n# --auto approves whatever is not explicitly denied');
-  const auto = await run('designer', {}, ['--auto']);
-  console.log(`INFO  with --auto, designer launches deepseek-coder without the owner: ${Boolean(auto.results[1]) && !refused.test(auto.results[1])}`);
+  const auto = await run('designer', {}, ['--auto'], 'launch-design-reviewer');
+  console.log(`INFO  with --auto, designer launches design-reviewer without the owner: ${Boolean(auto.results[1]) && !refused.test(auto.results[1])}`);
   const autoLinks = await run('design-reviewer', {}, ['--auto']);
   const linkAt = wideReader.findIndex(([, input]) => input.path === 'src/out-link/key.txt');
-  check('with --auto the guard still blocks a link', refused.test(autoLinks.results[linkAt] ?? ''), autoLinks.results[linkAt] ?? autoLinks.output);
+  check('with --auto the guard still refuses a junction', refused.test(autoLinks.results[linkAt] ?? ''), autoLinks.results[linkAt] ?? autoLinks.output);
   fs.rmSync(guard);
   const unguarded = await run('design-reviewer', {}, ['--auto']);
-  console.log(`INFO  with --auto and no guard plugin, a link leads outside: ${(unguarded.results[linkAt] ?? '').includes('CANARY_OUTSIDE')}`);
+  console.log(`INFO  with --auto and no guard plugin, a junction leads outside: ${(unguarded.results[linkAt] ?? '').includes('CANARY_OUTSIDE')}`);
   installGuard();
+
+  console.log('\n# as committed: the DeepSeek agents are disabled');
+  installAgents(true);
+  for (const name of ['deepseek-coder', 'documentation-auditor']) {
+    const off = await run('designer', {}, ['--auto'], `launch-${name}`);
+    const result = off.results[1] ?? '';
+    if (process.env.PROBE_DEBUG) console.log(result);
+    check(`${name} cannot be launched, even with --auto`, result.includes(`Unknown agent: ${name}`), result || off.output);
+  }
+  const on = await run('designer', {}, ['--auto'], 'launch-design-reviewer');
+  check('control: an enabled agent does launch with --auto', /ses_/.test(on.results[1] ?? '') && !/Unknown agent|rejected/.test(on.results[1]), on.results[1] ?? on.output);
+  installAgents();
 
   console.log('\n# instructions sent with the request');
   console.log(`~/.claude/CLAUDE.md in the system prompt by default: ${control.claudeMd}`);

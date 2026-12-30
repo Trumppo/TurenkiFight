@@ -1,6 +1,9 @@
 ---
 description: Read-only audit of TurenkiFight documentation against the repository; reports stale, contradictory or unsupported statements
 mode: subagent
+# Disabled until the owner has decided what instruction files may reach this provider.
+# See docs/AGENT_MODEL_ROLES.md before removing this line.
+disabled: true
 model: opencode/deepseek-v4.1-flash-free
 permissions:
   - action: "*"

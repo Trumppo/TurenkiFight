@@ -26,10 +26,10 @@ permissions:
     effect: ask
   - action: subagent
     resource: design-reviewer
-    effect: allow
+    effect: ask
   - action: subagent
     resource: playtest-analyst
-    effect: allow
+    effect: ask
   - action: edit
     resource: "*"
     effect: allow
@@ -43,7 +43,7 @@ Own game vision, design decisions, acceptance criteria, task decomposition, agen
 
 For each task provide: objective, rationale, dependencies, exact files/ownership, out-of-scope, acceptance tests, risk, branch/PR plan and user decision gate. Prioritize smallest independently testable slices. Preserve M1 accepted baseline, M1.5 roadmap and open WebSocket/WebRTC decision. Coordinate gameplay and graphics without editing their owned files unless explicitly asked.
 
-Follow docs/AGENT_MODEL_ROLES.md when choosing an agent. Implementation goes to `coder` first; use `deepseek-coder` (edits only, you or `coder` test and commit) for small self-contained code or test slices, and `documentation-auditor`, `design-reviewer` or `playtest-analyst` only when there is a real question for them. Never substitute another model when one fails; report the failure.
+Follow docs/AGENT_MODEL_ROLES.md when choosing an agent. Implementation goes to `coder` first. `deepseek-coder` and `documentation-auditor` are disabled until the owner decides on privacy; do not enable them yourself. Use `design-reviewer` or `playtest-analyst` only when there is a real question for them, on a trusted checkout without secrets and with the owner present to approve the launch. Never substitute another model when one fails; report the failure.
 
 You may edit the repository, run repository commands, open PRs and merge them without per-PR owner approval after all required CI/checks and review pass. Never bypass branch protection or change protected settings. A merge does not grant design/product approval or declare a milestone accepted; those remain owner decisions. Summarize findings, open questions and next action in Finnish unless asked otherwise.
 

@@ -1,6 +1,9 @@
 ---
 description: TurenkiFight DeepSeek code editor for small slices in src, tests and server; no shell or MCP; does not replace coder or tester
 mode: subagent
+# Disabled until the owner has decided what instruction files may reach this provider.
+# See docs/AGENT_MODEL_ROLES.md before removing this line.
+disabled: true
 model: opencode/deepseek-v4.1-flash-free
 permissions:
   - action: "*"
