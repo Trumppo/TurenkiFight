@@ -10,7 +10,8 @@
   not test evidence.
 - Stages N1-N8 and several later features are merged; see [next stages](#next-stages-planned-2026-12-24). They have no
   separate owner acceptance.
-- On 2026-12-30 the owner reported a small playtest and that the game seems good. No detailed results were given.
+- On 2026-12-30 the owner reported a small playtest and that the game seems good, and separately mentioned the
+  different character animations and the special moves. No detailed results or separate acceptance were given.
 - Network performance is `NOT_MEASURED`.
 
 Open items and suggested next steps are in [current status](CURRENT_STATUS.md). No new stage is planned or approved

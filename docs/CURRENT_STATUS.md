@@ -10,7 +10,7 @@ and task specifications keep the history. Merged, accepted by the owner and meas
 
 | Area | State in `main` | Details |
 | --- | --- | --- |
-| Play | Local, practice (local only) and online/LAN, up to eight fighters with bots | [README](../README.md) |
+| Play | Up to eight fighters with bots. Local play and practice (local only). Online/LAN play is implemented; no test on physical separate computers is documented | [README](../README.md) |
 | Modes | Score Brawl, Last Man Standing, Deathmatch, Wave with enemy types and a boss; single match or best of 3 or 5 | [Wave enemies](WAVE_ENEMIES.md), [series](MATCH_SERIES.md) |
 | Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard; a telegraphed event in each, can be switched off | [Arena events](ARENA_EVENTS.md) |
 | Fighters | Eight pixel-art costumes, four types, one special move per costume | [Types](FIGHTER_ARCHETYPES.md), [special moves](SPECIAL_MOVES.md) |
@@ -26,13 +26,13 @@ and task specifications keep the history. Merged, accepted by the owner and meas
 | 2026-10-30, 2026-11-01 | M1 and M1.5, with documented limitations | [Roadmap](ROADMAP.md) |
 | 2026-11-06 | M5, M7, M8 and M9, with the limits recorded there | [Roadmap](ROADMAP.md) |
 | 2026-12-24 | The work delivered so far, including Gate G, LAN release 1.0 and the pending M10-M13 playtests | [Decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues) |
-| 2026-12-30 | Reported a small playtest; the game seems good | Owner's report |
+| 2026-12-30 | Reported a small playtest; the game seems good. Separately mentioned the different character animations and the special moves | Owner's report |
 
 The 2026-12-24 acceptance is the owner's declaration, not test evidence: it records no result of a physical
 two-computer, gamepad or audio check.
 
-The 2026-12-30 report has no detailed results, no tested version and no list of features tried. It is not a separate
-acceptance of any milestone or feature.
+The 2026-12-30 report has no detailed results, no tested version and no full list of what was tried. Mentioning the
+animations and special moves is not a recorded test of them or a separate acceptance of any milestone or feature.
 
 ## Delivered after the 2026-12-24 acceptance
 
