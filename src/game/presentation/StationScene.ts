@@ -8,6 +8,8 @@ import {
 } from './localFighterArt';
 import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
 import { preloadStationLayers, StationLayers } from './stationLayers';
+import { ArenaLifePresentation } from './arenaLife';
+import { matchTick } from '../simulation/matchTick';
 import { isLookId, LOOK_IDS, lookArchetypes, lookSpecials, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPose';
@@ -156,6 +158,7 @@ export class StationScene extends Phaser.Scene {
   private specialAir?: Phaser.GameObjects.Graphics;
   private specialDrawn: SpecialDrawn = { ready: [], dazed: [], moves: [] };
   private stationLayers?: StationLayers;
+  private arenaLife?: ArenaLifePresentation;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
   private stationEvent?: StationEventPresentation;
@@ -298,6 +301,8 @@ export class StationScene extends Phaser.Scene {
       if (this.arenaSelection.manifest.id === 'station') {
         this.stationLayers = new StationLayers(this);
         backdrop.setVisible(!this.stationLayers.present);
+        // Its perch belongs to the pixel station, not to the fallback backdrop.
+        if (this.stationLayers.present) this.arenaLife = new ArenaLifePresentation(this);
       }
     } else {
       this.add.text(12, 42, `ARENA ART ERROR\n${this.arenaSelection.manifest.displayName}\n${this.arenaSelection.backdropPath}`, {
@@ -367,6 +372,8 @@ export class StationScene extends Phaser.Scene {
       this.arenaTelegraph = undefined;
       this.stationEvent?.destroy();
       this.stationEvent = undefined;
+      this.arenaLife?.destroy();
+      this.arenaLife = undefined;
       this.audioBridge = undefined;
       this.audio = undefined;
     });
@@ -1207,6 +1214,8 @@ export class StationScene extends Phaser.Scene {
     this.bossBanner.update(this, this.state, reducedMotion);
     this.lastDrawTick = this.state.tick;
     this.stationLayers?.update(this.state.tick, reducedMotion);
+    this.arenaLife?.update(matchTick(this.state), this.state.phase === 'countdown' || this.state.phase === 'fighting',
+      !reducedMotion && effectsLevel() !== 'off');
     this.arenaTelegraph?.update(this.state.tick, this.state.phase === 'fighting', arena, this.state.hazards);
     this.itemPresentation?.draw(this.state);
     this.applyPunch(reducedMotion);

@@ -15,6 +15,7 @@ import {
 import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
 import { seriesHudText } from './seriesText';
 import { preloadStationLayers, StationLayers } from './stationLayers';
+import { ArenaLifePresentation } from './arenaLife';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { resultCue } from './audio/resultCue';
@@ -75,6 +76,7 @@ export class OnlineScene extends Phaser.Scene {
   private specialAir?: Phaser.GameObjects.Graphics;
   private specialDrawn: SpecialDrawn = { ready: [], dazed: [], moves: [] };
   private stationLayers?: StationLayers;
+  private arenaLife?: ArenaLifePresentation;
   private itemPresentation?: ObjectPresentation;
   private arenaTelegraph?: ArenaTelegraphPresentation;
   private stationEvent?: StationEventPresentation;
@@ -147,6 +149,7 @@ export class OnlineScene extends Phaser.Scene {
     createLocalFighterArt(this);
     createFighterSheets(this);
     this.stationLayers = new StationLayers(this);
+    if (this.stationLayers.present) this.arenaLife = new ArenaLifePresentation(this);
     this.setArenaBackdrop(this.arenaSelection.manifest.id);
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
@@ -172,6 +175,8 @@ export class OnlineScene extends Phaser.Scene {
       this.arenaTelegraph = undefined;
       this.stationEvent?.destroy();
       this.stationEvent = undefined;
+      this.arenaLife?.destroy();
+      this.arenaLife = undefined;
       this.audioBridge = undefined;
       this.audio = undefined;
     });
@@ -191,6 +196,7 @@ export class OnlineScene extends Phaser.Scene {
     if (state !== null || hasAuthoritativeLobby) this.setArenaBackdrop(authoritativeArena);
     this.stationEvent?.update(state ? matchTick(state) : 0,
       state?.phase === 'fighting' && authoritativeArena === 'station' && state.hazards === false);
+    this.updateArenaLife(state, authoritativeArena);
     // Null with a server that sends none; effects then follow state changes.
     const events = this.controller.takeEvents();
     // A missing snapshot ends the observed match; the next one starts fresh.
@@ -303,9 +309,21 @@ export class OnlineScene extends Phaser.Scene {
     this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena, state?.hazards);
     this.stationEvent?.update(state ? matchTick(state) : 0,
       state?.phase === 'fighting' && (state.arena ?? 'station') === 'station' && state.hazards === false);
+    this.updateArenaLife(state, state?.arena ?? 'station');
     this.drawZone(state);
     this.itemPresentation?.draw(state);
     this.renderHud(state);
+  }
+
+  private updateArenaLife(state: GameState | null, arenaId: string): void {
+    this.arenaLife?.update(state ? matchTick(state) : 0,
+      arenaId === 'station' && (state?.phase === 'countdown' || state?.phase === 'fighting'),
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches && effectsLevel() !== 'off');
+  }
+
+  /** Read-only pigeon diagnostics for browser checks. */
+  debugArenaLife(): ReturnType<ArenaLifePresentation['diagnostics']> {
+    return this.arenaLife?.diagnostics() ?? null;
   }
 
   /** Read-only item draw diagnostics for browser visual QA. */
