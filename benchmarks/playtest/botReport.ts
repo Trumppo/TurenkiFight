@@ -5,7 +5,8 @@
  * path or machine detail here. It drives the game and changes nothing in it.
  */
 import type { CostumeSetup } from '../../tests/costumeBalance';
-import { botInputs } from '../../src/game/input/botPolicy';
+import { BOT_PERSONALITIES, botInputs, botPersonality, type BotPersonality } from '../../src/game/input/botPolicy';
+import { outputSegments, OUTPUT_ROOT } from './reportOutput';
 import { LOOK_ARCHETYPES, LOOK_IDS, LOOK_NAMES, LOOK_SPECIALS, type LookId } from '../../src/game/session/playerIdentity';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
 import { createMatchStats, emptyStats, recordTick, type FighterStats, type MatchStats } from '../../src/game/simulation/matchStats';
@@ -67,12 +68,21 @@ export type Summary = { [K in keyof Totals]: number | null } & {
   matchesWithoutHit: number | null;
   crowdedPct: number | null;
 };
-export type CostumeSummary = {
-  name: string;
+/** The fighters of one costume or one seat, added up. */
+export type FighterSummary = {
   entries: number;
   hits: number | null; taken: number | null; damage: number | null; blocks: number | null; guards: number | null;
   knockdowns: number | null; kos: number | null; unattributedDeaths: number | null; throws: number | null;
   items: number | null; specialUses: number | null; specialHits: number | null; crowdedPct: number | null;
+};
+export type CostumeSummary = FighterSummary & { name: string };
+export type Seat = `P${number}`;
+export type SeatSummary = FighterSummary & {
+  /** Where the seat starts a match; a respawn is aimed back there. */
+  spawn: { x: number; y: number };
+  /** What else sat there, in matches: the figures of a seat mix these with its place. */
+  costumes: Partial<Record<LookId, number>>;
+  personalities: Partial<Record<BotPersonality, number>>;
 };
 export type ReportMatch = Summary & {
   mode: ReportMode; arena: ArenaRuleId; seed: number; looks: readonly LookId[]; endReason: EndReason | null;
@@ -89,6 +99,7 @@ export type BotReport = {
   byMode: Record<ReportMode, Summary>;
   byArena: Record<ArenaRuleId, Summary>;
   byCostume: Record<LookId, CostumeSummary>;
+  bySeat: Record<Seat, SeatSummary>;
   matches: ReportMatch[];
   notMeasured: string[];
 };
@@ -220,16 +231,44 @@ function summarise(matches: readonly Played[]): Summary {
   };
 }
 
-function summariseCostume(look: LookId, matches: readonly Played[]): CostumeSummary {
-  const rows = matches.flatMap(match => match.looks.flatMap((worn, index) => (worn === look ? [match.rows[`P${index + 1}`]!] : [])));
+function summariseFighters(rows: readonly FighterRow[]): FighterSummary {
   const count = (key: keyof FighterRow) => (rows.length ? sum(rows, key) : null);
   return {
-    name: LOOK_NAMES[look], entries: rows.length,
+    entries: rows.length,
     hits: count('hits'), taken: count('taken'), damage: count('damage'), blocks: count('blocks'), guards: count('guards'),
     knockdowns: count('knockdowns'), kos: count('kos'), unattributedDeaths: count('unattributedDeaths'),
     throws: count('throws'), items: count('items'), specialUses: count('specials'), specialHits: count('specialHits'),
     crowdedPct: percent(sum(rows, 'crowdedTicks'), sum(rows, 'activeTicks')),
   };
+}
+
+const summariseCostume = (look: LookId, matches: readonly Played[]): CostumeSummary => ({
+  name: LOOK_NAMES[look],
+  ...summariseFighters(matches.flatMap(match =>
+    match.looks.flatMap((worn, index) => (worn === look ? [match.rows[`P${index + 1}`]!] : [])))),
+});
+
+/** How many matches had each value, in the order of `all`. */
+function tally<T extends string>(all: readonly T[], values: readonly T[]): Partial<Record<T, number>> {
+  return Object.fromEntries(all.flatMap(key => {
+    const times = values.filter(value => value === key).length;
+    return times ? [[key, times]] : [];
+  })) as Partial<Record<T, number>>;
+}
+
+/** Seats are the start places: the simulation puts P1-P8 in the same spots in every match. */
+function summariseSeats(matches: readonly Played[]): Record<Seat, SeatSummary> {
+  const ids = LOOK_IDS.map((_, index): Seat => `P${index + 1}`);
+  const start = createState({ ids });
+  return Object.fromEntries(ids.map((id, index) => {
+    const { x, y } = start.fighters[index]!;
+    return [id, {
+      spawn: { x: round(x), y: round(y) },
+      costumes: tally(LOOK_IDS, matches.map(match => match.looks[index]!)),
+      personalities: tally(BOT_PERSONALITIES, matches.map(match => botPersonality(start, id, match.seed))),
+      ...summariseFighters(matches.map(match => match.rows[id]!)),
+    }];
+  })) as Record<Seat, SeatSummary>;
 }
 
 export function buildReport(options: ReportOptions = {}): BotReport {
@@ -260,6 +299,7 @@ export function buildReport(options: ReportOptions = {}): BotReport {
     byMode: group(REPORT_MODES, match => match.mode),
     byArena: group(REPORT_ARENAS, match => match.arenaId),
     byCostume: Object.fromEntries(LOOK_IDS.map(look => [look, summariseCostume(look, played)])) as Record<LookId, CostumeSummary>,
+    bySeat: summariseSeats(played),
     matches: played.map(match => ({
       mode: match.mode, arena: match.arenaId, seed: match.seed, looks: match.looks, endReason: match.endReason,
       ...summarise([match]),
@@ -282,6 +322,13 @@ const summaryCells = (s: Summary): string[] => [
   ...[s.hits, s.blocks, s.guards, s.knockdowns, s.kos, s.unattributedDeaths, s.specialUses, s.specialHits, s.crowdedPct].map(cell),
 ];
 
+const FIGHTER_HEAD = ['Ottelut', 'Osumat', 'Otetut', 'Vahinko', 'Torjunnat', 'Torjunta-asennot', 'Kaadettu', 'KO',
+  'Muu tyrmäys', 'Heitot', 'Esineet', 'Erikoiset', 'Erikoisosumat', 'Ruuhka %'];
+const fighterCells = (f: FighterSummary): string[] => [cell(f.entries), ...[f.hits, f.taken, f.damage, f.blocks, f.guards,
+  f.knockdowns, f.kos, f.unattributedDeaths, f.throws, f.items, f.specialUses, f.specialHits, f.crowdedPct].map(cell)];
+const tallied = (counts: Partial<Record<string, number>>): string =>
+  Object.entries(counts).map(([key, times]) => `${key}×${times}`).join(' ') || MISSING;
+
 export function reportMarkdown(report: BotReport): string {
   const { config, coverage } = report;
   const list = (values: readonly (string | number)[]) => (values.length ? values.join(', ') : 'ei mitään');
@@ -303,10 +350,11 @@ export function reportMarkdown(report: BotReport): string {
       ...Object.entries(report.byArena).map(([arena, summary]) => [arena, ...summaryCells(summary)]),
     ]),
     '## Puvuittain',
-    table(['Puku', 'Nimi', 'Ottelut', 'Osumat', 'Otetut', 'Vahinko', 'Torjunnat', 'Torjunta-asennot', 'Kaadettu', 'KO',
-      'Muu tyrmäys', 'Heitot', 'Esineet', 'Erikoiset', 'Erikoisosumat', 'Ruuhka %'],
-    Object.entries(report.byCostume).map(([look, c]) => [look, c.name, cell(c.entries), ...[c.hits, c.taken, c.damage, c.blocks,
-      c.guards, c.knockdowns, c.kos, c.unattributedDeaths, c.throws, c.items, c.specialUses, c.specialHits, c.crowdedPct].map(cell)])),
+    table(['Puku', 'Nimi', ...FIGHTER_HEAD], Object.entries(report.byCostume).map(([look, c]) => [look, c.name, ...fighterCells(c)])),
+    '## Istuimittain (aloituspaikka)',
+    'Istuin P1–P8 aloittaa jokaisessa ottelussa samasta paikasta. Samalla istuimella on eri pukuja ja botin luonne määräytyy istuimesta ja siemenestä, joten erot eivät kerro, että paikka olisi aiheuttanut ne.',
+    table(['Istuin', 'Paikka x, y', 'Puvut', 'Luonteet', ...FIGHTER_HEAD], Object.entries(report.bySeat).map(([seat, s]) =>
+      [seat, `${s.spawn.x}, ${s.spawn.y}`, tallied(s.costumes), tallied(s.personalities), ...fighterCells(s)])),
     '## Ottelut',
     table(['Tila', 'Areena', 'Siemen', 'Päättyi', 'Kesto s', '1. osuma s', 'Osumat', 'KO'], report.matches.map(match => [
       match.mode, match.arena, cell(match.seed), cell(match.endReason), cell(match.durationSeconds?.mean ?? null),
@@ -326,7 +374,7 @@ export function reportMarkdown(report: BotReport): string {
     '## Rajat',
     [
       '- Pieni otos: eroista ei ole arvioitu tilastollista merkitsevyyttä.',
-      '- Botin luonne ja aloituspaikka vaikuttavat pukukohtaisiin lukuihin, eikä paikkakierto ole tasapainotettu.',
+      '- Puku, aloituspaikka ja botin luonne sekoittuvat toisiinsa, eikä paikkakierto ole tasapainotettu: syy-yhteyksiä ei voi päätellä.',
       '- Raportteja voi verrata vain, kun asetukset ovat samat; koodiversio kirjataan erikseen.',
       ...report.notMeasured.map(item => `- Ei mitattu: ${item}`),
     ].join('\n'),
@@ -335,14 +383,14 @@ export function reportMarkdown(report: BotReport): string {
 
 export type CliArguments = ReportOptions & { out: string };
 
-/** `--seeds=1,2 --modes=deathmatch --arenas=station,mesku --out=artifacts/playtest` */
+/** `--seeds=1,2 --modes=deathmatch --arenas=station,mesku --out=artifacts/playtest/run-1` */
 export function parseArguments(argv: readonly string[]): CliArguments {
-  const parsed: CliArguments = { out: 'artifacts/playtest' };
+  const parsed: CliArguments = { out: OUTPUT_ROOT };
   for (const argument of argv) {
     const [, name, value] = /^--(seeds|modes|arenas|out)=(.+)$/.exec(argument) ?? [];
     if (!name || !value) throw new Error(`Unknown argument: ${argument}`);
     const values = value.split(',');
-    if (name === 'out') parsed.out = value;
+    if (name === 'out') parsed.out = outputSegments(value).join('/');
     else if (name === 'seeds') parsed.seeds = seedList(values.map(entry => (/^\d+$/.test(entry) ? Number(entry) : Number.NaN)));
     else if (name === 'modes') parsed.modes = chosen(REPORT_MODES, values, 'mode');
     else parsed.arenas = chosen(REPORT_ARENAS, values, 'arena');

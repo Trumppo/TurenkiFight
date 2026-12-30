@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { outputSegments, writeReportFiles } from '../benchmarks/playtest/reportOutput';
 import {
   buildReport, countTick, MAX_SEEDS, measureMatch, parseArguments, REPORT_ARENAS, REPORT_MODES,
   reportJson, reportMarkdown, reportSetups, reportState, type FighterRow, type ReportOptions, type ReportSetup,
@@ -121,6 +125,35 @@ describe('bot report', () => {
     expect(rows.P3!.unattributedDeaths).toBe(0);
   });
 
+  it('adds up each seat at its own start place without losing a fighter', () => {
+    const seats = Object.values(report.bySeat);
+    expect(Object.keys(report.bySeat)).toEqual(LOOK_IDS);
+    expect(new Set(seats.map(seat => `${seat.spawn.x},${seat.spawn.y}`)).size).toBe(LOOK_IDS.length);
+    const { state } = reportState(reportSetups(SMALL)[0]!);
+    for (const fighter of state.fighters) expect(report.bySeat[fighter.id as 'P1'].spawn.y).toBe(fighter.y);
+    const keys = ['hits', 'blocks', 'guards', 'knockdowns', 'kos', 'unattributedDeaths', 'specialUses', 'specialHits'] as const;
+    for (const key of keys) expect(seats.reduce((sum, seat) => sum + seat[key]!, 0), key).toBe(report.totals[key]);
+    for (const seat of seats) {
+      expect(seat.entries).toBe(2);
+      expect(Object.values(seat.costumes).reduce((sum, times) => sum + times!, 0)).toBe(2);
+      // One seed: a seat keeps one personality, so place and personality cannot be told apart.
+      expect(Object.values(seat.personalities)).toEqual([2]);
+    }
+    expect(reportMarkdown(report)).toContain('## Istuimittain (aloituspaikka)');
+    expect(reportMarkdown(report)).toContain('eivät kerro, että paikka olisi aiheuttanut ne');
+  });
+
+  it('gives a seat the figures of the fighter that sat in it', () => {
+    const options: ReportOptions = { seeds: [3], modes: ['last-man-standing'], arenas: ['station'] };
+    const setup = reportSetups(options)[0]!;
+    const { state, ids } = reportState(setup);
+    const { rows } = measureMatch(state, ids, setup.seed);
+    const one = buildReport(options);
+    ids.forEach((id, index) => {
+      expect(one.bySeat[id as 'P1']).toMatchObject({ hits: rows[id]!.hits, taken: rows[id]!.taken, costumes: { [setup.looks[index]!]: 1 } });
+    });
+  });
+
   it('sets the game up with the costumes turning through the places', () => {
     const setups = reportSetups();
     expect(setups).toHaveLength(REPORT_MODES.length * REPORT_ARENAS.length);
@@ -130,8 +163,8 @@ describe('bot report', () => {
   });
 
   it('refuses settings that are unknown or too heavy', () => {
-    expect(parseArguments(['--seeds=2,1', '--modes=deathmatch', '--arenas=koulu,station', '--out=x']))
-      .toEqual({ seeds: [1, 2], modes: ['deathmatch'], arenas: ['station', 'koulu'], out: 'x' });
+    expect(parseArguments(['--seeds=2,1', '--modes=deathmatch', '--arenas=koulu,station', '--out=artifacts\\playtest\\x\\']))
+      .toEqual({ seeds: [1, 2], modes: ['deathmatch'], arenas: ['station', 'koulu'], out: 'artifacts/playtest/x' });
     expect(parseArguments([]).out).toBe('artifacts/playtest');
     for (const bad of ['--seeds=a', '--seeds=1,1', '--seeds=-1', `--seeds=${Array.from({ length: MAX_SEEDS + 1 }, (_, i) => i)}`,
       '--modes=wave', '--arenas=moon', '--players=4', '--seeds']) {
@@ -139,5 +172,93 @@ describe('bot report', () => {
     }
     expect(() => buildReport({ maxTicks: 0 })).toThrow();
     expect(() => buildReport({ seeds: [] })).toThrow();
+  });
+});
+
+describe('bot report output', () => {
+  const made: string[] = [];
+  /** A stand-in project beside a directory that nothing may be written to. */
+  const sandbox = () => {
+    const base = mkdtempSync(join(tmpdir(), 'turenki-report-'));
+    made.push(base);
+    const project = join(base, 'project');
+    const outside = join(base, 'outside');
+    mkdirSync(project);
+    mkdirSync(outside);
+    return { base, project, outside };
+  };
+  // Removing a tree removes a link, not what it points to.
+  afterAll(() => { for (const base of made) rmSync(base, { recursive: true, force: true }); });
+  const FILES = { 'bot-report.json': '{}\n', 'bot-report.md': '# r\n' };
+  const canLinkFiles = (() => {
+    const { base, outside } = sandbox();
+    try { symlinkSync(join(outside, 'x'), join(base, 'link'), 'file'); return true; } catch { return false; }
+  })();
+
+  it('refuses every path that is not artifacts/playtest or under it', () => {
+    for (const out of ['../../bot-report-escape', '..', '.', 'artifacts', 'artifacts/other', 'artifacts/playtest-x', 'x',
+      'artifacts/playtest/..', 'artifacts/playtest/../../x', 'artifacts\\playtest\\..\\..\\x', 'artifacts/playtest/./a',
+      'artifacts//playtest', 'artifacts/playtest/.. ', 'artifacts/playtest/a.', 'artifacts/playtest/a:stream',
+      'artifacts/playtest/NUL', 'artifacts/playtest/com1.txt', '/artifacts/playtest', '/tmp/x', 'C:\\temp\\x', 'C:x',
+      'C:artifacts/playtest', '\\\\server\\share\\artifacts\\playtest', join(process.cwd(), 'artifacts', 'playtest')]) {
+      expect(() => outputSegments(out), out).toThrow(/--out must be/);
+      expect(() => parseArguments([`--out=${out}`]), out).toThrow();
+    }
+    for (const out of ['artifacts/playtest', 'artifacts/playtest/run-1/a.b', 'artifacts\\playtest\\run_2\\']) {
+      expect(() => outputSegments(out), out).not.toThrow();
+    }
+  });
+
+  it('writes under the project and replaces an earlier report', () => {
+    const { base, project } = sandbox();
+    writeReportFiles(project, 'artifacts/playtest/run', FILES);
+    writeReportFiles(project, 'artifacts/playtest/run', { ...FILES, 'bot-report.md': '# again\n' });
+    const directory = join(project, 'artifacts', 'playtest', 'run');
+    expect(readdirSync(directory).sort()).toEqual(['bot-report.json', 'bot-report.md']);
+    expect(readFileSync(join(directory, 'bot-report.md'), 'utf8')).toBe('# again\n');
+    expect(() => writeReportFiles(project, '../outside', FILES)).toThrow(/--out must be/);
+    expect(readdirSync(base).sort()).toEqual(['outside', 'project']);
+  });
+
+  it.each(['artifacts', 'artifacts/playtest', 'artifacts/playtest/run'])(
+    'does not follow a link or junction at %s out of the project', linked => {
+      const { project, outside } = sandbox();
+      const parts = linked.split('/');
+      mkdirSync(join(project, ...parts.slice(0, -1)), { recursive: true });
+      // A junction on Windows needs no special rights; elsewhere this is a symbolic link.
+      symlinkSync(outside, join(project, ...parts), 'junction');
+      expect(() => writeReportFiles(project, 'artifacts/playtest/run', FILES)).toThrow(/link or a file/);
+      expect(readdirSync(outside)).toEqual([]);
+    });
+
+  it('does not overwrite a hard link or a directory, and then writes neither file', () => {
+    const { project, outside } = sandbox();
+    const directory = join(project, 'artifacts', 'playtest');
+    mkdirSync(directory, { recursive: true });
+    const victim = join(outside, 'victim');
+    writeFileSync(victim, 'keep');
+    linkSync(victim, join(directory, 'bot-report.md'));
+    expect(() => writeReportFiles(project, 'artifacts/playtest', FILES)).toThrow(/Will not overwrite bot-report.md/);
+    expect(readFileSync(victim, 'utf8')).toBe('keep');
+    expect(readdirSync(directory)).toEqual(['bot-report.md']);
+    rmSync(join(directory, 'bot-report.md'));
+    mkdirSync(join(directory, 'bot-report.json'));
+    expect(() => writeReportFiles(project, 'artifacts/playtest', FILES)).toThrow(/Will not overwrite bot-report.json/);
+    expect(readdirSync(directory)).toEqual(['bot-report.json']);
+  });
+
+  // Windows lets only some accounts create file links; CI on Linux always runs this.
+  it.skipIf(!canLinkFiles)('does not write through a symbolic link to a file', () => {
+    const { project, outside } = sandbox();
+    const directory = join(project, 'artifacts', 'playtest');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(outside, 'victim'), 'keep');
+    for (const target of [join(outside, 'victim'), join(outside, 'missing')]) {
+      symlinkSync(target, join(directory, 'bot-report.json'), 'file');
+      expect(() => writeReportFiles(project, 'artifacts/playtest', FILES)).toThrow(/Will not overwrite/);
+      rmSync(join(directory, 'bot-report.json'));
+    }
+    expect(readFileSync(join(outside, 'victim'), 'utf8')).toBe('keep');
+    expect(existsSync(join(outside, 'missing'))).toBe(false);
   });
 });
