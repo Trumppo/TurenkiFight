@@ -10,7 +10,7 @@ ilman ihmistä. Aloita kohdista [1](#1-kolme-eri-tilaa), [2](#2-yöajon-säänn�
 | Tila | Merkitys | Lähde |
 | --- | --- | --- |
 | **Toteutettu** | Koodi on `main`-haarassa. Ei tarkoita omistajan hyväksymää eikä mitattua | Koodi, [ROADMAP](ROADMAP.md), tehtäväspeksit |
-| **Suunta hyväksytty** | Omistaja hyväksyi 2026-12-30 tämän suunnitelman aihepiirit (vaiheet 1-6) suuntana ja antoi luvan aloittaa toteutus itsenäisesti yön aikana. Tieto on välitetty suunnittelusessiosta; [päätöskirjassa](GAME_DESIGN_DECISIONS.md) sitä ei vielä ole | Omistajan ohje tälle tehtävälle |
+| **Suunta hyväksytty** | Omistaja hyväksyi 2026-12-30 tämän suunnitelman aihepiirit (vaiheet 1-6) ja valtuutti ideat toteutukseen, itsenäisesti myös yön aikana. PR:t saa yhdistää ilman hänen erillistä lupaansa, kun vaaditut CI-tarkistukset ja riippumaton katselmointi ovat läpi; tuloksia hän katsoo seuraavalla pelitestillä. Tieto on välitetty suunnittelusessiosta; [päätöskirjassa](GAME_DESIGN_DECISIONS.md) sitä ei vielä ole | Omistajan ohje tälle tehtävälle |
 | **Ei toteutettu eikä yksityiskohdiltaan hyväksytty** | Kaikki alla olevat paketit. Arvot, tekstit, ulkoasu, äänet ja hyväksyntätestit ovat **suunnittelijan ehdotuksia** | Tämä dokumentti |
 
 ### Mitä `main`-haarassa on jo (älä rakenna uudelleen)
@@ -54,11 +54,17 @@ Tarkista tilanne uudelleen (`gh pr list`, `git worktree list`) ennen jokaista pa
 | Portti | Saako aloittaa yöllä | Saako yhdistää yöllä |
 | --- | --- | --- |
 | **A** | Kyllä | Kyllä, kun vaaditut CI-tarkistukset ja riippumaton `tester`-katselmointi ovat läpi eikä tunnettua estettä ole |
-| **B** | Kyllä, PR auki | **Ei.** Omistaja katsoo ensin kuvat, äänen, tekstin tai sääntöehdotuksen |
-| **C** | **Ei** | Ei. Vaatii päätöksen, ihmisen, laitteen tai maksullisen palvelun |
+| **B** | Kyllä | Kyllä, **samoin ehdoin kuin A**. Omistajan visuaalinen, äänellinen tai pelillinen hyväksyntä annetaan erikseen jälkikäteen |
+| **C** | **Ei** | Ei. Laajasti avoin designpäätös tai riippuvuus fyysisestä testistä, maksusta tai todisteesta, jota automaatio ei voi tuottaa |
 
-Portti B on suunnittelijan ehdotus varovaisuudeksi; omistaja voi löysentää sitä. Yhdistäminen ei koskaan ole
-tuotteen hyväksyntä.
+### Yhdistäminen ei ole hyväksyntä
+
+- Yhdistäminen, vihreä CI, `tester`-katselmointi, `done`-tila tai omistajan vaikeneminen eivät ole omistajan
+  hyväksyntä. Niiden perusteella ei merkitä ominaisuutta, porttia eikä virstanpylvästä hyväksytyksi.
+- B-paketin PR-kuvaus ja `.github/AGENT_TASKS.yaml`-rivin `notes` sanovat: "Omistajan hyväksyntä: odottaa", mitä
+  pelitestissä pitää katsoa, kuunnella tai pelata ja miten muutos kytketään pois tai perutaan.
+- Seuraavan pelitestin palaute koskee vain sitä, mitä omistaja siinä mainitsee. Muu jää odottamaan; korjaus tai
+  peruutus tehdään omana pakettinaan.
 
 ### Työtapa per paketti
 
@@ -118,7 +124,7 @@ Järjestys on suositus. Valmista aamuun mennessä ei luvata; keskeneräinen pake
 | 8 | [`ARENA-WEATHER`](#arena-weather) | A (oletus pois) | SCENE + HTML | jono yllä tyhjä |
 | 9 | [`ARENA-LIFE-STATION`](#arena-life-station) | B | SCENE | - |
 | 9 | [`CAMPAIGN-CORE`](#campaign-core) | B | ERILLINEN | - |
-| 10 | Muut B-paketit | B | paketin mukaan | omistajan aikaa säästäen: enintään 3 avointa B-PR:ää kerrallaan |
+| 10 | Muut B-paketit | B | paketin mukaan | paketin omat riippuvuudet |
 
 ## 4. Vaihe 1: taistelutuntuma, luettavuus, mittarointi ja ohjaimet
 
@@ -232,7 +238,8 @@ Areenan vaara-alueet, ajoitukset ja vahinko pysyvät ennallaan. Sää on **vain 
 
 - **PR:** `GRAPHICS: aseman pienet taustaelämän animaatiot` · haara `graphics/arena-life-station` · **Portti B**
 - **Tavoite:** yksi tai kaksi harvaa, hiljaista yksityiskohtaa (esim. pulu katolla) taistelualueen ulkopuolella.
-  Muut areenat ovat erillisiä jatkopaketteja `ARENA-LIFE-<areena>` vasta, kun tämä on katsottu.
+  Muut areenat ovat erillisiä jatkopaketteja `ARENA-LIFE-<areena>`, kun tämä on yhdistetty; saatu omistajan
+  palaute huomioidaan.
 - **Tiedostot:** `src/game/presentation/arenaLife.ts` (uusi), `scripts/art/arenaLife.mjs` (uusi),
   `public/assets/station/pixel/`, `src/game/presentation/StationScene.ts`,
   `src/game/presentation/OnlineScene.ts`, `tests/arena-life.test.ts` (uusi), `LICENSE-ASSETS`.
@@ -244,7 +251,7 @@ Areenan vaara-alueet, ajoitukset ja vahinko pysyvät ennallaan. Sää on **vain 
 ### ARENA-PASS-SOUND
 
 - **PR:** `GRAPHICS: tapahtuman ohitusääni seuraa saapumista ja poistumista` · haara `graphics/arena-pass-sound` ·
-  **Portti B** (ääni pitää kuunnella)
+  **Portti B** (kuunteluhyväksyntä jälkikäteen)
 - **Riippuvuudet:** **PR #278 yhdistetty.** Sen kuvaus toteaa äänten pysyneen ennallaan, vaikka kuva nyt pysähtyy.
 - **Tiedostot:** `src/game/presentation/arenaTelegraph.ts`, `src/game/presentation/audio/soundBank.ts`,
   `tests/sound-n6.test.ts`, `src/game/presentation/arenaTelegraph.test.ts`.
@@ -275,7 +282,7 @@ Hahmot ovat keksittyjä; oikeita henkilöitä tai muiden pelien hahmoja ei tehd�
 ### FIGHTER-PERSONAS
 
 - **PR:** `GRAPHICS: hahmojen lyhyet esittelyt hahmovalinnassa` · haara `graphics/fighter-personas` · **Portti B**
-  (kaikki tekstit omistajan luettaviksi)
+  (tekstien hyväksyntä jälkikäteen)
 - **Tiedostot:** `src/game/presentation/personas.ts` (uusi), `src/game/presentation/StationScene.ts`,
   `tests/personas.test.ts` (uusi), `tests/browser/lobbyCharacterSelect.spec.ts`.
 - **Rajaus pois:** `src/game/session/playerIdentity.ts`, puhesynteesi, taustatarinat oikeista ihmisistä tai
@@ -416,28 +423,33 @@ Myös Windowsin palomuurikysely, fyysinen ohjain ja kuultava ääni ovat ihmisen
   hyväksymän asetuksen; bottiajo pelaa kaikki kolme loppuun siemenillä.
 - **Riskit:** Wave vaatii joukkuejaon; vaikeustasoa ei tiedetä ihmisillä.
 
-### CAMPAIGN-LOCAL-UI (portti C, kunnes `CAMPAIGN-CORE` on katsottu)
+### CAMPAIGN-LOCAL-UI
 
-Aulan valinta, vaihenäkymä ja paluu aulaan. Tiedostot: `src/game/presentation/campaignPanel.ts` (uusi),
-`src/game/presentation/StationScene.ts`, `index.html`, `src/style.css`,
-`tests/browser/campaign.spec.ts` (uusi). Portti muuttuu B:ksi, kun omistaja on hyväksynyt vaiheet ja tekstit.
+- **PR:** `GRAPHICS: kolmen ottelun kampanjaprototyyppi paikallisaulaan` · haara `graphics/campaign-local-ui` ·
+  **Portti B** (vaiheet, tekstit ja pelattavuus hyväksytään jälkikäteen)
+- **Riippuvuudet:** `CAMPAIGN-CORE` yhdistetty; kaista SCENE vapaa.
+- **Tiedostot:** `src/game/presentation/campaignPanel.ts` (uusi), `src/game/presentation/StationScene.ts`,
+  `index.html`, `src/style.css`, `tests/browser/campaign.spec.ts` (uusi).
+- **Rajaus pois:** tarina, välianimaatiot, tallennus, verkko.
+- **Testit (ehdotus):** aloitus aulasta, eteneminen, uusinta häviön jälkeen ja paluu aulaan; tavallinen ottelu ja
+  sarja toimivat ennallaan.
+- **Riskit:** prototyyppiä luullaan valmiiksi sisällöksi; merkitse se käyttöliittymässä kokeiluksi.
 
-## 10. Mitä yöajo ei tee
+## 10. Mitä yöajo ei tee eikä väitä
 
 | Raja | Esimerkit |
 | --- | --- |
 | Laitteisto | Kahden koneen verkkotesti, fyysinen gamepad, palomuuri, kuunteleminen kaiuttimista |
-| Ihminen | Onko hauskaa, tuntuuko hyvältä, ehtiikö varoitukseen, maku kuvissa, äänissä ja teksteissä |
+| Ihminen | Ei väitä, että peli on hauska tai tuntuu hyvältä, varoitukseen ehtii tai kuvat, äänet ja tekstit on hyväksytty |
 | Maksulliset palvelut | Mallikutsut peliagenteiksi, ostetut äänet tai kuvat, palvelimet |
-| Tuotepäätös | Arvotasapaino, uudet säännöt, turnauksen muoto, kampanjan sisältö, internet-peli, WebRTC, julkaisu |
+| Avoin designpäätös | Arvotasapaino, nykyisten pelimuotojen sääntömuutokset, turnauksen käyttöliittymä ennen muodon päätöstä, internet-peli, WebRTC, julkaisu |
 
 ## 11. Omistajan avoimet päätökset
 
 1. Ilmapotku potkunapista ja erillisen hyppypotkunäppäimen kohtalo?
-2. Riittääkö portin B katselu kuvista, vai pitääkö pelata ennen yhdistämistä?
-3. Turnauksen muoto ja päivän haasteen tarkoitus (paikallinen ennätys vai pelkkä asetelma)?
-4. Kampanjan kolme paikkaa ja sävy?
-5. Milloin kahden koneen testi ajetaan?
+2. Turnauksen muoto ja päivän haasteen tarkoitus (paikallinen ennätys vai pelkkä asetelma)?
+3. Jäävätkö kampanjaprototyypin kolme paikkaa, ja mikä on sen sävy?
+4. Milloin kahden koneen testi ajetaan?
 
 ## 12. Faktojen tarkistus ja rajoitukset
 
