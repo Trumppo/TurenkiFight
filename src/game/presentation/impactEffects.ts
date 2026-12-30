@@ -93,6 +93,23 @@ export function punchFor({ strength, boss }: Impact): Punch {
 
 export const strongerPunch = (a: Punch | null, b: Punch): Punch => !a || b.intensity > a.intensity ? b : a;
 
+/**
+ * The mark of a successful guard: a small cold-blue shield, unlike any hit
+ * burst, in front of the fighter who blocked. It asks for no shake and no flash.
+ */
+export const BLOCK_MARK = {
+  lifeMs: 280,
+  /** Widths of the shield's pixel rows, top down. */
+  rows: [11, 11, 11, 11, 9, 9, 7, 5, 3, 1],
+  color: 0x5cb8ff,
+  core: 0xffffff,
+  /** How far the moving mark drifts up. */
+  rise: 3,
+  /** From the fighter's feet to the top of the shield, and forward from the body. */
+  height: 34,
+  forward: 13,
+} as const;
+
 /** Reduced motion and the `off` level keep only still hit markers. */
 export const staticEffects = (level: EffectsLevel, reducedMotion: boolean): boolean => reducedMotion || level === 'off';
 

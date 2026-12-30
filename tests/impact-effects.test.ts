@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { GRAB_IMMUNITY_TICKS } from '../src/game/simulation/bodyThrow';
-import { createState, KNOCKDOWN_TICKS, step } from '../src/game/simulation/step';
-import type { Fighter, GameEvent, GameState, Move } from '../src/game/simulation/types';
-import { CombatFeedbackState, MAX_LIVE_DUST } from '../src/game/presentation/combatFeedback';
+import { ARENA_BOUNDS, createState, HITSTUN_TICKS, KNOCKDOWN_TICKS, MOVES, step } from '../src/game/simulation/step';
+import { GUARD_ACTIVE_TICKS, GUARD_TICKS } from '../src/game/simulation/closeCombat';
 import {
-  applyShake, burstStyle, flashFor, FLASH_MIN_INTERVAL_MS, hitStrength, ImpactFlash, MAX_FLASH_ALPHA,
+  createPracticeSession, PRACTICE_OPPONENT, PRACTICE_PLAYER, setPracticeBehaviour, stepPractice,
+} from '../src/game/simulation/practice';
+import type { Fighter, GameEvent, GameState, Move, PlayerInput } from '../src/game/simulation/types';
+import { blockedFighters, MAX_BLOCK_GAP_TICKS } from '../src/game/presentation/audio/combatCues';
+import { CombatFeedbackState, MAX_LIVE_BLOCK_MARKS, MAX_LIVE_DUST } from '../src/game/presentation/combatFeedback';
+import {
+  applyShake, BLOCK_MARK, burstStyle, flashFor, FLASH_MIN_INTERVAL_MS, hitStrength, ImpactFlash, MAX_FLASH_ALPHA,
   punchFor, shakeFor, strengthFromDamage, type Impact,
 } from '../src/game/presentation/impactEffects';
 import {
@@ -395,5 +400,232 @@ describe('impact drawing', () => {
       expect(rects(calls).map(call => call.args.slice(2))).toEqual([[4, 4]]);
       expect(calls.filter(call => call.name === 'strokeCircle').map(call => call.args[2])).toEqual([9]);
     }
+  });
+});
+
+describe('block mark', () => {
+  /** P1 faces P2, who stands `gap` pixels ahead. */
+  function duel(gap = 20, edge = false): GameState {
+    const state = match();
+    const x = edge ? ARENA_BOUNDS.maxX - gap : 170;
+    Object.assign(state.fighters[0]!, { x, y: 160, facing: 1 });
+    Object.assign(state.fighters[1]!, { x: x + gap, y: 160, facing: -1 });
+    return state;
+  }
+
+  const input = (playerId: string, extra: Partial<PlayerInput>): PlayerInput =>
+    ({ playerId, moveX: 0, moveY: 0, jump: false, ...extra });
+  const guard = input('P2', { punch: true, jump: true });
+  /** The guard goes up first; P1 presses `keys` on tick `at`. */
+  const against = (keys: Partial<PlayerInput>, at = 2) => (tick: number): PlayerInput[] =>
+    tick === 0 ? [guard] : tick === at ? [input('P1', keys)] : [];
+
+  function run(start: GameState, ticks: number, inputs: (tick: number) => PlayerInput[]): GameState[] {
+    const states = [start];
+    for (let tick = 0; tick < ticks; tick++) states.push(step(states[states.length - 1]!, inputs(tick)));
+    return states;
+  }
+
+  /** Every block read from observing each `interval`th tick. */
+  function blocks(states: readonly GameState[], interval = 1): string[] {
+    const seen = states.filter(state => state.tick % interval === 0);
+    return seen.slice(1).flatMap((state, index) => blockedFighters(seen[index]!, state).map(fighter => fighter.id));
+  }
+
+  /** An online client with delivered events: no items and no phase. */
+  const slim = ({ tick, fighters, events }: GameState) => ({ tick, fighters, events });
+
+  function withBottle(state: GameState): GameState {
+    const { x, y } = state.fighters[0]!;
+    state.objects = [{ id: 'O1', kind: 'bottle', x, y, z: 12, state: 'held', holder: 'P1', expiresAt: 10_000 }];
+    return state;
+  }
+
+  it.each([1, 2, 3, 4])('marks a blocked punch once, observed every %i ticks', interval => {
+    const states = run(duel(), GUARD_TICKS, against({ punch: true }));
+    expect(states.at(-1)!.fighters[1]!.health).toBe(100);
+    expect(blocks(states, interval)).toEqual(['P2']);
+  });
+
+  it('marks it once in the feedback, online with delivered events too, and lets it expire', () => {
+    for (const view of [(state: GameState) => state, slim]) {
+      const feedback = new CombatFeedbackState();
+      let marks = 0;
+      for (const state of run(duel(), GUARD_TICKS, against({ punch: true }))) {
+        // Drawn twice a tick, as the local scene does.
+        for (let frames = 0; frames < 2; frames++) {
+          const before = feedback.diagnostics().blockTargets.length;
+          feedback.observe(view(state));
+          marks += Math.max(0, feedback.diagnostics().blockTargets.length - before);
+          feedback.advance(1000 / 120);
+        }
+      }
+      expect(marks).toBe(1);
+      expect(feedback.diagnostics()).toMatchObject({ blockTargets: [], liveSparks: 0, flashAlpha: 0 });
+      expect(feedback.takePunch()).toBeNull();
+    }
+  });
+
+  it('marks a strike at the arena edge, where nothing is pushed back', () => {
+    const states = run(duel(20, true), 30, against({ punch: true }));
+    expect(states.at(-1)!.fighters[1]!.x).toBe(ARENA_BOUNDS.maxX);
+    expect(blocks(states)).toEqual(['P2']);
+  });
+
+  it.each([
+    ['in the open', 40, false],
+    ['at the arena edge, where nothing is pushed back', 40, true],
+    ['at point blank', 9, false],
+  ] as const)('marks a blocked thrown bottle once %s', (_name, gap, edge) => {
+    const states = run(withBottle(duel(gap, edge)), 40, against({ punch: true }, 1));
+    expect(states.at(-1)!.objects ?? []).toEqual([]);
+    expect(states.at(-1)!.fighters[1]!.health).toBe(100);
+    expect(blocks(states)).toEqual(['P2']);
+    // Without events the client still has the items, three ticks apart.
+    expect(blocks(states, 3)).toEqual(['P2']);
+  });
+
+  it('cannot see a blocked item in the slim view of an online client with delivered events', () => {
+    const states = run(withBottle(duel(40)), 40, against({ punch: true }, 1));
+    expect(blocks(states.map(slim) as GameState[])).toEqual([]);
+  });
+
+  it('marks nothing without a block', () => {
+    // A guard nobody strikes, also against the arena edge.
+    expect(blocks(run(duel(100, true), GUARD_TICKS, against({})))).toEqual([]);
+    // A punch thrown out of reach, past a guard.
+    expect(blocks(run(duel(100), GUARD_TICKS, against({ punch: true })))).toEqual([]);
+    // A punch that lands, and one that lands after the guard has ended.
+    for (const at of [-1, GUARD_TICKS]) {
+      const states = run(duel(), GUARD_TICKS + 30, tick => tick === at + 1 ? [input('P1', { punch: true })] :
+        tick === 0 && at > 0 ? [guard] : []);
+      expect(states.at(-1)!.fighters[1]!.health).toBeLessThan(100);
+      expect(blocks(states)).toEqual([]);
+    }
+    // A bottle that lands, and one that flies past a guard into the arena wall.
+    const hitByBottle = run(withBottle(duel(40)), 40, tick => tick === 1 ? [input('P1', { punch: true })] : []);
+    expect(hitByBottle.at(-1)!.fighters[1]!.health).toBeLessThan(100);
+    expect(blocks(hitByBottle)).toEqual([]);
+    const past = withBottle(duel(20, true));
+    past.fighters[1]!.y = 190;
+    const thrown = run(past, 60, against({ punch: true }, 1));
+    expect(thrown.at(-1)!.objects ?? []).toEqual([]);
+    expect(blocks(thrown)).toEqual([]);
+    expect(blocks(thrown, 3)).toEqual([]);
+  });
+
+  it('invents no block from positions smoothed between online snapshots', () => {
+    const before = duel(100);
+    before.fighters[1]!.guardFrames = GUARD_TICKS - 2;
+    const after = structuredClone(before);
+    after.tick = 1;
+    after.fighters[1]!.x += 3;
+    expect(blockedFighters(before, after)).toEqual([]);
+  });
+
+  it('marks nobody who was also hurt between two observations', () => {
+    const [before] = run(duel(), 0, () => []);
+    const after = structuredClone(before!);
+    after.tick = 3;
+    after.fighters[0]!.hitTargets = ['P2'];
+    Object.assign(after.fighters[1]!, { guardFrames: GUARD_TICKS - 3, hitsReceived: 1 });
+    expect(blockedFighters(before!, after)).toEqual([]);
+  });
+
+  it('marks a guard in practice but not a hit on its last tick, where hits are not counted', () => {
+    let session = setPracticeBehaviour(createPracticeSession(), 'block');
+    const [player, opponent] = session.state.fighters;
+    Object.assign(opponent!, { x: player!.x + 20, y: player!.y });
+    const feedback = new CombatFeedbackState();
+    const seen: string[] = [];
+    for (let tick = 0; tick < 20; tick++) {
+      session = stepPractice(session, tick === 2 ? [input(PRACTICE_PLAYER, { punch: true })] : []);
+      feedback.observe(session.state);
+      seen.push(...feedback.diagnostics().blockTargets);
+    }
+    expect(seen).toContain(PRACTICE_OPPONENT);
+
+    const before = duel();
+    before.fighters[1]!.guardFrames = GUARD_TICKS - GUARD_ACTIVE_TICKS + 1;
+    const after = structuredClone(before);
+    after.tick = 1;
+    after.fighters[0]!.hitTargets = ['P2'];
+    Object.assign(after.fighters[1]!, { guardFrames: GUARD_TICKS - GUARD_ACTIVE_TICKS, health: 90, hitstun: HITSTUN_TICKS });
+    expect(blockedFighters(before, after)).toEqual([]);
+  });
+
+  it('marks each repeat of a special that strikes a guard again', () => {
+    const state = duel(14);
+    const frames = MOVES.handbag.startup + MOVES.handbag.active + MOVES.handbag.recovery;
+    Object.assign(state.fighters[0]!, { special: 'handbag', attackMove: 'handbag', attackFrames: frames, attackCooldown: frames });
+    state.fighters[1]!.guardFrames = GUARD_TICKS;
+    const states = run(state, 30, () => []);
+    expect(states.at(-1)!.fighters[1]!.health).toBe(100);
+    // The first strike and the repeats while the guard holds.
+    expect(blocks(states).length).toBeGreaterThan(1);
+    expect(blocks(states).length).toBeLessThanOrEqual(3);
+  });
+
+  it('reads nothing across a long gap, a rematch or a reset', () => {
+    const states = run(duel(), GUARD_TICKS, against({ punch: true }));
+    const struckState = states.find(state => state.fighters[0]!.hitTargets.length)!;
+    expect(blockedFighters(states[1]!, { ...struckState, tick: states[1]!.tick + MAX_BLOCK_GAP_TICKS + 1 })).toEqual([]);
+    expect(blockedFighters(struckState, states[1]!)).toEqual([]);
+    const feedback = new CombatFeedbackState();
+    feedback.observe(states[1]!);
+    feedback.reset();
+    feedback.observe(struckState);
+    expect(feedback.diagnostics().blockTargets).toEqual([]);
+  });
+
+  /** A feedback that has just observed `count` fighters block a strike. */
+  function blocked(count = 1): CombatFeedbackState {
+    const state = createState({ ids: Array.from({ length: count + 1 }, (_, i) => `P${i + 1}`), phase: 'fighting' });
+    for (const fighter of state.fighters.slice(1)) fighter.guardFrames = GUARD_TICKS;
+    const feedback = new CombatFeedbackState();
+    feedback.observe(state);
+    state.tick++;
+    state.fighters[0]!.hitTargets = state.fighters.slice(1).map(fighter => fighter.id);
+    feedback.observe(state);
+    return feedback;
+  }
+
+  it('keeps one mark a fighter and a bounded number of them', () => {
+    expect(blocked(MAX_LIVE_BLOCK_MARKS + 3).diagnostics().blockTargets).toHaveLength(MAX_LIVE_BLOCK_MARKS);
+    const feedback = blocked(2);
+    expect(feedback.diagnostics().blockTargets).toEqual(['P2', 'P3']);
+    feedback.advance(BLOCK_MARK.lifeMs);
+    expect(feedback.diagnostics().blockTargets).toEqual([]);
+  });
+
+  it('draws a whole-pixel shield that stands still when off or under reduced motion', () => {
+    const draw = (age: number, reducedMotion: boolean, level: 'full' | 'light' | 'off') => {
+      const feedback = blocked();
+      feedback.advance(age);
+      const { calls, graphics } = recorder();
+      feedback.draw(graphics, reducedMotion, level);
+      return calls;
+    };
+    for (const [reducedMotion, level] of [[true, 'full'], [false, 'off']] as const) {
+      const still = draw(0, reducedMotion, level);
+      expect(rects(still).length).toBeGreaterThan(BLOCK_MARK.rows.length);
+      expect(draw(200, reducedMotion, level)).toEqual(still);
+      expect(overlays(still)).toHaveLength(0);
+    }
+    const moving = draw(200, false, 'full');
+    expect(moving).not.toEqual(draw(0, false, 'full'));
+    // Only full effects add the two glints.
+    expect(rects(moving).length).toBe(rects(draw(200, false, 'light')).length + 2);
+    for (const call of rects(moving)) expect(call.args.every(Number.isInteger)).toBe(true);
+    // Unlike the hit burst it is cold blue.
+    expect(moving.some(call => call.name === 'fillStyle' && call.args[0] === BLOCK_MARK.color)).toBe(true);
+  });
+
+  it('leaves the match as it was', () => {
+    const states = run(withBottle(duel(40)), 40, against({ punch: true }, 1));
+    const before = JSON.stringify(states);
+    const feedback = new CombatFeedbackState();
+    for (const state of states) feedback.observe(state);
+    expect(JSON.stringify(states)).toBe(before);
   });
 });
