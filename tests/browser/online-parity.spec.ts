@@ -109,6 +109,26 @@ test('a gamepad plays the match, its hit is heard and a clicked mute keeps the k
   expect((await bridge<Record<string, number>>(page, 'cues')).hit).toBe(live('P2').hitsReceived);
 });
 
+test('the D-pad walks the own fighter online', async ({ page }) => {
+  server = await start('auto');
+  await addPad(page);
+  await page.goto(`/online.html?server=${encodeURIComponent(server.url!)}&player=P1`);
+  await expect.poll(() => bridge(page, 'state')).toBe('joined');
+  const peer = await openNodeSession({ url: server.url!, handlers: {} });
+  peer.client.join(['P2']);
+  try {
+    await expect.poll(() => bridge(page, 'state'), { timeout: 10_000 }).toBe('running');
+    endCountdown(server);
+    const fighter = () => server.room.snapshot().state.fighters.find(item => item.id === 'P1')!;
+    const startX = fighter().x;
+    await button(page, 15, true);
+    await expect.poll(() => fighter().x).toBeGreaterThan(startX + 5);
+    await button(page, 15, false);
+  } finally {
+    peer.close();
+  }
+});
+
 test('a blocked punch is heard once, though its push is drawn over several frames', async ({ page }) => {
   server = await start('auto');
   await addPad(page);

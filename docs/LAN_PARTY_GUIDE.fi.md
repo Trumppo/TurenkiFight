@@ -32,7 +32,7 @@ Yksi pelaaja per kone, samassa verkossa, ajantasainen selain (Chrome, Edge tai F
 
 | Toiminto | Näppäimistö (kaikilla samat) | Peliohjain (Xbox / PlayStation) |
 | --- | --- | --- |
-| Liiku | W A S D | vasen sauva (ei ristiohjain) |
+| Liiku | W A S D | vasen sauva tai ristiohjain |
 | Hyppy | Välilyönti | A / risti |
 | Lyönti; esine kädessä: käytä sitä (maila, sateenvarjo ja harja lyövät; pullo, tuoli ja maitokori lentävät) | F | X / neliö |
 | Potku | G | B / ympyrä |

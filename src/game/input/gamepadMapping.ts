@@ -18,6 +18,12 @@ export const GAMEPAD_BUTTONS = {
   start: 9,
 } as const;
 
+/** The D-pad in the standard mapping. It moves the fighter beside the left stick. */
+export const GAMEPAD_DPAD = { up: 12, down: 13, left: 14, right: 15 } as const;
+
+/** How far the left stick must leave the centre to count as a direction. */
+const DEADZONE = 0.3;
+
 /**
  * Minimal structural shape of a browser `Gamepad` so the mapping can be tested
  * headlessly without a controller or a DOM. `Gamepad` itself is assignable.
@@ -49,14 +55,22 @@ export function withGamepads(base: PlayerInput, pads: ReadonlyArray<GamepadLike 
   }, base);
 }
 
+/**
+ * One direction from a stick axis and the matching D-pad pair. Opposite D-pad
+ * buttons held together say nothing, so the stick still counts; a stick and a
+ * D-pad pointing apart cancel out, as two opposite keys do.
+ */
+function move(stick: number, negative: boolean, positive: boolean): -1 | 0 | 1 {
+  const dpad = axis(negative, positive);
+  return axis(stick < -DEADZONE || dpad < 0, stick > DEADZONE || dpad > 0);
+}
+
 /** Normalize one physical pad into the shared logical input contract. */
 export function gamepadPlayerInput(playerId: string, pad: GamepadLike): PlayerInput {
-  const x = pad.axes[0] ?? 0;
-  const y = pad.axes[1] ?? 0;
   return {
     playerId,
-    moveX: axis(x < -0.3, x > 0.3),
-    moveY: axis(y < -0.3, y > 0.3),
+    moveX: move(pad.axes[0] ?? 0, down(pad, GAMEPAD_DPAD.left), down(pad, GAMEPAD_DPAD.right)),
+    moveY: move(pad.axes[1] ?? 0, down(pad, GAMEPAD_DPAD.up), down(pad, GAMEPAD_DPAD.down)),
     jump: down(pad, GAMEPAD_BUTTONS.jump),
     punch: down(pad, GAMEPAD_BUTTONS.punch),
     kick: down(pad, GAMEPAD_BUTTONS.kick),

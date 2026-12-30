@@ -4,7 +4,7 @@ The game opens in the lobby with keyboard host P1. Keyboard P2 explicitly joins 
 
 | Action | P1 keyboard default | P2 keyboard default | P3 keyboard | P4 keyboard | Gamepad |
 | --- | --- | --- | --- | --- | --- |
-| Move (up/left/down/right) | W / A / S / D | Up / Left / Down / Right | Unassigned | Unassigned | Left stick |
+| Move (up/left/down/right) | W / A / S / D | Up / Left / Down / Right | Unassigned | Unassigned | Left stick or D-pad (buttons 12-15) |
 | Jump | Space | K | Unassigned | Unassigned | A / button 0 |
 | Punch | F | L | Unassigned | Unassigned | X / button 2 |
 | Kick | G | J | Unassigned | Unassigned | B / button 1 |

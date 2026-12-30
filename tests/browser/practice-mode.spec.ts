@@ -114,6 +114,11 @@ test('a gamepad alone starts practice, changes it and leaves', async ({ page }) 
   await press(5);
   await expect(page.locator('#practice-item')).toHaveValue('bottle');
   await expect.poll(() => held(page)).toBe('bottle:held:P1');
+  // The D-pad walks the fighter as the stick does.
+  const startX = await read<number>(page, 'scene.state.fighters[0].x');
+  await page.evaluate(() => (window as any).__held.add(15));
+  await expect.poll(() => read<number>(page, 'scene.state.fighters[0].x')).toBeGreaterThan(startX + 10);
+  await page.evaluate(() => (window as any).__held.delete(15));
   await press(8);
   await expect(page.locator('#lobby-actions')).toBeVisible();
   // The press that left did not also take a seat in the lobby.

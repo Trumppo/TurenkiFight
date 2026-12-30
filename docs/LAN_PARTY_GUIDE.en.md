@@ -32,7 +32,7 @@ One player per computer, on the same network, with a current browser (Chrome, Ed
 
 | Action | Keyboard (same for everyone) | Gamepad (Xbox / PlayStation) |
 | --- | --- | --- |
-| Move | W A S D | left stick (not the D-pad) |
+| Move | W A S D | left stick or D-pad |
 | Jump | Space | A / Cross |
 | Punch; with an item: use it (racket, umbrella and broom strike; bottle, chair and milk crate fly) | F | X / Square |
 | Kick | G | B / Circle |
