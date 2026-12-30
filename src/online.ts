@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
+import { AgentControl, agentNameFrom, exposeAgentControl } from './game/agent/agentControl';
 import {
   createRejoinToken, OnlineMatchController, type OnlineConnectionState,
 } from './game/networking/onlineMatchController';
@@ -34,7 +35,8 @@ import {
  * F3 or `?diag=1` opens the network diagnostics view.
  *
  * Development switches: `?predict=off` draws the own fighter from snapshots
- * only, `?lead=fixed` sends input a fixed few ticks ahead.
+ * only, `?lead=fixed` sends input a fixed few ticks ahead, `?agent=NAME` hands
+ * this tab's fighter to an external agent (`docs/AGENT_BROWSER_PLAY.md`).
  */
 
 const STATE_LABEL: Record<OnlineConnectionState, string> = {
@@ -163,16 +165,27 @@ window.addEventListener('keyup', event => {
   if (!trackedCodes.has(event.code)) return;
   pressed.delete(event.code);
 });
-window.addEventListener('blur', () => pressed.clear());
+window.addEventListener('blur', () => {
+  pressed.clear();
+  agent?.interrupt('blur');
+});
+
+// Always null in a production build, which drops the agent code with it.
+const agentName = import.meta.env.DEV ? agentNameFrom(params.get('agent')) : null;
+let agent: AgentControl | null = null;
+// Agent tabs of one browser are separate clients: localStorage would give them
+// one rejoin token and one name, so each keeps its own, per tab.
+const clientStorage = (): Storage => agentName ? window.sessionStorage : window.localStorage;
+const storageSuffix = agentName ? `.agent.${agentName}` : '';
 
 /** Kept across reloads, so a dropped player gets their own seat back. */
 function storedRejoinToken(): string | undefined {
   try {
-    const key = 'turenkifight.online.rejoin';
-    const stored = window.localStorage.getItem(key);
+    const key = `turenkifight.online.rejoin${storageSuffix}`;
+    const stored = clientStorage().getItem(key);
     if (isRejoinToken(stored)) return stored;
     const created = createRejoinToken();
-    window.localStorage.setItem(key, created);
+    clientStorage().setItem(key, created);
     return created;
   } catch {
     return undefined; // Storage is optional; the token then lasts as long as the page.
@@ -183,8 +196,12 @@ const controller = new OnlineMatchController({
   rejoinToken: storedRejoinToken(),
   prediction: params.get('predict') !== 'off',
   adaptiveLead: params.get('lead') !== 'fixed',
-  onStatus: () => updatePanel(),
+  onStatus: () => {
+    agent?.statusChanged();
+    updatePanel();
+  },
 });
+if (agentName) agent = new AgentControl(agentName, controller);
 const gamepads = (): ReadonlyArray<Gamepad | null> => navigator.getGamepads?.() ?? [];
 
 /** While a form field is in use the pads do nothing. A hidden field is not in use. */
@@ -194,14 +211,17 @@ function fieldActive(): boolean {
     (element.matches('input, textarea, select') || element.isContentEditable);
 }
 
-controller.setInputReader(() => withGamepads(
+// An agent tab takes no keys or pads, so one device cannot drive two tabs.
+controller.setInputReader(() => agent ? agent.input() : withGamepads(
   // Alone at a keyboard, every slot uses the P1 keys.
   keyboardPlayerInput(autoSlot ? 'P1' : controller.playerId || 'P1', code => pressed.has(code)),
   fieldActive() ? [] : gamepads()));
 
 /** Presses the first of these that the player could click now. */
-function press(...buttons: HTMLButtonElement[]): void {
-  buttons.find(button => !button.disabled && button.closest('[hidden]') === null)?.click();
+function press(...buttons: HTMLButtonElement[]): string | null {
+  const target = buttons.find(button => !button.disabled && button.closest('[hidden]') === null);
+  target?.click();
+  return target?.id ?? null;
 }
 
 // Start presses the one button the lobby or the result card is waiting for,
@@ -275,14 +295,14 @@ document.addEventListener('change', event => {
 const identityPanel = document.getElementById('online-identity') as HTMLElement;
 const identityName = document.getElementById('identity-name') as HTMLInputElement;
 const identityLook = document.getElementById('identity-look') as HTMLSelectElement;
-const IDENTITY_STORAGE_KEY = 'turenkifight.online.identity';
+const IDENTITY_STORAGE_KEY = `turenkifight.online.identity${storageSuffix}`;
 for (const look of LOOK_IDS) {
   const option = new Option(`${LOOK_NAMES[look]} · ${lookTypeLabel(look)}`, look);
   option.title = lookTypeSummary(look);
   identityLook.add(option);
 }
 try {
-  const stored = JSON.parse(window.localStorage.getItem(IDENTITY_STORAGE_KEY) ?? '{}') as { name?: unknown; look?: unknown };
+  const stored = JSON.parse(clientStorage().getItem(IDENTITY_STORAGE_KEY) ?? '{}') as { name?: unknown; look?: unknown };
   if (typeof stored.name === 'string') identityName.value = cleanDisplayName(stored.name);
   if (isLookId(stored.look)) identityLook.value = stored.look;
 } catch { /* Storage is optional. */ }
@@ -293,7 +313,7 @@ function applyIdentity(): void {
     name: cleanDisplayName(identityName.value),
     ...(isLookId(identityLook.value) ? { look: identityLook.value } : {}),
   };
-  try { window.localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(choice)); } catch { /* Storage is optional. */ }
+  try { clientStorage().setItem(IDENTITY_STORAGE_KEY, JSON.stringify(choice)); } catch { /* Storage is optional. */ }
   controller.setIdentity(choice);
 }
 
@@ -924,8 +944,14 @@ if (/^P[1-8]$/.test(playerParam)) {
 if (autoJoin) start(serverParam, playerParam, roomParam);
 else setup.hidden = false;
 
-// Development-only browser test hook; omitted from production bundles.
-if (import.meta.env.DEV) {
+if (agent) {
+  document.title = `TurenkiFight · agent ${agent.name}`;
+  exposeAgentControl(window, agent, () => press(readyButton, hostStartButton, rematchButton));
+}
+
+// Development-only browser test hook; omitted from production bundles. It hands
+// out the controller, so an agent tab does not get it.
+if (import.meta.env.DEV && !agentName) {
   (window as typeof window & { __turenkiOnline?: unknown }).__turenkiOnline = {
     controller,
     arenaId(): string { return onlineScene.debugArenaId(); },
