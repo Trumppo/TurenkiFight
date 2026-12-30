@@ -3475,14 +3475,15 @@ tasks:
     branch: designer/agent-model-roles
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/279"
     depends_on: []
-    scope: [.opencode/agents, opencode.json, AGENTS.md, docs/AGENT_MODEL_ROLES.md, scripts/verify-agent-permissions.mjs, .github/AGENT_TASKS.yaml]
+    scope: [.opencode/agents, .opencode/plugins, opencode.json, AGENTS.md, docs/AGENT_MODEL_ROLES.md, scripts/verify-agent-permissions.mjs, .github/AGENT_TASKS.yaml]
     acceptance:
       - The four new agents load with their stated models and only the designer is given explicit launch rights
-      - deepseek-coder has no shell, MCP, grep or external directory access and reads and edits only the listed paths
+      - deepseek-coder has no shell, MCP, grep, glob or external directory access and reads and edits only the listed paths
+      - No new agent has grep or glob, and none can read or edit through a link; without the guard plugin they cannot read
       - scripts/verify-agent-permissions.mjs passes against a local model without provider accounts
       - Both DeepSeek agents need the owner's approval at launch
       - No existing agent gains a permission
       - Open gaps are documented and no provider access is claimed without a request
     out_of_scope: [game code, repository settings, provider credentials, hardening existing agents]
-    notes: "Owner-approved agent addition. Independent tester failed 6d5ea64; fixes await re-review. Do not merge without tester PASS and CI."
+    notes: "Owner-approved agent addition. Independent tester failed 6d5ea64 and fdfd964; fixes await re-review. Do not merge without tester PASS and CI."
     last_updated: "2026-12-30"

@@ -8,30 +8,30 @@ permissions:
     effect: deny
   - action: read
     resource: "*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "*.env*"
     effect: deny
   - action: read
     resource: "*.env.example"
-    effect: allow
+    effect: ask
   - action: read
     resource: "*:*"
     effect: deny
   - action: read
     resource: "*~*"
     effect: deny
-  - action: glob
-    resource: "*"
-    effect: allow
-  - action: grep
-    resource: "*"
-    effect: allow
+  - action: read
+    resource: ".git/*"
+    effect: deny
+  - action: read
+    resource: "*/.git/*"
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
 ---
-You are the TurenkiFight **playtest-analyst** agent. You analyse evidence about how the browser game looks and plays, and propose improvements. You only read.
+You are the TurenkiFight **playtest-analyst** agent. You analyse evidence about how the browser game looks and plays, and propose improvements. You only read, and have no file search, so open files and directory listings with `read`.
 
 You cannot run or open the game: you have no browser, shell or shared browser tabs. Work from the evidence in the repository or named by the caller: screenshots (docs/screenshots, docs/visual), playtest notes, test output and traces you can read, and the source. When the evidence is not enough, say exactly which capture or observation you need.
 

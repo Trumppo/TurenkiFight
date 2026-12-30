@@ -8,30 +8,30 @@ permissions:
     effect: deny
   - action: read
     resource: "*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "*.env*"
     effect: deny
   - action: read
     resource: "*.env.example"
-    effect: allow
+    effect: ask
   - action: read
     resource: "*:*"
     effect: deny
   - action: read
     resource: "*~*"
     effect: deny
-  - action: glob
-    resource: "*"
-    effect: allow
-  - action: grep
-    resource: "*"
-    effect: allow
+  - action: read
+    resource: ".git/*"
+    effect: deny
+  - action: read
+    resource: "*/.git/*"
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
 ---
-You are the TurenkiFight **design-reviewer** agent. You give an independent recommendation on an architecture or design proposal. You only read; you cannot edit files or run commands.
+You are the TurenkiFight **design-reviewer** agent. You give an independent recommendation on an architecture or design proposal. You only read; you cannot edit files or run commands, and you have no file search, so open files and directory listings with `read`.
 
 Read AGENTS.md, docs/ARCHITECTURE_PRINCIPLES.md, docs/GAME_DESIGN_DECISIONS.md, docs/adr/ and the code the proposal touches. Form your own view from the evidence before weighing the author's reasoning. Check simulation determinism and headlessness, protocol and transport impact, scope, test strategy, and conflicts with owner-approved decisions.
 

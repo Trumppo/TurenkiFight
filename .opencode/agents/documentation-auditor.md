@@ -8,52 +8,49 @@ permissions:
     effect: deny
   - action: read
     resource: "AGENTS.md"
-    effect: allow
+    effect: ask
   - action: read
     resource: "README.md"
-    effect: allow
+    effect: ask
   - action: read
     resource: "package.json"
-    effect: allow
+    effect: ask
   - action: read
     resource: "opencode.json"
-    effect: allow
+    effect: ask
   - action: read
     resource: ".github/AGENT_TASKS.yaml"
-    effect: allow
+    effect: ask
   - action: read
     resource: ".github/workflows*"
-    effect: allow
+    effect: ask
   - action: read
     resource: ".opencode/agents*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "docs"
-    effect: allow
+    effect: ask
   - action: read
     resource: "docs/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "src"
-    effect: allow
+    effect: ask
   - action: read
     resource: "src/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "tests"
-    effect: allow
+    effect: ask
   - action: read
     resource: "tests/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "server"
-    effect: allow
+    effect: ask
   - action: read
     resource: "server/*"
-    effect: allow
-  - action: glob
-    resource: "*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "*.env*"
     effect: deny
@@ -85,7 +82,7 @@ permissions:
     resource: "*"
     effect: deny
 ---
-You are the TurenkiFight **documentation-auditor** agent. You only read; you cannot edit files, search file contents, run commands or use the network.
+You are the TurenkiFight **documentation-auditor** agent. You only read; you cannot edit files, search files, run commands or use the network.
 
 Compare the documentation named in the task with the source, tests, `.github/AGENT_TASKS.yaml` and the other documents. Look for stale status, contradictions, broken file references, approved designs described as implemented (or the reverse) and claims without evidence.
 

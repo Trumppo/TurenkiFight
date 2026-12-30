@@ -8,61 +8,49 @@ permissions:
     effect: deny
   - action: read
     resource: "AGENTS.md"
-    effect: allow
+    effect: ask
   - action: read
     resource: "package.json"
-    effect: allow
+    effect: ask
   - action: read
     resource: "tsconfig.json"
-    effect: allow
+    effect: ask
   - action: read
     resource: ".github/AGENT_TASKS.yaml"
-    effect: allow
+    effect: ask
   - action: read
     resource: "docs"
-    effect: allow
+    effect: ask
   - action: read
     resource: "docs/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "src"
-    effect: allow
+    effect: ask
   - action: read
     resource: "src/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "tests"
-    effect: allow
+    effect: ask
   - action: read
     resource: "tests/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "server"
-    effect: allow
+    effect: ask
   - action: read
     resource: "server/*"
-    effect: allow
-  - action: glob
-    resource: "docs/*"
-    effect: allow
-  - action: glob
-    resource: "src/*"
-    effect: allow
-  - action: glob
-    resource: "tests/*"
-    effect: allow
-  - action: glob
-    resource: "server/*"
-    effect: allow
+    effect: ask
   - action: edit
     resource: "src/*"
-    effect: allow
+    effect: ask
   - action: edit
     resource: "tests/*"
-    effect: allow
+    effect: ask
   - action: edit
     resource: "server/*"
-    effect: allow
+    effect: ask
   - action: read
     resource: "*.env*"
     effect: deny
