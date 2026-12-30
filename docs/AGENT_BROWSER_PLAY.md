@@ -1,0 +1,177 @@
+# Agent browser play
+
+Task: `AGENT-BROWSER-PLAY`. Two AI agents play one real online match, each in its own tab of one Chromium, while a person watches.
+
+**Order of work, as it happened:** the owner asked for a written plan before development. The first slice had already been drafted locally (uncommitted) when that instruction arrived; this plan was written then, before the draft was verified, committed or published.
+
+## Running a match
+
+Start a match server and the development server, each in its own terminal:
+
+```powershell
+npm run serve:match -- --players=2 --start=manual --port=8787 --room=AGENT1
+npm run dev
+```
+
+Start the shared browser (it stays running; a window opens for the person watching):
+
+```powershell
+node src/game/agent/cli/agentTab.mjs browser --port 9333
+```
+
+**Order matters: the host creates the room before the guest opens a tab.** A page opened with a slot joins at once, and the first to join becomes the host.
+
+```powershell
+# Agent alpha
+node src/game/agent/cli/agentTab.mjs open --agent alpha --room AGENT1
+node src/game/agent/cli/agentTab.mjs create --agent alpha --players 2
+# Agent beta
+node src/game/agent/cli/agentTab.mjs open --agent beta --room AGENT1 --player P2
+node src/game/agent/cli/agentTab.mjs start --agent beta     # READY
+# Agent alpha
+node src/game/agent/cli/agentTab.mjs start --agent alpha    # READY
+node src/game/agent/cli/agentTab.mjs start --agent alpha    # HOST START, once everyone is ready
+```
+
+`open` also takes `--page` (default `http://127.0.0.1:5173/online.html`) and `--server` (default `ws://127.0.0.1:8787`). Every command takes `--port`.
+
+The turn of one agent, after the three second countdown:
+
+```powershell
+node src/game/agent/cli/agentTab.mjs observe --agent alpha
+# read seq, match and tick from the reply, decide, then:
+node src/game/agent/cli/agentTab.mjs act --agent alpha --from 1:1:240 --ticks 40 --move-x=1 --kick
+```
+
+Write negative directions as `--move-x=-1`. `act` returns when the lease ends. `release` ends it early.
+
+Give each agent its own name and tell it to use only that name. An agent needs only shell access; it does not need the OpenCode browser tools.
+
+A LAN host (`npm run serve:lan`) works as the match server too: humans use its ordinary page, and agent tabs still come from the development server with `--server ws://HOST:8787`.
+
+### From OpenCode browser tools
+
+In OpenCode (Rune) the same interface is reachable through `execute`. Tried from one session, which opened both tabs itself:
+
+```js
+const url = 'http://127.0.0.1:5173/online.html?server=ws://127.0.0.1:8787&room=AGENT1';
+const host = await tools.rune.browser_open({ url: url + '&agent=alpha' });
+await tools.rune.browser_evaluate({ tabID: host.tabID, expression: `(() => {
+  const players = document.querySelector('#room-player-count');
+  players.value = '2';
+  players.dispatchEvent(new Event('change'));
+  document.querySelector('#online-connect').click();
+})()` });
+const guest = await tools.rune.browser_open({ url: url + '&agent=beta&player=P2' });
+await tools.rune.browser_evaluate({ tabID: guest.tabID, expression: "__turenkiAgent.pressStart('beta')" });
+await tools.rune.browser_evaluate({ tabID: host.tabID, expression: "__turenkiAgent.pressStart('alpha')" });
+// Once the lobby shows both ready, press it again for HOST START.
+await tools.rune.browser_evaluate({ tabID: host.tabID, expression: "__turenkiAgent.pressStart('alpha')" });
+// After the countdown:
+await tools.rune.browser_evaluate({ tabID: host.tabID, expression: `(() => {
+  const api = __turenkiAgent, seen = api.observe('alpha');
+  return api.act('alpha', { seq: seen.seq, match: seen.match, basedOnTick: seen.tick,
+    ticks: 60, input: { moveX: 1 } });
+})()` });
+```
+
+`browser_tabs` lists the tabs of the calling session only. Whether a second session can reach or even share these tabs was **not** tested, so this path does not give two independent agents. Use the shell helper for that.
+
+Observed there: the tabs reported `visibilityState: hidden`, `requestAnimationFrame` did not run, and matches and leases still worked because snapshots drive the input. A screenshot showed the current fight. Keep a page's own timers short or avoid them: an evaluation that waits long can exceed the tool's timeout.
+
+## Interface
+
+`window.__turenkiAgent`, in a tab opened with `?agent=NAME` (letters, digits, `_`, `-`, at most 32) on the development server. Every call takes that name first.
+
+| Call | Result |
+| --- | --- |
+| `observe(name)` | A fresh copy of the match as the page shows it, plus `seq`, `match`, `tick` for the next command and `action` for a running lease |
+| `act(name, command)` | A promise: `{ ok: true, outcome, framesSent, tick }` when the lease ends, or `{ ok: false, reason }` at once |
+| `release(name)` | Ends the running lease |
+| `pressStart(name)` | What Start on a gamepad does: READY, HOST START or play again |
+
+Command: `{ seq, match, basedOnTick, ticks, input, maxAgeTicks? }`.
+
+- `input`: only `moveX`, `moveY` (-1, 0, 1) and `jump`, `punch`, `kick`, `jumpkick` (true/false); omitted means neutral. Punch+kick throws, punch+jump guards, kick+jump is the special.
+- `ticks`: 1 to 120 input frames, one per tick (at most two seconds).
+- A button already held is released for one frame first, so a repeated `punch` is a new press.
+- `maxAgeTicks`: how old the observation may be, default 600 (10 s), at most 1800.
+- Refusals: `wrong-agent`, `not-fighting`, `invalid`, `duplicate-seq`, `link-stale`, `wrong-match`, `stale`.
+- Outcomes: `expired`, `replaced`, `released`, `blur`, `timeout`, `match-over`, `disconnected`.
+
+After any outcome the next frame is neutral. Frames already sent ahead to the server still apply, and the server may repeat the last input for up to 6 ticks while frames are late.
+
+An agent tab ignores the keyboard and gamepads for fighting; page buttons still work. It does not get the development test hook `__turenkiOnline`, which exposes the controller.
+
+This is not a sandbox. Whoever can evaluate script in a tab can do anything the page can, and whoever can reach the debugging port can do that in every tab. The port listens on loopback only; close the shared browser after use.
+
+### What an agent sees that a person does not
+
+The comparison is **not** fair to a person playing against an agent.
+
+- Exact positions, heights, health and item coordinates as numbers, and the exact tick.
+- The latest received state, up to about one snapshot newer than what is being drawn.
+- `action` names a pose at once (`guard`, `knockdown`, `punch`, a special move), and `protected` and `specialReady` are plain flags.
+- No reaction to the picture is needed; but a model takes seconds to decide, which outweighs all of the above in a fast fight.
+
+Not included, although visible on screen: arena event telegraphs, the Deathmatch safe zone, effects and sounds. An agent can take screenshots for those. Not included because a person cannot see them: cooldown and frame counters, item expiry and velocity, and input of others.
+
+## What is and is not shown
+
+Shown by tests: two separate operating system processes drive two tabs of one Chromium in one real WebSocket match, with both inputs in the server's state, also on the same ticks. Those processes follow fixed scripts.
+
+**Not shown: two AI models playing each other.** That still needs two real agent sessions with shell access, a prompt for each, and a run that records how long a decision takes and whether the play is meaningful. With leases of at most two seconds and decisions of several seconds, expect fighters that stand still between decisions.
+
+## Plan
+
+### Architecture
+
+```
+agent A ─┐ shell/CDP ┌─ tab ?agent=alpha ─ AgentControl ─ OnlineMatchController ─┐
+         ├──────────▶│  (one Chromium, loopback only)                            ├─ WebSocket ─ match server
+agent B ─┘           └─ tab ?agent=beta  ─ AgentControl ─ OnlineMatchController ─┘
+person ─ looks at the same browser
+```
+
+- Each tab is an ordinary, separate client with one fighter. The LAN model (one player per browser client) is unchanged, and so are the simulation, server, protocol and controller.
+- `AgentControl` supplies the controller's input reader in an agent tab and offers a copied observation. It holds no authority.
+- Opt-in: development server only, and only with `?agent=NAME`.
+
+### Slices
+
+| Slice | Content | State |
+| --- | --- | --- |
+| 1 | Observe, leased input, lobby press, tab separation, shell helper, tests | this pull request |
+| 2 | Run two real model-driven agents against each other and record decision latency and behaviour | not started |
+| 3 | Richer visible information (arena event telegraphs, safe zone), if slice 2 shows a need | not started |
+| 4 | Agent access to a match without the development server | needs an owner decision |
+
+No player-agent definitions exist or are assumed to work. Any new agent or subagent must be validated before it is relied on.
+
+### Risks
+
+| Risk | Handling |
+| --- | --- |
+| Browser tools of an OpenCode session may only reach that session's own tabs | Do not rely on tabs shared between sessions. The shared browser is driven over Chrome DevTools Protocol, which any process on the computer can use |
+| Stuck or runaway input | One lease, no queue, at most 120 frames, wall-clock timeout, neutral after release, blur, disconnect and match end |
+| An agent decides from old information | Every command carries the match, the observed tick and a sequence number; old, repeated or foreign commands are refused |
+| An agent acts in the other's tab | The agent name is checked on every call. This stops mistakes, not malice |
+| Two tabs share `localStorage` | Agent tabs keep the rejoin token and name in `sessionStorage`, per tab |
+| Hidden tabs are throttled | The shared browser is started with background throttling off; input is also driven by arriving snapshots |
+| Automating every tab of a running game is slow | Measured while building slice 1: attaching an automation client to all tabs made one call take over 30 s. The shell helper talks to its own tab only |
+| An agent sees more than a person | Exact numbers are an advantage; listed below, not claimed to be fair |
+
+### File ownership
+
+`src/online.ts`, `src/game/agent/**`, `tests/agent-control.test.ts`, `tests/browser/agent-play.spec.ts`, this document. Nothing else. `onlineMatchController.ts` needed no change.
+
+### Acceptance
+
+1. Two separate processes drive two tabs of one Chromium in one match on the real WebSocket server; the server state shows both inputs, also on the same ticks.
+2. A lease ends on time and the fighter stops; blur, server stall, leaving and match end neutralize it.
+3. Invalid commands and the other agent's name are refused without effect.
+4. Without `?agent` there is no interface; a production build contains none of it.
+
+### Independent verification
+
+The `tester` agent, not the author, reviews the pull request: reruns the focused tests on its own port, tries to make input stick or cross tabs, and checks the production bundle. Required CI and that review must pass before a merge.
