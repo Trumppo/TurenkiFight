@@ -1,13 +1,18 @@
 /**
- * ARENA-EVENTS-N4: each event is announced in the picture and by sound, its art
- * crosses the arena, and the lobby option leaves all of it out. Writes screenshots
- * to artifacts/screenshots/n4-*.
+ * ARENA-EVENTS-N4: each event is announced in the picture and by sound, and the
+ * lobby option leaves all of it out. ARENA-EVENTS-ARRIVAL: its art drives in,
+ * stands while it is dangerous and drives out again. Writes screenshots to
+ * artifacts/screenshots/n4-* and arrival-*.
  */
 import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_RULES, hazardActiveStart, hazardWarningStart, type ArenaRuleId } from '../../src/game/simulation/arenas';
 import { createState } from '../../src/game/simulation/step';
 import { enterLocalGame } from './titleFlow';
+
+/** As in the presentation, which pulls in Phaser and so cannot be imported here. */
+const EVENT_ARRIVAL_TICKS = 30;
+const EVENT_DEPARTURE_TICKS = 30;
 
 const EVENTS = [
   { arena: 'station', label: 'ARENA: TRACK EDGE · TRAIN 2S', active: 'ARENA: TRACK EDGE · ACTIVE', art: 'train', cues: ['train-horn', 'train-pass'] },
@@ -59,15 +64,15 @@ async function draw(page: Page, state: ReturnType<typeof fixture>) {
   }, state);
 }
 
-async function shot(page: Page, name: string): Promise<void> {
+async function shot(page: Page, name: string, prefix = 'n4'): Promise<void> {
   await mkdir('artifacts/screenshots', { recursive: true });
   // Two frames, so the paused scene has been rendered with the new objects.
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-  await page.locator('#game canvas').screenshot({ path: `artifacts/screenshots/n4-${name}.png` });
+  await page.locator('#game canvas').screenshot({ path: `artifacts/screenshots/${prefix}-${name}.png` });
 }
 
 for (const event of EVENTS) {
-  test(`${event.arena}: warned in picture and sound, then it crosses the arena`, async ({ page }) => {
+  test(`${event.arena}: warned in picture and sound, then it is in the arena`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await open(page, event.arena === 'station' ? '/' : `/?arena=${event.arena}`, event.arena);
     const hazard = ARENA_RULES[event.arena].hazard!;
@@ -86,6 +91,8 @@ for (const event of EVENTS) {
     const active = await draw(page, fixture(event.arena, activeStart + Math.floor(hazard.activeTicks / 3)));
     expect(active).toMatchObject({ phase: 'active', bandVisible: true, label: event.active });
     expect(active.art?.startsWith(event.art)).toBe(true);
+    // Only the art standing in front of the lane needs the lane's edges over it.
+    expect(active.laneEdge).toBe(event.arena !== 'station');
     expect(active.cueCounts[event.cues[0]]).toBe(1);
     expect(active.cueCounts[event.cues[1]]).toBe(1);
     await shot(page, `${event.arena}-active`);
@@ -116,20 +123,68 @@ for (const event of EVENTS) {
   });
 }
 
-test('online: the event follows the snapshot, and a switched-off room shows none', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/online.html');
-  await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene?.textures.exists('arena-event-rush-b'))).toBe(true);
-  for (const event of EVENTS) {
+for (const event of EVENTS) {
+  test(`${event.arena}: drives in, stands through the danger and drives out, locally and online`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await open(page, event.arena === 'station' ? '/' : `/?arena=${event.arena}`, event.arena);
     const hazard = ARENA_RULES[event.arena].hazard!;
-    const tick = hazardActiveStart(hazard) + 40;
-    const [on, off] = await page.evaluate((states) => states.map(state => {
-      const api = (window as any).__turenkiOnline;
-      api.renderHudSnapshotForTest(state);
-      return api.arenaHazardDiagnostics();
-    }), [fixture(event.arena, tick), fixture(event.arena, tick, false)]);
-    expect(on).toMatchObject({ phase: 'active', bandVisible: true });
-    expect(on!.art?.startsWith(event.art)).toBe(true);
-    expect(off).toMatchObject({ phase: 'idle', bandVisible: false, art: null });
-  }
-});
+    const activeStart = hazardActiveStart(hazard);
+    const leave = hazard.periodTicks - EVENT_DEPARTURE_TICKS;
+    /** What the local game drew, to be asked of the online one at the same match ticks. */
+    const local = new Map<number, Record<string, unknown>>();
+    const at = async (tick: number) => {
+      const seen = await draw(page, fixture(event.arena, tick));
+      const { phase, art, artX, artMirrored, laneEdge, direction } = seen;
+      local.set(tick, { phase, art, artX, artMirrored, laneEdge, direction });
+      return seen;
+    };
+
+    for (const [cycle, direction, side] of [[0, -1, 'from-right'], [1, 1, 'from-left']] as const) {
+      const first = cycle * hazard.periodTicks;
+      const before = await at(first + activeStart - EVENT_ARRIVAL_TICKS - 1);
+      expect(before).toMatchObject({ phase: 'warning', art: null, direction });
+      const arriving = await at(first + activeStart - 12);
+      expect(arriving).toMatchObject({ phase: 'warning', artMirrored: direction > 0, laneEdge: false });
+      await shot(page, `${event.arena}-${side}-1-arriving`, 'arrival');
+      const arrived = await at(first + activeStart);
+      expect(arrived).toMatchObject({ phase: 'active', artMirrored: direction > 0 });
+      expect((arrived.artX! - arriving.artX!) * direction).toBeGreaterThan(0);
+      const standing = await at(first + leave);
+      expect(standing.artX).toBe(arrived.artX);
+      await shot(page, `${event.arena}-${side}-2-standing`, 'arrival');
+      // The lane stays red and labelled while the art is already on its way out.
+      const leaving = await at(first + hazard.periodTicks - 8);
+      expect(leaving).toMatchObject({ phase: 'active', bandVisible: true, label: event.active });
+      expect((leaving.artX! - standing.artX!) * direction).toBeGreaterThan(0);
+      await shot(page, `${event.arena}-${side}-3-leaving`, 'arrival');
+      const gone = await at(first + hazard.periodTicks);
+      expect(gone).toMatchObject({ phase: 'idle', art: null, artX: null, laneEdge: false, bandVisible: false });
+    }
+
+    // Reduced motion: nothing drives, the art only stands for the dangerous ticks.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const calm = (tick: number) => draw(page, fixture(event.arena, tick));
+    expect(await calm(activeStart - 1)).toMatchObject({ phase: 'warning', art: null });
+    const first = await calm(activeStart);
+    expect(first.art).not.toBeNull();
+    expect(await calm(hazard.periodTicks - 1)).toMatchObject({ phase: 'active', art: first.art, artX: first.artX });
+    await shot(page, `${event.arena}-reduced-motion`, 'arrival');
+    expect(await calm(hazard.periodTicks)).toMatchObject({ phase: 'idle', art: null });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    await page.goto('/online.html');
+    await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene?.textures.exists('arena-event-rush-b'))).toBe(true);
+    for (const [tick, expected] of local) {
+      // A later match of the same server: its ticks carry on, the event counts from the match start.
+      const later = { ...fixture(event.arena, tick + 100_003), startTick: 100_003 };
+      const [on, off] = await page.evaluate((states) => states.map(state => {
+        const api = (window as any).__turenkiOnline;
+        api.renderHudSnapshotForTest(state);
+        return api.arenaHazardDiagnostics();
+      }), [later, fixture(event.arena, tick, false)]);
+      expect(on, `tick ${tick}`).toMatchObject(expected);
+      expect(off, `tick ${tick}`).toMatchObject({ phase: 'idle', bandVisible: false, art: null });
+    }
+  });
+}
