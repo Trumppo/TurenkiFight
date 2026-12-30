@@ -2,13 +2,15 @@
 
 TurenkiFight is a browser-based, Turenki-themed multiplayer 2.5D arena fighting game with an 8-bit-inspired pixel-art aesthetic. Inspired by the energy of classic arcade fighters (including IK+), but with its own mechanics, art and identity.
 
-[Play TurenkiFight](https://trumppo.github.io/TurenkiFight/). Choose **LOCAL** on the dusk station screen for the Phaser arena and setup controls, or **ONLINE** to create or join a room. Online matches need a separate match server. See [Gate G onboarding](docs/GATE_G_ONBOARDING_FLOW.md) for what remains before playtest acceptance.
+[Play TurenkiFight](https://trumppo.github.io/TurenkiFight/). Choose **LOCAL** on the dusk station screen for the Phaser arena and setup controls, or **ONLINE** to create or join a room. Online matches need a separate match server.
 
-**Status (2026-12-16):** M1 and M1.5 are accepted with documented limitations. Four modes are playable locally and online (Score Brawl, Last Man Standing, Deathmatch, Wave), local bots can fill empty slots, and an **ALL BOTS** action runs an eight-bot match unattended for testing. The roster supports up to **eight** players. K-kauppa and Ravintola Mesku arenas are selectable via the lobby ARENA dropdown (or `?arena=kkauppa` / `?arena=mesku` for direct links); the local results screen shows a ranked podium with a victory cue, and the game has its own generated effects and nine match songs and a boss fight song. The authoritative WebSocket match server supports optional TLS/WSS, room codes, connection/rate/message-size limits, non-host rejoin, authoritative results and opt-in rematch. These controls are not authentication or a capacity guarantee; actual network performance is not measured. See [roadmap](docs/ROADMAP.md), [Gate F hosting guide](docs/GATE_F_HOSTING_GUIDE.md) and [ADR 0001](docs/adr/0001-network-topology.md).
+**Status (2026-12-30):** playable locally and over a LAN with up to eight fighters and bots: four modes, five arenas, eight costumes with four fighter types and a special move each, items, a practice mode, series of matches, match statistics and the game's own generated sounds and songs. On 2026-12-24 the owner accepted the work delivered until then, including Gate G and LAN release 1.0; this is a declaration, not test evidence, and later features have no separate acceptance. Actual network performance is not measured. See [current status](docs/CURRENT_STATUS.md).
+
+The authoritative WebSocket match server supports optional TLS/WSS, room codes, connection/rate/message-size limits, non-host rejoin, authoritative results and opt-in rematch. These controls are not authentication or a capacity guarantee. See the [Gate F hosting guide](docs/GATE_F_HOSTING_GUIDE.md) and [ADR 0001](docs/adr/0001-network-topology.md).
 
 ## Local play
 
-Choose **LOCAL**, set the player count and fill each active seat with a human or bot. Humans can enter a display name, choose a fighter and confirm READY. Bots are ready automatically. The lobby also chooses the number of bots, their level (easy, normal or hard), items on or off, [arena events](docs/ARENA_EVENTS.md) on or off, a 1-3 minute match and a single match or a [series](docs/MATCH_SERIES.md) (best of 3 or 5); the online room creator chooses the same for everyone. The lobbies also work with the arrow keys or a gamepad ([controls](docs/UI_POLISH.md)). Once the seats are ready, start the round; **ALL BOTS** still starts a demonstration. **PRACTICE** opens a [practice match](docs/PRACTICE_MODE.md) with no clock or score against an opponent that stands, blocks or fights. Local character art uses larger authored cells for clearer faces, costumes and poses. Online retains its existing presentation until the local playtest is complete. Hits have weighted [impact effects](docs/IMPACT_EFFECTS.md) locally and online; the **FX** button beside the audio controls lowers them or turns them off.
+Choose **LOCAL**, set the player count and fill each active seat with a human or bot. Humans can enter a display name, choose a fighter and confirm READY. Bots are ready automatically. The lobby also chooses the number of bots, their level (easy, normal or hard), items on or off, [arena events](docs/ARENA_EVENTS.md) on or off, a 1-3 minute match and a single match or a [series](docs/MATCH_SERIES.md) (best of 3 or 5); the online room creator chooses the same for everyone. The lobbies also work with the arrow keys or a gamepad ([controls](docs/UI_POLISH.md)). Once the seats are ready, start the round; **ALL BOTS** still starts a demonstration. **PRACTICE** opens a [practice match](docs/PRACTICE_MODE.md) with no clock or score against an opponent that stands, blocks or fights. Local and online matches draw the same pixel-art fighters. Each fighter has a [type](docs/FIGHTER_ARCHETYPES.md) and, on kick and jump together, a [special move](docs/SPECIAL_MOVES.md). The result card also shows [match statistics](docs/MATCH_STATS.md). Hits have weighted [impact effects](docs/IMPACT_EFFECTS.md) locally and online; the **FX** button beside the audio controls lowers them or turns them off.
 
 ## Core vision
 
@@ -18,7 +20,7 @@ Choose **LOCAL**, set the player count and fill each active seat with a human or
 - First arena: **Turengin rautatieasema** (Turenki railway station), a stylized interpretation rather than a scale model.
 - Game modes: **Score Brawl**, **Last Man Standing**, **Deathmatch** and **Wave** are implemented; a full tie ends as a draw by owner decision.
 - Player count: **eight** is the supported maximum (owner decision 2026-11-03, one `MAX_PLAYERS` constant). Slots 1-4 have keyboard layouts; slots 5-8 are gamepad or bot slots. Eight fighters are supported but not reliably readable in the 640x360 arena during combat, which is a known limitation.
-- Arenas: Turengin rautatieasema (default), K-kauppa, Ravintola Mesku, Turengin työväentalo and [Turengin koulun piha](docs/ARENA_SCHOOLYARD.md). Choose from the lobby ARENA dropdown (or use `?arena=kkauppa` / `?arena=mesku` for direct links).
+- Arenas: Turengin rautatieasema (default), K-kauppa, Ravintola Mesku, Turengin työväentalo and [Turengin koulun piha](docs/ARENA_SCHOOLYARD.md). Choose from the lobby ARENA dropdown (direct links use `?arena=`, for example `?arena=mesku`).
 - Browser-only client with keyboard and gamepad support.
 
 ## Planned distribution
@@ -67,6 +69,7 @@ A connection beyond the configured cap is closed before registration with close 
 
 ## Design and project status
 
+- [Current status](docs/CURRENT_STATUS.md)
 - [Game design](docs/GAME_DESIGN.md)
 - [Technical architecture](docs/ARCHITECTURE.md) and [architecture principles](docs/ARCHITECTURE_PRINCIPLES.md)
 - [Development roadmap](docs/ROADMAP.md)

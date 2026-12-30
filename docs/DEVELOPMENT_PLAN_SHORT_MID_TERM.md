@@ -1,13 +1,26 @@
 # TurenkiFight: short- and medium-term development plan
 
-**Updated:** 2026-12-23
+**Updated:** 2026-12-30
 **Status:** Planning document; it does not itself approve new product scope or accept a milestone.
 
-## Direction and current baseline
+## Where we are (2026-12-30)
+
+- Gate G and LAN release 1.0 were accepted by the owner's declaration of 2026-12-24
+  ([decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues)). It is
+  not test evidence.
+- Stages N1-N8 and several later features are merged; see [next stages](#next-stages-planned-2026-12-24). They have no
+  separate owner acceptance.
+- On 2026-12-30 the owner reported a small playtest and that the game seems good. No detailed results were given.
+- Network performance is `NOT_MEASURED`.
+
+Open items and suggested next steps are in [current status](CURRENT_STATUS.md). No new stage is planned or approved
+here. **Everything outside this section and the next-stages section is history**, kept as written.
+
+## History: direction and baseline (2026-12-23)
 
 The immediate goal is the owner playtest of the entry screen (#211) and the local roster (#212). Online identity follows that playtest. Keep M1 and M1.5 accepted baselines intact. Do not build a Hetzner test platform now: GitHub Actions already runs remote CI. Keep external-network performance claims out of scope; unmeasured values remain `NOT_MEASURED`.
 
-## Where we are (2026-12-23)
+## History: step status (2026-12-23)
 
 | Step | State |
 | --- | --- |
@@ -43,7 +56,11 @@ A host on a Windows PC double-clicks one file, friends open the printed address,
 
 Work runs in parallel where file ownership allows. Automated evidence does not replace the owner's play session: release acceptance stays an owner decision, and real-network performance stays `NOT_MEASURED` until measured.
 
-### Status 2026-12-23
+### Status 2026-12-23 (history)
+
+Since then: the owner accepted LAN release 1.0 on 2026-12-24 without recorded physical checks, and the follow-ups
+about the busy port, online bots, return to lobby, lost events and delayed input were addressed by later pull requests
+(#231, #232, #252, #266).
 
 G1-G5 are implemented and merged in `main` (PRs #217-#229) with CI and independent Tester review. **Release 1.0 is not accepted.** Open: owner play session on two or more physical computers; Windows firewall prompt, physical gamepad and audible sound checks; real-network performance (`NOT_MEASURED`). The older step table and LAN list below are history.
 
@@ -155,9 +172,9 @@ Transport stays the authoritative WebSocket server ([ADR 0001](adr/0001-network-
 - No new music, matchmaking/accounts, arena overhaul or changes to the accepted M1/M1.5 baselines.
 - No new transport measurement or WebSocket/WebRTC selection work in this plan. Before any such task, reconcile the contradictory status in `docs/OPENCODE_HANDOFF.md`, `docs/ROADMAP.md`, `docs/GAME_DESIGN_DECISIONS.md`, `docs/NETWORK_BENCHMARK_PLAN.md` and `docs/adr/0001-network-topology.md`; do not report network metrics that were not measured.
 
-## Current PR checkpoint
+## History: PR checkpoints
 
-**Current checkpoint (2026-12-16):** The integrated title/menu commit `9ce7f12` passed [main CI](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146476) and the [Pages workflow](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146587). S2 (owner playtest) is next; the identity/READY slices remain separate.
+**Checkpoint (2026-12-16):** The integrated title/menu commit `9ce7f12` passed [main CI](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146476) and the [Pages workflow](https://github.com/Trumppo/TurenkiFight/actions/runs/43627146587). S2 (owner playtest) is next; the identity/READY slices remain separate.
 
 Historical checkpoint 2026-11-14 (live PR metadata checked; latest completed CI runs are from 2026-11-13): PR #205 is merged. PRs #199 (title/menu), #204 (browser regressions) and #206 (audio/HUD integration) remain open. PR #206 targets the Tester branch; its latest reported run has `game-harness` failed, `retro-visual-qa` failed, and `browser-smoke` cancelled after its 20-minute limit, while `quality` and task validation passed. PR #204's latest completed checks are not green. These results are not acceptance evidence for the fully integrated final SHA; investigate and rerun after fixing the failures. PR #196 remains open and based on stale main. Recheck live PR state before acting; this paragraph is a checkpoint, not a status guarantee.
 
@@ -177,20 +194,33 @@ The owner accepted the work so far and asked for development to continue with ne
 ([decision](GAME_DESIGN_DECISIONS.md)). This section supersedes the earlier "next" items above. The order and
 contents are designer recommendations; each stage is delivered in small reviewed pull requests.
 
-| Stage | Contents | Done when |
-| --- | --- | --- |
-| N1 LAN robustness | Clear message when the port is busy; game events between snapshots are not lost online | Tests cover both; no stack trace for a busy port |
-| N2 Fighter archetypes | The approved balanced / fast / heavy / reach types for the eight fighters, as data; shown at fighter choice | Deterministic, balance measured in bot matches, no type dominating |
-| N3 Match options | Bot count and difficulty, items on or off, match length, chosen in the local and online lobby | Every option reaches the match and is shown to all players |
-| N4 Arena identity | One telegraphed hazard or event each for the station, the workers' hall and Mesku | Readable warning, bots avoid it, can be switched off |
-| N5 More items | Further melee and throwable items as data plus art | A new item needs one table row and one sheet row |
-| N6 Sound | Own synthesized sounds for throws, guard, hits by weight and results; mix pass | No sample without a recorded licence |
-| N7 Wave mode depth | Enemy types and a boss on the last wave | Three waves stay winnable alone with bots |
-| N8 Online feel | Prediction of the own fighter and tolerance for delayed input | Deterministic authority unchanged; measured on one machine with added delay |
+| Stage | Contents | Done when | Merged (2026-12-30) |
+| --- | --- | --- | --- |
+| N1 LAN robustness | Clear message when the port is busy; game events between snapshots are not lost online | Tests cover both; no stack trace for a busy port | #252 |
+| N2 Fighter archetypes | The approved balanced / fast / heavy / reach types for the eight fighters, as data; shown at fighter choice | Deterministic, balance measured in bot matches, no type dominating | #256 |
+| N3 Match options | Bot count and difficulty, items on or off, match length, chosen in the local and online lobby | Every option reaches the match and is shown to all players | #258 |
+| N4 Arena identity | One telegraphed hazard or event each for the station, the workers' hall and Mesku | Readable warning, bots avoid it, can be switched off | #257 |
+| N5 More items | Further melee and throwable items as data plus art | A new item needs one table row and one sheet row | #259 |
+| N6 Sound | Own synthesized sounds for throws, guard, hits by weight and results; mix pass | No sample without a recorded licence | #254; sounds replaced by #270 |
+| N7 Wave mode depth | Enemy types and a boss on the last wave | Three waves stay winnable alone with bots | #262 |
+| N8 Online feel | Prediction of the own fighter and tolerance for delayed input | Deterministic authority unchanged; measured on one machine with added delay | #266 |
 
-Later, each needing its own design: per-fighter special moves, more arenas, browser-to-browser play.
+Merged means in `main`, not accepted by the owner. N8 was measured on one machine with artificial delay
+([online feel](ONLINE_FEEL.md)); that is not a network result.
 
-## Open: sound quality (owner feedback 2026-12-24)
+Also merged since: series of matches (#264), school yard arena (#265), LAN package (#263), menu and result polish
+(#267), network diagnostics (#268), impact effects (#269), generated sounds, songs and arena sound (#270, #272,
+#275), practice mode (#273), special moves (#274) and match statistics (#276).
+
+The 2026-12-24 text listed for later, each needing its own design: per-fighter special moves, more arenas,
+browser-to-browser play. Special moves (#274) and the school yard (#265) have since been delivered;
+browser-to-browser play is not approved.
+
+## History: sound quality (owner feedback 2026-12-24)
+
+Answered on 2026-12-25: the owner chose the project's own generation
+([decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-25-the-game-uses-the-projects-own-generated-sounds-and-songs)).
+The original question was:
 
 The single-tone synthesized cues are not good enough. Before further audio work, compare the routes on a few
 representative sounds (punch, heavy hit, throw, knockout, music) and let the owner choose by listening:
