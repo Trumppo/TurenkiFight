@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { startLanHost } from '../../server/lan/lanHost';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
@@ -15,6 +15,10 @@ import { endCountdown, endMatch } from './serverClock';
  * Two agents as two separate processes, each in its own tab of one Chromium,
  * in one match on the real server. The processes here follow fixed scripts:
  * this checks the interface they would use, not that a model can play.
+ *
+ * Nothing but DevTools Protocol calls to single tabs is attached to that
+ * browser: an attached Playwright emulates focus in every tab, and then no tab
+ * is ever blurred or behind.
  */
 
 const CLI = 'src/game/agent/cli/agentTab.mjs';
@@ -23,34 +27,10 @@ const run = promisify(execFile);
 
 type Seen = {
   ok: boolean; seq: number; match: number; tick: number; you: string; connection: string; phase: string;
-  fighters: Array<{ id: string; x: number; you: boolean }>;
+  action: unknown; result: { reason: string } | null;
 };
 type Acted = { ok: boolean; reason?: string; outcome?: string; framesSent?: number };
-type Api = {
-  observe(agent: string): Seen;
-  act(agent: string, command: unknown): Promise<Acted>;
-  release(agent: string): { ok: boolean };
-};
-type AgentWindow = Window & { __turenkiAgent?: Api; __turenkiOnline?: unknown };
-
-const observe = (page: Page, agent: string) =>
-  page.evaluate(name => (window as AgentWindow).__turenkiAgent!.observe(name), agent);
-
-/**
- * Observe and act in one step, as `agent` in that page. `then` happens to the
- * page in the same step, so a slow machine cannot let the lease run out first.
- */
-const act = (page: Page, agent: string, input: object, ticks: number, then?: 'blur' | 'leave') =>
-  page.evaluate(([name, held, count, next]) => {
-    const api = (window as AgentWindow).__turenkiAgent!;
-    const seen = api.observe(name as string);
-    const done = api.act(name as string, {
-      seq: seen.seq, match: seen.match, basedOnTick: seen.tick, ticks: count, input: held,
-    });
-    if (next === 'blur') window.dispatchEvent(new Event('blur'));
-    if (next === 'leave') document.querySelector<HTMLButtonElement>('#online-leave')!.click();
-    return done;
-  }, [agent, input, ticks, then] as const);
+type AgentWindow = Window & { __turenkiAgent?: unknown };
 
 const live = (server: MatchServerHandle): GameState => (server.room as unknown as { state: GameState }).state;
 const x = (server: MatchServerHandle, id: string): number => live(server).fighters.find(f => f.id === id)!.x;
@@ -80,8 +60,12 @@ async function cli<T = { ok: boolean }>(port: number, agent: string, command: st
 }
 
 async function sharedBrowser(port: number): Promise<ChildProcess> {
-  const child = spawn(process.execPath, [CLI, 'browser', '--headless', '--port', String(port)],
-    { stdio: ['ignore', 'pipe', 'inherit'] });
+  // `AGENT_HEADED=1` runs the same checks with a window on the screen. The
+  // Linux CI runner offers no sandbox to a browser started directly.
+  const child = spawn(process.execPath, [CLI, 'browser', '--port', String(port),
+    ...(process.env.AGENT_HEADED ? [] : ['--headless']),
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+  { stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise<void>((resolve, reject) => {
     child.stdout!.once('data', () => resolve());
     child.once('exit', code => reject(new Error(`the shared browser exited with ${code}`)));
@@ -89,50 +73,107 @@ async function sharedBrowser(port: number): Promise<ChildProcess> {
   return child;
 }
 
+async function closeBrowser(port: number, child: ChildProcess | null): Promise<void> {
+  if (!child || child.exitCode !== null) return;
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  await cli(port, 'none', 'close').catch(() => child.kill());
+  await exited;
+}
+
+/** One tab over DevTools Protocol, as the shell helper reaches it. */
+async function rawTab(port: number, agent: string) {
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as
+    Array<{ id: string; url: string; webSocketDebuggerUrl: string }>;
+  const tab = list.find(target => target.url.includes(`agent=${agent}`))!;
+  const evaluate = <T>(expression: string): Promise<T> => new Promise((resolve, reject) => {
+    const socket = new WebSocket(tab.webSocketDebuggerUrl);
+    socket.onerror = () => reject(new Error(`lost the tab of ${agent}`));
+    socket.onopen = () => socket.send(JSON.stringify({
+      id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true },
+    }));
+    socket.onmessage = event => {
+      const reply = JSON.parse(String(event.data)) as { result: { result: { value: T }; exceptionDetails?: unknown } };
+      socket.close();
+      if (reply.result.exceptionDetails) reject(new Error(JSON.stringify(reply.result.exceptionDetails)));
+      else resolve(reply.result.result.value);
+    };
+  });
+  /**
+   * Observes and acts in one step. `then` happens to the page in the same step,
+   * so a slow machine cannot let the lease run out first.
+   */
+  const actExpression = (input: object, leased: number, then?: 'blur' | 'leave') => `(() => {
+    const api = window.__turenkiAgent, seen = api.observe('${agent}');
+    const done = api.act('${agent}', { seq: seen.seq, match: seen.match, basedOnTick: seen.tick,
+      ticks: ${leased}, input: ${JSON.stringify(input)} });
+    ${then === 'blur' ? "window.dispatchEvent(new Event('blur'));" : ''}
+    ${then === 'leave' ? "document.querySelector('#online-leave').click();" : ''}
+    return done;
+  })()`;
+  return {
+    evaluate,
+    observe: () => evaluate<Seen>(`window.__turenkiAgent.observe('${agent}')`),
+    act: (input: object, leased: number, then?: 'blur' | 'leave') => evaluate<Acted>(actExpression(input, leased, then)),
+    /** Starts a lease and returns; `outcome` waits for its end. */
+    startAct: (input: object, leased: number) =>
+      evaluate<boolean>(`(window.__acted = ${actExpression(input, leased)}, true)`),
+    outcome: () => evaluate<Acted>('window.__acted'),
+    /** What clicking the tab does. */
+    activate: () => fetch(`http://127.0.0.1:${port}/json/activate/${tab.id}`),
+    focus: () => evaluate<{ focused: boolean; visibility: string }>(
+      '({ focused: document.hasFocus(), visibility: document.visibilityState })'),
+  };
+}
+
+type Tab = Awaited<ReturnType<typeof rawTab>>;
+
+/**
+ * A two seat match with alpha as P1 and host and beta as P2, both fighting.
+ * Every step an agent takes is a separate process of the shell helper.
+ */
+async function startFight(server: MatchServerHandle, port: number, page: string): Promise<{ alpha: Tab; beta: Tab }> {
+  const where = ['--page', page, '--server', server.url!];
+  await cli(port, 'alpha', 'open', ...where);
+  await cli(port, 'alpha', 'create', '--players', '2');
+  await cli(port, 'beta', 'open', ...where, '--player', 'P2');
+  const alpha = await rawTab(port, 'alpha');
+  const beta = await rawTab(port, 'beta');
+
+  await expect.poll(async () => (await beta.observe()).connection, LINK).toBe('joined');
+  await cli(port, 'beta', 'start'); // READY
+  await cli(port, 'alpha', 'start'); // READY
+  await expect.poll(() => alpha.evaluate(`!document.querySelector('#online-host-start').disabled`), LINK).toBe(true);
+  await cli(port, 'alpha', 'start'); // HOST START
+  for (const tab of [alpha, beta]) await expect.poll(async () => (await tab.observe()).connection, LINK).toBe('running');
+  endCountdown(server);
+  for (const tab of [alpha, beta]) await expect.poll(async () => (await tab.observe()).phase, LINK).toBe('fighting');
+  return { alpha, beta };
+}
+
+const match = () => startMatchServer({ host: '127.0.0.1', port: 0, playerIds: ['P1', 'P2'], startMode: 'manual' });
+
 test('two agent processes play their own tabs of one browser in one real match', async ({ baseURL }) => {
   test.setTimeout(150_000);
-  const server = await startMatchServer({ host: '127.0.0.1', port: 0, playerIds: ['P1', 'P2'], startMode: 'manual' });
+  const server = await match();
   const port = await freePort();
   let shared: ChildProcess | null = null;
-  let watcher: Browser | null = null;
   try {
     shared = await sharedBrowser(port);
-    const where = ['--page', `${baseURL}/online.html`, '--server', server.url!];
-    await cli(port, 'alpha', 'open', ...where);
-    await cli(port, 'alpha', 'create', '--players', '2');
-    await cli(port, 'beta', 'open', ...where, '--player', 'P2');
-
-    // The watcher stands for the person looking at the browser.
-    watcher = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-    const tabs = watcher.contexts().flatMap(context => context.pages());
-    const tab = (agent: string) => tabs.find(page => page.url().includes(`agent=${agent}`))!;
-    const alpha = tab('alpha');
-    const beta = tab('beta');
-    const errors: string[] = [];
-    for (const page of [alpha, beta]) page.on('pageerror', error => errors.push(error.message));
-
-    await expect.poll(async () => (await observe(beta, 'beta')).connection, LINK).toBe('joined');
-    await cli(port, 'beta', 'start');
-    await cli(port, 'alpha', 'start'); // READY
-    await expect(alpha.locator('#online-host-start')).toBeEnabled(LINK);
-    await cli(port, 'alpha', 'start'); // HOST START
-    for (const [page, name] of [[alpha, 'alpha'], [beta, 'beta']] as const) {
-      await expect.poll(async () => (await observe(page, name)).connection, LINK).toBe('running');
-    }
-    endCountdown(server);
-    for (const [page, name] of [[alpha, 'alpha'], [beta, 'beta']] as const) {
-      await expect.poll(async () => (await observe(page, name)).phase, LINK).toBe('fighting');
-      await expect(page.locator('#game canvas')).toBeVisible();
+    const { alpha, beta } = await startFight(server, port, `${baseURL}/online.html`);
+    for (const tab of [alpha, beta]) {
+      await tab.evaluate(`(window.__errors = [], addEventListener('error', e => __errors.push(e.message)),
+        addEventListener('unhandledrejection', e => __errors.push(String(e.reason))), true)`);
+      expect(await tab.evaluate(`document.querySelector('#game canvas') !== null`)).toBe(true);
     }
 
     // Separate namespaces: own slot, own rejoin token, no controller handle.
-    expect((await observe(alpha, 'alpha')).you).toBe('P1');
-    expect((await observe(beta, 'beta')).you).toBe('P2');
-    const token = (page: Page, name: string) => page.evaluate(agent =>
-      window.sessionStorage.getItem(`turenkifight.online.rejoin.agent.${agent}`), name);
+    expect((await alpha.observe()).you).toBe('P1');
+    expect((await beta.observe()).you).toBe('P2');
+    const token = (tab: Tab, name: string) =>
+      tab.evaluate<string>(`sessionStorage.getItem('turenkifight.online.rejoin.agent.${name}')`);
     expect(await token(alpha, 'alpha')).toBeTruthy();
     expect(await token(alpha, 'alpha')).not.toBe(await token(beta, 'beta'));
-    expect(await alpha.evaluate(() => typeof (window as AgentWindow).__turenkiOnline)).toBe('undefined');
+    expect(await alpha.evaluate('typeof window.__turenkiOnline')).toBe('undefined');
 
     // Both agents act through their own processes; the server sees both.
     const start = { P1: x(server, 'P1'), P2: x(server, 'P2') };
@@ -162,50 +203,102 @@ test('two agent processes play their own tabs of one browser in one real match',
       if (x(server, 'P1') < before[0] && x(server, 'P2') > before[1]) together += 1;
       return result;
     };
-    await Promise.all([act(alpha, 'alpha', { moveX: -1 }, 60), act(beta, 'beta', { moveX: 1 }, 60)]);
+    await Promise.all([alpha.act({ moveX: -1 }, 60), beta.act({ moveX: 1 }, 60)]);
     await expect.poll(() => together).toBeGreaterThan(10);
     delete (room as { stepOnce?: unknown }).stepOnce;
 
     // One agent's name opens nothing in the other's tab.
     await ticks(server, 30);
     const untouched = x(server, 'P1');
-    expect(await act(alpha, 'alpha', { playerId: 'P2', moveX: 1 }, 10)).toEqual({ ok: false, reason: 'invalid' });
-    expect(await alpha.evaluate(() => (window as AgentWindow).__turenkiAgent!.observe('beta')))
-      .toEqual({ ok: false, reason: 'wrong-agent' });
-    expect(await alpha.evaluate(() => (window as AgentWindow).__turenkiAgent!.act('beta', {})))
-      .toEqual({ ok: false, reason: 'wrong-agent' });
+    expect(await alpha.act({ playerId: 'P2', moveX: 1 }, 10)).toEqual({ ok: false, reason: 'invalid' });
+    expect(await alpha.evaluate(`window.__turenkiAgent.observe('beta')`)).toEqual({ ok: false, reason: 'wrong-agent' });
+    expect(await alpha.evaluate(`window.__turenkiAgent.act('beta', {})`)).toEqual({ ok: false, reason: 'wrong-agent' });
     // Keys do nothing in an agent tab.
-    await alpha.keyboard.down('d');
+    await alpha.evaluate(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' })), true)`);
     await ticks(server, 30);
-    await alpha.keyboard.up('d');
     expect(x(server, 'P1')).toBe(untouched);
 
-    // Blur ends a running lease.
-    expect(await act(alpha, 'alpha', { moveY: 1 }, 120, 'blur')).toMatchObject({ outcome: 'blur' });
+    // The handler of a blur, with the event made by script; a real one is below.
+    expect(await alpha.act({ moveY: 1 }, 120, 'blur')).toMatchObject({ outcome: 'blur' });
 
     // A server that stops ticking: the lease times out instead of hanging.
     room.stepOnce = () => ({ stepped: false, tick: room.tick, snapshotSent: false, complete: false });
-    expect(await act(beta, 'beta', { moveY: -1 }, 120)).toMatchObject({ outcome: 'timeout' });
+    expect(await beta.act({ moveY: -1 }, 120)).toMatchObject({ outcome: 'timeout' });
     delete (room as { stepOnce?: unknown }).stepOnce;
     await ticks(server, 10);
 
     // Leaving ends the lease and the agent's control.
-    expect(await act(beta, 'beta', { moveY: 1 }, 120, 'leave')).toMatchObject({ outcome: 'disconnected' });
-    expect(await act(beta, 'beta', { moveX: 1 }, 10)).toEqual({ ok: false, reason: 'not-fighting' });
+    expect(await beta.act({ moveY: 1 }, 120, 'leave')).toMatchObject({ outcome: 'disconnected' });
+    expect(await beta.act({ moveX: 1 }, 10)).toEqual({ ok: false, reason: 'not-fighting' });
 
     // The end of the match ends the lease and shows the result.
     const y = () => live(server).fighters.find(f => f.id === 'P1')!.y;
     const depth = y();
-    const last = act(alpha, 'alpha', { moveY: depth > 100 ? -1 : 1 }, 120);
+    await alpha.startAct({ moveY: depth > 100 ? -1 : 1 }, 120);
     await expect.poll(() => y() !== depth, { intervals: [20] }).toBe(true);
     endMatch(server);
-    expect(await last).toMatchObject({ outcome: 'match-over' });
-    expect(await observe(alpha, 'alpha')).toMatchObject({ connection: 'ended', result: { reason: 'time' } });
-    await expect(alpha.locator('#online-result')).toBeVisible();
-    expect(errors).toEqual([]);
+    expect(await alpha.outcome()).toMatchObject({ outcome: 'match-over' });
+    expect(await alpha.observe()).toMatchObject({ connection: 'ended', result: { reason: 'time' } });
+    expect(await alpha.evaluate(`document.querySelector('#online-result').hidden`)).toBe(false);
+    for (const tab of [alpha, beta]) expect(await tab.evaluate('window.__errors')).toEqual([]);
   } finally {
-    await watcher?.close();
-    shared?.kill();
+    await closeBrowser(port, shared);
+    await server.close();
+  }
+});
+
+test('a real tab switch ends the lease of the tab left behind, which can still act', async ({ baseURL }) => {
+  test.setTimeout(150_000);
+  const server = await match();
+  const port = await freePort();
+  let shared: ChildProcess | null = null;
+  try {
+    shared = await sharedBrowser(port);
+    const { alpha, beta } = await startFight(server, port, `${baseURL}/online.html`);
+    for (const tab of [alpha, beta]) {
+      await tab.evaluate(`(window.__blurs = [], addEventListener('blur', e => __blurs.push(e.isTrusted)), true)`);
+    }
+
+    // First see that the browser really moves the focus between the two tabs.
+    await alpha.activate();
+    await expect.poll(alpha.focus).toEqual({ focused: true, visibility: 'visible' });
+    expect(await beta.focus()).toEqual({ focused: false, visibility: 'hidden' });
+
+    // Leaving a tab ends its running lease.
+    await alpha.startAct({ moveX: 1 }, 120);
+    await beta.activate();
+    const cut = await alpha.outcome();
+    expect(cut).toMatchObject({ ok: true, outcome: 'blur' });
+    expect(cut.framesSent).toBeLessThan(120);
+    expect(await alpha.evaluate('window.__blurs'), 'a blur from the browser, not from a script').toEqual([true]);
+    await expect.poll(beta.focus).toEqual({ focused: true, visibility: 'visible' });
+    expect(await alpha.focus()).toEqual({ focused: false, visibility: 'hidden' });
+
+    // Ten seconds with nobody touching the tab behind: it must not fall behind,
+    // or its agent would decide from an old match and its input would not leave.
+    await alpha.evaluate(`(window.__ages = [], setInterval(() =>
+      __ages.push(window.__turenkiAgent.observe('alpha').snapshotAgeMs), 100), true)`);
+    await ticks(server, 600);
+    const ages = await alpha.evaluate<number[]>('window.__ages');
+    expect(ages.length).toBeGreaterThan(20);
+    expect(Math.max(...ages), 'oldest state seen in the tab behind, ms').toBeLessThan(3000);
+
+    // The tab now behind starts a new lease, and the server gets both inputs.
+    const before = { P1: x(server, 'P1'), P2: x(server, 'P2') };
+    const both = await Promise.all([alpha.act({ moveX: 1 }, 40), beta.act({ moveX: -1 }, 40)]);
+    expect(both).toEqual([0, 1].map(() => expect.objectContaining({ ok: true, outcome: 'expired', framesSent: 40 })));
+    await expect.poll(() => x(server, 'P1')).toBeGreaterThan(before.P1 + 20);
+    await expect.poll(() => x(server, 'P2')).toBeLessThan(before.P2 - 20);
+    expect(await alpha.focus(), 'alpha stayed behind all along').toEqual({ focused: false, visibility: 'hidden' });
+
+    // And the other way round.
+    await beta.startAct({ moveX: -1 }, 120);
+    await alpha.activate();
+    expect(await beta.outcome()).toMatchObject({ ok: true, outcome: 'blur' });
+    await expect.poll(alpha.focus).toEqual({ focused: true, visibility: 'visible' });
+    expect(await beta.focus()).toEqual({ focused: false, visibility: 'hidden' });
+  } finally {
+    await closeBrowser(port, shared);
     await server.close();
   }
 });

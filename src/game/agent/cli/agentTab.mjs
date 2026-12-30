@@ -6,6 +6,7 @@
  * A call talks DevTools Protocol to its own tab alone. Attaching a whole
  * automation client to every tab of a running game took tens of seconds.
  */
+import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ const { positionals, values } = parseArgs({
     agent: { type: 'string' },
     port: { type: 'string', default: '9333' },
     headless: { type: 'boolean', default: false },
+    'no-sandbox': { type: 'boolean', default: false },
     page: { type: 'string', default: 'http://127.0.0.1:5173/online.html' },
     server: { type: 'string', default: 'ws://127.0.0.1:8787' },
     player: { type: 'string' },
@@ -43,28 +45,60 @@ function fail(message) {
   process.exit(1);
 }
 
-/** The browser everyone shares; it runs until closed or interrupted. */
+const answers = () => fetch(`${debugUrl}/json/version`).then(response => response.ok, () => false);
+
+/**
+ * The browser everyone shares; it runs until closed or interrupted. Chromium is
+ * started directly: an automation library that launches it emulates focus in
+ * every tab, and then switching tabs neither blurs nor hides anything.
+ */
 async function runBrowser() {
+  if (await answers()) fail(`Something already listens at ${debugUrl}`);
+  // Only for the path of the Chromium that `npx playwright install` fetched.
   const { chromium } = await import('@playwright/test');
   const profile = await mkdtemp(join(tmpdir(), 'turenki-agent-browser-'));
-  const context = await chromium.launchPersistentContext(profile, {
-    headless: values.headless,
-    viewport: values.headless ? { width: 800, height: 600 } : null,
-    args: [
-      // Loopback only. Anything on this computer can drive the browser through it.
-      `--remote-debugging-port=${values.port}`,
-      // A tab behind another must keep playing.
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-  print({ ready: true, cdp: debugUrl });
-  const close = () => void context.close();
+  const child = spawn(chromium.executablePath(), [
+    // Loopback only, but without authentication: see the document.
+    `--remote-debugging-port=${values.port}`,
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--window-size=1280,900',
+    // Nothing downloaded or updated behind the game's back.
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-default-apps',
+    '--disable-extensions',
+    '--disable-component-extensions-with-background-pages',
+    '--disable-field-trial-config',
+    '--disable-sync',
+    // A tab behind another must keep playing.
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
+    ...(values.headless ? ['--headless=new'] : []),
+    ...(values['no-sandbox'] ? ['--no-sandbox'] : []),
+    'about:blank',
+  ], { stdio: 'ignore' });
+  let exited = false;
+  const gone = new Promise(resolve => child.once('exit', code => {
+    exited = true;
+    resolve(code);
+  }));
+  const close = () => void child.kill();
   process.once('SIGINT', close);
   process.once('SIGTERM', close);
-  await new Promise(resolve => context.once('close', resolve));
-  await rm(profile, { recursive: true, force: true }).catch(() => undefined);
+  const deadline = Date.now() + CALL_TIMEOUT_MS;
+  while (!await answers()) {
+    if (exited || Date.now() > deadline) {
+      child.kill();
+      fail('Chromium did not start. Where it has no usable sandbox (some Linux systems), add --no-sandbox.');
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  print({ ready: true, cdp: debugUrl });
+  await gone;
+  await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
 }
 
 async function tabsOf(agent) {
@@ -168,11 +202,29 @@ const commands = {
   },
 };
 
+/** Closes the shared browser with every tab in it. */
+async function closeBrowser() {
+  const response = await fetch(`${debugUrl}/json/version`).catch(() => fail(`No shared browser at ${debugUrl}`));
+  const { webSocketDebuggerUrl } = await response.json();
+  const socket = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+    // The browser may hang up before it answers.
+    socket.onmessage = resolve;
+    socket.onclose = resolve;
+    socket.onerror = () => reject(new Error('Lost the browser'));
+  });
+  socket.close();
+  print({ ok: true });
+}
+
 if (command === 'browser') {
   await runBrowser();
+} else if (command === 'close') {
+  await closeBrowser();
 } else {
   if (!Object.hasOwn(commands, command ?? '')) {
-    fail(`Usage: agentTab.mjs browser|${Object.keys(commands).join('|')} --agent NAME`);
+    fail(`Usage: agentTab.mjs browser|close|${Object.keys(commands).join('|')} --agent NAME`);
   }
   if (!values.agent) fail('--agent NAME is required');
   await commands[command]();

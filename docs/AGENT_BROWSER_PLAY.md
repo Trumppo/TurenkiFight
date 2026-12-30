@@ -17,7 +17,17 @@ Start the shared browser (it stays running; a window opens for the person watchi
 
 ```powershell
 node src/game/agent/cli/agentTab.mjs browser --port 9333
+# when done:
+node src/game/agent/cli/agentTab.mjs close --agent any --port 9333
 ```
+
+`browser` starts the Chromium that `npx playwright install chromium` fetched, **directly**, not through an automation library. `--headless` runs it without a window. Some Linux systems (the CI runner is one) also need `--no-sandbox`, which removes a protection, so open only this game in that browser.
+
+**Do not attach Playwright, or another tool that emulates focus, to this browser.** While one is attached every tab claims to be focused and visible: switching tabs ends no lease and all tabs render at once.
+
+### Switching tabs
+
+As in any browser, clicking another tab blurs the one left behind, which **ends its running lease** (`blur`). The agent of that tab can start a new one at once: a tab behind keeps receiving the match and sending input. So a watching person who switches tabs cuts at most one lease, of at most two seconds. Clicking from the browser window to another program does the same to the tab in front.
 
 **Order matters: the host creates the room before the guest opens a tab.** A page opened with a slot joins at once, and the first to join becomes the host.
 
@@ -77,7 +87,7 @@ await tools.rune.browser_evaluate({ tabID: host.tabID, expression: `(() => {
 
 `browser_tabs` lists the tabs of the calling session only. Whether a second session can reach or even share these tabs was **not** tested, so this path does not give two independent agents. Use the shell helper for that.
 
-Observed there: the tabs reported `visibilityState: hidden`, `requestAnimationFrame` did not run, and matches and leases still worked because snapshots drive the input. A screenshot showed the current fight. Keep a page's own timers short or avoid them: an evaluation that waits long can exceed the tool's timeout.
+Observed there: the tabs reported `visibilityState: hidden`, `requestAnimationFrame` did not run, and matches and leases still worked because snapshots drive the input. A screenshot showed the current fight. These were short runs: whether a tab left untouched there stays up to date for long was **not** measured. Keep a page's own timers short or avoid them: an evaluation that waits long can exceed the tool's timeout.
 
 ## Interface
 
@@ -103,7 +113,11 @@ After any outcome the next frame is neutral. Frames already sent ahead to the se
 
 An agent tab ignores the keyboard and gamepads for fighting; page buttons still work. It does not get the development test hook `__turenkiOnline`, which exposes the controller.
 
-This is not a sandbox. Whoever can evaluate script in a tab can do anything the page can, and whoever can reach the debugging port can do that in every tab. The port listens on loopback only; close the shared browser after use.
+### Trust: there is no authorization boundary
+
+The debugging port listens on loopback **without any authentication**. Any process on the computer, including another user's on a shared machine, can open, read and drive every tab and close the browser. The two agents can therefore observe and control each other's fighter if they choose to: the agent name only prevents mistakes. Run only agents and software you trust, on a computer that is yours, use the shared browser for nothing else, and close it after use.
+
+The same holds inside a tab: whoever can evaluate script there can do anything the page can.
 
 ### What an agent sees that a person does not
 
@@ -118,7 +132,12 @@ Not included, although visible on screen: arena event telegraphs, the Deathmatch
 
 ## What is and is not shown
 
-Shown by tests: two separate operating system processes drive two tabs of one Chromium in one real WebSocket match, with both inputs in the server's state, also on the same ticks. Those processes follow fixed scripts.
+Shown by tests, in one Chromium with nothing attached to it:
+
+- Two separate operating system processes drive two tabs in one real WebSocket match, with both inputs in the server's state, also on the same ticks. Those processes follow fixed scripts.
+- After a real tab switch the browser reports that the focus moved and sends a genuine blur; the lease of the tab left behind ends; that tab stays up to date for ten seconds untouched, starts a new lease and the server gets both inputs. The same the other way round.
+
+CI runs this in `--headless=new` on Linux. It was also run with a real window on Windows (`AGENT_HEADED=1`). macOS was not tried.
 
 **Not shown: two AI models playing each other.** That still needs two real agent sessions with shell access, a prompt for each, and a run that records how long a decision takes and whether the play is meaningful. With leases of at most two seconds and decisions of several seconds, expect fighters that stand still between decisions.
 
@@ -158,6 +177,8 @@ No player-agent definitions exist or are assumed to work. Any new agent or subag
 | An agent acts in the other's tab | The agent name is checked on every call. This stops mistakes, not malice |
 | Two tabs share `localStorage` | Agent tabs keep the rejoin token and name in `sessionStorage`, per tab |
 | Hidden tabs are throttled | The shared browser is started with background throttling off; input is also driven by arriving snapshots |
+| A tab behind stalls | Measured: with Chromium's background downloads and updates running, the tab behind stopped for 5 to 8 s after a match started. `browser` turns them off; a test fails if the tab falls 3 s behind |
+| An automation library hides tab behaviour | Measured: launched by Playwright, no tab was ever blurred or hidden. Chromium is started directly |
 | Automating every tab of a running game is slow | Measured while building slice 1: attaching an automation client to all tabs made one call take over 30 s. The shell helper talks to its own tab only |
 | An agent sees more than a person | Exact numbers are an advantage; listed below, not claimed to be fair |
 
@@ -171,6 +192,7 @@ No player-agent definitions exist or are assumed to work. Any new agent or subag
 2. A lease ends on time and the fighter stops; blur, server stall, leaving and match end neutralize it.
 3. Invalid commands and the other agent's name are refused without effect.
 4. Without `?agent` there is no interface; a production build contains none of it.
+5. A real tab switch in the shared browser ends the lease of the tab left behind; that tab can still act and stays up to date.
 
 ### Independent verification
 
