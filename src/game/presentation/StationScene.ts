@@ -38,7 +38,9 @@ import {
 import { rankedWinner, rankMatch } from '../simulation/ranking';
 import { DEFAULT_MATCH_MINUTES } from '../simulation/matchOptions';
 import { matchWinnerSide, newSeries, recordMatch, type SeriesState } from '../simulation/series';
-import { seriesHudText, seriesKicker, seriesResultText } from './seriesText';
+import {
+  matchPointCountdown, matchPointSides, playingSides, seriesHudText, seriesKicker, seriesResultText,
+} from './seriesText';
 import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '../simulation/matchStats';
 import { StatsPanel, STATS_KEY, STATS_PAD_BUTTON } from './statsPanel';
 import { PlaytestPanel, playtestEnabled } from './playtestExport';
@@ -1837,7 +1839,8 @@ export class StationScene extends Phaser.Scene {
       const shown = this.series.length > 1 && this.state.phase !== 'lobby';
       hud.seriesStatus.hidden = !shown;
       const text = shown
-        ? seriesHudText(this.series, this.state.phase === 'results', id => this.displayIdentity(id)) : '';
+        ? seriesHudText(this.series, this.state.phase === 'results', id => this.displayIdentity(id), playingSides(this.state))
+        : '';
       if (hud.seriesStatus.textContent !== text) hud.seriesStatus.textContent = text;
     }
     const wave = this.state.mode === 'wave' ? this.state.wave : undefined;
@@ -2072,7 +2075,9 @@ export class StationScene extends Phaser.Scene {
       }
     }
     else if (this.state.phase === 'countdown') {
-      const countdown = countdownStatus(this.state, this.state.mode && MODE_NAMES[this.state.mode]);
+      const countdown = matchPointCountdown(
+        countdownStatus(this.state, this.state.mode && MODE_NAMES[this.state.mode]),
+        matchPointSides(this.series, playingSides(this.state)));
       fullStatusText = countdown.full;
       statusText = compactDesktopHud ? countdown.short : countdown.full;
     }

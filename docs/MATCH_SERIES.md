@@ -16,9 +16,25 @@ and a single-match room sends the same bytes as before.
 ## What players see
 
 - A HUD line: length, the match being played and the score.
+- Match point: when a side is one win short (1 win in a best of 3, 2 in a best of 5), the HUD line starts with
+  `MATCH POINT: P2` and the opening countdown reads `START 3 · MATCH POINT` (the wider status also names the side).
+  One or two sides are named (`PLAYERS` and `ENEMIES` in a wave series), more are counted: `MATCH POINT: 4 SIDES`.
 - The result card: the score after the match. The last match names the series champion, with their fighter and a
   gold card. A wave series that the enemies take is reported without celebration.
 - Online the rematch button reads SEURAAVA OTTELU during a series and UUSI SARJA after it.
+
+## Match point: what it means and where it stops
+
+The mark is a presentation of the score, computed from the wins alone: draws raise the matches played, never a
+side's wins. It is not shown in a single match, a campaign stage, practice or a decided series.
+
+- It is said only of sides with a fighter in the current match. A fighter who is knocked out or disconnected during
+  the match keeps it: it says what the score is, not who can still win.
+- Online the client has no series number per match; it relies on the order of the server's messages. The score is
+  sent before the first snapshot of a match and before `match-end`. A result snapshot can arrive before the new score,
+  so on the result screen match point appears only once `match-end` has arrived.
+- On the result screen it describes the score as it stands. The next match can start without it: the wins of a seat
+  that someone else takes are dropped then, and an absent player is not playing.
 
 ## Online
 
