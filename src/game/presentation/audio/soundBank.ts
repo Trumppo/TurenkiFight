@@ -57,7 +57,10 @@ const AFTER_CHIME = 0.3;
 const called = (layers: readonly Layer[]): readonly Layer[] =>
   [...CALL_CHIME, ...layers.map(layer => ({ ...layer, start: (layer.start ?? 0) + AFTER_CHIME }))];
 
-export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
+/** The ends of the arena passes; they are cut from those below, not written separately. */
+type LeaveCue = 'train-leave' | 'letka-leave' | 'moped-leave' | 'rush-leave';
+
+const RECIPES: Readonly<Record<Exclude<AudioCue, LeaveCue>, CueSound>> = {
   // The four the owner chose.
   hit: { level: 0.22, layers: [
     { source: 'noise', duration: 0.022, gain: 0.55, release: 0.012, filter: { type: 'highpass', frequency: 2200 } },
@@ -376,4 +379,24 @@ export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
     })),
     hiss(1.66, 0.35, bandpass(1600, 0.8, 600), { attack: 0.5, decay: undefined, release: 0.5, seed: 223 }),
   ] },
+};
+
+/** The layers of a pass from `from` seconds on, moved to the start and played a little quieter. */
+const tailOf = (pass: CueSound, from: number, level: number): CueSound => ({
+  level,
+  layers: pass.layers.filter(layer => (layer.start ?? 0) >= from).map(layer => ({ ...layer, start: layer.start! - from })),
+});
+
+const mopedTail = tailOf(RECIPES['moped-pass'], 1.28, 0.12);
+/** The road noise under the convoy, cut to the length of the last engine. */
+const roadNoise: Layer = { ...RECIPES['moped-pass'].layers.find(layer => layer.source === 'noise')!,
+  duration: 0.38, attack: 0.02, release: 0.2 };
+
+export const CUE_SOUNDS: Readonly<Record<AudioCue, CueSound>> = {
+  ...RECIPES,
+  // Heard once as the art of an arena event drives out; each is over within half a second.
+  'train-leave': tailOf(RECIPES['train-pass'], 1.35, 0.12),
+  'letka-leave': tailOf(RECIPES['letka-stomp'], 1.62, 0.13),
+  'moped-leave': { level: mopedTail.level, layers: [...mopedTail.layers, roadNoise] },
+  'rush-leave': tailOf(RECIPES['rush-feet'], 1.61, 0.11),
 };

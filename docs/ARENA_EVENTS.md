@@ -27,8 +27,9 @@ and a knockout by an event credits nobody and counts as a death.
 - Picture: the band on the floor turns yellow and blinks with arrows in the direction of travel, and a
   label counts down (`ARENA: TRACK EDGE · TRAIN 4S`). While it is dangerous the band is red and a
   fighter losing health frames the picture in red.
-- Sound: one call per event (horn, accordion, engines) and one as it passes (rails, stomping, mopeds).
-  All are synthesized here; the mute and volume controls apply.
+- Sound: one call per event (horn, accordion, engines), then the pass (rails, stomping, mopeds) as the
+  art drives in and the end of the pass as it drives out ([below](#sound)). All are synthesized here;
+  the mute and volume controls apply.
 - Reduced motion: no blinking or travelling; the art stands still, where it would otherwise stop, for
   exactly the dangerous time.
 
@@ -53,6 +54,29 @@ rush behave the same way; K-kauppa's shelf has no moving art.
   70 % opacity and the lane's two edges are drawn again over them.
 - Everything is computed from the match tick (`eventArtX`), so the local and the online game draw the
   same picture at the same tick.
+
+## Sound
+
+Task `ARENA-PASS-SOUND`, presentation only. Sounds start on the same match ticks as the picture
+(`eventSoundAt`), each at most once per event:
+
+| Sound | May start on | Station, work hall, Mesku, school yard |
+| --- | --- | --- |
+| Call | First warning tick, until the art starts in | `train-horn`, `letka-call`, `moped-buzz`, `school-bell` |
+| Pass | The tick the art starts in (30 before the danger), until it starts out | `train-pass`, `letka-stomp`, `moped-pass`, `rush-feet` |
+| Leaving | The tick the art starts out, for the next 15 | `train-leave`, `letka-leave`, `moped-leave`, `rush-leave` |
+
+- A leaving sound is not a new recording or tune: it is the last layers of its own pass, a little
+  quieter and at most half a second long (`moped-leave` also keeps the road noise, cut short).
+- Before this task the pass started on the first dangerous tick and the way out was silent.
+- Each sound is over before the next one of the event may start. K-kauppa keeps its one bell.
+- Someone who arrives in the middle of an event hears only what is still going on. A pass started late
+  is not followed by the leaving sound while it is still playing. A call started on the last ticks
+  before the art starts in can ring on under the pass.
+- A part that went by unseen (a hidden page, a long stall) is not caught up on, and muted or hidden
+  sounds are dropped, not queued.
+- The boundaries are match ticks, so the local and the online game agree; online a snapshot can make a
+  sound start a few ticks late. Reduced motion and the FX level do not change the sounds.
 
 ## Bots
 
@@ -79,6 +103,8 @@ events.
 - `arena-events.test.ts`: rules, switch, wire and room (a change takes READY back and reaches everyone).
 - `arena-events-matches.test.ts`: every mode on every arena, on and off: ends, repeats, replays.
 - `arena-events-art.test.ts`: the arrival and departure ticks, both directions, reduced motion.
+- `arenaTelegraph.test.ts`: the sounds' ticks at every tick and from 20 and 30 Hz snapshots, joining
+  mid event; `sound-n6.test.ts`: the leaving sounds, one at a time, mute, hidden page, no nodes left.
 - `browser/arenaEvents.spec.ts`: warning and art, local against online, screenshots.
   `browser/arenaEventsSwitch.spec.ts`: the lobby option changes the played match; the online change as
   a second player sees it.

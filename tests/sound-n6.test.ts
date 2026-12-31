@@ -3,13 +3,16 @@ import { AudioDirector } from '../src/game/presentation/audio/audioDirector';
 import { CueBridge, cueForGameEvent, type AudioCue } from '../src/game/presentation/audio/cueBridge';
 import { CUE_LIMITS, VOICE_CAPS, type CuePriority } from '../src/game/presentation/audio/mixLevels';
 import { CUE_SOUNDS } from '../src/game/presentation/audio/soundBank';
+import { EVENT_ARRIVAL_TICKS, EVENT_DEPARTURE_TICKS, EVENT_SKINS } from '../src/game/presentation/arenaTelegraph';
 import { resultCue } from '../src/game/presentation/audio/resultCue';
 import { cueSeconds, VoiceLimiter } from '../src/game/presentation/audio/voiceLimiter';
 import { BODY_THROW_TICKS } from '../src/game/simulation/bodyThrow';
 import { GUARD_TICKS } from '../src/game/simulation/closeCombat';
-import { createState, step } from '../src/game/simulation/step';
+import { ARENA_RULES } from '../src/game/simulation/arenas';
+import { createState, step, TICK_RATE } from '../src/game/simulation/step';
 import type { Fighter, GameState, PlayerInput } from '../src/game/simulation/types';
-import { unlockedDirector } from './fakeAudio';
+import { unlockedDirector, type Source } from './fakeAudio';
+import { soundTelegraph } from './fakeTelegraphScene';
 
 const ALL_CUES = Object.keys(CUE_SOUNDS) as AudioCue[];
 
@@ -213,6 +216,80 @@ describe('mix', () => {
     for (let fighter = 0; fighter < 8; fighter++) director.playCue('knockdown');
     expect(starts()).toHaveLength(1);
     expect(director.settings).toEqual({ muted: false, volume: 0.55 });
+    director.dispose();
+  });
+});
+
+describe('arena event sounds', () => {
+  const moving = ['station', 'tyovaentalo', 'mesku', 'koulu'] as const;
+
+  it('cuts each leaving sound from the end of its own pass', () => {
+    for (const arena of moving) {
+      const { activeCue, leaveCue } = EVENT_SKINS[arena];
+      const pass = CUE_SOUNDS[activeCue!];
+      const leave = CUE_SOUNDS[leaveCue!];
+      expect(leave.level, arena).toBeLessThan(pass.level);
+      // The same synthesis: only the moment, and the length of the road noise, differ.
+      const voice = ({ start, duration, attack, release, ...rest }: (typeof pass.layers)[number]) => JSON.stringify(rest);
+      const voices = new Set(pass.layers.map(voice));
+      for (const layer of leave.layers) expect(voices.has(voice(layer)), `${arena} ${voice(layer)}`).toBe(true);
+    }
+  });
+
+  it('fits the sounds of an event one after another between the ticks of its picture', () => {
+    for (const arena of moving) {
+      const { warningCue, activeCue, leaveCue } = EVENT_SKINS[arena];
+      const { warningTicks, activeTicks } = ARENA_RULES[arena].hazard!;
+      expect(cueSeconds(warningCue), arena).toBeLessThanOrEqual((warningTicks - EVENT_ARRIVAL_TICKS) / TICK_RATE);
+      // From the art starting in to it starting out.
+      expect(cueSeconds(activeCue!), arena)
+        .toBeLessThanOrEqual((EVENT_ARRIVAL_TICKS + activeTicks - EVENT_DEPARTURE_TICKS) / TICK_RATE);
+      expect(cueSeconds(leaveCue!), arena).toBeLessThanOrEqual(EVENT_DEPARTURE_TICKS / TICK_RATE);
+    }
+  });
+
+  /** Plays `cycles` events of an arena through a director, on an audio clock that follows the ticks. */
+  async function events(arena: typeof moving[number], cycles: number, before?: 'muted' | 'hidden') {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+    const { context, director } = await unlockedDirector({ visibilityTarget: page });
+    if (before === 'muted') director.setMuted(true);
+    if (before === 'hidden') { page.visibilityState = 'hidden'; page.dispatchEvent(new Event('visibilitychange')); }
+    const telegraph = soundTelegraph(cue => director.playCue(cue));
+    const ringing: Source[] = [];
+    let most = 0;
+    for (let tick = 0; tick < cycles * ARENA_RULES[arena].hazard!.periodTicks; tick++) {
+      context.currentTime = tick / TICK_RATE;
+      // A source ends when its buffer has run out.
+      for (const source of ringing.splice(0)) {
+        if (source.startAt! + source.buffer!.duration > context.currentTime) ringing.push(source);
+        else source.onended?.(new Event('ended'));
+      }
+      const played = context.effects().length;
+      telegraph.update(tick, true, arena === 'station' ? undefined : arena);
+      ringing.push(...context.effects().slice(played));
+      most = Math.max(most, ringing.length);
+    }
+    return { context, director, page, telegraph, ringing, most };
+  }
+
+  it.each(moving)('%s: plays one event sound at a time and keeps no node afterwards', async arena => {
+    const { context, director, ringing, most } = await events(arena, 4);
+    expect(context.effects()).toHaveLength(12);
+    expect(context.effects().every(source => !source.loop)).toBe(true);
+    expect(most).toBe(1);
+    expect(ringing).toEqual([]);
+    expect(director.activeVoiceCount).toBe(0);
+    expect(context.effects().every(source => source.disconnected)).toBe(true);
+    director.dispose();
+  });
+
+  it.each(['muted', 'hidden'] as const)('is silent while %s, with nothing queued for later', async state => {
+    const { context, director, page, telegraph } = await events('station', 1, state);
+    expect(context.effects()).toHaveLength(0);
+    if (state === 'muted') director.setMuted(false);
+    else { page.visibilityState = 'visible'; page.dispatchEvent(new Event('visibilitychange')); await Promise.resolve(); }
+    telegraph.update(ARENA_RULES.station.hazard!.periodTicks - 1, true);
+    expect(context.effects()).toHaveLength(0);
     director.dispose();
   });
 });
