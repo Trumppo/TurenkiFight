@@ -1,0 +1,51 @@
+/* TITLE-SCREEN-POLISH prototypes, selected by ?title=a|b|c (titleVariant.ts). Presentation only.
+   Every animation sits behind prefers-reduced-motion: no-preference, so reduced motion shows
+   a still frame: the train and sparks are placed statically, the sprites at frame 0. */
+
+.onboarding[data-title-variant] .onboarding-panel { position: relative; z-index: 1; }
+.tv-decor { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+
+/* a: dusk train */
+.tv-train { position: absolute; top: 2px; left: 30%; width: 128px; height: 36px; }
+.tv-ember { display: none; position: absolute; left: var(--x); top: -8px; width: 4px; height: 4px; background: var(--c); }
+
+/* b: marquee */
+.onboarding[data-title-variant="b"] { background-image: url('/assets/title/turenkifight-splash.svg'); background-color: #172536; background-size: cover; background-position: center; }
+.onboarding[data-title-variant="b"]::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(10, 8, 20, .22) 0 1px, transparent 1px 3px); }
+.onboarding[data-title-variant="b"] .onboarding-title { padding: .08em .3em .12em; border: 4px solid #ffc76d; background: #1d1a33cc; box-shadow: 0 0 0 4px #1d1a33, 0 0 0 8px #ffc76d55; text-shadow: 0 0 .12em #ff9c5b, .035em .035em #452c42; }
+.onboarding[data-title-variant="b"] .onboarding-menu :is(button,a) { background-color: #1d1a33; box-shadow: 0 6px 0 #0d0b18; }
+.onboarding[data-title-variant="b"] .onboarding-menu :is(button,a):is(:focus,:hover) { border-color: #ffc76d; background-color: #2a2546; }
+.tv-star { position: absolute; left: var(--x); top: var(--y); width: 2px; height: 2px; background: #fff0c8; }
+.tv-prompt { position: absolute; left: 0; right: 0; bottom: 8px; width: max-content; margin: 0 auto; padding: 4px 10px; background: #172536; color: #ffc76d; font: 700 14px/1 ui-monospace, monospace; letter-spacing: .2em; }
+
+/* c: duel */
+.tv-fighter { position: absolute; bottom: 0; width: 160px; height: 112px; background: url('/assets/fighters/p1.png') 0 0 / 1280px 1008px no-repeat; image-rendering: pixelated; }
+.tv-fighter-left { left: 0; }
+.tv-fighter-right { right: 0; background-image: url('/assets/fighters/p2.png'); transform: scaleX(-1); }
+.tv-spark { display: none; position: absolute; left: 50%; top: 66%; width: 32px; height: 32px; transform: translate(-50%, -50%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding[data-title-variant="a"] .tv-train { left: 0; animation: tv-a-train 22s steps(56) infinite; }
+  .onboarding[data-title-variant="a"] .tv-ember { display: block; animation: tv-fall 9s steps(12) infinite; animation-delay: var(--d); }
+  .onboarding[data-title-variant="a"] .onboarding-title span { animation: tv-a-shimmer 3s steps(1) infinite; }
+  .onboarding[data-title-variant="a"] .onboarding-menu :is(button,a):focus { animation: tv-a-blink 1s steps(1) infinite; }
+
+  .onboarding[data-title-variant="b"] .onboarding-title { animation: tv-b-flicker 6s linear infinite; }
+  .onboarding[data-title-variant="b"] .tv-star { animation: tv-b-twinkle 4s steps(1) infinite; animation-delay: var(--d); }
+  .onboarding[data-title-variant="b"] .tv-prompt { animation: tv-b-blink 1.2s steps(1) infinite; }
+
+  .onboarding[data-title-variant="c"] .tv-fighter { animation: tv-c-idle .9s steps(6) infinite; }
+  .onboarding[data-title-variant="c"] .tv-spark { display: block; animation: tv-c-clash 2.4s steps(4) infinite; }
+  .onboarding[data-title-variant="c"] .onboarding-title { animation: tv-c-shake 2.4s linear infinite; }
+}
+
+@keyframes tv-a-train { from { transform: translateX(-140px); } to { transform: translateX(calc(100vw + 10px)); } }
+@keyframes tv-fall { from { transform: translateY(0); } to { transform: translateY(calc(100vh + 16px)); } }
+@keyframes tv-a-shimmer { 0% { color: #fff0c8; } 33% { color: #ffc76d; } 66% { color: #f89770; } }
+@keyframes tv-a-blink { 0% { border-color: #fff0c8; } 50% { border-color: #ffc76d; } }
+@keyframes tv-b-flicker { 0%, 30%, 32%, 60%, 62%, 100% { opacity: 1; } 31% { opacity: .35; } 61% { opacity: .6; } }
+@keyframes tv-b-twinkle { 0% { opacity: 1; } 50% { opacity: .25; } 100% { opacity: 1; } }
+@keyframes tv-b-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0; } }
+@keyframes tv-c-idle { to { background-position: -960px 0; } }
+@keyframes tv-c-clash { 0% { transform: translate(-50%, -50%) scale(0); opacity: 0; } 10% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; } 40% { transform: translate(-50%, -50%) scale(.75); opacity: 1; } 60%, 100% { transform: translate(-50%, -50%) scale(0); opacity: 0; } }
+@keyframes tv-c-shake { 0%, 88%, 94%, 100% { transform: translate(0, 0); } 90% { transform: translate(-3px, 1px); } 92% { transform: translate(3px, -1px); } }
