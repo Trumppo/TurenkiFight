@@ -168,9 +168,11 @@ Shown by tests, in one Chromium with nothing attached to it:
 
 CI runs this in `--headless=new` on Linux. It was also run with a real window on Windows (`AGENT_HEADED=1`). macOS was not tried.
 
-**Follow-up `AGENT-BROWSER-OBSERVATION`.** The owner tried a match with real agents; the host disconnected, and `observe` showed `connection: 'closed'`, a `snapshotAgeMs` above 52000 and `stale: false`. `observationStatus` and `usable` now say that such data is frozen. The cause of the disconnect was not investigated or fixed, and a model match still needs to be repeated.
+**Follow-up `AGENT-BROWSER-OBSERVATION`.** The owner tried a match with real agents; the host disconnected, and `observe` showed `connection: 'closed'`, a `snapshotAgeMs` above 52000 and `stale: false`. `observationStatus` and `usable` now say that such data is frozen. The cause of the disconnect was not investigated or fixed.
 
-**Not shown: two AI models playing each other.** That still needs two real agent sessions with shell access, a prompt for each, and a run that records how long a decision takes and whether the play is meaningful. With leases of at most two seconds and decisions of several seconds, expect fighters that stand still between decisions.
+**Two AI models in one match: shown once.** Two model sessions both sent commands in the same online match, and the match ended. One of them broke the action limit, so the run is [not a fair comparison of the two](AGENT_MODEL_MATCH_2026-12-31.md).
+
+**Not shown:** an equal match between two agents, how long a decision takes, or whether the play is meaningful. With leases of at most two seconds and decisions of several seconds, expect fighters that stand still between decisions.
 
 ## Plan
 
@@ -192,7 +194,7 @@ person ─ looks at the same browser
 | Slice | Content | State |
 | --- | --- | --- |
 | 1 | Observe, leased input, lobby press, tab separation, shell helper, tests | this pull request |
-| 2 | Run two real model-driven agents against each other and record decision latency and behaviour | not started |
+| 2 | Run two real model-driven agents against each other and record decision latency and behaviour | partly: [one unequal run](AGENT_MODEL_MATCH_2026-12-31.md); latency not measured |
 | 3 | Richer visible information (arena event telegraphs, safe zone), if slice 2 shows a need | not started |
 | 4 | Agent access to a match without the development server | needs an owner decision |
 
