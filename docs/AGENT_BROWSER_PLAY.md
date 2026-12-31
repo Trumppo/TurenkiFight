@@ -100,6 +100,33 @@ Observed there: the tabs reported `visibilityState: hidden`, `requestAnimationFr
 | `release(name)` | Ends the running lease |
 | `pressStart(name)` | What Start on a gamepad does: READY, HOST START or play again |
 
+### Can the observation be trusted?
+
+Read `usable` before deciding anything from the match fields. After a connection is lost the page keeps the last fight it received, so `phase` can still read `fighting`.
+
+| `observationStatus` | When | `usable` |
+| --- | --- | --- |
+| `none` | No snapshot: before joining, in the lobby, after a match start and before its first snapshot, after leaving | `false` |
+| `live` | `connection` is `running` and the last snapshot is at most 3 s old | `true` |
+| `delayed` | `connection` is `running`, a snapshot is held, and nothing has arrived for over 3 s | `false` |
+| `frozen` | A snapshot is held and `connection` is no longer `running` (`ended`, `closed`, `error`). It will not be updated on this connection; a rematch or a new join starts over | `false` |
+
+The other fields of an observation that sound alike:
+
+- `stale` (boolean) is the controller's own flag and means only `connection` is `running` and over 3 s have passed since the last snapshot, or since the match start if none has arrived. It is `false` on a closed connection however old the data is.
+- `snapshotAgeMs` keeps growing on a closed connection; `null` when there is nothing to measure from.
+- `you`, `protected`, `specialReady`, `eliminated` and the `you` of a fighter describe the held data, and are as old as it is.
+
+Limits of `usable`:
+
+- It is not permission to act. `act` also needs `phase` `fighting`; during the countdown an observation is `live` and `act` answers `not-fighting`.
+- It speaks of the moment of the call. A decision takes seconds, and the connection may be lost meanwhile.
+- It measures when a snapshot last arrived, not whether the match moves: a server that repeats the same tick still reads `live`. Compare `tick` between observations to see that.
+- A connection that died silently reads `live` for up to 3 s.
+- With `ended`, `result` is still the server's final result, although `usable` is `false`.
+
+Why a connection was closed is in `message`. These fields only report it; they do not prevent or recover a disconnect.
+
 Command: `{ seq, match, basedOnTick, ticks, input, maxAgeTicks? }`.
 
 - `input`: only `moveX`, `moveY` (-1, 0, 1) and `jump`, `punch`, `kick`, `jumpkick` (true/false); omitted means neutral. Punch+kick throws, punch+jump guards, kick+jump is the special.
@@ -138,6 +165,8 @@ Shown by tests, in one Chromium with nothing attached to it:
 - After a real tab switch the browser reports that the focus moved and sends a genuine blur; the lease of the tab left behind ends; that tab stays up to date for ten seconds untouched, starts a new lease and the server gets both inputs. The same the other way round.
 
 CI runs this in `--headless=new` on Linux. It was also run with a real window on Windows (`AGENT_HEADED=1`). macOS was not tried.
+
+**Follow-up `AGENT-BROWSER-OBSERVATION`.** The owner tried a match with real agents; the host disconnected, and `observe` showed `connection: 'closed'`, a `snapshotAgeMs` above 52000 and `stale: false`. `observationStatus` and `usable` now say that such data is frozen. The cause of the disconnect was not investigated or fixed, and a model match still needs to be repeated.
 
 **Not shown: two AI models playing each other.** That still needs two real agent sessions with shell access, a prompt for each, and a run that records how long a decision takes and whether the play is meaningful. With leases of at most two seconds and decisions of several seconds, expect fighters that stand still between decisions.
 

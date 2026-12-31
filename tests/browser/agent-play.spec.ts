@@ -303,6 +303,36 @@ test('a real tab switch ends the lease of the tab left behind, which can still a
   }
 });
 
+test('a guest whose host leaves mid-fight is told its observation is frozen', async ({ baseURL }) => {
+  test.setTimeout(150_000);
+  const server = await match();
+  const port = await freePort();
+  let shared: ChildProcess | null = null;
+  try {
+    shared = await sharedBrowser(port);
+    const { alpha, beta } = await startFight(server, port, `${baseURL}/online.html`);
+    expect(await cli<Seen>(port, 'beta', 'observe'))
+      .toMatchObject({ connection: 'running', observationStatus: 'live', usable: true });
+
+    await alpha.evaluate(`(document.querySelector('#online-leave').click(), true)`);
+    await expect.poll(async () => (await beta.observe()).connection, LINK).toBe('closed');
+
+    // The last fight is still there, and the controller's `stale` stays false.
+    const seen = await cli<Seen>(port, 'beta', 'observe');
+    expect(seen).toMatchObject({
+      connection: 'closed', stale: false, phase: 'fighting', observationStatus: 'frozen', usable: false,
+    });
+    expect(await cli<Acted>(port, 'beta', 'act', '--from', `${seen.seq}:${seen.match}:${seen.tick}`, '--move-x=1'))
+      .toEqual({ ok: false, reason: 'not-fighting' });
+    // The one who left dropped its data.
+    expect(await cli<Seen>(port, 'alpha', 'observe'))
+      .toMatchObject({ connection: 'closed', tick: null, observationStatus: 'none', usable: false });
+  } finally {
+    await closeBrowser(port, shared);
+    await server.close();
+  }
+});
+
 test('the agent interface is off without ?agent and absent from a production build', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/online.html');

@@ -169,6 +169,59 @@ describe('agent observation', () => {
     expect(control.observe('alpha')).toMatchObject({ lobby: { seats: ['P1', 'P2'] } });
   });
 
+  it.each([
+    // connection, snapshot received, age ms, controller stale -> status, usable
+    ['idle', false, null, false, 'none', false],
+    ['connecting', false, null, false, 'none', false],
+    ['joined', false, null, false, 'none', false],
+    ['running', false, 100, false, 'none', false],
+    ['running', false, 3001, true, 'none', false],
+    ['running', true, 100, false, 'live', true],
+    ['running', true, 3001, true, 'delayed', false],
+    ['ended', true, 100, false, 'frozen', false],
+    ['closed', true, 52_000, false, 'frozen', false],
+    ['error', true, 100, false, 'frozen', false],
+    ['closed', false, null, false, 'none', false],
+  ] as const)('says how far to trust it: %s, snapshot %s, age %s',
+    (connection, received, age, stale, observationStatus, usable) => {
+      const state: GameState = createState(['P1', 'P2']);
+      state.phase = 'fighting';
+      const source = {
+        status: { state: connection, message: 'm' },
+        playerId: 'P1',
+        latestState: () => received ? state : null,
+        lobbyState: {
+          requiredPlayerIds: [], playerIds: [], readyPlayerIds: [], botPlayerIds: [], hostPlayerId: null,
+          mode: 'score-brawl', arena: 'station',
+        },
+        matchResult: null,
+        identities: new Map(),
+        linkInfo: () => ({ lastSnapshotAgeMs: age, stale }),
+      } as unknown as AgentSource;
+      const seen = new AgentControl('alpha', source).observe('alpha');
+      // As the shell helper receives it.
+      const printed = JSON.parse(JSON.stringify(seen)) as Record<string, unknown>;
+      expect(printed).toMatchObject({
+        observationStatus, usable, connection, stale, snapshotAgeMs: age,
+        phase: received ? 'fighting' : null,
+      });
+    });
+
+  it.each([
+    ['closed', false, 'frozen', 'not-fighting'],
+    ['error', false, 'frozen', 'not-fighting'],
+    ['ended', false, 'frozen', 'not-fighting'],
+    ['running', true, 'delayed', 'link-stale'],
+  ])('refuses a command built from unusable data: %s', async (state, stale, observationStatus, reason) => {
+    const { control, link, command, frames } = setup();
+    link.state = state;
+    link.stale = stale;
+    control.statusChanged();
+    expect(control.observe('alpha')).toMatchObject({ observationStatus, usable: false, phase: 'fighting' });
+    await expect(control.act('alpha', command({ moveX: 1 }))).resolves.toEqual({ ok: false, reason });
+    expect(frames(1)).toEqual([neutral]);
+  });
+
   it('exposes functions only', () => {
     const { control } = setup();
     const target: { __turenkiAgent?: Record<string, unknown> } = {};

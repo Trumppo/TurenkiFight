@@ -17,6 +17,27 @@ export type AgentSource = Pick<OnlineMatchController,
 
 const MAX_OBJECTS = 16;
 
+/**
+ * Whether the match data in an observation can still be acted on.
+ * `stale` in the same object is narrower: the controller raises it only while
+ * running, so it stays false for data left over from a closed connection.
+ */
+export type AgentObservationStatus =
+  /** No snapshot: the match fields are empty or come from the lobby. */
+  | 'none'
+  /** Running, and the last snapshot arrived recently enough. */
+  | 'live'
+  /** Running, but no snapshot for too long. */
+  | 'delayed'
+  /** Kept from before the connection left `running`. */
+  | 'frozen';
+
+function observationStatus(running: boolean, received: boolean, stale: boolean): AgentObservationStatus {
+  if (!received) return 'none';
+  if (!running) return 'frozen';
+  return stale ? 'delayed' : 'live';
+}
+
 /** The pose a viewer sees, never the frame counters behind it. */
 function visibleAction(fighter: Fighter): string {
   if (fighter.eliminated || fighter.koTimer) return 'ko';
@@ -34,7 +55,11 @@ export function observeMatch(source: AgentSource) {
   const link = source.linkInfo();
   const result = source.matchResult;
   const you = source.playerId || null;
+  const freshness = observationStatus(status.state === 'running', state !== null, link.stale);
   return {
+    observationStatus: freshness,
+    /** True for `live` only. Says nothing about the phase: `act` also needs `fighting`. */
+    usable: freshness === 'live',
     connection: status.state,
     message: status.message,
     you,
