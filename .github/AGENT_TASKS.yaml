@@ -3585,7 +3585,8 @@ tasks:
     title: Animated start screen with a dusk train on rails behind the two-fighter duel as the default title
     assigned_role: graphics-session
     session_id: graphics-title-screen
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/315
     priority: P2
     branch: graphics/title-screen-variants
     specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
