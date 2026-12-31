@@ -10,9 +10,15 @@ import type { GameState } from '../src/game/simulation/types';
 /** The match one tick before its clock runs out, so `step` itself ends and judges it. */
 function lastTick(match: CampaignMatch): GameState {
   const state = createState({ ...match.setup, phase: 'fighting' });
+  // As after the countdown and all but one tick of the fight.
+  state.tick = COUNTDOWN_TICKS + state.remainingTicks - 1;
   state.remainingTicks = 1;
   return state;
 }
+
+/** A match set up differently from the token, played to the end of its own clock. */
+const otherMatch = (match: CampaignMatch, change: Partial<CampaignMatch['setup']>): GameState =>
+  result({ ...match, setup: { ...match.setup, ...change } }, 'win');
 
 const end = (state: GameState): GameState => step(state, []);
 
@@ -117,10 +123,11 @@ describe('campaign progression', () => {
   });
 
   it('counts a wave that ran out of time as a loss, whatever the score', () => {
-    const match = campaignMatch(atStage(2))!;
+    const campaign = atStage(2);
+    const match = campaignMatch(campaign)!;
     const state = lastTick(match);
     state.fighters[0]!.score = 9000;
-    expect(recordCampaignMatch(atStage(2), match, end(state)).outcome).toBe('loss');
+    expect(recordCampaignMatch(campaign, match, end(state)).outcome).toBe('loss');
   });
 
   it('keeps the mode rule of a draw when the player is out and the bots tie on time', () => {
@@ -165,8 +172,8 @@ describe('campaign refuses results that are not its own', () => {
   it('refuses a match of another stage', () => {
     const later = campaignMatch(atStage(1))!;
     expect(() => recordCampaignMatch(newCampaign(), later, result(later, 'win'))).toThrow('current campaign match');
-    const first = campaignMatch(newCampaign())!;
-    expect(() => recordCampaignMatch(newCampaign(), first, result(later, 'win'))).toThrow('does not fit');
+    const campaign = newCampaign();
+    expect(() => recordCampaignMatch(campaign, campaignMatch(campaign)!, result(later, 'win'))).toThrow('does not fit');
   });
 
   it('refuses a match that has not ended', () => {
@@ -185,8 +192,101 @@ describe('campaign refuses results that are not its own', () => {
       { arena: 'mesku' }, { botDifficulty: 'easy' }, { items: false }, { hazards: false },
     ];
     for (const change of changes) {
-      const other = result({ ...match, setup: { ...match.setup, ...change } }, 'win');
-      expect(() => recordCampaignMatch(campaign, match, other), JSON.stringify(change)).toThrow('does not fit');
+      expect(() => recordCampaignMatch(campaign, match, otherMatch(match, change)), JSON.stringify(change))
+        .toThrow('does not fit');
+    }
+  });
+
+  it('refuses a match played with another length on every stage', () => {
+    for (let index = 0; index < CAMPAIGN_STAGES.length; index++) {
+      const campaign = atStage(index);
+      const match = campaignMatch(campaign)!;
+      for (const durationMinutes of [1, 3] as const) {
+        expect(() => recordCampaignMatch(campaign, match, otherMatch(match, { durationMinutes })),
+          `stage ${index}, ${durationMinutes} min`).toThrow('stage clock');
+      }
+      // Two minutes spelled out is the stage's own length.
+      expect(recordCampaignMatch(campaign, match, otherMatch(match, { durationMinutes: 2 })).outcome).toBe('win');
+    }
+    const short = newCampaign([{ ...CAMPAIGN_STAGES[0]!, durationMinutes: 1 }]);
+    const match = campaignMatch(short)!;
+    expect(() => recordCampaignMatch(short, match, otherMatch(match, { durationMinutes: undefined })))
+      .toThrow('stage clock');
+    expect(recordCampaignMatch(short, match, result(match, 'win')).outcome).toBe('win');
+  });
+
+  it('refuses a match that skipped the countdown', () => {
+    const campaign = newCampaign();
+    const match = campaignMatch(campaign)!;
+    const state = createState({ ...match.setup, phase: 'fighting' });
+    state.remainingTicks = 1;
+    state.fighters[0]!.score = 100;
+    expect(() => recordCampaignMatch(campaign, match, end(state))).toThrow('stage clock');
+  });
+
+  it('accepts only the token it issued, not a copy or a rewritten one', () => {
+    const campaign = newCampaign();
+    const match = campaignMatch(campaign)!;
+    expect(campaignMatch(campaign)).toBe(match);
+    const rewritten = { ...match, setup: { ...match.setup, durationMinutes: 1 as const } };
+    for (const forged of [{ ...match }, rewritten, structuredClone(match)]) {
+      expect(() => recordCampaignMatch(campaign, forged, result(forged, 'win'))).toThrow('current campaign match');
+    }
+    expect(recordCampaignMatch(campaign, match, result(match, 'win')).outcome).toBe('win');
+  });
+
+  it('refuses the token of an earlier attempt and of another campaign', () => {
+    const campaign = newCampaign();
+    const first = campaignMatch(campaign)!;
+    const retry = recordCampaignMatch(campaign, first, result(first, 'loss')).campaign;
+    const second = campaignMatch(retry)!;
+    expect(second).not.toBe(first);
+    expect(() => recordCampaignMatch(retry, first, result(first, 'win'))).toThrow('current campaign match');
+    // A campaign started again looks the same, but the abandoned one's match is not its own.
+    const restarted = newCampaign();
+    expect(campaignMatch(restarted)).toEqual(first);
+    expect(() => recordCampaignMatch(restarted, first, result(first, 'win'))).toThrow('current campaign match');
+    expect(recordCampaignMatch(retry, second, result(second, 'win')).campaign.stage).toBe(1);
+  });
+});
+
+describe('campaign values cannot be changed', () => {
+  const full = (): CampaignStage =>
+    ({ id: 'a', mode: 'deathmatch', arena: 'kkauppa', bots: 1, durationMinutes: 1, botDifficulty: 'easy' });
+
+  it('keeps its own copy of the stage definitions', () => {
+    const stage = full();
+    const source = [stage];
+    const campaign = newCampaign(source);
+    const before = structuredClone([campaign, campaignMatch(campaign)]);
+    Object.assign(stage, { id: 'b', mode: 'wave', arena: 'mesku', bots: 7, durationMinutes: 3, botDifficulty: 'hard' });
+    source.push(full());
+    source.shift();
+    expect([campaign, campaignMatch(campaign)]).toEqual(before);
+    expect(campaign.stages).toEqual([full()]);
+  });
+
+  it('is frozen all the way down, the default stages included', () => {
+    const campaign = atStage(2);
+    const match = campaignMatch(campaign)!;
+    const lost = record(campaign, 'loss').campaign;
+    const values: object[] = [
+      CAMPAIGN_STAGES, ...CAMPAIGN_STAGES, newCampaign([full()]).stages[0]!,
+      newCampaign(), campaign, campaign.stages, ...campaign.stages, lost,
+      match, match.setup, match.setup.ids!, match.setup.teams!, match.botIds,
+    ];
+    for (const value of values) expect(Object.isFrozen(value), JSON.stringify(value)).toBe(true);
+    expect(() => Object.assign(campaign.stages[0]!, { mode: 'wave' })).toThrow(TypeError);
+    expect(() => (CAMPAIGN_STAGES as CampaignStage[]).pop()).toThrow(TypeError);
+    expect(() => match.setup.ids!.push('P4')).toThrow(TypeError);
+  });
+
+  it('drops fields it does not know and refuses values it could not check', () => {
+    const extra = { ...full(), nested: { a: 1 } };
+    expect(newCampaign([extra]).stages[0]).toEqual(full());
+    for (const bad of [{ id: ['a'] }, { id: '' }, { arena: ['mesku'] }, { arena: '' }, { durationMinutes: 0 },
+      { botDifficulty: 'normal' }, { botDifficulty: '' }]) {
+      expect(() => newCampaign([{ ...full(), ...bad } as unknown as CampaignStage]), JSON.stringify(bad)).toThrow();
     }
   });
 });
@@ -213,6 +313,9 @@ describe('campaign played by bots', () => {
       const recorded = recordCampaignMatch(campaign, match, finished);
       expect(recorded.campaign.stage, match.stageId).toBe(index + (recorded.outcome === 'win' ? 1 : 0));
       expect(recordCampaignMatch(campaign, match, play(match, 1))).toEqual(recorded);
+      // The clock check holds for real matches: another length is refused.
+      const short = play({ ...match, setup: { ...match.setup, durationMinutes: 1 } }, 1);
+      expect(() => recordCampaignMatch(campaign, match, short), match.stageId).toThrow('stage clock');
     }
   }, 60_000);
 });

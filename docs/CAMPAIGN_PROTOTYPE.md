@@ -14,7 +14,9 @@ approved. Merging is not acceptance.
 
 The player is `P1`; in wave mode P1 is the `players` team and the bots are the `enemies`. Every match has the
 two-minute clock, normal bots, items and arena events. Stages are data (`CAMPAIGN_STAGES`), so changing the order,
-mode, arena, bot count, length or bot skill needs no new code.
+mode, arena, bot count, length or bot skill needs no new code. `newCampaign` copies the known fields and freezes
+them, so changing the source data later does not change a running campaign. Campaign values and match tokens are
+frozen.
 
 ## Progression
 
@@ -30,16 +32,41 @@ mode, arena, bot count, length or bot skill needs no new code.
 let campaign = newCampaign();
 const match = campaignMatch(campaign)!;          // null once the campaign is won
 let state = createState({ ...match.setup });     // add archetypes/specials for costumes
-// ... play; match.botIds get botInput ...
+// ... play with step(); match.botIds get botInput ...
 ({ campaign } = recordCampaignMatch(campaign, match, state, events));
 ```
 
-`recordCampaignMatch` needs the `MatchEnded` event. `step` drops events on the next tick, so a caller that records
-later passes the events it collected. It throws, and changes nothing, for a result that is not the current
-match's (also a second report of the same match), an unfinished match, or a state whose mode, arena, roster,
-teams or match options differ from the stage. It cannot tell apart two states set up identically.
+`match` is also the token the result is reported with. Keep the object itself, and the campaign value it was issued
+for, until the result is recorded.
 
 The module keeps no seed. For different bot play on a retry, pass `matchBotSeed(seed, match.number)` to the bots.
+
+## What a result is checked against
+
+`recordCampaignMatch` throws, and changes nothing, when:
+
+- the token is not the object issued for this campaign value: a second report, an earlier attempt, another or
+  restarted campaign, a copy, or a rewritten setup;
+- the match has not ended (`MatchEnded` is needed; `step` drops events on the next tick, so a caller that records
+  later passes the events it collected);
+- the state's mode, arena, roster, teams, bot skill, items or arena events differ from the stage;
+- the match clock did not start at the stage's length, or the countdown was skipped. The state does not keep the
+  duration, so it is worked out from the tick count, the time left and the end tick.
+
+Costumes (`archetypes`, `specials`) are the caller's to choose and are not checked. `startTick` is free.
+
+## What it does not protect against
+
+The token and these checks catch a caller's mistakes. They are **not cryptographic proof** and do not protect
+against a hostile or badly broken caller:
+
+- The state and events are caller-supplied. Nothing ties them to the token: the finished state of another match
+  with the same setup and length is accepted, and a state can be edited or built by hand.
+- A campaign value written by hand, for instance at the last stage, is not detected.
+- Tokens live in memory. After a serialised campaign is restored, ask `campaignMatch` again and play the match
+  from the start. Saving is not part of this prototype.
+
+A trusted result would need the module (or a server) to run the match itself. That is out of scope here.
 
 ## Bot-only measurement
 
