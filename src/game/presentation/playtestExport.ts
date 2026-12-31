@@ -141,17 +141,17 @@ export class PlaytestPanel {
   /** Enter or Space is down on the save button; it acts when the key comes up. */
   private armed = false;
 
-  constructor(private readonly card: HTMLElement, before: Element | null) {
+  /** `bound` tells which keys a player fights with; the guidance leaves those out. */
+  constructor(private readonly card: HTMLElement, before: Element | null,
+    private readonly bound: (code: string) => boolean = () => false) {
     this.root.className = 'playtest-export';
     this.root.hidden = true;
     const label = document.createElement('label');
     this.rating.className = 'playtest-rating';
-    this.rating.setAttribute('aria-label', 'Tuntuma 1–5, valinnainen (näppäimet 0–5, ohjain LB / RB)');
     this.rating.append(new Option('–', ''), ...RATINGS.map(value => new Option(String(value))));
     label.append('TUNTUMA 1–5 ', this.rating);
     this.button.type = 'button';
     this.button.className = 'playtest-save';
-    this.button.textContent = 'TALLENNA JSON (E / VIEW)';
     this.status.className = 'playtest-status';
     this.status.setAttribute('role', 'status');
     this.root.append(label, this.button, this.status);
@@ -171,7 +171,19 @@ export class PlaytestPanel {
     this.button.addEventListener('blur', () => { this.armed = false; });
   }
 
+  /** Names only the keys that work with the present bindings; call again after a remap. */
+  describeKeys(): void {
+    const save = !this.bound(EXPORT_KEY);
+    this.button.textContent = `TALLENNA JSON (${save ? 'E / ' : ''}VIEW)`;
+    if (save) this.button.setAttribute('aria-keyshortcuts', 'E');
+    else this.button.removeAttribute('aria-keyshortcuts');
+    const digits = [0, ...RATINGS].filter(digit => !this.bound(`Digit${digit}`) || !this.bound(`Numpad${digit}`));
+    const keys = digits.length === 6 ? 'näppäimet 0–5, ' : digits.length ? `näppäimet ${digits.join(' ')}, ` : '';
+    this.rating.setAttribute('aria-label', `Tuntuma 1–5, valinnainen (${keys}ohjain LB / RB)`);
+  }
+
   show(source: PlaytestSource): void {
+    this.describeKeys();
     this.source = source;
     this.rating.value = '';
     this.status.textContent = '';

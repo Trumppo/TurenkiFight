@@ -1537,6 +1537,7 @@ export class StationScene extends Phaser.Scene {
 
   private updateKeyboardGuide(): void {
     if (!this.keyboardStore) return;
+    this.playtest?.describeKeys();
     const guide = document.querySelector<HTMLDetailsElement>('details.controls');
     const table = guide?.querySelector('table');
     const header = table?.tHead?.rows[0];
@@ -1937,7 +1938,7 @@ export class StationScene extends Phaser.Scene {
     const started = events.find(event => event.type === 'MatchStarted');
     const ended = [...events].reverse().find(event => event.type === 'MatchEnded');
     const { mode, reason } = this.lastResult!;
-    this.playtest ??= new PlaytestPanel(card, card.querySelector('.victory-skip'));
+    this.playtest ??= new PlaytestPanel(card, card.querySelector('.victory-skip'), code => this.keyboardBinds(code));
     this.playtest.show({
       mode,
       arena: this.arenaSelection.manifest.id,

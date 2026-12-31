@@ -106,7 +106,9 @@ class FakeElement {
   constructor(readonly tag: string) {}
   append(...nodes: (FakeElement | string)[]) { this.children.push(...nodes.filter(n => n instanceof FakeElement)); }
   insertBefore(node: FakeElement) { this.children.push(node); }
-  setAttribute() {}
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string) { this.attributes[name] = value; }
+  removeAttribute(name: string) { delete this.attributes[name]; }
   addEventListener(type: string, listener: (event: unknown) => void) { (this.listeners[type] ??= []).push(listener); }
   contains(node: FakeElement): boolean { return node === this || this.children.some(child => child.contains(node)); }
   click() {
@@ -193,6 +195,28 @@ describe('playtest export panel', () => {
     pad(8);
     expect(saved).toEqual([PLAYTEST_FILE_NAME]);
     expect((await last()).rating).toBe(1);
+  });
+
+  it('names only the keys that work, and follows a remap', () => {
+    const bound = new Set<string>();
+    card = new FakeElement('section');
+    panel = new PlaytestPanel(card as unknown as HTMLElement, null, code => bound.has(code));
+    panel.show(source());
+    const button = find('playtest-save')!;
+    const rating = find('playtest-rating')!;
+    expect(button.textContent).toBe('TALLENNA JSON (E / VIEW)');
+    expect(button.attributes['aria-keyshortcuts']).toBe('E');
+    expect(rating.attributes['aria-label']).toContain('näppäimet 0–5, ohjain LB / RB');
+    for (const code of ['KeyE', 'Digit3', 'Numpad3', 'Digit4']) bound.add(code);
+    panel.describeKeys();
+    expect(button.textContent).toBe('TALLENNA JSON (VIEW)');
+    expect(button.attributes).not.toHaveProperty('aria-keyshortcuts');
+    // The number pad still reaches 4; nothing reaches 3.
+    expect(rating.attributes['aria-label']).toContain('näppäimet 0 1 2 4 5, ohjain LB / RB');
+    bound.clear();
+    panel.describeKeys();
+    expect(button.textContent).toBe('TALLENNA JSON (E / VIEW)');
+    expect(button.attributes['aria-keyshortcuts']).toBe('E');
   });
 
   it('forgets the rating for the next result', async () => {

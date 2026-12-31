@@ -227,37 +227,81 @@ test('reduced motion: a View held into the results is not a press, and Start sti
   expect(downloads).toHaveLength(1);
 });
 
-test('a hot key that a player has remapped to fight does not save; the button still does', async ({ page }) => {
-  test.setTimeout(120_000);
+test('a hot key that a player has remapped to fight neither saves nor is advertised; the button still works', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const downloads: Download[] = [];
   page.on('download', download => downloads.push(download));
+  const button = page.locator('.playtest-save');
+  const rating = page.locator('.playtest-rating');
+  const editKeys = async (edit: () => Promise<void>): Promise<void> => {
+    await page.locator('#keyboard-editor > summary').click();
+    await edit();
+    await page.locator('#keyboard-editor > summary').click();
+    // Back to the game surface, as a player who goes on to start the match.
+    await page.locator(':focus').evaluateAll(elements => elements.forEach(el => (el as HTMLElement).blur()));
+  };
+  const play = async (): Promise<void> => {
+    await readyRoster(page, 2, 'P1');
+    await page.click('#start-match');
+    await finishMatch(page);
+    await expect(page.locator('.playtest-export')).toBeVisible();
+  };
+  const advertised = async (): Promise<void> => {
+    await expect(button).toHaveText('TALLENNA JSON (E / VIEW)');
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'E');
+    await expect(rating).toHaveAccessibleName(/näppäimet 0–5, ohjain/);
+  };
+  const toLobby = async (): Promise<void> => {
+    await page.keyboard.press('Escape');
+    await expect(page.locator(CARD)).toBeHidden();
+  };
+
   await enterLocalGame(page, '/?playtest=1');
-  await page.locator('#keyboard-editor > summary').click();
-  await page.locator('#keyboard-slot').selectOption('P1');
-  for (const [binding, key] of [['punch', 'e'], ['kick', '3']]) {
-    await page.locator(`#keyboard-actions [data-key-binding="${binding}"]`).click();
-    await page.keyboard.press(key!);
-  }
-  await expect(page.locator('#keyboard-actions [data-key-binding="punch"]')).toContainText('PUNCH E');
-  await page.locator('#keyboard-editor > summary').click();
   await page.selectOption('#player-count', '2');
   await page.selectOption('#bot-count', '1');
-  await readyRoster(page, 2, 'P1');
-  await page.click('#start-match');
-  await finishMatch(page);
-  await expect(page.locator('.playtest-export')).toBeVisible();
+  await play();
+  await advertised();
+  await Promise.all([page.waitForEvent('download'), page.keyboard.press('e')]);
+
+  // The same card after a remap: the guidance follows.
+  await toLobby();
+  await editKeys(async () => {
+    await page.locator('#keyboard-slot').selectOption('P1');
+    for (const [binding, key] of [['punch', 'e'], ['kick', '3']]) {
+      await page.locator(`#keyboard-actions [data-key-binding="${binding}"]`).click();
+      await page.keyboard.press(key!);
+    }
+    await expect(page.locator('#keyboard-actions [data-key-binding="punch"]')).toContainText('PUNCH E');
+  });
+  await play();
+  await expect(button).toHaveText('TALLENNA JSON (VIEW)');
+  await expect(button).toHaveAccessibleName('TALLENNA JSON (VIEW)');
+  await expect(button).not.toHaveAttribute('aria-keyshortcuts');
+  // The number pad's 3 is nobody's, so 3 is still a rating key.
+  await expect(rating).toHaveAccessibleName(/näppäimet 0–5, ohjain/);
 
   await page.keyboard.press('3');
   await page.keyboard.press('e');
   await frames(page);
-  await expect(page.locator('.playtest-rating')).toHaveValue('');
-  expect(downloads).toEqual([]);
-  // A digit nobody fights with still rates.
-  await page.keyboard.press('5');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.playtest-save').click()]);
-  expect((await content(download)).rating).toBe(5);
+  await expect(rating).toHaveValue('');
   expect(downloads).toHaveLength(1);
+  // A digit nobody fights with still rates; a click and Enter on the button save.
+  await page.keyboard.press('5');
+  const [clicked] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect((await content(clicked)).rating).toBe(5);
+  await button.focus();
+  await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  await expect(page.locator(CARD)).toBeVisible();
+  expect(downloads).toHaveLength(3);
+
+  // Restored defaults are advertised again, and work.
+  await toLobby();
+  await editKeys(() => page.locator('#keyboard-reset-all').click());
+  await play();
+  await advertised();
+  await Promise.all([page.waitForEvent('download'), page.keyboard.press('e')]);
+  expect(downloads).toHaveLength(4);
 });
 
 /** The wave as the match has it: the enemies still standing and how far it got. */

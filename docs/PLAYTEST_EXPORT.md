@@ -17,6 +17,7 @@ Säätimet tulevat näkyviin tuloskortin animaation jälkeen. Animaation ohittav
 | Tallenna | `TALLENNA JSON` | `E`, tai Tab nappiin ja Enter/Space | `View` (nappi 8) |
 
 - Jos `1`–`5`, `0` tai `E` on jonkun pelaajan pelinäppäin, se näppäin ei toimi pikanäppäimenä; Tab toimii aina.
+  Napin teksti ja säätimien saavutettavat nimet mainitsevat vain toimivat näppäimet.
 - Enter ja Space valitulla säätimellä eivät aloita uusintaottelua; nappi toimii näppäimen vapautuessa.
 - Tilastonäkymässä (`T` / `Y`) säätimet ja pikanäppäimet ovat pois.
 - Jokainen uusi tulos alkaa ilman arviota. Arviota ei säilytetä eikä selaimen tallennustilaan kirjoiteta mitään.
