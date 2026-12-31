@@ -461,3 +461,21 @@ Myös Windowsin palomuurikysely, fyysinen ohjain ja kuultava ääni ovat ihmisen
   niitä. [Pitkän aikavälin suunnitelman](LONG_TERM_PLAN.md) rajaukset (ei vieritystä, ei tilejä, ei
   fysiikkamoottoria, ei rollbackia) pätevät edelleen.
 - Työmääräarvioita ei anneta.
+
+## 13. Omistajan työlista (lisätty 2026-12-31)
+
+Omistajan toiveet talteen. Ei aloitettu, ei aikataulua; tarkempi sisältö ja hyväksyntäkriteerit sovitaan ennen
+toteutusta.
+
+### TITLE-SCREEN-POLISH
+
+- Alkuruutu visuaalisemmaksi ja siistimmäksi.
+- Mukaan liikettä, esimerkiksi animaatioita.
+- Ehdotus (ei hyväksytty): aluksi 2-3 luonnosvaihtoehtoa omistajan valittavaksi ennen toteutusta.
+
+### TURENKI-LOCALIZATION
+
+- Nykyiset kuvat ja hahmot ovat melko geneerisiä; myöhemmin peliä viedään lähemmäs Turenkia.
+- Koskee muun muassa areenoita, hahmoja ja alkuruutua.
+- Avoinna omistajalle: mitkä paikat, maamerkit, hahmot ja sisäpiirijutut otetaan mukaan, ja mistä
+  viitekuvat saadaan.
