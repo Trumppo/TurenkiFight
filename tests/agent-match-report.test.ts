@@ -316,17 +316,44 @@ describe('match report autopilot', () => {
     expect(markdown).toContain('The built-in bot chose 1 of 6 frames sent (16.7%).');
     expect(markdown).toContain('Waiting 1, held back 0, errors 0, intent changes 1, dropped 0.');
     expect(markdown).toContain('idle (no lease and no autopilot) and not-fighting are waiting');
-    expect(markdown).toContain('| idle (waiting) | not-fighting (waiting) | stale-snapshot (held back) |');
   });
 
-  it('says that a match the built-in bot mostly played says nothing about the models', async () => {
+  it('puts each neutral count under its own header, with five different values', async () => {
+    // Five neutral frames of five different reasons, so a swapped column shows as a wrong value.
+    const counts = { idle: 1, 'stale-snapshot': 2, 'not-fighting': 3, error: 4, 'policy-refused': 5 };
+    const match = {
+      ...SAMPLE_MATCH, sent: 15, errors: 4, changes: [],
+      frames: { 'model-act': 0, 'policy-model-intent': 0, 'policy-default': 0, 'neutral-failsafe': 15 },
+      neutral: counts,
+    };
+    const summary = report(await session({ reported: [match] }).then(rec => rec.stop()));
+    const lines = reportMarkdown(summary).split('\n');
+    const header = lines.findIndex(line => line.startsWith('| Match | idle (waiting)'));
+    expect(header).toBeGreaterThan(-1);
+    // The header row, its separator, then the data row.
+    expect(lines[header]).toBe('| Match | idle (waiting) | stale-snapshot (held back) | not-fighting (waiting) | ' +
+      'error (held back) | policy-refused (held back) | Errors | Intent changes | Dropped changes |');
+    const cells = (line: string) => line.slice(2, -2).split(' | ');
+    const titles = cells(lines[header]!).slice(1, 6);
+    const values = cells(lines[header + 2]!).slice(1, 6);
+    expect(Object.fromEntries(titles.map((title, index) => [title, values[index]]))).toEqual({
+      'idle (waiting)': '1',
+      'stale-snapshot (held back)': '2',
+      'not-fighting (waiting)': '3',
+      'error (held back)': '4',
+      'policy-refused (held back)': '5',
+    });
+    expect(lines[header + 2]).toBe('| 1 | 1 | 2 | 3 | 4 | 5 | 4 | 0 | 0 |');
+  });
+
+  it('says that the matches the built-in bot mostly played say nothing about the models', async () => {
     const mostly = { ...SAMPLE_MATCH, sent: 6, frames: { 'model-act': 1, 'policy-model-intent': 4, 'policy-default': 1, 'neutral-failsafe': 0 }, neutral: { ...SAMPLE_MATCH.neutral, idle: 0 } };
     const summary = report(await session({ reported: [mostly] }).then(async rec => {
       await rec.auto('alpha', 'attack');
       return rec.stop();
     }));
     expect(summary.agents.alpha.autopilot.totals).toMatchObject({ builtInFrames: 5, mostlyBuiltIn: true });
-    expect(reportMarkdown(summary)).toContain('It played most of them, so this match says nothing about model skill.');
+    expect(reportMarkdown(summary)).toContain('It played most of them, so the matches above, summed here, say nothing about model skill.');
   });
 
   it('reads a log from before the autopilot report and before auto without their checks', async () => {

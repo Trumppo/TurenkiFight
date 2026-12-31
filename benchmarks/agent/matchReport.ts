@@ -49,6 +49,14 @@ const REFUSED_WITH: Record<(typeof REQUESTS)[number], readonly string[]> = {
  */
 export const FRAME_SOURCES = ['model-act', 'policy-model-intent', 'policy-default', 'neutral-failsafe'] as const;
 export const NEUTRAL_REASONS = ['idle', 'stale-snapshot', 'not-fighting', 'error', 'policy-refused'] as const;
+/** Column titles for the neutral reasons: waiting ones are not held back, the others are. */
+const NEUTRAL_LABELS: Record<(typeof NEUTRAL_REASONS)[number], string> = {
+  idle: 'idle (waiting)',
+  'stale-snapshot': 'stale-snapshot (held back)',
+  'not-fighting': 'not-fighting (waiting)',
+  error: 'error (held back)',
+  'policy-refused': 'policy-refused (held back)',
+};
 export const INTENTS = ['attack', 'evade', 'items', 'throw', 'air', 'balanced'] as const;
 const CHANGE_KINDS = ['on', 'intent', 'expired', 'off'] as const;
 const SOURCES = ['model', 'default'] as const;
@@ -1009,7 +1017,7 @@ function autopilotSection(report: MatchReport): string[] {
     lines.push(
       `The built-in bot chose ${totals.builtInFrames} of ${totals.sent} frames sent (${share}). ` +
         (totals.mostlyBuiltIn
-          ? 'It played most of them, so this match says nothing about model skill.'
+          ? 'It played most of them, so the matches above, summed here, say nothing about model skill.'
           : totals.builtInFrames === 0
             ? 'It chose none of them.'
             : 'It played less than half of them; the result still mixes the bot with the model.'),
@@ -1021,9 +1029,9 @@ function autopilotSection(report: MatchReport): string[] {
     }
     lines.push(...table(['Match', 'Sent', ...FRAME_SOURCES], autopilot.matches.map(match =>
       [String(match.match), String(match.sent), ...FRAME_SOURCES.map(source => String(match.frames[source]))])));
+    // The headers and the cells both follow NEUTRAL_REASONS, so they cannot disagree on order.
     lines.push('', ...table(
-      ['Match', 'idle (waiting)', 'not-fighting (waiting)', 'stale-snapshot (held back)', 'error (held back)',
-        'policy-refused (held back)', 'Errors', 'Intent changes', 'Dropped changes'],
+      ['Match', ...NEUTRAL_REASONS.map(reason => NEUTRAL_LABELS[reason]), 'Errors', 'Intent changes', 'Dropped changes'],
       autopilot.matches.map(match => [
         String(match.match), ...NEUTRAL_REASONS.map(reason => String(match.neutral[reason])),
         String(match.errors), String(match.changes.length), String(match.droppedChanges),

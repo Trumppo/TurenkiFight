@@ -170,7 +170,7 @@ The model's decision time, the delay from the page to the server and the server'
 
 ### Auditing a run
 
-Read the log, not the agents' reports: `act-request` lines are the actions, `result` is the outcome. Check that there is no `outside-wrapper-act`, and go through the shell commands each session actually ran for direct calls. With the autopilot, read the match report's frame counts before the result: a bot that chose most frames decided the match, and the report says so. The `outside-wrapper-act` check compares the page's sequence number with what the recorder sent. It misses a direct call that the page refused, `release`, lobby presses and anything a script did without using the interface, and it also reports actions made in a tab before the recorder started. A clean log does not prove that nothing else happened.
+Read the log, not the agents' reports: `act-request` lines are the actions, `result` is the outcome. Check that there is no `outside-wrapper-act`, and go through the shell commands each session actually ran for direct calls. With the autopilot, read the match report's frame counts before the result: where the bot chose most frames the result says nothing about model skill, and the report says so. The `outside-wrapper-act` check compares the page's sequence number with what the recorder sent. It misses a direct call that the page refused, `release`, lobby presses and anything a script did without using the interface, and it also reports actions made in a tab before the recorder started. A clean log does not prove that nothing else happened.
 
 The log replays what was seen and sent, not the match: which server ticks each input frame reached is not in it.
 
@@ -285,7 +285,7 @@ Task: `AGENT-AUTOPILOT`. An agent can hand its fighter to the **built-in bot** f
 | `report(name)` | `{ ok: true, agent, matches }`: per match, the frames by source, the neutral frames by reason, errors and intent changes |
 
 - `intent`: `attack`, `evade`, `items`, `throw`, `air` or `balanced`, which keeps the match's own personality. Left out, the page's default is `balanced` with `source: 'default'`; an intent gives `source: 'model'`.
-- `validTicks`: how long the intent holds, 600 ticks (10 s of match time) by default and at most 3600. Then `balanced` applies, marked `default`. `expiresAtTick` is the tick at which that happens.
+- `validTicks`: how long the intent holds, 600 ticks (10 s of match time) by default and at most 3600. Then `balanced` applies, marked `default`. `expiresAtTick` is the tick at which that happens. The validity runs from the tick at which the page accepts the request, not from the request: an `auto` sent in the countdown uses part of its validity before the fight starts.
 - `auto` shares the sequence number with `act`, so the same rules hold: the observation must be recent, and a later command needs a later `seq`. It is accepted in the countdown, where frames stay neutral until the fight. In the lobby and the results it is refused as `not-fighting`.
 - A running lease overrides the autopilot for its ticks; the autopilot resumes after it.
 - The autopilot ends with the match, with a lost connection or with `release`, and sends no frames after that. A window blur does **not** end it; see [Switching tabs](#switching-tabs).
