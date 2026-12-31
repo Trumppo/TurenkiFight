@@ -3503,3 +3503,23 @@ tasks:
     out_of_scope: [opencode.json, permissions, provider-settings]
     notes: "Owner request 2026-12-31 after the ChatGPT usage limit stopped the OpenAI agents."
     last_updated: "2026-12-31"
+  - id: AGENT-AUTOPILOT
+    title: Let an agent hand its fighter to the built-in bot, with its frames counted apart in the match report
+    assigned_role: coder-session
+    session_id: ses_d34bb8abcffej0ipV38rFqZ9I1
+    status: in_progress
+    priority: P2
+    branch: logic/agent-autopilot
+    specification: docs/AGENT_BROWSER_PLAY.md#autopilot
+    depends_on: [AGENT-MATCH-RECORDER]
+    scope: [src/game/agent, benchmarks/agent, src/online.ts, tests/agent-autopilot.test.ts, tests/agent-control.test.ts, tests/agent-recorder.test.ts, tests/agent-match-report.test.ts, tests/browser/agent-play.spec.ts, docs/AGENT_BROWSER_PLAY.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A pure autopilot gives a slot the built-in bot personality of the intent it is asked for, with a fixed seed
+      - An agent's lease or its autopilot drives the fighter; a blur ends only a lease, and the autopilot ends with the match, a lost connection or release
+      - The recorder's auto command takes one action from the same limit as act and is logged with its intent and validity
+      - The match report counts model, bot and neutral frames apart; idle is waiting, not a fail-safe, and a log from before auto is still read
+      - Only listed fields are logged; unknown values read unrecognized or are rejected; the page report is read once when the recorder stops
+      - No change to the simulation, protocol or server; focused vitest files and npm run build pass
+    out_of_scope: [simulation, protocol, server, model-skill-claims]
+    notes: "Slices 1-3 on this branch. Owner approved on 2026-12-31 that the built-in bot may play for an external browser agent provided the match log shows it, and that the autopilot continues after window blur. Not run as a real two-tab match in this change."
+    last_updated: "2026-12-31"
