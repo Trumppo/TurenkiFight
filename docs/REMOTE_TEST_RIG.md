@@ -68,6 +68,9 @@ system's log readers can see. `status` hides it.
 `--host` in `100.64.0.0/10`. It needs a server that starts by itself when its slots are filled; the rig
 waits for HOST START, so run a temporary second instance on the server and remove it afterwards:
 
+First check that port 8788 is free: `ss -ltnH 'sport = :8788'` prints nothing and
+`tailscale serve status` does not list it. If it is taken, use another port in all the commands.
+
 ```bash
 systemd-run --collect --unit=turenkifight-smoke -p User=turenkifight -p MemoryMax=350M -p CPUQuota=100% \
   -p Nice=10 -p OOMScoreAdjust=500 -p RuntimeMaxSec=600 -p StandardOutput=null \
@@ -106,6 +109,16 @@ Also checked on the same day:
   a row: after the creator's page closed, a new room was created without any work on the server.
 - After `kill -9` the service came back by itself and answered over the tailnet.
 - Memory peak of the temporary smoke instance: 31 MiB.
+
+## Peer limits
+
+- A connection that holds no seat 15 s after connecting is closed.
+- After 5 wrong room codes within 60 s, every join waits its turn (one a second, at most 4 waiting)
+  before the code is checked. Behind the forward all players share one address, so nobody is blocked by
+  source. While someone keeps that queue full, a player's join can be turned away and must be retried.
+- At most 60 connection log lines per 10 s; the rest are counted.
+
+These apply to `serve:match` and `serve:lan` too; the pacing only where a room code is set.
 
 ## Limits and untested
 

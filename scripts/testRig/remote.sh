@@ -5,10 +5,11 @@ set -euo pipefail
 
 NAME=turenkifight
 PORT=8787
-ROOT=/opt/$NAME
-ETC=/etc/$NAME
-UNIT=/etc/systemd/system/$NAME.service
-UPLOAD=/root/.cache/$NAME-release.tar.gz
+# The overrides are for the tests; ssh does not forward them.
+ROOT=${TF_RIG_ROOT:-/opt/$NAME}
+ETC=${TF_RIG_ETC:-/etc/$NAME}
+UNIT=${TF_RIG_UNIT:-/etc/systemd/system/$NAME.service}
+UPLOAD=${TF_RIG_UPLOAD:-/root/.cache/$NAME-release.tar.gz}
 
 mask() {
   sed -E 's/[A-Za-z0-9.-]+\.ts\.net/<tailnet-name>/g; s/100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+/<tailnet-ip>/g; s/fd7a:[0-9a-f:]+/<tailnet-ip6>/g'
@@ -70,6 +71,12 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
 
 [Install]
 WantedBy=multi-user.target
@@ -96,7 +103,10 @@ deploy() {
     echo "tailscale serve already uses port $PORT for something else; nothing changed" >&2
     exit 1
   fi
-  if ! systemctl is-active --quiet "$NAME" && [ -n "$(ss -ltnH "sport = :$PORT")" ]; then
+  # tailscaled listens on this port on the tailnet addresses while the forward exists; that is not a clash.
+  local taken
+  taken=$(ss -ltnH "sport = :$PORT" | awk '$4 ~ /^(127\.0\.0\.1|0\.0\.0\.0|\*|\[::\]):/')
+  if ! systemctl is-active --quiet "$NAME" && [ -n "$taken" ]; then
     echo "port $PORT is already in use; nothing changed" >&2
     exit 1
   fi
@@ -104,7 +114,7 @@ deploy() {
   id "$NAME" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$NAME"
   install -d -m 755 "$ROOT" "$ROOT/releases"
   local release=$ROOT/releases/$sha previous
-  previous=$(readlink -f "$ROOT/current" 2>/dev/null || true)
+  previous=$(readlink -e "$ROOT/current" || true)
   if [ "$release" != "$previous" ]; then
     rm -rf "$release"
     install -d -m 755 "$release"
@@ -112,7 +122,7 @@ deploy() {
     chmod -R u=rwX,go=rX "$release"
   fi
   rm -f "$UPLOAD"
-  [ -f "$ETC/room.env" ] || new_code
+  grep -qs '^TF_ROOM_CODE=.' "$ETC/room.env" || new_code
   ln -sfn "$release" "$ROOT/current"
   write_unit
   systemctl daemon-reload
@@ -128,11 +138,13 @@ deploy() {
     fi
     exit 1
   fi
-  # Keep the running release and the one before it.
+  # Keep the running release and the one before it. Redeploying the running one changes neither.
   local old
-  for old in "$ROOT"/releases/*; do
-    [ "$old" = "$release" ] || [ "$old" = "$previous" ] || rm -rf "$old"
-  done
+  if [ "$release" != "$previous" ]; then
+    for old in "$ROOT"/releases/*; do
+      [ "$old" = "$release" ] || [ "$old" = "$previous" ] || rm -rf "$old"
+    done
+  fi
   [ -n "$forward" ] || tailscale serve --bg --tcp "$PORT" "tcp://127.0.0.1:$PORT" >/dev/null
   echo "deployed $sha"
 }
@@ -148,7 +160,10 @@ status() {
 }
 
 uninstall() {
-  if [ "$(serve_target)" = "127.0.0.1:$PORT" ]; then tailscale serve --tcp="$PORT" off >/dev/null; fi
+  # Assigned first: if the forward cannot be read, stop before removing anything.
+  local forward
+  forward=$(serve_target)
+  if [ "$forward" = "127.0.0.1:$PORT" ]; then tailscale serve --tcp="$PORT" off >/dev/null; fi
   systemctl disable --now "$NAME" 2>/dev/null || true
   rm -f "$UNIT" "$UPLOAD"
   systemctl daemon-reload

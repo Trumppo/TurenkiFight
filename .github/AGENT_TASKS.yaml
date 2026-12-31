@@ -3553,7 +3553,7 @@ tasks:
     branch: logic/remote-test-rig
     specification: docs/REMOTE_TEST_RIG.md
     depends_on: []
-    scope: [scripts/testRig, server/lan, benchmarks/remote/wsSmoke.ts, tests/lan-host.test.ts, tests/remote-ws-smoke.test.ts, docs/REMOTE_TEST_RIG.md, docs/REMOTE_WS_SMOKE.md, .gitattributes, .github/AGENT_TASKS.yaml]
+    scope: [scripts/testRig, server/lan, server/ws/joinThrottle.ts, server/ws/wsServer.ts, server/ws/matchServer.ts, server/ws/clientMessageLimits.ts, tests/join-limits.test.ts, tests/test-rig-script.test.ts, benchmarks/remote/wsSmoke.ts, tests/lan-host.test.ts, tests/remote-ws-smoke.test.ts, docs/REMOTE_TEST_RIG.md, docs/REMOTE_WS_SMOKE.md, .gitattributes, .github/AGENT_TASKS.yaml]
     acceptance:
       - The built game and match server run as an unprivileged, resource-limited service bound to loopback and reached only through tailscale serve
       - A new room can be created after its creator leaves, without work on the server
