@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   DEFAULT_MATCH_HOST,
   DEFAULT_MATCH_PORT,
+  parseRoomCode,
   parseServeMatchArgs,
   startMatchServer,
   type MatchServerHandle,
@@ -30,8 +31,23 @@ export const LAN_DEFAULT_ARGS: readonly string[] = [
   '--rematch',
 ];
 
-export function parseServeLanArgs(argv: readonly string[]): ServeMatchCliOptions {
-  return parseServeMatchArgs([...LAN_DEFAULT_ARGS, ...argv]);
+/**
+ * `TF_ROOM_CODE` sets the room code without putting it in the process list, for
+ * an unattended host. An explicit `--room` still wins.
+ */
+export function parseServeLanArgs(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): ServeMatchCliOptions {
+  const options = parseServeMatchArgs([...LAN_DEFAULT_ARGS, ...argv]);
+  const code = env.TF_ROOM_CODE;
+  if (options.roomCode !== null || options.help || !code) return options;
+  // A rejected value is not echoed: it goes to a log.
+  try {
+    return { ...options, roomCode: parseRoomCode(code) };
+  } catch {
+    throw new Error('TF_ROOM_CODE must be 4-12 letters or digits');
+  }
 }
 
 export function serveLanUsage(): string {
@@ -47,7 +63,7 @@ export function serveLanUsage(): string {
     '  --snapshot-hz=<hz>   Snapshot rate 10, 20 or 30 (default 20)',
     '  --mode=<mode>        Server default mode; the room creator can choose another',
     '  --start=<mode>       manual (default): the room host presses HOST START',
-    '  --room=<code>        Require this room code (default: no code)',
+    '  --room=<code>        Require this room code (default: TF_ROOM_CODE, else no code)',
     '  --input-hold=<ticks> Repeat late input (default 6; 0 switches it off)',
     '  --cert=<pem> --key=<pem>   Serve https/wss with your own certificate',
     '  --help               Show this text',

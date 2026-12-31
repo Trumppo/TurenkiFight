@@ -26,7 +26,7 @@ function errorText(error: unknown): string {
 async function main(argv: readonly string[]): Promise<void> {
   let handle: MatchServerHandle;
   try {
-    const options = parseServeLanArgs(argv);
+    const options = parseServeLanArgs(argv, process.env);
     if (options.help) {
       process.stdout.write(`${serveLanUsage()}\n`);
       return;

@@ -6,9 +6,10 @@
  * input, timing and cleanup work is the existing headless bot client; this
  * module adds the loopback-only target rule and an auditable manifest.
  *
- * The target is always a loopback address: either a server on this machine, or
- * the local end of an SSH tunnel the operator opened. The tool cannot tell
- * those apart, so the route is recorded as the operator's declaration.
+ * The target is a loopback address (a server on this machine, or the local end
+ * of an SSH tunnel the operator opened) or, only with the `tailnet` route, an
+ * IPv4 address in 100.64.0.0/10. The tool cannot verify what is behind either,
+ * so the route is recorded as the operator's declaration.
  *
  * Importing this module has no side effects; `cli.ts` is the entry point.
  * See `docs/REMOTE_WS_SMOKE.md`.
@@ -37,7 +38,7 @@ export const SMOKE_NOT_COVERED = [
   'WebRTC',
 ] as const;
 
-export const SMOKE_ROUTES = ['in-process-self-test', 'loopback-direct', 'ssh-tunnel'] as const;
+export const SMOKE_ROUTES = ['in-process-self-test', 'loopback-direct', 'ssh-tunnel', 'tailnet'] as const;
 export type SmokeRoute = (typeof SMOKE_ROUTES)[number];
 
 export const SMOKE_CLAIMS: Record<SmokeRoute, string> = {
@@ -46,9 +47,20 @@ export const SMOKE_CLAIMS: Record<SmokeRoute, string> = {
   'ssh-tunnel':
     'Operator declared an SSH tunnel, which this tool cannot verify. Figures include the tunnel and ' +
     'describe one bounded run only; they are not a performance, capacity or link-quality result.',
+  tailnet:
+    'Operator declared a server reached over a Tailscale tailnet; this tool checks only the address range, ' +
+    'not the path (direct or relayed). Figures describe one bounded run only; they are not a performance, ' +
+    'capacity or link-quality result.',
 };
 
 export const SMOKE_LOOPBACK_HOSTS = ['127.0.0.1', '::1'] as const;
+/** True for a plain dotted IPv4 address in 100.64.0.0/10, the range Tailscale assigns from. */
+export function isTailnetAddress(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || !parts.every(part => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255)) return false;
+  return parts[0] === '100' && Number(parts[1]) >= 64 && Number(parts[1]) <= 127;
+}
+
 export const DEFAULT_SMOKE_HOST = '127.0.0.1';
 export const DEFAULT_SMOKE_PORT = 8787;
 export const DEFAULT_SMOKE_PLAYERS: readonly string[] = ['P1', 'P2'];
@@ -100,7 +112,7 @@ export type SmokeManifest = {
     readonly route: SmokeRoute;
     readonly routeSource: 'self-test' | 'operator-declared';
     readonly routeVerified: boolean;
-    readonly clientTarget: 'loopback';
+    readonly clientTarget: 'loopback' | 'tailnet';
     readonly claim: string;
   };
   readonly roles: {
@@ -189,7 +201,9 @@ export async function runSmoke(options: SmokeOptions, deps: SmokeDeps = {}): Pro
   const { route } = options;
   if (!SMOKE_ROUTES.includes(route)) throw new Error(`Route must be one of ${SMOKE_ROUTES.join(', ')}`);
   const host = options.host ?? DEFAULT_SMOKE_HOST;
-  if (!(SMOKE_LOOPBACK_HOSTS as readonly string[]).includes(host)) {
+  if (route === 'tailnet') {
+    if (!isTailnetAddress(host)) throw new Error('The tailnet route needs --host with an address in 100.64.0.0/10');
+  } else if (!(SMOKE_LOOPBACK_HOSTS as readonly string[]).includes(host)) {
     throw new Error(`Host must be a loopback address (${SMOKE_LOOPBACK_HOSTS.join(' or ')}); use an SSH tunnel`);
   }
   const port = integerIn(options.port, 1, 65535, 'Port');
@@ -260,7 +274,7 @@ export async function runSmoke(options: SmokeOptions, deps: SmokeDeps = {}): Pro
       route,
       routeSource: selfTest ? 'self-test' : 'operator-declared',
       routeVerified: selfTest,
-      clientTarget: 'loopback',
+      clientTarget: route === 'tailnet' ? 'tailnet' : 'loopback',
       claim: SMOKE_CLAIMS[route],
     },
     roles: {
@@ -349,7 +363,7 @@ export function validateSmokeManifest(value: unknown): asserts value is SmokeMan
   if (!SMOKE_ROUTES.includes(route)) fail('network.route');
   const selfTest = route === 'in-process-self-test';
   if (network.routeSource !== (selfTest ? 'self-test' : 'operator-declared') ||
-      network.routeVerified !== selfTest || network.clientTarget !== 'loopback' ||
+      network.routeVerified !== selfTest || network.clientTarget !== (route === 'tailnet' ? 'tailnet' : 'loopback') ||
       network.claim !== SMOKE_CLAIMS[route]) fail('network');
 
   const roles = root.roles as Json;
@@ -423,7 +437,7 @@ export function writeSmokeManifest(path: string, manifest: SmokeManifest): strin
 export type SmokeCliOptions = {
   readonly help: boolean;
   readonly selfTest: boolean;
-  readonly route?: 'loopback-direct' | 'ssh-tunnel';
+  readonly route?: Exclude<SmokeRoute, 'in-process-self-test'>;
   readonly host?: string;
   readonly port?: number;
   readonly playerIds?: readonly string[];
@@ -448,8 +462,8 @@ export function parseSmokeArgs(argv: readonly string[]): SmokeCliOptions {
     const [, name, value] = match as unknown as [string, string, string];
     switch (name) {
       case 'route':
-        if (value !== 'loopback-direct' && value !== 'ssh-tunnel') {
-          throw new Error('--route must be loopback-direct or ssh-tunnel');
+        if (value !== 'loopback-direct' && value !== 'ssh-tunnel' && value !== 'tailnet') {
+          throw new Error('--route must be loopback-direct, ssh-tunnel or tailnet');
         }
         options.route = value;
         break;
@@ -470,7 +484,7 @@ export function parseSmokeArgs(argv: readonly string[]): SmokeCliOptions {
       throw new Error('--self-test starts its own server; remove --route, --host, --port and --server-commit');
     }
   } else if (options.route === undefined) {
-    throw new Error('--route=loopback-direct|ssh-tunnel is required (or use --self-test)');
+    throw new Error('--route=loopback-direct|ssh-tunnel|tailnet is required (or use --self-test)');
   }
   return options;
 }
@@ -478,9 +492,10 @@ export function parseSmokeArgs(argv: readonly string[]): SmokeCliOptions {
 export function smokeUsage(): string {
   return [
     'Usage: npx vite-node benchmarks/remote/cli.ts --self-test',
-    '       npx vite-node benchmarks/remote/cli.ts --route=ssh-tunnel|loopback-direct [options]',
+    '       npx vite-node benchmarks/remote/cli.ts --route=ssh-tunnel|loopback-direct|tailnet [options]',
     '',
     `  --host=127.0.0.1|::1  Loopback only (default ${DEFAULT_SMOKE_HOST})`,
+    '                        With --route=tailnet: required, an IPv4 address in 100.64.0.0/10',
     `  --port=<n>            Local server or tunnel port (default ${DEFAULT_SMOKE_PORT})`,
     `  --players=P1,P2       Slots to claim; must fill the server roster (default ${DEFAULT_SMOKE_PLAYERS.join(',')})`,
     `  --ticks=<n>           ${MIN_SMOKE_TICKS}..${MAX_SMOKE_TICKS} (default ${DEFAULT_SMOKE_TICKS}, 60 per second)`,
