@@ -3507,7 +3507,8 @@ tasks:
     title: Let an agent hand its fighter to the built-in bot, with its frames counted apart in the match report
     assigned_role: coder-session
     session_id: ses_d34bb8abcffej0ipV38rFqZ9I1
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/311
     priority: P2
     branch: logic/agent-autopilot
     specification: docs/AGENT_BROWSER_PLAY.md#autopilot
