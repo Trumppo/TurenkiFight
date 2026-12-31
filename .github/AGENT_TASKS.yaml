@@ -3566,7 +3566,8 @@ tasks:
     title: Tell the player the server is busy, not unreachable, when the full room-code queue refuses a join
     assigned_role: coder-session
     session_id: coder-join-refused
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/314
     priority: P2
     branch: logic/join-refused-message
     specification: docs/REMOTE_TEST_RIG.md#peer-limits
