@@ -2,6 +2,8 @@ import { readyRoster } from './readyRoster';
 import { test, expect, type Page } from '@playwright/test';
 
 import { enterLocalGame } from './titleFlow';
+import { PERSONAS } from '../../src/game/presentation/personas';
+import { LOOK_IDS, LOOK_NAMES } from '../../src/game/session/playerIdentity';
 type CharacterDiagnostics = {
   stateJson: string;
   p1Texture: string;
@@ -72,6 +74,57 @@ test('local character selection shows the type, leaves the lobby state alone and
   await enterLocalGame(page);
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveValue('P6');
   await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAttribute('aria-label', 'P1 character: KIOSK VENDOR, HEAVY type');
+});
+
+for (const viewport of [{ width: 640, height: 360 }, { width: 1280, height: 720 }]) {
+  test(`fighter lines follow the choice at ${viewport.width}x${viewport.height} with eight seats`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem('turenkifight.playerCount', '8'));
+    await enterLocalGame(page, '/');
+    const line = page.locator('#lobby-persona');
+    await expect(line).toHaveText(`P1 RED COAT: ${PERSONAS.P1}`);
+
+    // Every costume, the longest name and line included, stays whole on screen.
+    const select = page.locator('[data-player="P8"] .hud-character-select');
+    await select.focus();
+    for (const look of LOOK_IDS) {
+      await select.selectOption(look);
+      await expect(line).toHaveText(`P8 ${LOOK_NAMES[look]}: ${PERSONAS[look]}`);
+      await expect(select).toHaveAccessibleDescription(PERSONAS[look]);
+      expect(await line.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const stage = document.getElementById('game')!.getBoundingClientRect();
+        const overlaps = (selector: string) => {
+          const other = document.querySelector(selector)!.getBoundingClientRect();
+          return box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom;
+        };
+        return {
+          inStage: box.left >= stage.left && box.right <= stage.right && box.bottom <= stage.bottom,
+          inWindow: box.bottom <= window.innerHeight,
+          clipped: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight,
+          covers: ['#fight-hud', '#keyboard-editor'].filter(overlaps),
+        };
+      })).toEqual({ inStage: true, inWindow: true, clipped: false, covers: [] });
+    }
+
+    // The line follows the card in use, and each choice keeps its own description.
+    await page.locator('[data-player="P3"] .hud-character-select').focus();
+    await expect(line).toHaveText(`P3 RED HOOD: ${PERSONAS.P3}`);
+    await expect(page.locator('[data-player="P1"] .hud-character-select')).toHaveAccessibleDescription(PERSONAS.P1);
+
+    // A removed seat hands the line back to the host; the match hides it.
+    await page.locator('#player-count').selectOption('1');
+    await expect(line).toHaveText(`P1 RED COAT: ${PERSONAS.P1}`);
+    await readyRoster(page, 1, 'P1');
+    await page.locator('#start-match').click();
+    await expect(line).toBeHidden();
+  });
+}
+
+test('a stale stored costume keeps the default fighter and its line', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('turenkifight.characterSelections', '{"P1":"<img src=x>"}'));
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#lobby-persona')).toHaveText(`P1 RED COAT: ${PERSONAS.P1}`);
 });
 
 test('character selectors follow the active player-count boundary', async ({ page }) => {
