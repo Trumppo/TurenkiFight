@@ -26,62 +26,68 @@ frozen.
   where P1 is out and the two bots are level when time runs out.
 - Wave has no draw: running out of time is a loss, whatever the score.
 
-## Use
+## The campaign is a value, the rules are a reducer
+
+Everything the campaign knows is in `CampaignState`, plain JSON data. The module keeps no memory of its own, reads
+no clock and draws no random numbers: the same arguments always give the same answer, also after a JSON round trip.
+
+| Field | Meaning |
+| --- | --- |
+| `campaignId`, `generation` | which campaign; chosen by the caller |
+| `version` | raised by every applied transition |
+| `stages`, `stage`, `retries` | the definitions and where the campaign is |
+| `attempts`, `activeAttempt` | matches started, and the one whose result is accepted (or null) |
+| `results` | the attempts already used, with stage and outcome |
 
 ```ts
-let campaign = newCampaign();
-const match = campaignMatch(campaign)!;          // null once the campaign is won
-let state = createState({ ...match.setup });     // add archetypes/specials for costumes
+let current = newCampaign({ campaignId, generation });
+current = startCampaignMatch(current, current).campaign;    // 2nd argument: the value the player acted on
+const match = campaignMatch(current)!;                      // null when no match is running
+let state = createState({ ...match.setup });                // add archetypes/specials for costumes
 // ... play with step(); match.botIds get botInput ...
-({ campaign } = recordCampaignMatch(campaign, match, state, events));
+current = recordCampaignMatch(current, { ticket: match.ticket, finished: state, events }).campaign;
 ```
 
-`match` is also the token the result is reported with. Keep the object itself, and the campaign value it was issued
-for, until the result is recorded.
+Each transition returns `{ applied, campaign }`, with `outcome` for an applied result or `reason` for a refusal. A
+refusal is not an error: it returns the very value it was given. It is a compare-and-swap: the ticket (or `seen`)
+must name this campaign, generation and version, and a ticket also the running attempt. `newCampaign` still throws
+on unplayable data.
 
-## One result per campaign value
+Starting again while a match is running abandons it; the old ticket is then refused. For different bot play on a
+retry, pass `matchBotSeed(seed, match.ticket.attempt)` to the bots.
 
-A campaign value takes exactly one result. A second report from the same value throws, even with the same token and
-state, and a refused report does not use the value up. So a value never has two successors, and a late callback that
-still holds an old one gets no state it could put over a newer one. Keep the returned campaign: the old value cannot
-produce it again.
+## What a UI must do
 
-This was chosen over returning the same next campaign again (idempotent), which would have handed a late callback an
-outdated state and left the check to a UI that does not exist yet. The cost is that the module remembers, in memory,
-which values are used, so `recordCampaignMatch` is deterministic but not a pure function of its arguments.
-
-**A UI must still check that the value it reports from is its current campaign** (`campaign !== current`: drop the
-result). The module cannot know that a campaign with no result yet was abandoned, for instance by starting over: a
-late report for it is accepted and returns a state of the abandoned campaign.
-
-The module keeps no seed. For different bot play on a retry, pass `matchBotSeed(seed, match.number)` to the bots.
+- **Keep one current campaign value and always pass that one in**, reading and writing it in the same synchronous
+  step, as above. Never a value captured in a closure when the match started. The reducer is pure, so applying a
+  report to an old value gives that old value's successor again; only the current value knows the report is used.
+- **Give every new campaign its own `(campaignId, generation)`**, for instance by raising a counter on each start.
+  Two campaigns with the same pair cannot be told apart, and one's report is accepted by the other.
 
 ## What a result is checked against
 
-`recordCampaignMatch` throws, and changes nothing, when:
+A report is refused, and the campaign stays as it was, when:
 
-- a result is already recorded from this campaign value;
-- the token is not the object issued for this campaign value: an earlier attempt's, another or restarted campaign's,
-  a copy, or a rewritten setup;
-- the match has not ended (`MatchEnded` is needed; `step` drops events on the next tick, so a caller that records
-  later passes the events it collected);
-- the state's mode, arena, roster, teams, bot skill, items or arena events differ from the stage;
-- the match clock did not start at the stage's length, or the countdown was skipped. The state does not keep the
-  duration, so it is worked out from the tick count, the time left and the end tick.
+- the ticket's campaign, generation, version or attempt is not the current one (`wrong-campaign`,
+  `wrong-generation`, `stale-version`, `wrong-attempt`): a second report applied to the successor, an abandoned or
+  earlier attempt, another or restarted campaign;
+- the state's mode, arena, roster, teams, bot skill, items or arena events differ from the stage (`setup-mismatch`);
+- the match has not ended (`not-ended`: `MatchEnded` is needed; `step` drops events on the next tick, so a caller
+  that reports later passes the events it collected);
+- the match clock did not start at the stage's length, or the countdown was skipped (`clock-mismatch`). The state
+  does not keep the duration, so it is worked out from the tick count, the time left and the end tick.
 
 Costumes (`archetypes`, `specials`) are the caller's to choose and are not checked. `startTick` is free.
 
 ## What it does not protect against
 
-The token and these checks catch a caller's mistakes. They are **not cryptographic proof** and do not protect
-against a hostile or badly broken caller:
+These checks catch a caller's mistakes. They are **not cryptographic proof** of anything and do not protect against
+a hostile or badly broken caller:
 
-- The state and events are caller-supplied. Nothing ties them to the token: the finished state of another match
-  with the same setup and length is accepted, and a state can be edited or built by hand.
-- A campaign value written by hand, for instance at the last stage, is not detected. A copy of a value is a new
-  value, with its own token and its own one result.
-- Tokens live in memory. After a serialised campaign is restored, ask `campaignMatch` again and play the match
-  from the start. Saving is not part of this prototype.
+- **The ticket does not verify the `GameState`.** State and events are caller-supplied: the finished state of
+  another match with the same setup and length is accepted, and a state can be edited or built by hand.
+- Tickets and campaign values are plain data. One written by hand, for instance at the last stage, is not detected.
+- A restored campaign value is not validated. Saving and loading are not part of this prototype.
 
 A trusted result would need the module (or a server) to run the match itself. That is out of scope here.
 
