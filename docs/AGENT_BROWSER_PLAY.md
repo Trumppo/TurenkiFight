@@ -169,6 +169,22 @@ Read the log, not the agents' reports: `act-request` lines are the actions, `res
 
 The log replays what was seen and sent, not the match: which server ticks each input frame reached is not in it.
 
+### Reporting a recorded match
+
+Task: `AGENT-MATCH-REPORT`. An offline summary of **one** log, so that two agents can be discussed on what was recorded. It opens no connection, calls no model and only reads the log.
+
+```powershell
+npx vite-node benchmarks/agent/matchReportCli.ts -- --log=artifacts-agentplay/match-TIME-PID.jsonl
+```
+
+It writes `match-report-v1-HASH.md` and `.json` into `artifacts-agentplay/report/` of the project (git ignores it). `HASH` comes from the log's content. The same log gives the same bytes; a different file already under that name is not overwritten, and the command fails.
+
+It holds, for each agent: the slot, actions against the limit, every `act` request with its result or `no result recorded`, outcomes and refusals, observations, outside-wrapper actions seen, and median, minimum and maximum of `replyToActMs` and `callMs` (the median of an even count is the mean of the middle two). Then the `result` records and the session end, if the log has them. No result, cause or winner is derived from anything else. [What the times mean](#what-the-times-mean) applies, and the report repeats it.
+
+**The log is untrusted input**, as another process wrote it. A line is used only if every value read from it has the expected type, and a string only if it is a slot id or a known word. Other lines are left out and counted; other keys are ignored. Neither their text nor the path of the input appears in a report or an error. A last line without a newline is dropped as torn. A file that does not begin with a session start, or holds two, is refused.
+
+The report says whether the log **looks complete** (a session end with `recordingComplete`, consecutive numbers, no torn or rejected line, counts that agree). That is a check of shape, not proof that the log is genuine or that nothing happened beside it. The limit belongs to one recorder instance, a direct DevTools (CDP) call on the host passes the recorder, and the report never says that a match was fair.
+
 ## Interface
 
 `window.__turenkiAgent`, in a tab opened with `?agent=NAME` (letters, digits, `_`, `-`, at most 32) on the development server. Every call takes that name first.
