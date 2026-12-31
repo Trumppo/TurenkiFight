@@ -9,6 +9,7 @@ import { matchTick } from '../simulation/matchTick';
 import type { ArenaId, Fighter, GameState } from '../simulation/types';
 import type { HazardPhase } from '../simulation/arenas';
 import type { AudioCue } from './audio/cueBridge';
+import { cueSeconds } from './audio/voiceLimiter';
 import { publicAssetUrl } from './visualAssets';
 import { VIEWPORT } from './viewport';
 
@@ -18,7 +19,10 @@ type EventSkin = {
   /** The word before the countdown. */
   readonly coming: string;
   readonly warningCue: AudioCue;
+  /** The pass, heard from the moment the art starts in. */
   readonly activeCue: AudioCue | null;
+  /** The end of the pass, heard as the art starts out. */
+  readonly leaveCue: AudioCue | null;
   /** The shelf is a fixed prop, so its place stays marked between events. */
   readonly alwaysMarked: boolean;
   /** What drives in, stands through the danger and leaves; frames are swapped as it goes. Drawn facing left. */
@@ -27,24 +31,24 @@ type EventSkin = {
 
 export const EVENT_SKINS: Readonly<Record<ArenaRuleId, EventSkin>> = {
   station: {
-    place: 'TRACK EDGE', coming: 'TRAIN', warningCue: 'train-horn', activeCue: 'train-pass', alwaysMarked: false,
+    place: 'TRACK EDGE', coming: 'TRAIN', warningCue: 'train-horn', activeCue: 'train-pass', leaveCue: 'train-leave', alwaysMarked: false,
     // Behind every fighter: the track runs between the station and the platform.
     art: { frames: ['train'], feetY: 126, depth: 121 },
   },
   tyovaentalo: {
-    place: 'DANCE LANE', coming: 'LETKA', warningCue: 'letka-call', activeCue: 'letka-stomp', alwaysMarked: false,
+    place: 'DANCE LANE', coming: 'LETKA', warningCue: 'letka-call', activeCue: 'letka-stomp', leaveCue: 'letka-leave', alwaysMarked: false,
     art: { frames: ['letka-a', 'letka-b'], feetY: 169, depth: 165 },
   },
   mesku: {
-    place: 'STREET EDGE', coming: 'MOPEDS', warningCue: 'moped-buzz', activeCue: 'moped-pass', alwaysMarked: false,
+    place: 'STREET EDGE', coming: 'MOPEDS', warningCue: 'moped-buzz', activeCue: 'moped-pass', leaveCue: 'moped-leave', alwaysMarked: false,
     art: { frames: ['mopeds-a', 'mopeds-b'], feetY: 197, depth: 193 },
   },
   koulu: {
-    place: 'YARD CROSSING', coming: 'RECESS', warningCue: 'school-bell', activeCue: 'rush-feet', alwaysMarked: false,
+    place: 'YARD CROSSING', coming: 'RECESS', warningCue: 'school-bell', activeCue: 'rush-feet', leaveCue: 'rush-leave', alwaysMarked: false,
     art: { frames: ['rush-a', 'rush-b'], feetY: 180, depth: 176 },
   },
   kkauppa: {
-    place: 'SHELF ZONE', coming: 'DROP', warningCue: 'shop-bell', activeCue: null, alwaysMarked: true, art: null,
+    place: 'SHELF ZONE', coming: 'DROP', warningCue: 'shop-bell', activeCue: null, leaveCue: null, alwaysMarked: true, art: null,
   },
 };
 
@@ -105,6 +109,27 @@ export function eventArtX(tick: number, hazard: ArenaHazard, width: number, redu
   return Math.round(eventDirection(tick, hazard) < 0 ? x : screen - width - x);
 }
 
+/** An event's sounds in the order they are heard. */
+export type EventSound = 'warning' | 'pass' | 'leave';
+
+/**
+ * Which sound may start at `tick`, on the same match tick boundaries as the art:
+ * the warning until the art starts in, the pass until it starts out, and the
+ * leaving sound during the first half of the way out, so that someone arriving
+ * later does not hear what is already gone. Where nothing drives (the shelf),
+ * the warning lasts its whole phase.
+ */
+export function eventSoundAt(tick: number, hazard: ArenaHazard, moving: boolean): EventSound | null {
+  const phase = hazardPhaseAt(tick, hazard);
+  if (phase === 'idle') return null;
+  if (!moving) return phase === 'warning' ? 'warning' : 'pass';
+  const phaseTick = tick % hazard.periodTicks;
+  if (phaseTick < hazardActiveStart(hazard) - EVENT_ARRIVAL_TICKS) return 'warning';
+  const leaving = phaseTick - (hazard.periodTicks - EVENT_DEPARTURE_TICKS);
+  if (leaving < 0) return 'pass';
+  return leaving < EVENT_DEPARTURE_TICKS / 2 ? 'leave' : null;
+}
+
 /**
  * Read-only arena event presentation. All timing and geometry come from the
  * simulation's arena table and use the same global tick as damage resolution.
@@ -121,6 +146,9 @@ export class ArenaTelegraphPresentation {
   private edgeVisible = false;
   private damageUntilTick = -1;
   private lastActiveCueCycle = -1;
+  private lastLeaveCueCycle = -1;
+  /** The match tick by which the last pass sound is over. */
+  private passEndTick = -1;
   private art?: Phaser.GameObjects.Image;
   /** The lane's edges again, over art that would otherwise cover them. */
   private readonly laneEdge: Phaser.GameObjects.Graphics;
@@ -160,6 +188,7 @@ export class ArenaTelegraphPresentation {
     if (!fighting) {
       this.lastCueCycle = -1;
       this.lastActiveCueCycle = -1;
+      this.lastLeaveCueCycle = -1;
       this.damageUntilTick = -1;
     }
     this.direction = hazard ? eventDirection(tick, hazard) : -1;
@@ -225,16 +254,27 @@ export class ArenaTelegraphPresentation {
         .setBackgroundColor(active ? '#522c32' : warning ? '#493b24' : '#172536');
 
       const cycle = Math.floor(tick / hazard.periodTicks);
-      // Each sound exactly once per event, despite repeated render frames.
-      if (warning && cycle !== this.lastCueCycle) {
+      // Each sound at most once per event, despite repeated render frames. One
+      // whose part of the event has passed unseen is not caught up on.
+      const sound = eventSoundAt(tick, hazard, !!skin.art);
+      if (sound === 'warning' && cycle !== this.lastCueCycle) {
         this.lastCueCycle = cycle;
         this.cueCount++;
         this.playCue(skin.warningCue);
       }
-      if (active && skin.activeCue && cycle !== this.lastActiveCueCycle) {
+      if (sound === 'pass' && skin.activeCue && cycle !== this.lastActiveCueCycle) {
         this.lastActiveCueCycle = cycle;
+        this.passEndTick = tick + Math.ceil(cueSeconds(skin.activeCue) * TICK_RATE);
         this.cueCount++;
         this.playCue(skin.activeCue);
+      }
+      if (sound === 'leave' && skin.leaveCue && cycle !== this.lastLeaveCueCycle) {
+        this.lastLeaveCueCycle = cycle;
+        // A pass that was joined late is still sounding; never two of them at once.
+        if (cycle !== this.lastActiveCueCycle || tick >= this.passEndTick) {
+          this.cueCount++;
+          this.playCue(skin.leaveCue);
+        }
       }
     }
 
@@ -318,6 +358,7 @@ export class ArenaTelegraphPresentation {
     this.artName = null;
     this.lastCueCycle = -1;
     this.lastActiveCueCycle = -1;
+    this.lastLeaveCueCycle = -1;
     this.cueCount = 0;
     this.phase = 'idle';
     this.bandVisible = false;
