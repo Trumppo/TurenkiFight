@@ -1,12 +1,17 @@
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  buildReport, DEFAULT_LIMIT, END_REASONS, OUTCOMES, REFUSALS, reportJson, reportMarkdown, spread, writeMatchReport,
+  buildReport, CONNECTIONS, DEFAULT_LIMIT, END_REASONS, OUTCOMES, PHASES, REFUSALS, reportJson, reportMarkdown, spread,
+  writeMatchReport,
 } from '../benchmarks/agent/matchReport';
+import { AgentControl } from '../src/game/agent/agentControl';
+import type { AgentSource } from '../src/game/agent/observation';
+import { createState } from '../src/game/simulation/step';
 // @ts-expect-error -- a plain Node script without type declarations
 import { DEFAULT_ACT_LIMIT, startRecorder } from '../src/game/agent/cli/recorderCore.mjs';
 // @ts-expect-error -- a plain Node script without type declarations
@@ -58,7 +63,7 @@ async function session(options: { limit?: number; failAct?: number } = {}) {
     acts += 1;
     if (acts === options.failAct) return { failure: 'timeout' };
     tab.seq += 1;
-    return { value: { ok: true, outcome: 'expired', framesSent: 30, tick: 200 } };
+    return { value: { ok: true, outcome: 'expired', framesSent: 30, tick: 100 * tab.match + 90 } };
   };
   const recorder = await startRecorder({
     port: 0, runCli, now: () => clock, ...(options.limit ? { limit: options.limit } : {}),
@@ -238,6 +243,10 @@ describe('match report', () => {
   it('knows the words the recorder lets through, so the lists cannot drift', () => {
     for (const outcome of OUTCOMES) expect(actReplyView({ ok: true, outcome }).outcome).toBe(outcome);
     for (const reason of REFUSALS) expect(actReplyView({ ok: false, reason }).reason).toBe(reason);
+    for (const connection of CONNECTIONS) {
+      expect(observationView({ ok: true, seq: 1, match: 1, connection }).connection).toBe(connection);
+    }
+    for (const phase of PHASES) expect(observationView({ ok: true, seq: 1, match: 1, phase }).phase).toBe(phase);
     for (const reason of END_REASONS) {
       expect(observationView({ ok: true, seq: 1, match: 1, result: { reason } }).result.reason).toBe(reason);
     }
@@ -399,7 +408,380 @@ describe('match report quota', () => {
   });
 });
 
-describe('match report files', () => {  it('writes into its own directory, leaves the log alone and overwrites nothing', async () => {
+describe('match report cross-checks', () => {
+  /** Each case changes a log of the real recorder; `renumber` hides the change from the numbering. */
+  async function tampered(
+    change: (records: Json[]) => Json[] | void,
+    checks: Json,
+    options: Parameters<typeof record>[0] = {},
+  ) {
+    const records = jsonLines(await record(options));
+    const changed = change(records) ?? records;
+    const numbers = new Map(changed.flatMap((entry, index) => (entry.n ? [[entry.n, index + 1] as const] : [])));
+    // References follow their records, so that only the change itself shows.
+    const summary = report(join_(changed.map((entry, index) => ({
+      ...entry,
+      n: index + 1,
+      ...(entry.observationRecord ? { observationRecord: numbers.get(entry.observationRecord) ?? entry.observationRecord } : {}),
+      ...(entry.of ? { of: numbers.get(entry.of) ?? entry.of } : {}),
+    }))));
+    expect(summary.checks).toMatchObject(checks);
+    expect(summary.logLooksComplete).toBe(false);
+    return summary;
+  }
+  const nth = (records: Json[], type: string, agent: Agent, index = 0) =>
+    records.filter(entry => entry.type === type && entry.agent === agent)[index]!;
+  const without = (records: Json[], ...gone: Json[]) => records.filter(entry => !gone.includes(entry));
+
+  it('does not accept a command from another match, sequence and tick than its observation', async () => {
+    const summary = await tampered(records => {
+      Object.assign(nth(records, 'act-request', 'alpha').command, { match: 2, seq: 999, basedOnTick: 999 });
+    }, { commandSeqMismatches: 1, commandMatchMismatches: 1, commandTickMismatches: 1 });
+    expect(reportMarkdown(summary)).toContain('| commandMatchMismatches | 1 |');
+    expect(reportMarkdown(summary)).toContain('**The log is incomplete or inconsistent');
+  });
+
+  it.each([
+    ['seq', 'commandSeqMismatches'],
+    ['match', 'commandMatchMismatches'],
+    ['basedOnTick', 'commandTickMismatches'],
+  ])('checks the %s of a command on its own', async (field, check) => {
+    const summary = await tampered(records => {
+      nth(records, 'act-request', 'beta', 1).command[field] += 1;
+    }, { [check]: 1 });
+    const { commandSeqMismatches, commandMatchMismatches, commandTickMismatches } = summary.checks;
+    expect(commandSeqMismatches + commandMatchMismatches + commandTickMismatches).toBe(1);
+  });
+
+  it('needs the referenced observation to be there, earlier, the same agent and delivered', async () => {
+    const points = (target: (records: Json[]) => number) => tampered(records => {
+      nth(records, 'act-request', 'alpha', 1).observationRecord = target(records);
+    }, { requestsWithoutObservation: 1 });
+    await points(() => 9999);
+    await points(() => 1);
+    await points(records => nth(records, 'observe', 'beta').n);
+    await points(records => nth(records, 'observe', 'alpha', 3).n);
+    await points(records => records.find(entry => entry.purpose === 'final' && entry.agent === 'alpha')!.n);
+    // Never delivered, so never a basis.
+    await tampered(records => {
+      const seen = nth(records, 'observe', 'alpha');
+      records.splice(records.indexOf(seen) + 1, 0, { v: 1, atMs: seen.atMs, type: 'undelivered', agent: 'alpha', of: seen.n });
+    }, { requestsWithoutObservation: 1 });
+    // A tick of null gives the recorder no token at all.
+    await tampered(records => {
+      nth(records, 'observe', 'alpha').view.tick = null;
+    }, { commandTickMismatches: 1 });
+  });
+
+  it('takes the first delivery of equal tokens, as the recorder does', async () => {
+    // The failed call leaves the page's sequence, so the next observation has the same token.
+    const options = { failAct: 1 };
+    const records = jsonLines(await record(options));
+    const [first, again] = [nth(records, 'observe', 'alpha'), nth(records, 'observe', 'alpha', 1)];
+    expect([again.view.seq, again.view.tick]).toEqual([first.view.seq, first.view.tick]);
+    expect(nth(records, 'act-request', 'alpha', 1).observationRecord).toBe(first.n);
+    await tampered(changed => {
+      nth(changed, 'act-request', 'alpha', 1).observationRecord = again.n;
+    }, { requestsWithoutObservation: 1 }, options);
+  });
+
+  it('does not let equal counts hide a change', async () => {
+    // The limit raised everywhere: a refusal at four stays in the log.
+    await tampered(records => {
+      records[0]!.limit = 6;
+      const end = records.at(-1)!;
+      end.limit = 6;
+      for (const agent of ['alpha', 'beta']) end.agents[agent].actsRemaining = 2;
+    }, { refusalsUnlikeTheLog: 1, sessionEndMismatches: [] });
+    // An action taken out, with the count: the page's sequence number still shows it.
+    await tampered(records => {
+      Object.assign(records.at(-1)!.agents.beta, { actsUsed: 3, actsRemaining: 1 });
+      return without(records, nth(records, 'act-request', 'beta', 3), nth(records, 'act-result', 'beta', 3));
+    }, { outsideActMismatches: 1, sessionEndMismatches: [] });
+    // The trace of an outside action taken out, or put in.
+    await tampered(records => {
+      records.at(-1)!.agents.beta.outsideWrapperActs = 0;
+      return records.filter(entry => entry.type !== 'outside-wrapper-act');
+    }, { outsideActMismatches: 1, sessionEndMismatches: [] }, { outside: 'beta' });
+    await tampered(records => {
+      const seen = nth(records, 'observe', 'alpha', 1);
+      records.at(-1)!.agents.alpha.outsideWrapperActs = 1;
+      records.splice(records.indexOf(seen), 0,
+        { v: 1, atMs: seen.atMs, type: 'outside-wrapper-act', agent: 'alpha', pageSeq: seen.view.seq - 1 });
+    }, { outsideActMismatches: 1, sessionEndMismatches: [] });
+  });
+
+  it('counts action numbers up in the order they were written', async () => {
+    await tampered(records => {
+      for (const type of ['act-request', 'act-result']) {
+        const [one, two] = [nth(records, type, 'alpha', 0), nth(records, type, 'alpha', 1)];
+        [one.action, two.action] = [two.action, one.action];
+      }
+    }, { actionNumberBreaks: 3 });
+  });
+
+  it('does not accept an ok reply the observation or the command rules out', async () => {
+    for (const change of [{ connection: 'closed' }, { connection: null }, { phase: 'results' }]) {
+      await tampered(records => {
+        Object.assign(nth(records, 'observe', 'alpha').view, change);
+      }, { okOnUnplayableObservation: 1 });
+    }
+    for (const change of [{ framesSent: 31 }, { framesSent: 29 }, { tick: 1 }]) {
+      await tampered(records => {
+        Object.assign(nth(records, 'act-result', 'beta').reply, change);
+      }, { resultsUnlikeTheirRequest: 1 });
+    }
+    // Neither usable nor the phase of the observation stops the recorder or, later, the page.
+    const records = jsonLines(await record());
+    Object.assign(nth(records, 'observe', 'alpha').view, { usable: false, phase: 'countdown' });
+    Object.assign(nth(records, 'act-result', 'beta').reply, { outcome: 'released', framesSent: 2 });
+    expect(report(join_(records)).logLooksComplete).toBe(true);
+  });
+
+  it('needs the times and observation counts to fit the records', async () => {
+    // The next observation began after the action, or there is none.
+    for (const index of [0, 3]) {
+      await tampered(records => {
+        nth(records, 'act-request', 'beta', index).observationsSince = 1;
+      }, { observationsSinceMismatches: 1 });
+    }
+    await tampered(records => {
+      nth(records, 'act-request', 'alpha').replyToActMs += 1000;
+    }, { durationsLongerThanTheLog: 1 });
+    await tampered(records => {
+      nth(records, 'act-result', 'alpha').callMs += 1000;
+    }, { durationsLongerThanTheLog: 1 });
+  });
+
+  it('needs refusals, undelivered replies and final looks where the recorder puts them', async () => {
+    for (const change of [{ agent: null }, { request: 'observe' }, { request: 'other' }, { reason: 'observe-limit' }]) {
+      await tampered(records => {
+        Object.assign(records.find(entry => entry.type === 'refused')!, change);
+      }, { refusalsUnlikeTheLog: 1 });
+    }
+    await tampered(records => {
+      records.splice(2, 0, { v: 1, atMs: records[1]!.atMs, type: 'undelivered', agent: 'alpha', of: 9999 });
+    }, { undeliveredWithoutTarget: 1 });
+    await tampered(records => records.filter(entry => entry.purpose !== 'final'), { finalLookBreaks: 2 });
+    await tampered(records => {
+      const pair = [nth(records, 'act-request', 'alpha', 3), nth(records, 'act-result', 'alpha', 3)];
+      const rest = without(records, ...pair);
+      const end = rest.pop()!;
+      return [...rest, ...pair.map(entry => ({ ...entry, atMs: end.atMs })), end];
+    }, { finalLookBreaks: 2 });
+    await tampered(records => {
+      records[0]!.maxObservations = 3;
+    }, { observationsOverLimit: 2 });
+  });
+});
+
+/** The real recorder over the real `AgentControl`, so that the page does the judging. */
+async function realSession(options: Json) {
+  const lines: string[] = [];
+  let clock = 0;
+  /** While set, the page's replies wait; `fail` makes the next call of that kind fail. */
+  const hold: { observe?: Promise<void>; act?: Promise<void> } = {};
+  const fail = new Set<string>();
+  const calls: string[] = [];
+  const tab = (name: Agent) => {
+    const state = createState(['P1', 'P2']);
+    state.phase = 'fighting';
+    state.tick = 1000;
+    const link = { state: 'running', stale: false };
+    const source = {
+      get status() { return { state: link.state, message: SECRET }; },
+      playerId: name === 'alpha' ? 'P1' : 'P2',
+      latestState: () => state,
+      lobbyState: {
+        requiredPlayerIds: ['P1', 'P2'], playerIds: ['P1', 'P2'], readyPlayerIds: [], hostPlayerId: 'P1',
+        mode: 'score-brawl', arena: 'station', botPlayerIds: [],
+      },
+      matchResult: { reason: 'time', winner: 'P1', ranking: [{ id: 'P1', rank: 1, metric: 3 }] },
+      identities: new Map(),
+      linkInfo: () => ({ lastSnapshotAgeMs: 5, stale: link.stale }),
+    } as unknown as AgentSource;
+    const control = new AgentControl(name, source);
+    control.statusChanged();
+    return {
+      state, link, control,
+      connection(value: string) {
+        link.state = value;
+        control.statusChanged();
+      },
+    };
+  };
+  const tabs = { alpha: tab('alpha'), beta: tab('beta') };
+  const runCli = async (agent: Agent, command: 'observe' | 'act', args: string[]) => {
+    calls.push(command);
+    clock += 5;
+    if (fail.delete(command)) return { failure: 'timeout' };
+    const { control } = tabs[agent];
+    if (command === 'observe') {
+      await hold.observe;
+      return { value: control.observe(agent) };
+    }
+    const option = (name: string) => args[args.indexOf(name) + 1];
+    const [seq, match, basedOnTick] = option('--from')!.split(':').map(Number);
+    let reply: unknown;
+    const done = control.act(agent, { seq, match, basedOnTick, ticks: Number(option('--ticks')), input: {} })
+      .then(value => { reply = value; });
+    await new Promise(next => setImmediate(next));
+    if (!reply) await hold.act;
+    while (!reply) {
+      control.input();
+      await new Promise(next => setImmediate(next));
+    }
+    await done;
+    return { value: reply };
+  };
+  const recorder = await startRecorder({
+    port: 0, runCli, now: () => clock, ...options,
+    log: { write: (line: string) => lines.push(line), close: () => undefined },
+  });
+  const url = `http://127.0.0.1:${recorder.port}`;
+  const headers = { 'content-type': 'application/json' };
+  const post = async (path: string, body: unknown) =>
+    (await fetch(`${url}/${path}`, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<Json>;
+  const observe = (agent: Agent) => post('observe', { agent });
+  const body = (agent: Agent, seen: Json) => ({ agent, from: `${seen.seq}:${seen.match}:${seen.tick}`, ticks: 3, input: {} });
+  const act = (agent: Agent, seen: Json) => post('act', body(agent, seen));
+  /** Sends a request and hangs up as soon as the recorder has passed it on. */
+  async function abandon(path: 'observe' | 'act', payload: unknown) {
+    let release!: () => void;
+    hold[path] = new Promise(done => { release = done; });
+    const before = calls.length;
+    const gone = request(`${url}/${path}`, { method: 'POST', headers });
+    gone.on('error', () => undefined);
+    gone.end(JSON.stringify(payload));
+    await expect.poll(() => calls.length).toBe(before + 1);
+    gone.destroy();
+    // Two round trips: the recorder has seen the closed connection before the page answers.
+    await post('status', {});
+    await post('status', {});
+    delete hold[path];
+    release();
+    await expect.poll(() => lines.join('').split('"type":"undelivered"').length - 1)
+      .toBeGreaterThan(path === 'observe' ? 0 : 1);
+  }
+  return {
+    tabs, hold, fail, calls, post, observe, act, body, abandon,
+    async stop() {
+      await recorder.stop();
+      return lines.join('');
+    },
+  };
+}
+
+describe('match report on the real page rules', () => {
+  it('accepts every refusal, crossing of phases and race the recorder can record', async () => {
+    const rec = await realSession({ limit: 14, maxObservations: 30 });
+    const { alpha, beta } = rec.tabs;
+
+    let seen = await rec.observe('alpha');
+    alpha.state.tick += 601;
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'stale' });
+
+    seen = await rec.observe('alpha');
+    alpha.connection('ended');
+    alpha.connection('running');
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'wrong-match' });
+
+    // Seen in the countdown: refused then, accepted once the fight is on.
+    alpha.state.phase = 'countdown';
+    seen = await rec.observe('alpha');
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'not-fighting' });
+    alpha.state.phase = 'fighting';
+    expect(await rec.act('alpha', seen)).toMatchObject({ ok: true });
+
+    alpha.link.stale = true;
+    seen = await rec.observe('alpha');
+    expect(seen.usable).toBe(false);
+    alpha.link.stale = false;
+    expect(await rec.act('alpha', seen)).toMatchObject({ ok: true });
+
+    seen = await rec.observe('alpha');
+    alpha.link.stale = true;
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'link-stale' });
+    alpha.link.stale = false;
+
+    alpha.state.phase = 'results';
+    seen = await rec.observe('alpha');
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'not-fighting' });
+    alpha.state.phase = 'fighting';
+
+    // Two actions on one token at once: the second is answered first.
+    seen = await rec.observe('alpha');
+    let release!: () => void;
+    rec.hold.act = new Promise(done => { release = done; });
+    const before = rec.calls.length;
+    const first = rec.act('alpha', seen);
+    await expect.poll(() => rec.calls.length).toBe(before + 1);
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'duplicate-seq' });
+    delete rec.hold.act;
+    release();
+    expect(await first).toMatchObject({ ok: true });
+
+    // An action while the next observation is still under way.
+    seen = await rec.observe('alpha');
+    rec.hold.observe = new Promise(done => { release = done; });
+    const calls = rec.calls.length;
+    const later = rec.observe('alpha');
+    await expect.poll(() => rec.calls.length).toBe(calls + 1);
+    expect(await rec.act('alpha', seen)).toMatchObject({ ok: true });
+    delete rec.hold.observe;
+    release();
+    await later;
+
+    // Callers that went away: the first delivery of a token is then a later one.
+    alpha.state.tick += 1;
+    await rec.abandon('observe', { agent: 'alpha' });
+    seen = await rec.observe('alpha');
+    await rec.abandon('act', rec.body('alpha', seen));
+
+    rec.fail.add('observe');
+    expect(await rec.observe('alpha')).toMatchObject({ reason: 'cli-failed' });
+    seen = await rec.observe('alpha');
+    rec.fail.add('act');
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'cli-failed' });
+
+    // A rematch, seen ended by both.
+    alpha.connection('ended');
+    seen = await rec.observe('alpha');
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'not-fighting' });
+    alpha.connection('running');
+    seen = await rec.observe('alpha');
+    expect(await rec.act('alpha', seen)).toMatchObject({ ok: true });
+    expect(await rec.act('alpha', seen)).toMatchObject({ reason: 'limit-reached' });
+
+    // Past the recorder, then observed; and up to the observation limit.
+    const direct = beta.control.observe('beta') as Json;
+    const lease = beta.control.act('beta', { seq: direct.seq, match: direct.match, basedOnTick: direct.tick, ticks: 1, input: {} });
+    beta.control.input();
+    await lease;
+    for (let index = 0; index < 30; index += 1) await rec.observe('beta');
+    expect(await rec.observe('beta')).toMatchObject({ reason: 'observe-limit' });
+    alpha.connection('ended');
+    beta.connection('ended');
+
+    const summary = report(await rec.stop());
+    expect(Object.entries(summary.checks).filter(([, value]) => typeof value === 'number' && value !== 0)).toEqual([]);
+    expect(summary.checks.sessionEndMismatches).toEqual([]);
+    expect(summary.logLooksComplete).toBe(true);
+    expect(summary.agents.alpha.actionResults).toMatchObject({
+      ok: 6,
+      refusals: {
+        'cli-failed:timeout': 1, 'duplicate-seq': 1, 'link-stale': 1, 'not-fighting': 3, stale: 1, 'wrong-match': 1,
+      },
+    });
+    expect(summary.agents.alpha.undelivered).toBe(2);
+    expect(summary.agents.beta.outsideWrapperActs).toBe(1);
+    expect(summary.results.map(result => result.match)).toEqual([2, 3, 1]);
+    expect(reportMarkdown(summary) + reportJson(summary)).not.toMatch(PLANTED);
+  });
+});
+
+describe('match report files', () => {
+  it('writes into its own directory, leaves the log alone and overwrites nothing', async () => {
     const root = await temporary();
     const log = join(root, `${'private'}-name.jsonl`);
     const text = await record();
@@ -407,8 +789,8 @@ describe('match report files', () => {  it('writes into its own directory, leave
     const first = writeMatchReport(log, root);
     expect(first.complete).toBe(true);
     expect(first.files).toEqual([
-      expect.stringMatching(/^artifacts-agentplay\/report\/match-report-v2-[0-9a-f]{16}\.md$/),
-      expect.stringMatching(/^artifacts-agentplay\/report\/match-report-v2-[0-9a-f]{16}\.json$/),
+      expect.stringMatching(/^artifacts-agentplay\/report\/match-report-v3-[0-9a-f]{16}\.md$/),
+      expect.stringMatching(/^artifacts-agentplay\/report\/match-report-v3-[0-9a-f]{16}\.json$/),
     ]);
     const [markdown, json] = await Promise.all(first.files.map(file => readFile(join(root, file), 'utf8')));
     expect(markdown! + json).not.toMatch(/private-name|turenki-match-report/);
