@@ -38,6 +38,7 @@ import { matchWinnerSide, newSeries, recordMatch, type SeriesState } from '../si
 import { seriesHudText, seriesKicker, seriesResultText } from './seriesText';
 import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '../simulation/matchStats';
 import { StatsPanel, STATS_KEY, STATS_PAD_BUTTON } from './statsPanel';
+import { PlaytestPanel, playtestEnabled } from './playtestExport';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
@@ -216,6 +217,9 @@ export class StationScene extends Phaser.Scene {
   private seriesStats: MatchStats = {};
   private statsPanel?: StatsPanel;
   private lastStatsButton = false;
+  /** Opt-in with `?playtest=1`; without it the result card has no such controls. */
+  private readonly playtestOptIn = playtestEnabled(window.location.search);
+  private playtest?: PlaytestPanel;
   /** A practice match while one is on; state is then its state. */
   private practice?: PracticeSession;
   /** The lobby seats to come back to. */
@@ -382,6 +386,10 @@ export class StationScene extends Phaser.Scene {
     const releaseFocus = releasePointerFocus(LOBBY_MENU);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, releaseFocus);
     this.keyboardKeyDownHandler = event => {
+      if (this.playtest?.ownsKey(event)) {
+        event.stopImmediatePropagation(); // Enter on the save button is not a rematch.
+        return;
+      }
       if (this.state.phase === 'lobby' && !this.keyboardCapture && menuKey(event, LOBBY_MENU)) {
         event.stopImmediatePropagation(); // The menu has the key; Phaser shortcuts stay idle.
         return;
@@ -442,8 +450,11 @@ export class StationScene extends Phaser.Scene {
         }
         return;
       }
+      const revealing = document.getElementById('victory-reveal')?.classList.contains('is-revealing');
       this.finishReveal();
       if (event.code === STATS_KEY && !event.repeat && this.state.phase === 'results') this.statsPanel?.next();
+      // The press that skips the reveal does nothing else, and a key some player fights with is not a hot key.
+      if (!revealing && this.state.phase === 'results' && !this.keyboardBinds(event.code)) this.playtest?.key(event);
     };
     this.revealClickHandler = () => this.finishReveal();
     document.addEventListener('keydown', this.revealKeyHandler);
@@ -568,6 +579,7 @@ export class StationScene extends Phaser.Scene {
       const statsButton = pads.some(pad => pad.buttons[STATS_PAD_BUTTON]?.pressed);
       if (statsButton && !this.lastStatsButton) this.statsPanel?.next();
       this.lastStatsButton = statsButton;
+      this.playtest?.pads(pads);
       // Do not bank wall time while the results screen is open: a rematch must
       // start from an empty accumulator rather than a catch-up burst.
       this.elapsedMs = 0;
@@ -1142,6 +1154,13 @@ export class StationScene extends Phaser.Scene {
     if (code === 'ArrowDown') return this.cursors?.down.isDown ?? false;
     const key = code === 'Space' ? 'SPACE' : code.startsWith('Key') ? code.slice(3) : code;
     return this.keys?.[key]?.isDown ?? false;
+  }
+
+  private keyboardBinds(code: string): boolean {
+    return KEYBOARD_SLOTS.some(slot => {
+      const layout = this.keyboardStore.layoutFor(slot);
+      return [...layout.moveX, ...layout.moveY, layout.jump, layout.punch, layout.kick, layout.jumpkick].includes(code);
+    });
   }
 
   private ensureKeyboardSlotJoined(slot: KeyboardSlot): void {
@@ -1908,6 +1927,38 @@ export class StationScene extends Phaser.Scene {
       if (this.matchStats) this.seriesStats = addMatchStats(this.seriesStats, this.matchStats);
     }
     this.populateVictoryReveal(this.resultRanking, end);
+    if (this.playtestOptIn) this.presentPlaytest(this.resultRanking, events);
+  }
+
+  /** Hands the export the few facts it may write; no name or device goes with them. */
+  private presentPlaytest(ranking: MatchRanking, events: readonly GameEvent[]): void {
+    const card = document.getElementById('victory-reveal');
+    if (!card) return;
+    const started = events.find(event => event.type === 'MatchStarted');
+    const ended = [...events].reverse().find(event => event.type === 'MatchEnded');
+    const { mode, reason } = this.lastResult!;
+    this.playtest ??= new PlaytestPanel(card, card.querySelector('.victory-skip'));
+    this.playtest.show({
+      mode,
+      arena: this.arenaSelection.manifest.id,
+      endReason: reason,
+      fightTicks: started && ended ? ended.tick - started.tick : null,
+      tickRate: TICK_RATE,
+      winner: matchWinnerSide(mode, reason, rankedWinner(ranking, events)),
+      durationMinutes: this.matchOptions.durationMinutes,
+      botDifficulty: this.matchOptions.botDifficulty,
+      items: this.matchOptions.items,
+      hazards: this.matchOptions.hazards,
+      seriesLength: this.series.length,
+      seriesMatch: this.series.length > 1 ? this.series.played : 1,
+      fighters: this.state.fighters.map(fighter => ({
+        id: fighter.id,
+        archetype: fighter.archetype,
+        bot: this.botSlots.has(fighter.id),
+        place: ranking.order.find(entry => entry.id === fighter.id)?.rank ?? null,
+      })),
+      stats: this.matchStats,
+    });
   }
 
   private populateVictoryReveal(ranking: MatchRanking, end?: GameEvent): void {
@@ -2031,6 +2082,7 @@ export class StationScene extends Phaser.Scene {
     const panel = document.getElementById('victory-reveal');
     panel?.classList.remove('is-revealing', 'is-results', 'is-champion');
     this.statsPanel?.reset();
+    this.playtest?.hide();
     if (panel) panel.hidden = true;
   }
 
