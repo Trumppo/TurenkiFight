@@ -41,6 +41,15 @@ Times are ticks (60 per second), distances logical px. "Reach" is ahead / behind
 - Effects, the daze marks and the ready star are drawn from the state alone (`presentation/specialEffects.ts`), the same locally and online.
 - **Ready mark:** a blue star beside the fighter's name tag, pulsing. Still with reduced motion or effects off, which also reduce each move to the outline of its hit area.
 - One synthesizer sound per move, heard when it starts.
+- **Move name** (SPECIAL-CALLOUT): the Finnish name from the table above, over the user, the same locally and online. See below.
+
+## Move name over the user
+
+- One name for each use seen starting or running. It stays for 60 simulation ticks (1 s) from then: a pause holds it, and a hit that cancels the move does not remove it. A knockout or elimination of the user does.
+- At most 4 names are on the screen at once. Fighters played on this screen go first, then the earliest. A name never covers another name, a slot tag, a player name, a ready star or a standing fighter; it moves up to 22 px higher, or beside a fighter who is too high up, and is left out if there is still no room. So with eight moves at once some go unnamed, and a name can blink out while fighters cross. The frames, effects and sound are unaffected.
+- **FX OFF hides the names.** FX FULL and FX LOW show them. They have no animation of their own at any setting, so reduced motion shows them the same way; the name follows its user.
+- Online the name is read from the snapshot as received, like the sound, so a predicted start the server refuses names nothing. A repeated or late snapshot neither repeats nor renews a name.
+- **Limitation:** snapshots are a sample. A move that starts and ends between two received snapshots, or that is cancelled before the first snapshot that would have shown it, gets no name (the sound is missed the same way). The hit event is not used to fill the gap.
 
 ## Practice mode
 

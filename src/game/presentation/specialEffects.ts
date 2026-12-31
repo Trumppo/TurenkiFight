@@ -1,7 +1,8 @@
 /**
  * What a special move looks like beyond the fighter's own frames, the daze
  * marks of a whistled fighter and the "ready" star. Drawn from the state alone,
- * so it freezes with hit stop and reads the same from an online snapshot.
+ * so it freezes with hit stop and reads the same from an online snapshot. The
+ * name shown over a fighter is the one part that remembers what it has seen.
  * Read-only.
  */
 import type Phaser from 'phaser';
@@ -9,6 +10,7 @@ import { isDazed, isSpecialMove, isSpecialReady, SPECIALS, type SpecialRule } fr
 import type { Fighter, GameState, SpecialMove } from '../simulation/types';
 import { staticEffects } from './impactEffects';
 import type { EffectsLevel } from './effectsSettings';
+import { VIEWPORT } from './viewport';
 
 export type SpecialPhase = 'windup' | 'active' | 'recovery';
 
@@ -212,4 +214,191 @@ export function drawSpecials(
     }
   }
   return drawn;
+}
+
+/** How long a move's name stays up, in simulation ticks from when it is first seen. */
+export const CALLOUT_TICKS = 60;
+/** At most this many names are on the screen; a crowd shows fewer names, not smaller ones. */
+export const MAX_SPECIAL_CALLOUTS = 4;
+/** The highest a name's middle goes; the desktop HUD covers the strip above. */
+export const CALLOUT_MIN_Y = 40;
+/** Heights above its usual place that a crowded name may move to. */
+const CALLOUT_LIFTS = [0, 11, 22] as const;
+
+type CalloutState = Pick<GameState, 'fighters' | 'phase' | 'tick' | 'startTick'>;
+export type SpecialCallout = { id: string; move: SpecialMove; since: number };
+
+/**
+ * Which names are up, one for each use of a move seen starting or running.
+ * Time is the simulation's: a pause holds a name, and a state seen again or
+ * arriving late changes nothing.
+ */
+export class SpecialCalloutLog {
+  private readonly shown = new Map<string, SpecialCallout>();
+  private readonly running = new Map<string, { move: SpecialMove; frames: number }>();
+  private seen: { tick: number; startTick: number | undefined } | undefined;
+
+  observe(state: CalloutState | null): void {
+    if (!state || state.phase !== 'fighting') return this.reset();
+    if (this.seen) {
+      // A new match; an older state of the same match is stale instead.
+      if (state.startTick !== this.seen.startTick) this.reset();
+      else if (state.tick <= this.seen.tick) return;
+    }
+    this.seen = { tick: state.tick, startTick: state.startTick };
+    for (const [id, callout] of this.shown) {
+      if (state.tick >= callout.since + CALLOUT_TICKS) this.shown.delete(id);
+    }
+    const present = new Set<string>();
+    for (const fighter of state.fighters) {
+      if (fighter.eliminated || fighter.koTimer) continue;
+      present.add(fighter.id);
+      const move = fighter.attackMove;
+      if (!isSpecialMove(move)) {
+        this.running.delete(fighter.id);
+        continue;
+      }
+      const before = this.running.get(fighter.id);
+      if (!before || before.move !== move || fighter.attackFrames > before.frames) {
+        this.shown.set(fighter.id, { id: fighter.id, move, since: state.tick });
+      }
+      this.running.set(fighter.id, { move, frames: fighter.attackFrames });
+    }
+    for (const map of [this.shown, this.running]) {
+      for (const id of map.keys()) if (!present.has(id)) map.delete(id);
+    }
+  }
+
+  list(): SpecialCallout[] {
+    return [...this.shown.values()];
+  }
+
+  reset(): void {
+    this.shown.clear();
+    this.running.clear();
+    this.seen = undefined;
+  }
+}
+
+/** A rectangle given by its middle. */
+export type CalloutBox = { x: number; y: number; width: number; height: number };
+const overlaps = (a: CalloutBox, b: CalloutBox): boolean =>
+  Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height;
+
+/** How far to the side of its fighter a name goes when the top of the view leaves no room above. */
+const CALLOUT_SIDE = 20;
+
+export type PlacedCallout = CalloutBox & { id: string; spot: number };
+
+/**
+ * Places names in the order given, clear of `obstacles` and of each other,
+ * inside the view: over the fighter, or beside them when they are too high up
+ * for that. One that fits nowhere, or comes after the limit, is left out.
+ */
+export function layoutCallouts(
+  wanted: ReadonlyArray<CalloutBox & { id: string; spot?: number }>, obstacles: readonly CalloutBox[],
+): PlacedCallout[] {
+  const placed: PlacedCallout[] = [];
+  for (const { id, x, y, width, height, spot: last } of wanted) {
+    if (placed.length === MAX_SPECIAL_CALLOUTS) break;
+    const left = Math.ceil(width / 2) + 1;
+    const spots = CALLOUT_LIFTS.map(lift => ({ dx: 0, lift: lift as number }));
+    if (y < CALLOUT_MIN_Y) {
+      for (const side of [1, -1]) spots.push({ dx: side * (width / 2 + CALLOUT_SIDE), lift: 0 });
+    }
+    // Where it was last stays first choice, so that a name does not hop about.
+    const order = spots.map((_, spot) => spot);
+    if (last !== undefined && spots[last]) order.unshift(last);
+    for (const spot of order) {
+      const { dx, lift } = spots[spot]!;
+      const at = Math.round(Math.max(left, Math.min(VIEWPORT.logicalWidth - left, x + dx)));
+      const box = { id, spot, x: at, y: Math.round(Math.max(CALLOUT_MIN_Y, y - lift)), width, height };
+      if (obstacles.some(other => overlaps(box, other)) || placed.some(other => overlaps(box, other))) continue;
+      placed.push(box);
+      break;
+    }
+  }
+  return placed;
+}
+
+export type CalloutView = {
+  /** Where the slot tag of a fighter is. */
+  tagOf: (fighter: Fighter) => { x: number; y: number };
+  /** The player name over the slot tag, where one is shown. */
+  nameOf?: (fighter: Fighter) => CalloutBox | undefined;
+  /** Fighters played on this screen; their names go first. */
+  own: (id: string) => boolean;
+};
+
+export type CalloutShown = PlacedCallout & { text: string };
+
+/** The names of special moves over their users. Still at every setting; none with effects off. */
+export class SpecialCalloutPresentation {
+  private readonly log = new SpecialCalloutLog();
+  private readonly labels = new Map<string, Phaser.GameObjects.Text>();
+  private readonly spots = new Map<string, number>();
+  private drawn: CalloutShown[] = [];
+
+  observe(state: CalloutState | null): void {
+    this.log.observe(state);
+  }
+
+  draw(scene: Phaser.Scene, fighters: readonly Fighter[], view: CalloutView, level: EffectsLevel): void {
+    const callouts = level === 'off' ? [] : this.log.list()
+      .sort((a, b) => Number(view.own(b.id)) - Number(view.own(a.id)) || a.since - b.since || a.id.localeCompare(b.id));
+    const obstacles: CalloutBox[] = [];
+    const standing = fighters.filter(fighter => !fighter.eliminated && !fighter.koTimer);
+    // Tags and names stay up over a fallen fighter too; bodies count while standing.
+    for (const fighter of fighters) {
+      const tag = view.tagOf(fighter), name = view.nameOf?.(fighter);
+      obstacles.push({ x: tag.x, y: tag.y, width: 18, height: 14 });
+      if (name) obstacles.push(name);
+      if (fighter.eliminated || fighter.koTimer) continue;
+      if (isSpecialReady(fighter)) obstacles.push({ x: tag.x + 17, y: tag.y, width: 15, height: 13 });
+      obstacles.push({ x: fighter.x, y: fighter.y - fighter.z - 26, width: 22, height: 52 });
+    }
+    const wanted = callouts.flatMap(({ id, move }) => {
+      const fighter = standing.find(other => other.id === id);
+      if (!fighter) return [];
+      const label = this.label(scene, id, SPECIALS[move].name);
+      const name = view.nameOf?.(fighter);
+      // Over the fighter's own tag, and over the player name where there is one.
+      const top = Math.min(view.tagOf(fighter).y - 7, name ? name.y - name.height / 2 : Infinity);
+      const height = label.height - 2;
+      return [{ id, x: fighter.x, y: top - 1 - height / 2, width: label.width - 2, height, spot: this.spots.get(id) }];
+    });
+    this.drawn = layoutCallouts(wanted, obstacles).map(box => ({ ...box, text: this.labels.get(box.id)!.text }));
+    for (const label of this.labels.values()) if (label.scene) label.setVisible(false);
+    for (const box of this.drawn) {
+      this.spots.set(box.id, box.spot);
+      this.labels.get(box.id)!.setPosition(box.x, box.y).setVisible(true);
+    }
+  }
+
+  private label(scene: Phaser.Scene, id: string, words: string): Phaser.GameObjects.Text {
+    let label = this.labels.get(id);
+    // A restarted scene has already destroyed its objects.
+    if (!label?.scene) {
+      label = scene.add.text(0, 0, '', {
+        fontFamily: 'monospace', fontSize: '9px', fontStyle: 'bold', color: '#9ff6ff',
+        stroke: '#101820', strokeThickness: 3,
+      }).setOrigin(0.5).setName(`special-callout-${id}`).setDepth(999_996).setVisible(false);
+      this.labels.set(id, label);
+    }
+    if (label.text !== words) label.setText(words);
+    return label;
+  }
+
+  /** The names on the screen as last drawn. */
+  shown(): CalloutShown[] {
+    return this.drawn.map(box => ({ ...box }));
+  }
+
+  reset(): void {
+    this.log.reset();
+    this.spots.clear();
+    this.drawn = [];
+    for (const label of this.labels.values()) if (label.scene) label.destroy();
+    this.labels.clear();
+  }
 }

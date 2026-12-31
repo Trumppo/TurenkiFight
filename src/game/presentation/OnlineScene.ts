@@ -29,7 +29,7 @@ import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } fro
 import { TeamFieldMarks } from './teamMarker';
 import { CombatFeedbackState } from './combatFeedback';
 import { effectsLevel } from './effectsSettings';
-import { drawSpecials, type SpecialDrawn } from './specialEffects';
+import { drawSpecials, SpecialCalloutPresentation, type CalloutShown, type SpecialDrawn } from './specialEffects';
 import { applyShake, shakeFor, type ShakePlan } from './impactEffects';
 import { isLookId, type PlayerIdentity } from '../session/playerIdentity';
 
@@ -88,6 +88,7 @@ export class OnlineScene extends Phaser.Scene {
   private hitUntil = new Map<string, number>();
   private readonly combatFeedback = new CombatFeedbackState();
   private combatFeedbackGraphics?: Phaser.GameObjects.Graphics;
+  private readonly specialCallouts = new SpecialCalloutPresentation();
   private domHud?: {
     timer: HTMLElement;
     status: HTMLElement;
@@ -169,6 +170,7 @@ export class OnlineScene extends Phaser.Scene {
       this.combatFeedbackGraphics?.destroy();
       this.combatFeedbackGraphics = undefined;
       this.combatFeedback.reset();
+      this.specialCallouts.reset();
       this.itemPresentation?.destroy();
       this.itemPresentation = undefined;
       this.arenaTelegraph?.destroy();
@@ -498,7 +500,24 @@ export class OnlineScene extends Phaser.Scene {
       fighter => localFighterMarkerPosition(fighter, fighter.id,
         sheetKoAnchor(this, this.controller.identities.get(fighter.id)?.look ?? fighter.id)),
       reducedMotion, effectsLevel());
+    // Seen from the snapshot as received, like the move's sound: a predicted
+    // start that the server refuses names nothing.
+    this.specialCallouts.observe(this.controller.latestState());
+    this.specialCallouts.draw(this, state?.fighters ?? [], {
+      tagOf: fighter => localFighterMarkerPosition(fighter, this.controller.identities.get(fighter.id)?.look ?? fighter.id,
+        sheetKoAnchor(this, this.controller.identities.get(fighter.id)?.look ?? fighter.id)),
+      nameOf: fighter => {
+        const tag = this.nameTags.get(fighter.id);
+        return tag?.text ? { x: tag.x, y: tag.y, width: tag.width, height: tag.height } : undefined;
+      },
+      own: id => id === this.controller.playerId,
+    }, effectsLevel());
     this.itemPresentation?.draw(state);
+  }
+
+  /** Read-only special move name diagnostics for browser checks. */
+  debugSpecialCallouts(): CalloutShown[] {
+    return this.specialCallouts.shown();
   }
 
   /** Read-only special move draw diagnostics for browser checks. */

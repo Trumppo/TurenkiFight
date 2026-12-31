@@ -3,6 +3,7 @@ import { LOOK_IDS, lookArchetypes, lookSpecials, LOOK_SPECIALS } from '../../src
 import { DAZE_IMMUNITY_TICKS, SPECIALS } from '../../src/game/simulation/specials';
 import { createState, step } from '../../src/game/simulation/step';
 import type { GameState } from '../../src/game/simulation/types';
+import { mkdir } from 'node:fs/promises';
 import { shot } from './canvasShot';
 import { enterLocalGame, pauseLocalScene } from './titleFlow';
 
@@ -12,6 +13,10 @@ import { enterLocalGame, pauseLocalScene } from './titleFlow';
  */
 
 const IDS = [...LOOK_IDS];
+
+// The presentation's own limits; its module reads Vite's environment, which the runner lacks.
+const VIEWPORT = { logicalWidth: 384, logicalHeight: 216 };
+const CALLOUT_MIN_Y = 40, CALLOUT_TICKS = 60, MAX_SPECIAL_CALLOUTS = 4;
 
 /** Every fighter starts their move on the same tick, far enough apart to not hit each other. */
 function story(): { waiting: GameState; ticks: GameState[] } {
@@ -32,7 +37,10 @@ function story(): { waiting: GameState; ticks: GameState[] } {
   return { waiting, ticks };
 }
 
-type Drawn = { textures: string[]; ready: string[]; dazed: string[]; moves: string[]; cues: Record<string, number> };
+type Name = { id: string; text: string; x: number; y: number; width: number; height: number };
+type Drawn = {
+  textures: string[]; ready: string[]; dazed: string[]; moves: string[]; cues: Record<string, number>; names: Name[];
+};
 
 const present = (page: Page, hook: 'local' | 'online', states: GameState[]) => page.evaluate(([kind, list]) => {
   const scene = kind === 'local' ? (window as any).__turenkiGame.scene.getScene('StationScene')
@@ -45,12 +53,14 @@ const present = (page: Page, hook: 'local' | 'online', states: GameState[]) => p
     } else {
       (window as any).__turenkiOnline.controller.noteSnapshot({ version: 1, state: next });
       scene.update(performance.now(), 16);
-      if (scene.lastPresentedTick !== next.tick) throw new Error(`tick ${next.tick} was not drawn`);
+      // An older snapshot is refused by the controller; anything else must be drawn.
+      if (scene.lastPresentedTick < next.tick) throw new Error(`tick ${next.tick} was not drawn`);
     }
     return {
       textures: next.fighters.map(f => scene.fighterSprites.get(f.id).texture.key as string),
       ...scene.debugSpecials(),
       cues: { ...scene.audioDiagnostics().cueCounts },
+      names: scene.debugSpecialCallouts(),
     };
   });
 }, [hook, states] as const) as Promise<Drawn[]>;
@@ -110,3 +120,93 @@ test('online snapshots show and sound the special moves the same way', async ({ 
   await tellStory(page, 'online');
   expect(errors).toEqual([]);
 });
+
+/** Names that are up: the right words, inside the view and clear of each other. */
+function expectReadable(names: Name[]): void {
+  expect(names.length).toBeLessThanOrEqual(MAX_SPECIAL_CALLOUTS);
+  expect(new Set(names.map(name => name.id)).size).toBe(names.length);
+  for (const name of names) {
+    expect(name.text).toBe(SPECIALS[LOOK_SPECIALS[name.id as (typeof IDS)[number]]].name);
+    expect(name.x - name.width / 2).toBeGreaterThanOrEqual(0);
+    expect(name.x + name.width / 2).toBeLessThanOrEqual(VIEWPORT.logicalWidth);
+    expect(name.y).toBeGreaterThanOrEqual(CALLOUT_MIN_Y);
+    for (const other of names) {
+      if (other === name) continue;
+      expect(Math.abs(name.x - other.x) * 2 >= name.width + other.width ||
+        Math.abs(name.y - other.y) * 2 >= name.height + other.height, `${name.id} ${other.id}`).toBe(true);
+    }
+  }
+}
+
+/** The DOM HUD over the top of the canvas must not cover a name. */
+async function expectBelowHud(page: Page, names: Name[]): Promise<void> {
+  const [hud, canvas] = await Promise.all(['#fight-hud', '#game canvas'].map(at => page.locator(at).first().boundingBox()));
+  if (!hud || !canvas) return;
+  const bottom = (hud.y + hud.height - canvas.y) * VIEWPORT.logicalHeight / canvas.height;
+  for (const name of names) expect(name.y - name.height / 2, name.id).toBeGreaterThanOrEqual(bottom);
+}
+
+async function tellNames(page: Page, hook: 'local' | 'online', size: string): Promise<void> {
+  const { waiting, ticks } = story();
+  const [before, first] = await present(page, hook, [waiting, ticks[0]!]);
+  expect(before!.names).toEqual([]);
+  expect(first!.names.length).toBeGreaterThanOrEqual(2);
+  expectReadable(first!.names);
+  await mkdir('artifacts/special-callout', { recursive: true });
+  const [eight] = (await present(page, hook, ticks.slice(1, 13))).slice(-1);
+  expectReadable(eight!.names);
+  await expectBelowHud(page, eight!.names);
+  await shot(page, hook, 'special-callout', `eight-${size}`);
+  // The canvas with the DOM HUD over it.
+  await page.locator('#game').first().screenshot({ path: `artifacts/special-callout/${hook}-page-${size}.png` });
+  // The same state again and an older one first, then the rest. Neither renews a
+  // name: all go when their time from the first sighting is up.
+  const rest = await present(page, hook, [ticks[12]!, ticks[3]!, ...ticks.slice(13)]);
+  rest.forEach(drawn => expectReadable(drawn.names));
+  expect(ticks.at(-1)!.tick - ticks[0]!.tick).toBe(CALLOUT_TICKS);
+  expect(rest.at(-2)!.names.length).toBeGreaterThan(0);
+  expect(rest.at(-1)!.names).toEqual([]);
+  console.log(`${hook} ${size}: ${first!.names.length} names on the first tick, ${eight!.names.length} on the thirteenth`);
+}
+
+for (const hook of ['local', 'online'] as const) {
+  for (const [width, height] of [[640, 360], [1280, 720]] as const) {
+    test(`${hook} names eight special moves at once readably at ${width}x${height}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.setViewportSize({ width, height });
+      if (hook === 'local') {
+        await enterLocalGame(page);
+        await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
+        await pauseLocalScene(page);
+      } else {
+        await page.goto('/online.html');
+        await page.waitForFunction(() => !!(window as any).__turenkiOnlineScene && !!(window as any).__turenkiOnline);
+      }
+      await tellNames(page, hook, `${width}x${height}`);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test(`${hook}: effects off hides the move names and reduced motion keeps them still`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (hook === 'local') {
+      await enterLocalGame(page);
+      await page.waitForFunction(() => !!(window as any).__turenkiGame?.scene?.getScene('StationScene')?.sys?.isActive());
+      await pauseLocalScene(page);
+    } else {
+      await page.goto('/online.html');
+      await page.waitForFunction(() => !!(window as any).__turenkiOnlineScene && !!(window as any).__turenkiOnline);
+    }
+    const { ticks } = story();
+    const [first, second] = await present(page, hook, [ticks[0]!, ticks[1]!]);
+    expect(first!.names.length).toBeGreaterThan(0);
+    expect(second!.names).toEqual(first!.names);
+    const button = page.locator('#effects-level');
+    await button.click();
+    await button.click();
+    await expect(button).toHaveAttribute('data-level', 'off');
+    const [off] = await present(page, hook, [ticks[2]!]);
+    expect(off!.names).toEqual([]);
+  });
+}
