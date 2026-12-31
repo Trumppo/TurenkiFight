@@ -3464,3 +3464,22 @@ tasks:
     out_of_scope: [step.ts, snapshot-format, audio]
     notes: "Owner request 2026-12-26. Do not merge without the owner."
     last_updated: "2026-12-26"
+
+  - id: AGENT-MATCH-RECORDER
+    title: Optional recorder that limits and logs both agents' actions
+    assigned_role: coder-session
+    session_id: ses_d3622b1c0ffeN1pPWlIeUX9mHo
+    status: in_progress
+    priority: P2
+    branch: logic/agent-match-recorder
+    specification: docs/AGENT_BROWSER_PLAY.md#recorded-matches
+    depends_on: []
+    scope: [src/game/agent/cli/, tests/agent-recorder.test.ts, tests/browser/agent-play.spec.ts, docs/AGENT_BROWSER_PLAY.md, .gitignore, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Parallel processes get the same action limit per agent and cannot share a reservation
+      - The log holds listed fields only and says which latencies were not measured
+      - Without a running recorder its commands fail; after a failed write nothing more is sent
+      - No change to the simulation, network protocol, match server or game bundle
+      - Independent tester review and required CI pass before merge
+    out_of_scope: [running-a-new-model-match, authorization-boundary, simulation, protocol, server]
+    last_updated: "2026-12-31"

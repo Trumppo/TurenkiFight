@@ -89,6 +89,86 @@ await tools.rune.browser_evaluate({ tabID: host.tabID, expression: `(() => {
 
 Observed there: the tabs reported `visibilityState: hidden`, `requestAnimationFrame` did not run, and matches and leases still worked because snapshots drive the input. A screenshot showed the current fight. These were short runs: whether a tab left untouched there stays up to date for long was **not** measured. Keep a page's own timers short or avoid them: an evaluation that waits long can exceed the tool's timeout.
 
+## Recorded matches
+
+Task: `AGENT-MATCH-RECORDER`. An optional recorder for comparing two agents. It is one process that both agents call instead of `agentTab.mjs`: it forwards each call to that helper, holds both to the same number of actions and writes what was observed and sent. It chooses no input and does not replace the model.
+
+**It is not a security boundary.** It has no authentication, and an agent with shell access can still run `agentTab.mjs`, talk to the debugging port, call the recorder with the other agent's name or stop it. The limit holds for requests that go through it; the instructions below are what keeps an agent to it.
+
+### Operator
+
+Set the match up as under [Running a match](#running-a-match) (`open`, `create`, `start` with `agentTab.mjs`), in fresh tabs. Then, in the repository root, in its own terminal:
+
+```powershell
+node src/game/agent/cli/matchRecorder.mjs serve --browser-port 9333 --limit 4
+```
+
+`--port` is the recorder's own port (default 9334) and listens on `127.0.0.1` only. `--limit` is the number of actions of **each** agent for the whole run of the recorder, rematches included (default 4). When both agents are done and **before** closing the browser:
+
+```powershell
+node src/game/agent/cli/matchRecorder.mjs stop
+```
+
+`stop` (or Ctrl+C) waits for running calls, looks at both tabs once itself, writes the summary and exits. That last look is where the result comes from if no agent saw the end. Stop after the match has ended, or the result is `missing`.
+
+### Instructions for each agent session
+
+Give each session this, with its own name:
+
+> You are `alpha`. Use only these two commands, only with `--agent alpha`, from the repository root. Do not run `agentTab.mjs`, do not connect to the browser or to the recorder in any other way, and do not stop the recorder. You have 4 actions; refused and failed ones count.
+>
+> ```
+> node src/game/agent/cli/matchRecorder.mjs observe --agent alpha
+> node src/game/agent/cli/matchRecorder.mjs act --agent alpha --from SEQ:MATCH:TICK --ticks 40 --move-x=1 --kick
+> ```
+>
+> Take `SEQ:MATCH:TICK` from your latest `observe`. Act while `phase` is `fighting` and `usable` is `true`.
+
+Every reply is one line of JSON with `ok`. The command exits with 1 only when no recorder answered: `recorder-unavailable` (nothing listens; nothing was sent) or `no-reply` (the action may have been counted and made).
+
+### Rules
+
+- **Counting.** A well formed `act` on an observation this recorder gave the agent takes one action before it is sent. It is never given back: not for a refusal by the page, a failed or timed out call or a caller that went away. `actsRemaining` is in every reply.
+- **Not counted:** requests the recorder itself refuses (`invalid`, `unknown-observation`, `limit-reached`, `busy`, `observe-limit`, `stopping`, `recording-failed`).
+- **Token freshness.** `--from` must name an observation the recorder delivered to that agent. The page still applies its own rules: an observation more than 600 ticks (10 s of match time) old is refused as `stale`, and that costs an action. A slow agent observes again just before it acts.
+- **Observations.** At most 200 for each agent, one at a time.
+- **Fail closed.** Without a recorder the commands fail. After a log write fails, nothing more is observed or sent (`recording-failed`).
+
+### The log
+
+`artifacts-agentplay/match-TIME-PID.jsonl` in the directory the recorder was started in; git ignores it. It is written only while a recorder runs, and nothing is uploaded. File modes restrict it to the owner where the system honours them; on Windows it has the folder's permissions.
+
+One JSON object per line with `v`, `n` (running number), `atMs` (monotonic, from the start of the recorder) and `type`:
+
+| `type` | Holds |
+| --- | --- |
+| `session-start`, `session-end` | The limit; at the end each agent's counts, `result` (`recorded` or `missing`), `recordingComplete` and `notMeasured` |
+| `observe`, `observe-failed` | The observation exactly as the agent got it, with `callMs`; `purpose` is `agent` or `final` |
+| `act-request` | The controls, `seq`, `match`, `basedOnTick`, the `n` of the observation, `replyToActMs`, `observationsSince` |
+| `act-result` | `ok`, `reason`, `outcome`, `framesSent`, the tick at the end of the lease, `callMs` |
+| `result` | Match, tick, winner, reason, ranking and each fighter's score, health, KOs |
+| `refused` | A request the recorder turned down (the first 100) |
+| `undelivered` | The caller was gone when the reply was ready |
+| `outside-wrapper-act` | The page had accepted an action this recorder did not send |
+
+Only listed fields are copied, and a string only if it is a slot id or a known word (anything else reads `unrecognized`). Player names, looks, messages, addresses, rooms and any reasoning of an agent are neither stored nor passed to the agent. **So an agent playing through the recorder sees less than one using the helper:** no `message`, `name` or `look`.
+
+### What the times mean
+
+| Field | Measures | Does not measure |
+| --- | --- | --- |
+| `replyToActMs` | From the recorder handing out an observation to the arrival of the `act` based on it | The model's decision time alone: it includes the agent's tool harness, shell and Node start-up, and anything the session did in between (`observationsSince`) |
+| `callMs` of `observe` | Starting the helper and reading the tab | Network or server latency |
+| `callMs` of `act` | The helper call, **including the lease playing out** (up to 2 s) | Latency of any kind |
+
+The model's decision time, the delay from the page to the server and the server's own time are **not measured**; `notMeasured` in the log says so. If an observation is read again at the same tick, the time counts from its first delivery.
+
+### Auditing a run
+
+Read the log, not the agents' reports: `act-request` lines are the actions, `result` is the outcome. Check that there is no `outside-wrapper-act`, and go through the shell commands each session actually ran for direct calls. The `outside-wrapper-act` check compares the page's sequence number with what the recorder sent. It misses a direct call that the page refused, `release`, lobby presses and anything a script did without using the interface, and it also reports actions made in a tab before the recorder started. A clean log does not prove that nothing else happened.
+
+The log replays what was seen and sent, not the match: which server ticks each input frame reached is not in it.
+
 ## Interface
 
 `window.__turenkiAgent`, in a tab opened with `?agent=NAME` (letters, digits, `_`, `-`, at most 32) on the development server. Every call takes that name first.
@@ -172,6 +252,8 @@ CI runs this in `--headless=new` on Linux. It was also run with a real window on
 
 **Two AI models in one match: shown once.** Two model sessions both sent commands in the same online match, and the match ended. One of them broke the action limit, so the run is [not a fair comparison of the two](AGENT_MODEL_MATCH_2026-12-31.md).
 
+The [recorder](#recorded-matches) is tested with scripted callers: against a stand-in for the browser, and once against real tabs and the match server. No model has played through it yet.
+
 **Not shown:** an equal match between two agents, how long a decision takes, or whether the play is meaningful. With leases of at most two seconds and decisions of several seconds, expect fighters that stand still between decisions.
 
 ## Plan
@@ -217,7 +299,7 @@ No player-agent definitions exist or are assumed to work. Any new agent or subag
 
 ### File ownership
 
-`src/online.ts`, `src/game/agent/**`, `tests/agent-control.test.ts`, `tests/browser/agent-play.spec.ts`, this document. Nothing else. `onlineMatchController.ts` needed no change.
+`src/online.ts`, `src/game/agent/**`, `tests/agent-control.test.ts`, `tests/agent-recorder.test.ts`, `tests/browser/agent-play.spec.ts`, this document. Nothing else. `onlineMatchController.ts` needed no change.
 
 ### Acceptance
 
