@@ -1,7 +1,7 @@
 ---
 description: TurenkiFight Claude coding agent for implementing scoped features, bug fixes and their tests
 mode: all
-model: claude-agent/sonnet#high
+model: claude-agent/haiku#high
 permissions:
   - action: edit
     resource: "*"

@@ -1,7 +1,7 @@
 ---
 description: TurenkiFight design lead, architecture steward and task coordinator
 mode: primary
-model: openai/gpt-6.1-terra#high
+model: claude-agent/fable#high
 permissions:
   - action: subagent
     resource: "*"

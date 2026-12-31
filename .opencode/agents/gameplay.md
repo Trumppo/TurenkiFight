@@ -1,7 +1,7 @@
 ---
 description: TurenkiFight deterministic gameplay, simulation, tests and networking foundations
 mode: subagent
-model: openai/gpt-6-luna
+model: claude-agent/sonnet#medium
 permissions:
   - action: edit
     resource: "*"

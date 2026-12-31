@@ -1,7 +1,7 @@
 ---
 description: Retro pixel-art and presentation specialist for TurenkiFight
 mode: subagent
-model: openai/gpt-6-luna
+model: claude-agent/haiku#high
 permissions:
   - action: edit
     resource: "*"

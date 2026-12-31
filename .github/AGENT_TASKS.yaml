@@ -3484,3 +3484,22 @@ tasks:
       - Independent tester review and required CI pass before merge
     out_of_scope: [running-a-new-model-match, authorization-boundary, simulation, protocol, server]
     last_updated: "2026-12-31"
+
+  - id: CLAUDE-MODEL-TIERS
+    title: Move all project agents to Claude models in cost tiers
+    assigned_role: designer
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/308
+    session_id: ses_d37c8679effetEc9YdshcG21dY
+    priority: P1
+    branch: designer/claude-model-tiers
+    specification: AGENTS.md
+    depends_on: []
+    scope: [.opencode/agents, AGENTS.md, docs/OPENCODE_HANDOFF.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Every project agent declares a claude-agent model that is in the local model list
+      - Planning uses the strongest model and most implementation runs on the cheapest
+      - No permission or protection setting changes
+    out_of_scope: [opencode.json, permissions, provider-settings]
+    notes: "Owner request 2026-12-31 after the ChatGPT usage limit stopped the OpenAI agents."
+    last_updated: "2026-12-31"
