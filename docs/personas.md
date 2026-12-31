@@ -11,6 +11,7 @@ Jokaisella kahdeksalla puvulla on yksi enintään 60 merkin humoristinen rivi. D
   viimeksi käytettiin (hiiri, näppäimistö, gamepad LB/RB), ja palaa P1:een, jos paikka poistetaan.
 - Kortteihin ei lisätty riviä: 640x360-ikkunassa kahdeksan korttia täyttää jo yli puolet korkeudesta.
 - Jokaisen hahmovalitsimen ruudunlukijakuvaus (`aria-describedby`) on sen oman hahmon rivi.
+- Kun KEYS-paneeli on auki (yli 600 px leveys), rivi rivittyy sen vasemmalle puolelle; sulkeminen palauttaa sen.
 - Ottelun, harjoittelun ja tulosten aikana riviä ei näy.
 
 Vain esitystapa: puvun tunniste, nimi, tyyppi, erikoisliike, tallennettu valinta, simulaatio ja protokolla eivät

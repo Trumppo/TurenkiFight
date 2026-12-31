@@ -121,6 +121,79 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 1280, height: 720 
   });
 }
 
+/** Where the line is, what it touches and whether all of its text is inside it. */
+const lineLayout = (page: Page) => page.locator('#lobby-persona').evaluate(node => {
+  const box = node.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const text = Array.from(range.getClientRects());
+  const stage = document.getElementById('game')!.getBoundingClientRect();
+  const canvas = document.querySelector('#game canvas')!.getBoundingClientRect();
+  return {
+    // Relative to the canvas, which a page scroll or re-centring moves as a whole.
+    box: [box.x - canvas.x, box.y - canvas.y, box.width, box.height].map(Math.round),
+    textInside: text.length > 0 && text.every(row => row.left >= box.left - 0.5 && row.right <= box.right + 0.5
+      && row.top >= box.top - 0.5 && row.bottom <= box.bottom + 0.5),
+    clipped: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight,
+    inStage: box.left >= stage.left && box.right <= stage.right && box.top >= stage.top
+      && box.bottom <= Math.min(stage.bottom, window.innerHeight),
+    covers: ['#fight-hud', '#keyboard-editor > summary', '.keyboard-editor-panel'].filter(selector => {
+      const other = document.querySelector(selector)!.getBoundingClientRect();
+      return other.width > 0 && box.left < other.right && other.left < box.right
+        && box.top < other.bottom && other.top < box.bottom;
+    }),
+  };
+});
+const wholeLine = { textInside: true, clipped: false, inStage: true, covers: [] };
+
+for (const viewport of [{ width: 640, height: 360 }, { width: 1280, height: 720 }]) {
+  test(`the open KEYS panel leaves the fighter line readable at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem('turenkifight.playerCount', '8'));
+    await enterLocalGame(page, '/');
+    const line = page.locator('#lobby-persona');
+    const select = page.locator('[data-player="P1"] .hud-character-select');
+    await expect(line).toHaveText(`P1 RED COAT: ${PERSONAS.P1}`);
+    const before = await diagnostics(page);
+    const closed = await lineLayout(page);
+    expect(closed).toMatchObject(wholeLine);
+    const cards = () => page.locator('#player-hud .hud-player').evaluateAll(nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height].map(Math.round);
+    }));
+    const closedCards = await cards();
+    expect(closedCards).toHaveLength(8);
+
+    await page.locator('#keyboard-editor > summary').click();
+    await expect(page.locator('.keyboard-editor-panel')).toBeVisible();
+    expect(await cards()).toEqual(closedCards);
+    for (const look of LOOK_IDS) {
+      await select.selectOption(look);
+      await expect(line).toHaveText(`P1 ${LOOK_NAMES[look]}: ${PERSONAS[look]}`);
+      await expect(select).toHaveAccessibleDescription(PERSONAS[look]);
+      expect(await lineLayout(page)).toMatchObject(wholeLine);
+    }
+
+    // The editor keeps working: another slot, a key capture and its cancel.
+    await page.locator('#keyboard-slot').selectOption('P2');
+    const binding = page.locator('.keyboard-binding').first();
+    await binding.click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#keyboard-editor')).toHaveAttribute('open', '');
+    expect(await lineLayout(page)).toMatchObject(wholeLine);
+
+    await select.selectOption('P1');
+    await page.locator('#keyboard-editor > summary').click();
+    await expect(page.locator('.keyboard-editor-panel')).toBeHidden();
+    // The pointer is left where the panel was, over a card the line would follow.
+    await page.mouse.move(2, viewport.height - 2);
+    await select.focus();
+    await expect(line).toHaveText(`P1 RED COAT: ${PERSONAS.P1}`);
+    expect(await lineLayout(page)).toEqual(closed);
+    expect((await diagnostics(page)).stateJson).toBe(before.stateJson);
+  });
+}
+
 test('a stale stored costume keeps the default fighter and its line', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('turenkifight.characterSelections', '{"P1":"<img src=x>"}'));
   await enterLocalGame(page, '/');
