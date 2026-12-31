@@ -29,12 +29,25 @@ export type AgentObservationStatus =
   | 'live'
   /** Running, but no snapshot for too long. */
   | 'delayed'
+  /** Running, but the age of the snapshot cannot be measured. */
+  | 'invalid'
   /** Kept from before the connection left `running`. */
   | 'frozen';
 
-function observationStatus(running: boolean, received: boolean, stale: boolean): AgentObservationStatus {
+/**
+ * The age if it is one, else null. `stale` only compares the age with a limit,
+ * so it is false for a NaN age.
+ */
+export function measuredAge(age: number | null): number | null {
+  return typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null;
+}
+
+function observationStatus(
+  running: boolean, received: boolean, age: number | null, stale: boolean,
+): AgentObservationStatus {
   if (!received) return 'none';
   if (!running) return 'frozen';
+  if (age === null) return 'invalid';
   return stale ? 'delayed' : 'live';
 }
 
@@ -55,7 +68,8 @@ export function observeMatch(source: AgentSource) {
   const link = source.linkInfo();
   const result = source.matchResult;
   const you = source.playerId || null;
-  const freshness = observationStatus(status.state === 'running', state !== null, link.stale);
+  const age = measuredAge(link.lastSnapshotAgeMs);
+  const freshness = observationStatus(status.state === 'running', state !== null, age, link.stale);
   return {
     observationStatus: freshness,
     /** True for `live` only. Says nothing about the phase: `act` also needs `fighting`. */
@@ -63,7 +77,7 @@ export function observeMatch(source: AgentSource) {
     connection: status.state,
     message: status.message,
     you,
-    snapshotAgeMs: link.lastSnapshotAgeMs === null ? null : Math.round(link.lastSnapshotAgeMs),
+    snapshotAgeMs: age === null ? null : Math.round(age),
     stale: link.stale,
     tick: state?.tick ?? null,
     phase: state?.phase ?? null,

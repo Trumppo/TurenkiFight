@@ -109,12 +109,13 @@ Read `usable` before deciding anything from the match fields. After a connection
 | `none` | No snapshot: before joining, in the lobby, after a match start and before its first snapshot, after leaving | `false` |
 | `live` | `connection` is `running` and the last snapshot is at most 3 s old | `true` |
 | `delayed` | `connection` is `running`, a snapshot is held, and nothing has arrived for over 3 s | `false` |
+| `invalid` | `connection` is `running`, a snapshot is held, and its age is missing, not finite or negative, as with a broken clock. How old the data is, is unknown; `act` answers `link-stale` | `false` |
 | `frozen` | A snapshot is held and `connection` is no longer `running` (`ended`, `closed`, `error`). It will not be updated on this connection; a rematch or a new join starts over | `false` |
 
 The other fields of an observation that sound alike:
 
-- `stale` (boolean) is the controller's own flag and means only `connection` is `running` and over 3 s have passed since the last snapshot, or since the match start if none has arrived. It is `false` on a closed connection however old the data is.
-- `snapshotAgeMs` keeps growing on a closed connection; `null` when there is nothing to measure from.
+- `stale` (boolean) is the controller's own flag and means only `connection` is `running` and over 3 s have passed since the last snapshot, or since the match start if none has arrived. It is `false` on a closed connection however old the data is, and also when the age is not a number: do not read `false` as fresh.
+- `snapshotAgeMs` keeps growing on a closed connection, and before the first snapshot of a match it counts from the match start; `null` when there is nothing to measure from or the age is not a finite, non-negative number.
 - `you`, `protected`, `specialReady`, `eliminated` and the `you` of a fighter describe the held data, and are as old as it is.
 
 Limits of `usable`:
@@ -123,6 +124,7 @@ Limits of `usable`:
 - It speaks of the moment of the call. A decision takes seconds, and the connection may be lost meanwhile.
 - It measures when a snapshot last arrived, not whether the match moves: a server that repeats the same tick still reads `live`. Compare `tick` between observations to see that.
 - A connection that died silently reads `live` for up to 3 s.
+- A page clock that stands still or runs backwards is not detected: the controller reports an age of 0 or one that does not grow, which reads `live`.
 - With `ended`, `result` is still the server's final result, although `usable` is `false`.
 
 Why a connection was closed is in `message`. These fields only report it; they do not prevent or recover a disconnect.
