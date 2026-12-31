@@ -3562,3 +3562,21 @@ tasks:
     out_of_scope: [simulation, protocol, public-exposure, Funnel]
     notes: "Owner approved the persistent rig on 2026-12-31."
     last_updated: "2026-12-31"
+  - id: JOIN-REFUSED-MESSAGE
+    title: Tell the player the server is busy, not unreachable, when the full room-code queue refuses a join
+    assigned_role: coder-session
+    session_id: coder-join-refused
+    status: in_progress
+    priority: P2
+    branch: logic/join-refused-message
+    specification: docs/REMOTE_TEST_RIG.md#peer-limits
+    depends_on: []
+    scope: [src/game/networking/joinBusy.ts, src/game/networking/browserWsAdapter.ts, src/game/networking/wsSessionClient.ts, src/game/networking/onlineMatchController.ts, server/ws/clientMessageLimits.ts, server/ws/matchServer.ts, tests/join-busy-message.test.ts, docs/REMOTE_TEST_RIG.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A join refused by the full room-code queue shows a busy message that asks the player to try again, not "Could not connect"
+      - The message is chosen from the server's close code 1013 and reason; other connection failures keep their existing messages
+      - While the queue is full every join is refused, a correct room code included, and the docs say so
+      - No change to the wire protocol or the simulation; focused vitest files and npm run build pass
+    out_of_scope: [simulation, protocol, queue-policy, rate-limit-policy]
+    notes: "Review finding N2 on REMOTE-TEST-RIG (PR #313). Server policy unchanged; MatchServerOptions gains an optional joinThrottle for tests."
+    last_updated: "2026-12-31"

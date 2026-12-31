@@ -1,4 +1,4 @@
-import { SessionClientCore, type SessionClientHandlers } from './wsSessionClient';
+import { SessionClientCore, type SessionClientHandlers, type TransportClose } from './wsSessionClient';
 
 /**
  * Browser-only WebSocket adapter. It deliberately uses the global WebSocket
@@ -13,7 +13,8 @@ export type SessionSocket = {
 export type BrowserSocketHandlers = {
   onOpen: () => void;
   onMessage: (data: string | Uint8Array) => void;
-  onClose: () => void;
+  /** `close` carries the code and reason the server sent, when the browser reports them. */
+  onClose: (close?: TransportClose) => void;
   onError: (error?: unknown) => void;
 };
 
@@ -56,7 +57,7 @@ export function createGlobalWebSocketFactory(): BrowserSocketFactory {
       else if (data instanceof Uint8Array) handlers.onMessage(data);
       else handlers.onMessage(String(data));
     };
-    socket.onclose = () => handlers.onClose();
+    socket.onclose = (event: CloseEvent) => handlers.onClose({ code: event.code, reason: event.reason });
     socket.onerror = (event: Event) => handlers.onError(event);
     return {
       send: (data: string) => {
@@ -94,11 +95,11 @@ export function openBrowserSession(options: BrowserSessionOptions): BrowserSessi
     onMessage: data => {
       if (!abandoned) client.receive(data);
     },
-    onClose: () => {
+    onClose: close => {
       if (abandoned) return;
       ready = false;
       queued.length = 0;
-      client.markTransportClosed();
+      client.markTransportClosed(close);
     },
     onError: error => {
       if (!abandoned) client.markTransportError(error instanceof Error ? error.message : 'WebSocket error');

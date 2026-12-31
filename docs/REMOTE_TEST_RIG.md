@@ -115,7 +115,8 @@ Also checked on the same day:
 - A connection that holds no seat 15 s after connecting is closed.
 - After 5 wrong room codes within 60 s, every join waits its turn (one a second, at most 4 waiting)
   before the code is checked. Behind the forward all players share one address, so nobody is blocked by
-  source. While someone keeps that queue full, a player's join can be turned away and must be retried.
+  source. While the queue is full, every join is refused, a correct room code included: the browser says the
+  server is busy checking room codes and to try again in a moment. Retry once the queue has drained.
 - At most 60 connection log lines per 10 s; the rest are counted.
 
 These apply to `serve:match` and `serve:lan` too; the pacing only where a room code is set.

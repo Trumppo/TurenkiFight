@@ -1,4 +1,5 @@
 import { MAX_SESSION_ENVELOPE_BYTES } from '../../src/game/session/sessionEnvelope';
+import { JOIN_BUSY_CLOSE_REASON } from '../../src/game/networking/joinBusy';
 
 /**
  * Per-connection abuse policy for the operator-facing match server.
@@ -68,7 +69,8 @@ export const CLOSE_REASON_RATE_LIMITED =
   `client message rate exceeds ${MAX_CLIENT_MESSAGES_PER_WINDOW} per ${CLIENT_MESSAGE_WINDOW_MS} ms`;
 export const CLOSE_REASON_ROOM_CODE = 'room code rejected';
 export const CLOSE_REASON_JOIN_TIMEOUT = 'no seat was taken in time';
-export const CLOSE_REASON_JOINS_BUSY = 'too many join attempts; try again shortly';
+/** Shared with the browser, which tells this refusal from a failed connection. */
+export const CLOSE_REASON_JOINS_BUSY = JOIN_BUSY_CLOSE_REASON;
 /** How long the operator-facing server keeps a socket that holds no seat. */
 export const DEFAULT_JOIN_TIMEOUT_MS = 15_000;
 export const CLOSE_REASON_VALIDATION_FAILURES =

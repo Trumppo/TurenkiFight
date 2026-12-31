@@ -10,6 +10,7 @@ import {
   type BrowserSession,
   type BrowserSocketFactory,
 } from './browserWsAdapter';
+import { isJoinBusyClose } from './joinBusy';
 import { interpolateTimedSnapshots, type TimedSnapshot } from './snapshotInterpolation';
 import { baseRtt, leadMarginTicks, MAX_AHEAD_TICKS, ServerClockEstimate } from './inputLead';
 import { OwnFighterPrediction } from './ownPrediction';
@@ -557,7 +558,7 @@ export class OnlineMatchController {
         this.lastDetail = `protocol: ${message}`;
         this.emitStatus();
       },
-      onTransportClosed: () => {
+      onTransportClosed: close => {
         // A finished match keeps its link for a rematch, so losing it counts.
         if (attempt !== this.attemptToken || this.disconnecting ||
             (this.terminal && this.statusValue.state !== 'ended') ||
@@ -566,6 +567,14 @@ export class OnlineMatchController {
         this.running = false;
         this.joined = false;
         if (this.statusValue.state === 'connecting' || this.statusValue.state === 'idle') {
+          // The server is up and answering; it only refused this join while its
+          // queue of paced room-code checks is full. Say so, not "cannot connect".
+          if (isJoinBusyClose(close)) {
+            this.lastDetail = `close ${close?.code}: ${close?.reason}`;
+            this.fail('The match server is busy checking room codes after repeated wrong ones. ' +
+              'Wait a few seconds and try again.');
+            return;
+          }
           this.fail(`Could not connect to ${this.urlValue}. Check the URL and that the match ` +
             'server is running.');
           return;
