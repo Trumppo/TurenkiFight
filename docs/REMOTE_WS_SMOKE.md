@@ -56,9 +56,7 @@ to stdout), `2` invalid arguments (no manifest).
 
 ## Remote procedure
 
-**Gate:** do none of this before the audit of the remote host's load is finished and a separate
-integration plan is approved. Installing, starting a process and connecting over SSH are all covered
-by that gate.
+**Gate:** the remote host is shared. Before a run, check its free memory and disk and that its other services are running, and get the owner's approval for anything longer or heavier than the first run.
 
 Model: the server listens on the remote host's `127.0.0.1` only, and the SSH tunnel is the only way in.
 Nothing is opened in a firewall. `<user>` and `<host-alias>` are placeholders; do not commit real
@@ -176,7 +174,7 @@ that play is good.
 
 ## Open obstacles to investigate
 
-1. The remote host's load, permissions, Node.js version and free port are unaudited (separate work).
+1. The remote host was checked only by point-in-time snapshots; its load over time is unmeasured.
 2. `serve:match` has no maximum lifetime and was built for an operator at the terminal. Whether it
    exits when the SSH session drops is still untested; the first run did not cover it. The integration
    plan should set a time limit and a process check.
