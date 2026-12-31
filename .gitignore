@@ -2,9 +2,21 @@ node_modules/
 dist/
 coverage/
 .vite/
+# Secrets: a safety net against accidental staging only (docs/SECRET_IGNORE.md).
 .env
 .env.*
+*.env
+*.env.*
+.envrc
 !.env.example
+!.env.*.example
+!*.env.example
+!*.env.*.example
+*.pem
+*.key
+*.ppk
+id_rsa
+id_ed25519
 .DS_Store
 test-results/
 artifacts/
