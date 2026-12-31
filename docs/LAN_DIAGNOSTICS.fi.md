@@ -56,6 +56,29 @@ Täyttäkää molemmat koneet erikseen. Älkää kirjoittako nimiä tai IP-osoit
 | Katkot, virheilmoitukset, `NO SNAPSHOTS` | | |
 | Tuntuma 1–5 (5 = kuin samalla koneella) | | |
 
+## Tiedostojen vertailu
+
+Kun molemmat JSON-tiedostot ovat samalla koneella, työkalu tekee niistä rinnakkaisen Markdown-taulukon. Se ajetaan pelin lähdekoodista (`npm ci` tehtynä), ei LAN-paketista:
+
+```
+npx vite-node benchmarks/lan/diagnosticsReportCli.ts --host isanta.json --guest vieras.json --out vertailu.md --recorded
+```
+
+| Valinta | Merkitys |
+| --- | --- |
+| `--host`, `--guest` | Isännän ja vieraan tiedosto. Pakolliset. |
+| `--out` | Uusi raporttitiedosto. Olemassa olevaa ei korvata. Ilman tätä raportti tulostuu ruudulle. |
+| `--recorded` | Oma ilmoituksesi, että tiedostot on tallennettu oikeasta testistä. Työkalu ei voi todentaa sitä, ja raportti sanoo niin. Jätä pois, jos et tiedä. |
+
+- **Vain luettu:** syötteitä ei muuteta, eikä mitään lähetetä verkkoon.
+- **Vain tunnetut kentät:** raporttiin pääsevät diagnostiikan luvut, kyllä/ei-arvot, aikaleimat ja pelin tuntemat tunnisteet (muoto, areena, paikka, lopputulos). Muita avaimia, muuta tekstiä ja tiedostonimiä ei kopioida.
+- `missing` = arvoa ei ole tai se on `null` (esimerkiksi korjaukset, kun ennakointi on pois). `invalid` = arvo on, mutta väärää muotoa, eikä sitä näytetä. Kumpikaan ei ole nolla.
+- Väärä `schema` tai `version` hylätään, samoin tiedostot, joiden `host`-liput osoittavat, että ne on annettu väärin päin.
+- Ottelut paritetaan **vain järjestysnumeron mukaan**. Raportti huomauttaa, jos otteluiden määrä tai asetukset eroavat; tarkista pari silloin `startedAt`-ajoista (koneiden kellot voivat erota).
+- Kehityksen testisyötteissä on `"fixture": true`. Sellainen raportti on otsikkoa myöten merkitty keksityksi, eikä `--recorded` käy sille. Peli ei kirjoita tätä kenttää.
+
+Raportti ei arvioi lukuja eikä aseta rajoja. Käsin kirjattavat havainnot (yllä) eivät tule mukaan.
+
 ## Miten lukuja luetaan
 
 Rajoja ei ole vielä mitattu, joten näitä ei pidetä hyväksymisrajoina, vaan vihjeinä siitä, mistä etsiä.
