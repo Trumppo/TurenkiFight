@@ -1,7 +1,7 @@
 ---
 description: TurenkiFight independent QA, deterministic regression testing and CI verification
 mode: subagent
-model: openai/gpt-6-luna
+model: claude-agent/sonnet#high
 permissions:
   - action: edit
     resource: "*"

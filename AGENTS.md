@@ -28,6 +28,8 @@ Connect the configured provider account in the OpenCode UI with `/connect`, then
 
 **Owner preference (2026-12-23): route implementation work, including UI and presentation code, to the `coder` agent first.** Independent review stays with `tester`.
 
+**Model tiers (owner request 2026-12-31): all agents use Claude models, and most work should run on the cheap ones.** `designer` uses Fable (planning, architecture, task decomposition), `tester` Sonnet high (review gate), `gameplay` Sonnet medium, `coder` and `graphics` Haiku. Designer hands `coder` small, fully specified tasks. Use `gameplay` instead for simulation, determinism and networking work, or when a `coder` change has failed review twice.
+
 ## Work packages and PR batching
 
 Read `.github/AGENT_TASKS.yaml` before claiming work. Prefer a coherent work package of approximately 2–5 related tasks, one feature branch, multiple commits and **one PR when the package is independently reviewable**. Keep existing task IDs and acceptance checks; never bundle unrelated work merely to meet a count. Run focused local tests during development and required CI at PR time. Fix review/CI findings on the same PR. Do not create standalone PRs for routine task-state updates when they can accompany the implementation. Preserve `Task: <primary-task-id>` in PR descriptions until multi-task tracking is supported. PR titles must start `DESIGNER:`, `LOGIC:`, `GRAPHICS:` or `TESTER:`. Agents may merge without per-PR owner approval only after all required checks and reviews pass; never bypass branch protections. Merge is not milestone/product acceptance.
