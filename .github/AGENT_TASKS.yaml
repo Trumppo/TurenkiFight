@@ -3488,7 +3488,8 @@ tasks:
   - id: CLAUDE-MODEL-TIERS
     title: Move all project agents to Claude models in cost tiers
     assigned_role: designer
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/308
     session_id: ses_d37c8679effetEc9YdshcG21dY
     priority: P1
     branch: designer/claude-model-tiers
