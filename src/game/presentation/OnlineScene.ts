@@ -363,7 +363,12 @@ export class OnlineScene extends Phaser.Scene {
 
   private drawFighters(state: GameState | null, _now: number, events: GameEvent[] | null): void {
     if (state) {
-      this.combatFeedback.observe(events ? { tick: state.tick, fighters: state.fighters, events } : state);
+      // Blocks are read from the snapshot as received: it has the items, and no
+      // smoothed or predicted positions.
+      this.combatFeedback.observe(events ? { tick: state.tick, fighters: state.fighters, events } : state,
+        this.controller.latestState() ?? undefined);
+    } else {
+      this.combatFeedback.forgetGuards();
     }
     this.itemPresentation?.observe(state);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
