@@ -858,3 +858,11 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
   .match-stats th, .match-stats td { padding: 0 1px; }
   .match-stats th:first-child { max-width: 72px; }
 }
+
+/* Opt-in playtest export (?playtest=1) on the places view. It appears after the
+   reveal, so the press that skips the reveal cannot reach it. */
+.playtest-export { z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; max-width: 100%; font: 800 14px/1.2 monospace; color: #fff1c9; }
+.playtest-export[hidden], .victory-reveal.is-revealing .playtest-export { display: none; }
+.playtest-rating, .playtest-save { min-height: 22px; font: inherit; color: #fff1b7; background: #192836; border: 1px solid #d8b76f; }
+.playtest-save { padding: 1px 10px; cursor: pointer; }
+.playtest-status:empty { display: none; }
