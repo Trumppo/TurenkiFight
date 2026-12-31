@@ -3542,3 +3542,23 @@ tasks:
     out_of_scope: [protocol, simulation, manifest-fields, server]
     notes: "Review findings on REMOTE-WS-SMOKE (PR #307). No remote server was contacted."
     last_updated: "2026-12-31"
+
+  - id: REMOTE-TEST-RIG
+    title: Persistent Tailscale-only multiplayer test rig on the remote test server
+    assigned_role: coder-session
+    session_id: ses_d33b45495ffeko6gaMN40Lli6x
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/313
+    priority: P2
+    branch: logic/remote-test-rig
+    specification: docs/REMOTE_TEST_RIG.md
+    depends_on: []
+    scope: [scripts/testRig, server/lan, server/ws/joinThrottle.ts, server/ws/wsServer.ts, server/ws/matchServer.ts, server/ws/clientMessageLimits.ts, tests/join-limits.test.ts, tests/test-rig-script.test.ts, benchmarks/remote/wsSmoke.ts, tests/lan-host.test.ts, tests/remote-ws-smoke.test.ts, docs/REMOTE_TEST_RIG.md, docs/REMOTE_WS_SMOKE.md, .gitattributes, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The built game and match server run as an unprivileged, resource-limited service bound to loopback and reached only through tailscale serve
+      - A new room can be created after its creator leaves, without work on the server
+      - The smoke tool reaches a non-loopback address only with the tailnet route and only in 100.64.0.0/10
+      - Deploy, status, room code and uninstall are scripted; focused vitest files and npm run build pass
+    out_of_scope: [simulation, protocol, public-exposure, Funnel]
+    notes: "Owner approved the persistent rig on 2026-12-31."
+    last_updated: "2026-12-31"

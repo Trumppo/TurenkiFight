@@ -6,7 +6,7 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { TICK_RATE } from '../../src/game/simulation/step';
 import type { ModeId } from '../../src/game/simulation/types';
 import { encodeWsServerMessage, EVENTS_QUERY, STATS_QUERY, type SnapshotHz } from '../../src/game/networking/wsMessages';
-import { MAX_SESSION_ENVELOPE_BYTES } from '../../src/game/session/sessionEnvelope';
+import { MAX_SESSION_ENVELOPE_BYTES, parseClientEnvelopeHeader } from '../../src/game/session/sessionEnvelope';
 import type { SessionEnvelopeResult } from '../../src/game/session/sessionEnvelopeGateway';
 import {
   AuthoritativeWsSession,
@@ -18,11 +18,16 @@ import {
 import {
   CLIENT_FRAME_SLACK_BYTES,
   ClientMessageGuard,
+  CLOSE_REASON_JOIN_TIMEOUT,
+  CLOSE_REASON_JOINS_BUSY,
+  WS_CLOSE_POLICY_VIOLATION,
+  WS_CLOSE_RATE_LIMITED,
   isRoomCodeDenial,
   roomCodeCloseAction,
   type ClientMessagePolicy,
   type PolicyCloseAction,
 } from './clientMessageLimits';
+import { JoinThrottle, type JoinThrottlePolicy } from './joinThrottle';
 
 /**
  * Read-only observation of one client envelope after the session handled it.
@@ -157,6 +162,10 @@ export type WsServerConfig = {
    * Undefined keeps the transport unbounded as before.
    */
   maxConnections?: number;
+  /** Closes a socket that holds no seat this long after connecting. Undefined never does. */
+  joinTimeoutMs?: number;
+  /** Paces joins after repeated wrong room codes; see `joinThrottle.ts`. Undefined never does. */
+  joinThrottle?: JoinThrottlePolicy;
   /**
    * Per-connection abuse policy. Undefined keeps the historical harness
    * behaviour (no message budget); `startMatchServer` always supplies the
@@ -201,6 +210,14 @@ function projectionMessage(message: string): boolean {
 
 function asksFor(query: string, url = '/'): boolean {
   return new URLSearchParams(url.slice(url.indexOf('?') + 1)).get(query) === '1';
+}
+
+function isJoinRequest(bytes: Uint8Array): boolean {
+  try {
+    return parseClientEnvelopeHeader(bytes).kind === 'join-request';
+  } catch {
+    return false;
+  }
 }
 
 function envelopeEvent(connectionId: string, result: SessionEnvelopeResult): WsServerEnvelopeEvent {
@@ -278,6 +295,12 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   if (heartbeatMs !== null && (!nonnegativeInteger(heartbeatMs) || heartbeatMs < 1)) {
     throw new Error('Invalid heartbeat interval');
   }
+  const joinTimeoutMs = config.joinTimeoutMs ?? null;
+  if (joinTimeoutMs !== null && (!nonnegativeInteger(joinTimeoutMs) || joinTimeoutMs < 1)) {
+    throw new Error('Invalid join timeout');
+  }
+  const joinThrottle = config.joinThrottle === undefined || config.roomCode === undefined
+    ? null : new JoinThrottle(config.joinThrottle);
   const onClientEnvelope = config.onClientEnvelope ?? null;
   if (onClientEnvelope !== null && typeof onClientEnvelope !== 'function') {
     throw new Error('Invalid envelope observer');
@@ -519,6 +542,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     onRoomDenial: (connectionId, code) => {
       notifyEnvelope({ connectionId, accepted: false, code, source: 'room' });
       if (isRoomCodeDenial(code)) {
+        joinThrottle?.noteFailure(performance.now());
         closePeer(connectionId, roomCodeCloseAction(code));
         return;
       }
@@ -625,6 +649,25 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     }
     notifyServerEvent({ kind: 'connection-opened', connectionId, connections: sockets.size });
     socket.on('pong', () => silent.delete(socket));
+    const joinTimer = joinTimeoutMs === null ? null : setTimeout(() => {
+      if (sockets.get(connectionId) !== socket || room.isJoined(connectionId)) return;
+      closePeer(connectionId, { closeCode: WS_CLOSE_POLICY_VIOLATION, reason: CLOSE_REASON_JOIN_TIMEOUT });
+    }, joinTimeoutMs);
+    (joinTimer as { unref?: () => void } | null)?.unref?.();
+    let joinWaiting = false;
+    const handle = (bytes: Uint8Array): void => {
+      // Trusted context is the socket's allocated ID, never a payload field.
+      const result = room.handleMessage(connectionId, bytes);
+      if (result === null) return;
+      if (onClientEnvelope) observeResult(connectionId, result);
+      const guard = guards.get(connectionId);
+      if (result.accepted) {
+        guard?.noteAccepted();
+        return;
+      }
+      const failure = guard?.noteDenial(result.code) ?? null;
+      if (failure) closePeer(connectionId, failure);
+    };
     socket.on('message', (data: RawData) => {
       silent.delete(socket);
       const guard = guards.get(connectionId);
@@ -638,18 +681,28 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
           return;
         }
       }
-      // Trusted context is the socket's allocated ID, never a payload field.
-      const result = room.handleMessage(connectionId, bytes);
-      if (result === null) return;
-      if (onClientEnvelope) observeResult(connectionId, result);
-      if (result.accepted) {
-        guard?.noteAccepted();
-        return;
+      if (joinThrottle !== null && isJoinRequest(bytes)) {
+        // One wait per socket; a repeat while waiting is dropped unread.
+        if (joinWaiting) return;
+        const delayMs = joinThrottle.admit(performance.now());
+        if (delayMs === null) {
+          closePeer(connectionId, { closeCode: WS_CLOSE_RATE_LIMITED, reason: CLOSE_REASON_JOINS_BUSY });
+          return;
+        }
+        if (delayMs > 0) {
+          joinWaiting = true;
+          setTimeout(() => {
+            joinThrottle.release();
+            joinWaiting = false;
+            if (!closed && sockets.get(connectionId) === socket) handle(bytes);
+          }, delayMs);
+          return;
+        }
       }
-      const failure = guard?.noteDenial(result.code) ?? null;
-      if (failure) closePeer(connectionId, failure);
+      handle(bytes);
     });
     socket.on('close', () => {
+      if (joinTimer !== null) clearTimeout(joinTimer);
       if (!sockets.delete(connectionId)) return;
       guards.delete(connectionId);
       room.disconnect(connectionId);

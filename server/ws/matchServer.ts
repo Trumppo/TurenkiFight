@@ -22,10 +22,12 @@ import {
 import {
   CLIENT_MESSAGE_POLICY,
   CLIENT_MESSAGE_WINDOW_MS,
+  DEFAULT_JOIN_TIMEOUT_MS,
   MAX_CLIENT_MESSAGE_BYTES,
   MAX_CLIENT_MESSAGES_PER_WINDOW,
   MAX_CLIENT_VALIDATION_FAILURES,
 } from './clientMessageLimits';
+import { JOIN_THROTTLE_POLICY } from './joinThrottle';
 import {
   startWsServer,
   type WsServerEnvelopeEvent,
@@ -183,6 +185,8 @@ export type MatchServerOptions = {
   rejoinWindowMs?: number;
   /** Ping interval for dropping vanished peers; defaults to 15 s. */
   heartbeatMs?: number;
+  /** Closes a socket that holds no seat this long; defaults to 15 s. */
+  joinTimeoutMs?: number;
   /** Human-readable lifecycle status. Never contains a client's remote address. */
   log?: (line: string) => void;
   /** Called once after the socket binds, with the advertised connection info. */
@@ -545,6 +549,9 @@ function validateRoster(playerIds: readonly string[]): readonly string[] {
   return [...playerIds];
 }
 
+const PEER_LOG_WINDOW_MS = 10_000;
+const MAX_PEER_LOG_LINES = 60;
+
 /** Bounded wait so `close()` reports a settled room instead of a racing one. */
 const CLOSE_SETTLE_MS = 1000;
 
@@ -598,21 +605,47 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
   // A denial flood from one broken client must not flood the operator console.
   const loggedDenials = new Set<string>();
 
+  // Peers cause these lines, so a flood of connections must not flood the log.
+  let logWindowStart = 0;
+  let logLines = 0;
+  let logDropped = 0;
+  const peerLog = (line: string): void => {
+    const now = performance.now();
+    if (now - logWindowStart >= PEER_LOG_WINDOW_MS) {
+      if (logDropped > 0) log(`${logDropped} connection log lines suppressed`);
+      logWindowStart = now;
+      logLines = 0;
+      logDropped = 0;
+    }
+    if (logLines >= MAX_PEER_LOG_LINES) {
+      logDropped += 1;
+      return;
+    }
+    logLines += 1;
+    log(line);
+  };
+  /** Only open connections keep entries, so the set stays bounded. */
+  const forgetDenials = (connectionId: string): void => {
+    for (const key of loggedDenials) {
+      if (key.startsWith(`${connectionId}:`)) loggedDenials.delete(key);
+    }
+  };
+
   const noteEnvelope = (event: WsServerEnvelopeEvent): void => {
     if (!event.accepted) {
       const key = `${event.connectionId}:${event.code}`;
       if (loggedDenials.has(key)) return;
       loggedDenials.add(key);
-      log(`denied ${event.code} for ${event.connectionId} (${event.source})`);
+      peerLog(`denied ${event.code} for ${event.connectionId} (${event.source})`);
       return;
     }
     if (event.kind === 'join-request') {
-      log(`connection ${event.connectionId} joined ${event.playerIds.join(', ')}; ` +
+      peerLog(`connection ${event.connectionId} joined ${event.playerIds.join(', ')}; ` +
         `${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed`);
       return;
     }
     if (event.kind === 'leave-request') {
-      log(`connection ${event.connectionId} left; ${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed`);
+      peerLog(`connection ${event.connectionId} left; ${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed`);
     }
     // Accepted inputs and pings are deliberately not logged: they are routine.
   };
@@ -620,16 +653,17 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
   const noteServerEvent = (event: WsServerEvent): void => {
     switch (event.kind) {
       case 'connection-opened':
-        log(`connection ${event.connectionId} opened (${event.connections}/${maxConnections} sockets)`);
+        peerLog(`connection ${event.connectionId} opened (${event.connections}/${maxConnections} sockets)`);
         return;
       case 'connection-closed':
-        log(`connection ${event.connectionId} closed` +
+        forgetDenials(event.connectionId);
+        peerLog(`connection ${event.connectionId} closed` +
           `${event.closeCode === undefined ? '' : ` by policy (${event.closeCode}: ${event.reason ?? ''})`}` +
           ` (${event.connections}/${maxConnections} sockets, ` +
           `${server?.room.playerCount ?? 0}/${playerIds.length} slots claimed)`);
         return;
       case 'connection-rejected':
-        log(event.reason === 'connection-limit'
+        peerLog(event.reason === 'connection-limit'
           ? `connection rejected before registration: ${maxConnections}/${maxConnections} sockets in use`
           : 'connection rejected before registration: server is closing');
         return;
@@ -637,6 +671,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
         log(phaseMessage(event.phase, startMode, mode));
         return;
       case 'room-recycled':
+        loggedDenials.clear();
         log('the room host left; a new room can be created now');
         return;
     }
@@ -658,6 +693,8 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     inputHoldTicks: options.inputHoldTicks ?? DEFAULT_INPUT_HOLD_TICKS,
     rejoinWindowMs,
     heartbeatMs: options.heartbeatMs ?? DEFAULT_MATCH_HEARTBEAT_MS,
+    joinTimeoutMs: options.joinTimeoutMs ?? DEFAULT_JOIN_TIMEOUT_MS,
+    joinThrottle: JOIN_THROTTLE_POLICY,
     startDelayMs: options.startDelayMs,
     firstTickDelayMs: options.firstTickDelayMs,
     // Roster plus the documented margin: surplus sockets are closed before

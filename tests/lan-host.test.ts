@@ -43,6 +43,15 @@ afterAll(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
+describe('room code from the environment', () => {
+  it('uses TF_ROOM_CODE unless --room is given, and never echoes a bad one', () => {
+    expect(parseServeLanArgs([], { TF_ROOM_CODE: 'abcde' }).roomCode).toBe('ABCDE');
+    expect(parseServeLanArgs(['--room=FGHJK'], { TF_ROOM_CODE: 'ABCDE' }).roomCode).toBe('FGHJK');
+    expect(parseServeLanArgs([], { TF_ROOM_CODE: '' }).roomCode).toBeNull();
+    expect(() => parseServeLanArgs([], { TF_ROOM_CODE: 'no!' })).toThrow(/^TF_ROOM_CODE must be/);
+  });
+});
+
 async function host(): Promise<MatchServerHandle> {
   server = await startLanHost(root, { host: '127.0.0.1', port: 0, roomCode: 'ABCDE' });
   return server;

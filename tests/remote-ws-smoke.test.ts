@@ -152,6 +152,7 @@ describe('remote WS smoke: offline fixture and manifest schema', () => {
     ['a missing block', m => { delete m.roles; }],
     ['a verified tunnel claim', m => { m.network.routeVerified = true; }],
     ['a rewritten network claim', m => { m.network.claim = 'Measured over the internet'; }],
+    ['a tailnet route that claims a loopback target', m => { m.network.route = 'tailnet'; }],
     ['a self-test that names an external server', m => { m.network.route = 'in-process-self-test'; }],
     ['a free-text failure reason', m => { m.result = { status: 'failed', failureReason: 'host x', achievedTicks: 1 }; }],
     ['a pass without RTT', m => { m.metrics.rttMs = NOT_MEASURED; }],
@@ -189,6 +190,28 @@ describe('remote WS smoke: offline fixture and manifest schema', () => {
     await expect(runSmoke({ route: 'ssh-tunnel', port: 8787, roomCode: 'bad code!' }, { runClient }))
       .rejects.toThrow(/^Invalid room code$/);
     expect(called).toBe(false);
+  });
+
+  it('reaches only 100.64.0.0/10, and only with the tailnet route', async () => {
+    const urls: string[] = [];
+    const runClient: typeof runBotClient = async options => {
+      urls.push(options.url);
+      return fixtureClient()(options);
+    };
+    for (const host of ['100.64.0.0', '100.100.20.3', '100.127.255.255']) {
+      const manifest = await runSmoke({ route: 'tailnet', port: 8787, host, ticks: 120 }, { runClient, clientCommit: commit });
+      expect(manifest.network).toMatchObject({ route: 'tailnet', clientTarget: 'tailnet', routeVerified: false });
+      expect(JSON.stringify(manifest)).not.toContain(host);
+      await expect(runSmoke({ route: 'ssh-tunnel', port: 8787, host }, { runClient })).rejects.toThrow('loopback');
+      await expect(runSmoke({ route: 'loopback-direct', port: 8787, host }, { runClient })).rejects.toThrow('loopback');
+    }
+    expect(urls).toEqual(['ws://100.64.0.0:8787', 'ws://100.100.20.3:8787', 'ws://100.127.255.255:8787']);
+    for (const host of [undefined, '127.0.0.1', '100.63.255.255', '100.128.0.0', '10.0.0.1', '192.168.1.2',
+      '100.64.0.256', '100.064.0.1', '100.64.0', '100.64.0.1.example.invalid', 'name.example.invalid', 'fd7a::1']) {
+      await expect(runSmoke({ route: 'tailnet', port: 8787, host }, { runClient })).rejects.toThrow('100.64.0.0/10');
+    }
+    expect(urls).toHaveLength(3);
+    expect(parseSmokeArgs(['--route=tailnet', '--host=100.64.0.1']).route).toBe('tailnet');
   });
 
   it('requires an explicit route and never echoes an argument', () => {

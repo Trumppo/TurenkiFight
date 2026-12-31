@@ -22,7 +22,8 @@ It is a client. It starts no process on another machine, opens no tunnel, runs n
 does not invoke a shell (it runs `git rev-parse` and `git status` locally, for the commit). The only
 server it can start is the throwaway one of `--self-test`, on an ephemeral loopback port.
 
-It connects only to `127.0.0.1` or `::1`. There is no option for another address: a remote server is
+Except on the `tailnet` route (`--route=tailnet --host=<100.64.0.0/10 address>`, see
+[the test rig](REMOTE_TEST_RIG.md)), it connects only to `127.0.0.1` or `::1`: any other remote server is
 reached through an SSH tunnel.
 
 ## Local check
@@ -140,7 +141,7 @@ message on stderr, and the exit code is `1`.
 
 | Field | Meaning |
 | --- | --- |
-| `network.route` | `in-process-self-test`, `loopback-direct` or `ssh-tunnel`. The last two are the operator's declaration (`routeVerified: false`): the client only sees a loopback address. |
+| `network.route` | `in-process-self-test`, `loopback-direct`, `ssh-tunnel` or `tailnet`. All but the first are the operator's declaration (`routeVerified: false`): the client cannot tell what is behind the address. |
 | `network.claim`, `notCovered` | Fixed text stating what the run is not evidence of. |
 | `roles` | The smoke client with its slots, and the match server: same process or external. |
 | `commits` | Client commit and dirty flag from the local checkout. The server commit is `operator-declared` (the protocol does not report it), `not-supplied`, or `same-checkout` in the self-test. |

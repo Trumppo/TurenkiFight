@@ -67,6 +67,10 @@ export const CLOSE_REASON_MESSAGE_TOO_LARGE = `client message exceeds ${MAX_CLIE
 export const CLOSE_REASON_RATE_LIMITED =
   `client message rate exceeds ${MAX_CLIENT_MESSAGES_PER_WINDOW} per ${CLIENT_MESSAGE_WINDOW_MS} ms`;
 export const CLOSE_REASON_ROOM_CODE = 'room code rejected';
+export const CLOSE_REASON_JOIN_TIMEOUT = 'no seat was taken in time';
+export const CLOSE_REASON_JOINS_BUSY = 'too many join attempts; try again shortly';
+/** How long the operator-facing server keeps a socket that holds no seat. */
+export const DEFAULT_JOIN_TIMEOUT_MS = 15_000;
 export const CLOSE_REASON_VALIDATION_FAILURES =
   `too many consecutive invalid client messages (${MAX_CLIENT_VALIDATION_FAILURES})`;
 
