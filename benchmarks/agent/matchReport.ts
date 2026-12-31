@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-export const REPORT_VERSION = 3;
+export const REPORT_VERSION = 4;
 export const REPORT_DIRECTORY = 'artifacts-agentplay/report';
 const MAX_LOG_BYTES = 32 * 1024 * 1024;
 const MAX_LINE_CHARS = 64 * 1024;
@@ -34,13 +34,36 @@ const RECORDER_REFUSALS = ['invalid', 'busy', 'observe-limit', 'unknown-observat
 const BUTTONS = ['jump', 'punch', 'kick', 'jumpkick'] as const;
 export const CONNECTIONS = ['idle', 'connecting', 'joined', 'running', 'ended', 'closed', 'error'] as const;
 export const PHASES = ['lobby', 'countdown', 'fighting', 'results'] as const;
-const REQUESTS = ['observe', 'act', 'other'] as const;
+const REQUESTS = ['observe', 'act', 'auto', 'other'] as const;
 /** The reasons the recorder gives each kind of request. */
 const REFUSED_WITH: Record<(typeof REQUESTS)[number], readonly string[]> = {
   observe: ['invalid', 'busy', 'observe-limit'],
   act: ['invalid', 'unknown-observation', 'limit-reached'],
+  auto: ['invalid', 'unknown-observation', 'limit-reached'],
   other: [],
 };
+/**
+ * The autopilot's report, as `src/game/agent/agentControl.ts` writes it and
+ * `recorderView.mjs` copies it. Frames are counted by who chose them; a neutral
+ * frame is counted once more by why it was neutral.
+ */
+export const FRAME_SOURCES = ['model-act', 'policy-model-intent', 'policy-default', 'neutral-failsafe'] as const;
+export const NEUTRAL_REASONS = ['idle', 'stale-snapshot', 'not-fighting', 'error', 'policy-refused'] as const;
+/** Column titles for the neutral reasons: waiting ones are not held back, the others are. */
+const NEUTRAL_LABELS: Record<(typeof NEUTRAL_REASONS)[number], string> = {
+  idle: 'idle (waiting)',
+  'stale-snapshot': 'stale-snapshot (held back)',
+  'not-fighting': 'not-fighting (waiting)',
+  error: 'error (held back)',
+  'policy-refused': 'policy-refused (held back)',
+};
+export const INTENTS = ['attack', 'evade', 'items', 'throw', 'air', 'balanced'] as const;
+const CHANGE_KINDS = ['on', 'intent', 'expired', 'off'] as const;
+const SOURCES = ['model', 'default'] as const;
+const CHANGE_REASONS = ['match-over', 'disconnected', 'released'] as const;
+const MAX_AUTOPILOT_MATCHES = 8;
+const MAX_AUTOPILOT_CHANGES = 500;
+const MAX_VALID_TICKS = 3600;
 
 /** The message is fixed text: never anything read from the file or its path. */
 export class MatchLogError extends Error {}
@@ -72,23 +95,42 @@ const agentName = (value: unknown): Agent => oneOf(AGENTS, value);
 
 type Reply =
   | { ok: true; outcome: string | null; framesSent: number | null; tick: number | null }
+  | { ok: true; intent: string | null; source: string | null; tick: number | null; expiresAtTick: number | null }
   | { ok: false; reason: string | null; failure?: string };
 
-interface Sent {
-  seq: number;
-  match: number;
-  basedOnTick: number;
-  ticks: number;
-  input: { moveX: number; moveY: number; jump: boolean; punch: boolean; kick: boolean; jumpkick: boolean };
-}
+type Input = { moveX: number; moveY: number; jump: boolean; punch: boolean; kick: boolean; jumpkick: boolean };
 
-export interface ActionRow extends Sent {
+/** What an `act` asked for, or what an `auto` asked for. Logs from before `auto` have only `act`. */
+type Sent = { seq: number; match: number; basedOnTick: number } & (
+  | { kind: 'act'; ticks: number; input: Input }
+  | { kind: 'auto'; intent: (typeof INTENTS)[number] | null; validTicks: number | null }
+);
+
+export type ActionRow = Sent & {
   action: number;
   replyToActMs: number;
   observationsSince: number;
   /** Null when the log holds no result for the request. */
   callMs: number | null;
   reply: Reply | null;
+};
+
+export interface AutopilotChange {
+  tick: number | null;
+  kind: string;
+  intent: string;
+  source: string;
+  reason: string | null;
+}
+
+export interface AutopilotMatch {
+  match: number;
+  sent: number;
+  frames: Record<(typeof FRAME_SOURCES)[number], number>;
+  neutral: Record<(typeof NEUTRAL_REASONS)[number], number>;
+  errors: number;
+  changes: AutopilotChange[];
+  droppedChanges: number;
 }
 
 interface Result {
@@ -117,7 +159,7 @@ interface EndCounts {
 }
 
 type LogRecord = { n: number; atMs: number } & (
-  | { type: 'session-start'; limit: number; maxObservations: number }
+  | { type: 'session-start'; limit: number; maxObservations: number; autopilotReport: boolean }
   | {
       type: 'observe';
       agent: Agent;
@@ -139,6 +181,8 @@ type LogRecord = { n: number; atMs: number } & (
   | { type: 'refused'; agent: Agent | null; request: (typeof REQUESTS)[number]; reason: string }
   | { type: 'undelivered'; agent: Agent; of: number }
   | { type: 'outside-wrapper-act'; agent: Agent; pageSeq: number }
+  | { type: 'autopilot'; agent: Agent; matches: AutopilotMatch[] }
+  | { type: 'autopilot-failed'; agent: Agent; failure: string }
   | {
       type: 'session-end';
       limit: number;
@@ -149,14 +193,22 @@ type LogRecord = { n: number; atMs: number } & (
     }
 );
 
-function sent(value: unknown): Sent {
+function sent(value: unknown, kind: 'act' | 'auto'): Sent {
   const command = object(value);
+  const seq = int(command.seq);
+  const match = int(command.match);
+  const basedOnTick = int(command.basedOnTick);
+  if (kind === 'auto') {
+    return {
+      kind, seq, match, basedOnTick,
+      intent: orNull(command.intent, intent => oneOf(INTENTS, intent)),
+      validTicks: orNull(command.validTicks, ticks => int(ticks, 1, MAX_VALID_TICKS)),
+    };
+  }
   const input = object(command.input);
   const axis = (move: unknown) => int(move, -1, 1);
   return {
-    seq: int(command.seq),
-    match: int(command.match),
-    basedOnTick: int(command.basedOnTick),
+    kind, seq, match, basedOnTick,
     ticks: int(command.ticks, 1, 120),
     input: {
       moveX: axis(input.moveX),
@@ -172,6 +224,16 @@ function sent(value: unknown): Sent {
 function replyOf(value: unknown): Reply {
   const reply = object(value);
   if (bool(reply.ok)) {
+    // An `auto` reply has a source; an `act` reply has an outcome.
+    if ('source' in reply) {
+      return {
+        ok: true,
+        intent: orNull(reply.intent, intent => word(INTENTS, intent)),
+        source: orNull(reply.source, source => word(SOURCES, source)),
+        tick: orNull(reply.tick, tick => int(tick)),
+        expiresAtTick: orNull(reply.expiresAtTick, tick => int(tick)),
+      };
+    }
     return {
       ok: true,
       outcome: orNull(reply.outcome, outcome => word(OUTCOMES, outcome)),
@@ -223,6 +285,7 @@ function endCounts(value: unknown): EndCounts {
 function observed(view: Json, observedBy: Agent) {
   const match = int(view.match);
   const connection = orNull(view.connection, value => word(CONNECTIONS, value));
+  autopilotState(view.autopilot);
   return {
     you: orNull(view.you, slot),
     seq: int(view.seq, 1),
@@ -233,6 +296,39 @@ function observed(view: Json, observedBy: Agent) {
     ended: connection === 'ended' && view.result !== null
       ? resultOf({ match, tick: view.tick, observedBy, result: view.result, fighters: view.fighters })
       : null,
+  };
+}
+
+/** The autopilot state an observation carries, checked but not kept; absent in older logs. */
+function autopilotState(value: unknown): void {
+  if (value === undefined || value === null) return;
+  const state = object(value);
+  oneOf(INTENTS, state.intent);
+  oneOf(SOURCES, state.source);
+  orNull(state.expiresAtTick, tick => int(tick));
+}
+
+function autopilotMatchOf(value: unknown): AutopilotMatch {
+  const match = object(value);
+  const frames = object(match.frames);
+  const neutral = object(match.neutral);
+  return {
+    match: int(match.match),
+    sent: int(match.sent),
+    frames: Object.fromEntries(FRAME_SOURCES.map(source => [source, int(frames[source])])) as AutopilotMatch['frames'],
+    neutral: Object.fromEntries(NEUTRAL_REASONS.map(reason => [reason, int(neutral[reason])])) as AutopilotMatch['neutral'],
+    errors: int(match.errors),
+    changes: array(match.changes, MAX_AUTOPILOT_CHANGES).map(entry => {
+      const change = object(entry);
+      return {
+        tick: orNull(change.tick, tick => int(tick)),
+        kind: word(CHANGE_KINDS, change.kind),
+        intent: word(INTENTS, change.intent),
+        source: word(SOURCES, change.source),
+        reason: orNull(change.reason, reason => word(CHANGE_REASONS, reason)),
+      };
+    }),
+    droppedChanges: int(match.droppedChanges),
   };
 }
 
@@ -255,6 +351,8 @@ function parseRecord(line: string): LogRecord | 'unknown-type' {
       return {
         ...base, type: 'session-start',
         limit: int(record.limit, 1, MAX_LIMIT), maxObservations: int(record.maxObservations, 1, MAX_LIMIT),
+        // Absent in logs from before the autopilot report: those are read without its checks.
+        autopilotReport: record.autopilotReport === undefined ? false : bool(record.autopilotReport),
       };
     case 'observe': {
       const by = agent();
@@ -268,18 +366,21 @@ function parseRecord(line: string): LogRecord | 'unknown-type' {
         ...base, type: 'observe-failed', agent: agent(), purpose: purpose(),
         callMs: orNull(record.callMs, ms => int(ms)), failure: oneOf(FAILURES, record.failure),
       };
-    case 'act-request':
+    case 'act-request': {
+      // Logs from before `auto` have no kind: every request there is an `act`.
+      const kind = record.kind === undefined ? 'act' : oneOf(['act', 'auto'] as const, record.kind);
       return {
         ...base, type: 'act-request', agent: agent(), observationRecord: int(record.observationRecord, 1),
         row: {
           action: int(record.action, 1),
-          ...sent(record.command),
+          ...sent(record.command, kind),
           replyToActMs: int(record.replyToActMs),
           observationsSince: int(record.observationsSince),
           callMs: null,
           reply: null,
         },
       };
+    }
     case 'act-result':
       return {
         ...base, type: 'act-result', agent: agent(), action: int(record.action, 1),
@@ -296,6 +397,13 @@ function parseRecord(line: string): LogRecord | 'unknown-type' {
       return { ...base, type: 'undelivered', agent: agent(), of: int(record.of, 1) };
     case 'outside-wrapper-act':
       return { ...base, type: 'outside-wrapper-act', agent: agent(), pageSeq: int(record.pageSeq) };
+    case 'autopilot':
+      return {
+        ...base, type: 'autopilot', agent: agent(),
+        matches: array(record.matches, MAX_AUTOPILOT_MATCHES).map(autopilotMatchOf),
+      };
+    case 'autopilot-failed':
+      return { ...base, type: 'autopilot-failed', agent: agent(), failure: oneOf(FAILURES, record.failure) };
     case 'session-end': {
       const agents = object(record.agents);
       return {
@@ -334,6 +442,43 @@ const tally = (values: readonly string[]): Record<string, number> => {
   return counts;
 };
 
+/**
+ * The autopilot's frames of one agent, summed over the matches its page reported.
+ * `waiting` and `heldBack` are kept apart: an idle frame (no lease, no autopilot)
+ * is waiting, not a fail-safe; the autopilot holding back is a different thing.
+ */
+function autopilotSummary(name: Agent, records: readonly LogRecord[]) {
+  const reports = records.filter(record => record.type === 'autopilot' && record.agent === name);
+  const matches = reports.flatMap(report => (report.type === 'autopilot' ? report.matches : []));
+  const failedReads = records.filter(record => record.type === 'autopilot-failed' && record.agent === name).length;
+  const sum = (pick: (match: AutopilotMatch) => number) => matches.reduce((total, match) => total + pick(match), 0);
+  const frames = Object.fromEntries(FRAME_SOURCES.map(source => [source, sum(match => match.frames[source])])) as
+    AutopilotMatch['frames'];
+  const neutral = Object.fromEntries(NEUTRAL_REASONS.map(reason => [reason, sum(match => match.neutral[reason])])) as
+    AutopilotMatch['neutral'];
+  const sent = sum(match => match.sent);
+  const builtIn = frames['policy-model-intent'] + frames['policy-default'];
+  return {
+    recorded: reports.length > 0,
+    failedReads,
+    matches,
+    totals: {
+      sent,
+      frames,
+      neutral,
+      waiting: neutral.idle + neutral['not-fighting'],
+      heldBack: neutral['stale-snapshot'] + neutral.error + neutral['policy-refused'],
+      errors: sum(match => match.errors),
+      intentChanges: sum(match => match.changes.length),
+      droppedChanges: sum(match => match.droppedChanges),
+      builtInFrames: builtIn,
+      builtInShare: sent > 0 ? builtIn / sent : null,
+      /** Where the built-in bot chose most frames, the match says nothing about the models. */
+      mostlyBuiltIn: sent > 0 && builtIn * 2 > sent,
+    },
+  };
+}
+
 function agentSummary(name: Agent, records: readonly LogRecord[], rows: readonly ActionRow[], limit: number) {
   const own = records.filter(record => 'agent' in record && record.agent === name);
   const observes = own.filter(record => record.type === 'observe');
@@ -342,17 +487,23 @@ function agentSummary(name: Agent, records: readonly LogRecord[], rows: readonly
   return {
     slots: [...new Set(observes.flatMap(record => (record.you ? [record.you] : [])))].sort(),
     actionLimit: limit,
+    /** Both kinds share the limit: an `auto` takes an action as an `act` does. */
     actionRequests: rows.length,
+    actRequests: rows.filter(row => row.kind === 'act').length,
+    autoRequests: rows.filter(row => row.kind === 'auto').length,
     actionResults: {
       ok: replies.filter(reply => reply.ok).length,
       notOk: replies.filter(reply => !reply.ok).length,
       missing: rows.length - replies.length,
-      outcomes: tally(replies.flatMap(reply => (reply.ok ? [reply.outcome ?? 'none'] : []))),
+      outcomes: tally(replies.flatMap(reply => (reply.ok && 'outcome' in reply ? [reply.outcome ?? 'none'] : []))),
+      autoIntents: tally(replies.flatMap(reply =>
+        reply.ok && 'source' in reply ? [`${reply.intent ?? 'none'} (${reply.source ?? 'none'})`] : [])),
       refusals: tally(replies.flatMap(reply =>
         reply.ok ? [] : [reply.failure ? `cli-failed:${reply.failure}` : reply.reason ?? 'none'])),
     },
-    ticksRequested: rows.reduce((sum, row) => sum + row.ticks, 0),
-    framesSentReported: replies.reduce((sum, reply) => sum + (reply.ok ? reply.framesSent ?? 0 : 0), 0),
+    ticksRequested: rows.reduce((sum, row) => sum + (row.kind === 'act' ? row.ticks : 0), 0),
+    framesSentReported: replies.reduce((sum, reply) =>
+      sum + (reply.ok && 'framesSent' in reply ? reply.framesSent ?? 0 : 0), 0),
     observations: observes.filter(record => record.purpose === 'agent').length,
     observationFailures: failed.filter(record => record.purpose === 'agent').length,
     finalLookFailures: failed.filter(record => record.purpose === 'final').length,
@@ -362,6 +513,7 @@ function agentSummary(name: Agent, records: readonly LogRecord[], rows: readonly
     replyToActMs: spread(rows.map(row => row.replyToActMs)),
     observeCallMs: spread(observes.filter(record => record.purpose === 'agent').map(record => record.callMs)),
     actCallMs: spread(rows.flatMap(row => (row.callMs === null ? [] : [row.callMs]))),
+    autopilot: autopilotSummary(name, records),
     actions: rows,
   };
 }
@@ -392,6 +544,9 @@ const ISSUES = [
   'undeliveredWithoutTarget',
   'outsideActMismatches',
   'finalLookBreaks',
+  'autopilotBreaks',
+  'autopilotFailures',
+  'autopilotSumMismatches',
 ] as const;
 
 /** What the recorder held for one agent, rebuilt from its records. */
@@ -410,6 +565,8 @@ const newTrail = () => ({
   sending: new Map<number, number>(),
   lastFlaggedSeq: 0,
   finalLooks: 0,
+  /** Autopilot reports of this agent, good or failed: one is expected when the log says so. */
+  autopilot: 0,
 });
 
 const token = (seq: number, match: number, tick: number) => `${seq}:${match}:${tick}`;
@@ -420,7 +577,7 @@ const token = (seq: number, match: number, tick: number) => `${seq}:${match}:${t
  * `usable`; the page then judges it, so a refusal is never a contradiction. An
  * accepted one is, if the observation it names could not have led to it.
  */
-function crossCheck(records: readonly LogRecord[], start: { limit: number; maxObservations: number }) {
+function crossCheck(records: readonly LogRecord[], start: Extract<LogRecord, { type: 'session-start' }>) {
   const issues = Object.fromEntries(ISSUES.map(name => [name, 0])) as Record<(typeof ISSUES)[number], number>;
   const flag = (name: (typeof ISSUES)[number]) => {
     issues[name] += 1;
@@ -540,6 +697,29 @@ function crossCheck(records: readonly LogRecord[], start: { limit: number; maxOb
         if (reply.ok || reply.failure) trail.accepted.add(row.seq);
         if (record.callMs > record.atMs - action.atMs + 1) flag('durationsLongerThanTheLog');
         if (!reply.ok) break;
+        if (row.kind === 'auto') {
+          // The page takes an intent while running, in the countdown or the fight.
+          if (observation && (!observation.running || !['countdown', 'fighting'].includes(observation.phase ?? ''))) {
+            flag('okOnUnplayableObservation');
+          }
+          if (!('source' in reply)) {
+            flag('resultsUnlikeTheirRequest');
+            break;
+          }
+          // No intent asked for means the page's default; an intent means the model's, held for validTicks.
+          const { intent, source, tick, expiresAtTick } = reply;
+          const expiryFits = source === 'default' ? expiresAtTick === null
+            : expiresAtTick !== null && (tick === null || row.validTicks === null || expiresAtTick === tick + row.validTicks);
+          if (intent !== (row.intent ?? 'balanced') || source !== (row.intent === null ? 'default' : 'model') ||
+              !expiryFits || (tick !== null && tick < row.basedOnTick)) {
+            flag('resultsUnlikeTheirRequest');
+          }
+          break;
+        }
+        if (!('outcome' in reply)) {
+          flag('resultsUnlikeTheirRequest');
+          break;
+        }
         // The page accepts only while running; a match's results do not turn back.
         if (observation && (!observation.running || observation.phase === 'results')) flag('okOnUnplayableObservation');
         const { framesSent, outcome, tick } = reply;
@@ -557,6 +737,22 @@ function crossCheck(records: readonly LogRecord[], start: { limit: number; maxOb
           flag('resultsUnlikeTheirObservation');
         }
         results.push(record.result);
+        break;
+      case 'autopilot': {
+        trails[record.agent].autopilot += 1;
+        if (!shuttingDown) flag('autopilotBreaks');
+        for (const match of record.matches) {
+          const framed = FRAME_SOURCES.reduce((sum, source) => sum + match.frames[source], 0);
+          const neutral = NEUTRAL_REASONS.reduce((sum, reason) => sum + match.neutral[reason], 0);
+          // Every sent frame has one source, and every neutral frame one reason, which is also counted as neutral-failsafe.
+          if (match.sent !== framed || neutral !== match.frames['neutral-failsafe']) flag('autopilotSumMismatches');
+        }
+        break;
+      }
+      case 'autopilot-failed':
+        trails[record.agent].autopilot += 1;
+        if (!shuttingDown) flag('autopilotBreaks');
+        flag('autopilotFailures');
         break;
       case 'refused': {
         const trail = record.agent === null ? null : trails[record.agent];
@@ -600,6 +796,8 @@ function crossCheck(records: readonly LogRecord[], start: { limit: number; maxOb
     for (const { row } of trail.actions.values()) if (row.reply === null) flag('requestsWithoutResult');
     // The recorder looks once at each tab before it writes the session end.
     if (ended && trail.finalLooks !== 1) flag('finalLookBreaks');
+    // Its autopilot report is read once, after those looks, when the log says it was: an older log has none.
+    if (ended && trail.autopilot !== (start.autopilotReport ? 1 : 0)) flag('autopilotBreaks');
   }
   issues.endedObservationsWithoutResult = [...firstEnded.keys()].filter(match => !resultMatches.has(match)).length;
 
@@ -706,6 +904,8 @@ export function buildReport(bytes: Uint8Array) {
       sameNumberOfActions: used.alpha === used.beta,
       bothUsedAll: used.alpha === start.limit && used.beta === start.limit,
     },
+    /** Whether the log is of a recorder that writes the autopilot report; older logs are not checked for it. */
+    autopilotReport: start.autopilotReport,
     recordsUsed: records.length,
     lastRecordAtMs: records.at(-1)!.atMs,
     checks,
@@ -750,6 +950,13 @@ export const LIMITATIONS: readonly string[] = [
   'The log does not say which model or person was behind an agent name, and does not show that both had the same ' +
     'instructions or tools. This report is not evidence of a fair match or of which model plays better.',
   'The server ticks each input frame reached are not in the log.',
+  'With the autopilot the built-in bot chose frames of the fighter (`policy-*`). A match where it chose most of them says ' +
+    'nothing about model skill; the autopilot section gives the share for each agent. Even less than half, the result is ' +
+    'not the model alone.',
+  'The page keeps only its last 8 matches of autopilot report, and the recorder reads it once, when it stops. Earlier ' +
+    'matches of a long run are not in the log.',
+  'A log from before the autopilot has no autopilot report and is read without its checks. `idle` frames are waiting, ' +
+    'not fail-safes, and are reported apart from the frames the autopilot held back.',
 ];
 
 const cell = (value: number | string | boolean | null) => (value === null ? '�' : String(value));
@@ -763,14 +970,79 @@ const table = (header: readonly string[], rows: ReadonlyArray<ReadonlyArray<stri
 
 const describeReply = (reply: Reply | null) => {
   if (!reply) return 'no result recorded';
-  if (reply.ok) return `ok, ${cell(reply.outcome)}`;
+  if (reply.ok) {
+    return 'outcome' in reply ? `ok, ${cell(reply.outcome)}` : `ok, intent ${cell(reply.intent)} (${cell(reply.source)})`;
+  }
   return `not ok, ${cell(reply.reason)}${reply.failure ? ` (${reply.failure})` : ''}`;
 };
 
-const describeInput = (input: Sent['input']) =>
+const framesOf = (reply: Reply | null) => (reply?.ok && 'framesSent' in reply ? cell(reply.framesSent) : '�');
+
+const describeInput = (input: Input) =>
   [`x ${input.moveX}`, `y ${input.moveY}`, ...BUTTONS.filter(button => input[button])].join(', ');
 
+const describeRequest = (row: ActionRow) => (row.kind === 'act'
+  ? `${row.ticks} ticks, ${describeInput(row.input)}`
+  : `intent ${row.intent ?? 'page default'}, valid ${row.validTicks ?? 'page default'} ticks`);
+
+const autopilotFrames = (agent: MatchReport['agents'][Agent]) => (agent.autopilot.recorded
+  ? Object.values(agent.autopilot.totals.frames).join(' / ')
+  : agent.autopilot.failedReads ? 'read failed' : 'not recorded');
+
 export const reportJson = (report: MatchReport) => `${JSON.stringify(report, null, 2)}\n`;
+
+/**
+ * The autopilot of each agent, match by match. Idle frames are waiting, not a
+ * fail-safe, and are never counted with the frames the autopilot held back.
+ */
+function autopilotSection(report: MatchReport): string[] {
+  const lines = [
+    '', '## Autopilot', '',
+    'With the autopilot the built-in bot plays the fighter, not the model. Every sent frame is counted once by who chose it. ' +
+      'A neutral frame is also counted by why it was neutral: idle (no lease and no autopilot) and not-fighting are waiting; ' +
+      'stale-snapshot, error and policy-refused are the autopilot holding back.',
+  ];
+  if (!report.autopilotReport) lines.push('', 'Not recorded: this log predates the autopilot report.');
+  for (const name of AGENTS) {
+    const { autopilot } = report.agents[name];
+    lines.push('', `### ${name}`, '');
+    if (!autopilot.recorded) {
+      lines.push(autopilot.failedReads
+        ? 'The autopilot report could not be read when the recorder stopped.'
+        : 'No autopilot report recorded.');
+      continue;
+    }
+    const { totals } = autopilot;
+    const share = totals.builtInShare === null ? 'no frames' : `${(totals.builtInShare * 100).toFixed(1)}%`;
+    lines.push(
+      `The built-in bot chose ${totals.builtInFrames} of ${totals.sent} frames sent (${share}). ` +
+        (totals.mostlyBuiltIn
+          ? 'It played most of them, so the matches above, summed here, say nothing about model skill.'
+          : totals.builtInFrames === 0
+            ? 'It chose none of them.'
+            : 'It played less than half of them; the result still mixes the bot with the model.'),
+      '',
+    );
+    if (!autopilot.matches.length) {
+      lines.push('No match reported.');
+      continue;
+    }
+    lines.push(...table(['Match', 'Sent', ...FRAME_SOURCES], autopilot.matches.map(match =>
+      [String(match.match), String(match.sent), ...FRAME_SOURCES.map(source => String(match.frames[source]))])));
+    // The headers and the cells both follow NEUTRAL_REASONS, so they cannot disagree on order.
+    lines.push('', ...table(
+      ['Match', ...NEUTRAL_REASONS.map(reason => NEUTRAL_LABELS[reason]), 'Errors', 'Intent changes', 'Dropped changes'],
+      autopilot.matches.map(match => [
+        String(match.match), ...NEUTRAL_REASONS.map(reason => String(match.neutral[reason])),
+        String(match.errors), String(match.changes.length), String(match.droppedChanges),
+      ]),
+    ));
+    lines.push('', `Waiting ${totals.waiting}, held back ${totals.heldBack}, errors ${totals.errors}, ` +
+      `intent changes ${totals.intentChanges}, dropped ${totals.droppedChanges}.`);
+    if (autopilot.failedReads) lines.push('', `Reads that failed when the recorder stopped: ${autopilot.failedReads}.`);
+  }
+  return lines;
+}
 
 export function reportMarkdown(report: MatchReport): string {
   const both = (label: string, pick: (agent: MatchReport['agents'][Agent]) => string) =>
@@ -805,6 +1077,8 @@ export function reportMarkdown(report: MatchReport): string {
     ...table(['Measured', ...AGENTS], [
       both('Slot', agent => agent.slots.join(', ') || '�'),
       both('Actions requested / limit', agent => `${agent.actionRequests} / ${agent.actionLimit}`),
+      both('Requests: act / auto', agent => `${agent.actRequests} / ${agent.autoRequests}`),
+      both('Autopilot frames: model-act / policy-model-intent / policy-default / neutral-failsafe', autopilotFrames),
       both('Results ok / not ok / missing', ({ actionResults: r }) => `${r.ok} / ${r.notOk} / ${r.missing}`),
       both('Lease outcomes', agent => counts(agent.actionResults.outcomes)),
       both('Not ok reasons', agent => counts(agent.actionResults.refusals)),
@@ -827,15 +1101,16 @@ export function reportMarkdown(report: MatchReport): string {
     if (!actions.length) lines.push('None recorded.');
     else {
       lines.push(...table(
-        ['#', 'From tick', 'Ticks', 'Input', 'replyToActMs', 'Observations since', 'callMs', 'Result', 'Frames', 'End tick'],
+        ['#', 'Kind', 'From tick', 'Request', 'replyToActMs', 'Observations since', 'callMs', 'Result', 'Frames', 'End tick'],
         actions.map(row => [
-          String(row.action), String(row.basedOnTick), String(row.ticks), describeInput(row.input),
+          String(row.action), row.kind, String(row.basedOnTick), describeRequest(row),
           String(row.replyToActMs), String(row.observationsSince), cell(row.callMs), describeReply(row.reply),
-          row.reply?.ok ? cell(row.reply.framesSent) : '�', row.reply?.ok ? cell(row.reply.tick) : '�',
+          framesOf(row.reply), row.reply?.ok ? cell(row.reply.tick) : '�',
         ]),
       ));
     }
   }
+  lines.push(...autopilotSection(report));
   lines.push('', '## Match result', '');
   if (!report.results.length) lines.push('No result record. None is derived from other records.');
   for (const match of report.matchesWithoutResult) lines.push(`Match ${match}: seen running, no result record.`, '');

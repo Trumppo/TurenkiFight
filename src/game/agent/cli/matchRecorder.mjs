@@ -34,6 +34,8 @@ try {
       punch: { type: 'boolean', default: false },
       kick: { type: 'boolean', default: false },
       jumpkick: { type: 'boolean', default: false },
+      intent: { type: 'string' },
+      'valid-ticks': { type: 'string' },
     },
   });
 } catch {
@@ -42,7 +44,7 @@ try {
 const { positionals, values } = parsed;
 const command = positionals[0];
 const port = Number(values.port);
-if (positionals.length !== 1 || !['serve', 'observe', 'act', 'status', 'stop'].includes(command) ||
+if (positionals.length !== 1 || !['serve', 'observe', 'act', 'auto', 'status', 'stop'].includes(command) ||
     !Number.isInteger(port) || port < 1 || port > 65_535) {
   fail({ ok: false, reason: 'invalid' });
 }
@@ -70,7 +72,7 @@ async function serve() {
 
 async function ask() {
   const body = {};
-  if (command === 'observe' || command === 'act') body.agent = values.agent;
+  if (command === 'observe' || command === 'act' || command === 'auto') body.agent = values.agent;
   if (command === 'act') {
     body.from = values.from;
     body.ticks = Number(values.ticks);
@@ -82,6 +84,12 @@ async function ask() {
       kick: values.kick,
       jumpkick: values.jumpkick,
     };
+  }
+  if (command === 'auto') {
+    body.from = values.from;
+    // Left out when not given: the page then applies its own default.
+    if (values.intent !== undefined) body.intent = values.intent;
+    if (values['valid-ticks'] !== undefined) body.validTicks = Number(values['valid-ticks']);
   }
   try {
     const response = await fetch(`http://127.0.0.1:${port}/${command}`, {

@@ -71,14 +71,23 @@ function tab(name: Agent) {
   };
 }
 
-function page() {
+/** `reportAs` replaces what the page answers to `report`, to test what the recorder keeps of it. */
+function page(reportAs?: (agent: Agent) => unknown) {
   const tabs = { alpha: tab('alpha'), beta: tab('beta') };
   const calls: Array<{ agent: Agent; command: string; args: string[] }> = [];
   const runCli = async (agent: Agent, command: string, args: string[]) => {
     calls.push({ agent, command, args });
     if (command === 'observe') return { value: tabs[agent].control.observe(agent) };
+    if (command === 'report') return { value: reportAs ? reportAs(agent) : tabs[agent].control.reportFor(agent) };
     const option = (name: string) => args[args.indexOf(name) + 1];
     const [seq, match, basedOnTick] = option('--from').split(':').map(Number);
+    if (command === 'auto') {
+      const intent = args.includes('--intent') ? option('--intent') : undefined;
+      const validTicks = args.includes('--valid-ticks') ? Number(option('--valid-ticks')) : undefined;
+      return {
+        value: tabs[agent].control.auto(agent, { seq, match, basedOnTick, intent, validTicks }),
+      };
+    }
     return {
       value: await tabs[agent].act({
         seq, match, basedOnTick, ticks: Number(option('--ticks')),
@@ -104,10 +113,11 @@ function memoryLog() {
 }
 
 async function recorder(options: Json = {}) {
-  const fake = page();
+  const { reportAs, ...rest } = options;
+  const fake = page(reportAs);
   const log = memoryLog();
   let clock = 0;
-  const started = await startRecorder({ port: 0, runCli: fake.runCli, log, now: () => clock, ...options });
+  const started = await startRecorder({ port: 0, runCli: fake.runCli, log, now: () => clock, ...rest });
   cleanups.push(() => started.stop());
   const post = async (path: string, body: unknown, headers: Record<string, string> = {}): Promise<Json> => {
     const response = await fetch(`http://127.0.0.1:${started.port}/${path}`, {
@@ -153,6 +163,111 @@ describe('recorder action limit', () => {
     // The page never saw it, so this repeats the same sequence number and works.
     expect(await act('alpha', await observe('alpha'))).toMatchObject({ ok: true, recorder: { actsRemaining: 0 } });
     expect(await act('alpha', await observe('alpha'))).toMatchObject({ ok: false, reason: 'limit-reached' });
+  });
+});
+
+describe('recorder auto', () => {
+  it('counts an auto against the same limit as an act, and records its command', async () => {
+    const { observe, post, from, log } = await recorder({ limit: 2 });
+    expect(await post('auto', { agent: 'alpha', from: from(await observe('alpha')), intent: 'attack', validTicks: 120 }))
+      .toMatchObject({
+        ok: true, intent: 'attack', source: 'model', tick: 100, expiresAtTick: 220,
+        recorder: { actsUsed: 1, actsRemaining: 1 },
+      });
+    // The page's sequence number moved on, so each request takes a fresh observation.
+    expect(await post('auto', { agent: 'alpha', from: from(await observe('alpha')) })).toMatchObject({
+      ok: true, intent: 'balanced', source: 'default', expiresAtTick: null, recorder: { actsRemaining: 0 },
+    });
+    expect(await post('auto', { agent: 'alpha', from: from(await observe('alpha')), intent: 'air' }))
+      .toEqual({ ok: false, reason: 'limit-reached' });
+    const requests = log.records().filter(r => r.type === 'act-request');
+    expect(requests.map(r => [r.kind, r.action])).toEqual([['auto', 1], ['auto', 2]]);
+    expect(requests[0]!.command).toEqual({ seq: 1, match: 1, basedOnTick: 100, intent: 'attack', validTicks: 120 });
+    expect(requests[1]!.command).toEqual({ seq: 2, match: 1, basedOnTick: 100, intent: null, validTicks: null });
+    expect(log.records().filter(r => r.type === 'act-result' && r.kind === 'auto').map(r => r.reply.ok))
+      .toEqual([true, true]);
+    expect(log.records().find(r => r.type === 'refused')).toMatchObject({ agent: 'alpha', request: 'auto', reason: 'limit-reached' });
+  });
+
+  it('refuses a malformed auto without using an action', async () => {
+    const { observe, post, from, calls } = await recorder();
+    const good = { agent: 'alpha', from: from(await observe('alpha')), intent: 'attack' };
+    const bad: unknown[] = [
+      { ...good, intent: 'punch' }, { ...good, intent: 'ATTACK' }, { ...good, intent: 7 },
+      { ...good, validTicks: 0 }, { ...good, validTicks: 3601 }, { ...good, validTicks: '90' }, { ...good, validTicks: 1.5 },
+      { ...good, ticks: 2 }, { ...good, input: {} }, { ...good, maxAgeTicks: 5 }, { ...good, from: '1:1' },
+      { ...good, agent: 'gamma' },
+    ];
+    for (const body of bad) expect(await post('auto', body), JSON.stringify(body)).toEqual({ ok: false, reason: 'invalid' });
+    expect(calls.filter(call => call.command === 'auto')).toHaveLength(0);
+    expect((await post('status', {})).agents.alpha.actsUsed).toBe(0);
+  });
+
+  it('answers an auto the page refuses with the page reason, and counts it', async () => {
+    const { observe, post, from, tabs } = await recorder();
+    const seen = await observe('alpha');
+    tabs.alpha.state.phase = 'results';
+    expect(await post('auto', { agent: 'alpha', from: from(seen), intent: 'evade' })).toMatchObject({
+      ok: false, reason: 'not-fighting', recorder: { actsUsed: 1, actsRemaining: 3 },
+    });
+  });
+});
+
+describe('recorder autopilot report', () => {
+  it('reads the page report when it stops, with the frame sources and the neutral split kept apart', async () => {
+    const { observe, post, from, tabs, log, recorder: started } = await recorder();
+    expect(await post('auto', { agent: 'alpha', from: from(await observe('alpha')), intent: 'attack' })).toMatchObject({ ok: true });
+    for (let frame = 0; frame < 3; frame += 1) tabs.alpha.control.input();
+    tabs.beta.control.input();
+    tabs.beta.control.input();
+    await started.stop();
+    const records = log.records();
+    expect(records[0]).toMatchObject({ type: 'session-start', autopilotReport: true });
+    const normalised = (matches: Json[]) => matches.map(match => ({
+      ...match,
+      changes: match.changes.map((change: Json) => ({ ...change, reason: change.reason ?? null })),
+    }));
+    expect(records.find(r => r.type === 'autopilot' && r.agent === 'alpha')!.matches)
+      .toEqual(normalised((tabs.alpha.control.reportFor('alpha') as Json).matches));
+    const beta = records.find(r => r.type === 'autopilot' && r.agent === 'beta')!.matches[0];
+    // Nothing was on for beta: its frames are neutral, and idle is why, not a fail-safe.
+    expect(beta).toMatchObject({
+      sent: 2,
+      frames: { 'model-act': 0, 'policy-model-intent': 0, 'policy-default': 0, 'neutral-failsafe': 2 },
+      neutral: { idle: 2, 'stale-snapshot': 0, 'not-fighting': 0, error: 0, 'policy-refused': 0 },
+    });
+    expect(records.filter(r => r.type === 'autopilot-failed')).toHaveLength(0);
+    expect(records.at(-1)!.type).toBe('session-end');
+    expect(log.lines.join('')).not.toMatch(/IGNORE|SECRET/);
+  });
+
+  it('keeps only the listed fields of the report, and refuses a report it cannot read', async () => {
+    const frames = { 'model-act': 0, 'policy-model-intent': 1, 'policy-default': 0, 'neutral-failsafe': 0 };
+    const neutral = { idle: 0, 'stale-snapshot': 0, 'not-fighting': 0, error: 0, 'policy-refused': 0 };
+    const match = (extra: Json = {}) => ({ match: 1, sent: 1, frames, neutral, errors: 0, changes: [], droppedChanges: 0, ...extra });
+    const planted = await recorder({
+      reportAs: () => ({ ok: true, matches: [match({
+        message: SECRET, name: SECRET,
+        changes: [{ tick: 5, kind: 'on', intent: SECRET, source: 'model', reason: null, look: SECRET }],
+      })] }),
+    });
+    await planted.recorder.stop();
+    const text = planted.log.lines.join('');
+    expect(text).not.toMatch(/IGNORE|"name"|"look"|"message"/);
+    const kept = planted.log.records().find(r => r.type === 'autopilot' && r.agent === 'alpha')!;
+    expect(kept.matches).toEqual([match({
+      changes: [{ tick: 5, kind: 'on', intent: 'unrecognized', source: 'model', reason: null }],
+    })]);
+
+    for (const bad of [{ sent: 'many' }, { changes: [{ tick: 5, source: 'model', intent: 'attack' }] }]) {
+      const failed = await recorder({ reportAs: () => ({ ok: true, matches: [match(bad)] }) });
+      await failed.recorder.stop();
+      expect(failed.log.records().filter(r => r.type === 'autopilot-failed')).toEqual([
+        expect.objectContaining({ agent: 'alpha', failure: 'bad-output' }),
+        expect.objectContaining({ agent: 'beta', failure: 'bad-output' }),
+      ]);
+      expect(failed.log.records().at(-1)!.type).toBe('session-end');
+    }
   });
 });
 
@@ -333,7 +448,7 @@ describe('recorder log', () => {
     expect(await readdir(directory)).toEqual(['artifacts-agentplay']);
     const lines = (await readFile(join(out, started.file), 'utf8')).trim().split('\n');
     expect(lines.map(line => JSON.parse(line).type))
-      .toEqual(['session-start', 'observe', 'observe', 'session-end']);
+      .toEqual(['session-start', 'observe', 'observe', 'autopilot', 'autopilot', 'session-end']);
     // A link in place of the directory is not followed.
     await mkdir(join(directory, 'elsewhere'));
     await symlink(join(directory, 'elsewhere'), join(directory, 'linked'), 'junction');
@@ -362,6 +477,21 @@ describe('recorder whitelist', () => {
       fake.state.fighters[1]!.enemy = kind as keyof typeof ENEMY_KINDS;
       expect(observationView(fake.control.observe('alpha')).fighters[1].enemy).toBe(kind);
     }
+  });
+
+  it('keeps the autopilot state an observation shows, and only that', () => {
+    const fake = tab('alpha');
+    expect(observationView(fake.control.observe('alpha')).autopilot).toBeNull();
+    const seen = fake.control.observe('alpha') as Json;
+    expect(fake.control.auto('alpha', { seq: seen.seq, match: seen.match, basedOnTick: seen.tick, intent: 'air', validTicks: 90 }))
+      .toMatchObject({ ok: true, intent: 'air', source: 'model' });
+    expect(observationView(fake.control.observe('alpha')).autopilot).toEqual({
+      intent: 'air', source: 'model', expiresAtTick: 190,
+    });
+    // A value the page never writes is not copied as it is.
+    const raw = { ...fake.control.observe('alpha') as Json, autopilot: { intent: SECRET, source: 'model', expiresAtTick: 1 } };
+    expect(observationView(raw).autopilot).toEqual({ intent: 'unrecognized', source: 'model', expiresAtTick: 1 });
+    expect(JSON.stringify(observationView(raw))).not.toContain('IGNORE');
   });
 
   it('keeps no free text, whatever field it is planted in', () => {
@@ -399,6 +529,8 @@ async function fakeBrowser() {
       const api = {
         observe: (name: string) => fake.tabs[agent].control.observe(name),
         act: (_name: string, command: unknown) => fake.tabs[agent].act(command),
+        auto: (name: string, command: unknown) => fake.tabs[agent].control.auto(name, command),
+        report: (name: string) => fake.tabs[agent].control.reportFor(name),
       };
       reply(await new Function('window', `return ${params.expression}`)({ __turenkiAgent: api }));
     });
@@ -465,6 +597,11 @@ describe('recorder as separate processes', () => {
     expect(replies.filter(reply => reply.ok)).toHaveLength(1);
     expect(replies.filter(reply => reply.reason === 'duplicate-seq')).toHaveLength(3);
 
+    // The autopilot through the helper, on beta's own tab, which has taken no action yet.
+    const betaSeen = await shell(port, 'observe', '--agent', 'beta');
+    expect(await shell(port, 'auto', '--agent', 'beta', '--from', `${betaSeen.seq}:${betaSeen.match}:${betaSeen.tick}`,
+      '--intent', 'evade', '--valid-ticks', '30')).toMatchObject({ ok: true, intent: 'evade', source: 'model', tick: 100 });
+
     browser.behaviour.garbage = true;
     expect(await shell(port, 'observe', '--agent', 'beta'))
       .toEqual({ ok: false, reason: 'cli-failed', failure: 'bad-output' });
@@ -482,7 +619,9 @@ describe('recorder as separate processes', () => {
     const text = await readFile(join(directory, 'artifacts-agentplay', files[0]!), 'utf8');
     expect(text).not.toMatch(/IGNORE|example\.com|127\.0\.0\.1|ws:|http:|online\.html|"name"/);
     const records = text.trim().split('\n').map(line => JSON.parse(line) as Json);
-    expect(records.filter(r => r.type === 'act-request')).toHaveLength(4);
+    expect(records.filter(r => r.type === 'act-request' && r.kind === 'act')).toHaveLength(4);
+    expect(records.filter(r => r.type === 'act-request' && r.kind === 'auto')).toHaveLength(1);
+    expect(records.filter(r => r.type === 'autopilot')).toHaveLength(2);
     expect(records.filter(r => r.type === 'outside-wrapper-act')).toHaveLength(0);
     expect(records.at(-1)!.type).toBe('session-end');
     expect(await shell(port, 'status')).toEqual({ ok: false, reason: 'recorder-unavailable' });

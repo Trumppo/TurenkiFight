@@ -32,6 +32,8 @@ const { positionals, values } = parseArgs({
     punch: { type: 'boolean', default: false },
     kick: { type: 'boolean', default: false },
     jumpkick: { type: 'boolean', default: false },
+    intent: { type: 'string' },
+    'valid-ticks': { type: 'string' },
   },
 });
 
@@ -186,10 +188,6 @@ const commands = {
     print(await call('release', values.agent));
   },
   async act() {
-    const [seq, match, basedOnTick] = (values.from ?? '').split(':').map(Number);
-    if ([seq, match, basedOnTick].some(value => !Number.isInteger(value))) {
-      fail('--from SEQ:MATCH:TICK is required: take seq, match and tick from observe');
-    }
     const input = {
       moveX: Number(values['move-x']),
       moveY: Number(values['move-y']),
@@ -198,9 +196,32 @@ const commands = {
       kick: values.kick,
       jumpkick: values.jumpkick,
     };
-    print(await call('act', values.agent, { seq, match, basedOnTick, ticks: Number(values.ticks), input }));
+    print(await call('act', values.agent, { ...fromToken(), ticks: Number(values.ticks), input }));
+  },
+  /**
+   * Hands the fight to the autopilot: the built-in bot plays this fighter under
+   * `--intent` for `--valid-ticks`. Without an intent the page's default plays.
+   */
+  async auto() {
+    const request = fromToken();
+    if (values.intent !== undefined) request.intent = values.intent;
+    if (values['valid-ticks'] !== undefined) request.validTicks = Number(values['valid-ticks']);
+    print(await call('auto', values.agent, request));
+  },
+  /** The page's autopilot report: the frame counts of its last matches. */
+  async report() {
+    print(await call('report', values.agent));
   },
 };
+
+/** `--from SEQ:MATCH:TICK` as the page's sequence, match and tick; exits otherwise. */
+function fromToken() {
+  const [seq, match, basedOnTick] = (values.from ?? '').split(':').map(Number);
+  if ([seq, match, basedOnTick].some(value => !Number.isInteger(value))) {
+    fail('--from SEQ:MATCH:TICK is required: take seq, match and tick from observe');
+  }
+  return { seq, match, basedOnTick };
+}
 
 /** Closes the shared browser with every tab in it. */
 async function closeBrowser() {

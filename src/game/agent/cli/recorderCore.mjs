@@ -13,7 +13,9 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { actReplyView, isRecord, observationView } from './recorderView.mjs';
+import {
+  actReplyView, AUTOPILOT_INTENTS, autoReplyView, autopilotView, isRecord, observationView,
+} from './recorderView.mjs';
 
 export const AGENTS = Object.freeze(['alpha', 'beta']);
 export const DEFAULT_ACT_LIMIT = 4;
@@ -27,6 +29,9 @@ const NOT_MEASURED = Object.freeze(['modelDecisionMs', 'pageToServerMs', 'server
 const AGENT_TAB = fileURLToPath(new URL('./agentTab.mjs', import.meta.url));
 const BUTTONS = ['jump', 'punch', 'kick', 'jumpkick'];
 const AXES = ['moveX', 'moveY'];
+const TOKEN = /^[0-9]{1,15}:[0-9]{1,15}:[0-9]{1,15}$/;
+/** The page's own maximum for `validTicks` (60 s at 60 ticks a second). */
+const MAX_VALID_TICKS = 3600;
 
 /** One call of the shell helper. Its stderr and unparsed stdout go nowhere. */
 function agentTabRunner(script, browserPort, timeoutMs) {
@@ -65,10 +70,10 @@ function openLog(directory) {
 }
 
 /** The controls of one `act` request, or null for anything else. */
-function parseCommand(body) {
+function parseAct(body) {
   const { from, ticks, input } = body;
   if (Object.keys(body).some(key => !['agent', 'from', 'ticks', 'input'].includes(key))) return null;
-  if (typeof from !== 'string' || !/^[0-9]{1,15}:[0-9]{1,15}:[0-9]{1,15}$/.test(from)) return null;
+  if (typeof from !== 'string' || !TOKEN.test(from)) return null;
   if (!Number.isInteger(ticks) || ticks < 1 || ticks > 120 || !isRecord(input)) return null;
   const held = { moveX: 0, moveY: 0, jump: false, punch: false, kick: false, jumpkick: false };
   for (const [key, value] of Object.entries(input)) {
@@ -77,8 +82,41 @@ function parseCommand(body) {
     else return null;
   }
   const [seq, match, basedOnTick] = from.split(':').map(Number);
-  return { from: `${seq}:${match}:${basedOnTick}`, seq, match, basedOnTick, ticks, input: held };
+  return { kind: 'act', from: `${seq}:${match}:${basedOnTick}`, seq, match, basedOnTick, ticks, input: held };
 }
+
+/**
+ * The controls of one `auto` request: an intent (absent: the page's default) and
+ * how many ticks it holds (absent: the page's default). Anything else is null.
+ */
+function parseAuto(body) {
+  const { from, intent, validTicks } = body;
+  if (Object.keys(body).some(key => !['agent', 'from', 'intent', 'validTicks'].includes(key))) return null;
+  if (typeof from !== 'string' || !TOKEN.test(from)) return null;
+  if (intent !== undefined && !AUTOPILOT_INTENTS.includes(intent)) return null;
+  if (validTicks !== undefined && (!Number.isInteger(validTicks) || validTicks < 1 || validTicks > MAX_VALID_TICKS)) {
+    return null;
+  }
+  const [seq, match, basedOnTick] = from.split(':').map(Number);
+  return {
+    kind: 'auto', from: `${seq}:${match}:${basedOnTick}`, seq, match, basedOnTick,
+    intent: intent ?? null, validTicks: validTicks ?? null,
+  };
+}
+
+const parseCommand = (kind, body) => (kind === 'auto' ? parseAuto(body) : parseAct(body));
+
+/** The arguments the shell helper gets for one `act`, and for one `auto`. */
+const actArgs = command => [
+  '--from', command.from, '--ticks', String(command.ticks),
+  `--move-x=${command.input.moveX}`, `--move-y=${command.input.moveY}`,
+  ...BUTTONS.filter(button => command.input[button]).map(button => `--${button}`),
+];
+const autoArgs = command => [
+  '--from', command.from,
+  ...(command.intent === null ? [] : ['--intent', command.intent]),
+  ...(command.validTicks === null ? [] : ['--valid-ticks', String(command.validTicks)]),
+];
 
 const newAgent = () => ({
   observations: 0,
@@ -214,24 +252,31 @@ export async function startRecorder({
     }
   }
 
-  async function act(body, respond) {
+  /**
+   * One action of either kind. `auto` counts against the same limit as `act`, and
+   * is refused and recorded in the same way; only its command and reply differ.
+   */
+  async function act(kind, body, respond) {
     const received = now();
     const name = body.agent;
     const agent = agents.get(name);
-    const command = parseCommand(body);
-    if (!command) return respond(refuse(name, 'act', 'invalid'));
+    const command = parseCommand(kind, body);
+    if (!command) return respond(refuse(name, kind, 'invalid'));
     const basis = agent.seen.get(command.from);
-    if (!basis) return respond(refuse(name, 'act', 'unknown-observation'));
+    if (!basis) return respond(refuse(name, kind, 'unknown-observation'));
     // No await from this check to the reservation: two requests cannot share a slot.
-    if (agent.actsUsed >= limit) return respond(refuse(name, 'act', 'limit-reached'));
+    if (agent.actsUsed >= limit) return respond(refuse(name, kind, 'limit-reached'));
     agent.actsUsed += 1;
     const number = agent.actsUsed;
-    const { seq, match, basedOnTick, ticks, input } = command;
+    const { seq, match, basedOnTick } = command;
     // Written before it is sent: an action that cannot be recorded is not made.
     write('act-request', {
       agent: name,
+      kind,
       action: number,
-      command: { seq, match, basedOnTick, ticks, input },
+      command: kind === 'auto'
+        ? { seq, match, basedOnTick, intent: command.intent, validTicks: command.validTicks }
+        : { seq, match, basedOnTick, ticks: command.ticks, input: command.input },
       observationRecord: basis.record,
       observationsSince: agent.observations - basis.order,
       replyToActMs: Math.round(received - basis.atMs),
@@ -242,21 +287,27 @@ export async function startRecorder({
     const began = now();
     let reply;
     try {
-      reply = await runCli(name, 'act', [
-        '--from', command.from, '--ticks', String(ticks),
-        `--move-x=${input.moveX}`, `--move-y=${input.moveY}`,
-        ...BUTTONS.filter(button => input[button]).map(button => `--${button}`),
-      ]);
+      reply = await runCli(name, kind, kind === 'auto' ? autoArgs(command) : actArgs(command));
     } catch {
       reply = { failure: 'exit' };
     }
-    const view = reply.failure ? null : actReplyView(reply.value);
+    const view = reply.failure ? null : (kind === 'auto' ? autoReplyView : actReplyView)(reply.value);
     // Without a reply the page may still have taken the action.
     if (!view || view.ok) agent.accepted.add(seq);
     agent.sending.set(seq, agent.sending.get(seq) - 1);
     const answer = view ?? { ok: false, reason: 'cli-failed', failure: reply.failure ?? 'bad-output' };
-    const n = write('act-result', { agent: name, action: number, callMs: Math.round(now() - began), reply: answer });
+    const n = write('act-result', {
+      agent: name, kind, action: number, callMs: Math.round(now() - began), reply: answer,
+    });
     if (!respond({ ...answer, recorder: quota(agent) })) write('undelivered', { agent: name, of: n });
+  }
+
+  /** The page's full-match report of one tab, written once when the recorder stops. */
+  async function readAutopilot(name) {
+    const reply = await runCli(name, 'report', []).catch(() => ({ failure: 'exit' }));
+    const matches = reply.failure ? null : autopilotView(reply.value);
+    if (matches) write('autopilot', { agent: name, matches });
+    else write('autopilot-failed', { agent: name, failure: reply.failure ?? 'bad-output' });
   }
 
   const summary = () => ({
@@ -281,6 +332,14 @@ export async function startRecorder({
         await look(name, 'final');
       } catch {
         write('observe-failed', { agent: name, purpose: 'final', callMs: null, failure: 'exit' });
+      }
+    }
+    // After the final looks: the page's report is read once, and nothing acts after it.
+    for (const name of AGENTS) {
+      try {
+        await readAutopilot(name);
+      } catch {
+        write('autopilot-failed', { agent: name, failure: 'exit' });
       }
     }
     write('session-end', { ...summary(), notMeasured: NOT_MEASURED });
@@ -342,7 +401,13 @@ export async function startRecorder({
     }
     if (broken) return respond({ ok: false, reason: 'recording-failed' });
     if (request.url === '/status') return respond({ ok: true, ...summary() });
-    const handler = request.url === '/observe' ? observe : request.url === '/act' ? act : null;
+    // A Map: a path such as `/constructor` must not find an inherited property.
+    const routes = new Map([
+      ['/observe', observe],
+      ['/act', (value, answer) => act('act', value, answer)],
+      ['/auto', (value, answer) => act('auto', value, answer)],
+    ]);
+    const handler = routes.get(request.url) ?? null;
     if (!handler || !isRecord(body) || !agents.has(body.agent)) return respond(refuse(null, 'other', 'invalid'));
     const work = handler(body, respond);
     inFlight.add(work);
@@ -369,7 +434,10 @@ export async function startRecorder({
     server.close();
     throw error;
   }
-  write('session-start', { limit, maxObservations, agents: AGENTS, notMeasured: NOT_MEASURED });
+  // Logs without this mark predate the autopilot report and are read without its checks.
+  write('session-start', {
+    limit, maxObservations, agents: AGENTS, notMeasured: NOT_MEASURED, autopilotReport: true,
+  });
 
   return {
     port: server.address().port,
