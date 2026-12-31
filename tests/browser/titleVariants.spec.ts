@@ -93,9 +93,9 @@ test.describe('title screen prototypes honour reduced motion', () => {
 // Writes the review screenshots only when TITLE_SHOT_DIR is set; the normal run has no side effects.
 test.describe('title screen prototype screenshots', () => {
   test.use({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 2 });
-  // Two moments per variant, chosen so the moving part is on screen (the train crosses in 22 s,
-  // the flicker dips at 31 % of 6 s, the spark peaks in the first 40 % of 2.4 s).
-  const MOMENTS: Record<'a' | 'b' | 'c', readonly [number, number]> = { a: [6000, 13000], b: [1860, 4000], c: [500, 1700] };
+  // Two moments per variant, chosen so the moving part is on screen (the train crosses in 18 s,
+  // the glow dips at 31 % of 6 s, the spark peaks in the first 40 % of 2.4 s).
+  const MOMENTS: Record<'a' | 'b' | 'c', readonly [number, number]> = { a: [5000, 12000], b: [1860, 4000], c: [500, 1700] };
 
   test('capture two moments per variant', async ({ page }) => {
     const dir = process.env.TITLE_SHOT_DIR;
