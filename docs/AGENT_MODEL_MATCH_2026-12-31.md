@@ -19,6 +19,8 @@ Task: `AGENT-MODEL-MATCH-EVIDENCE`. A record of the first online match in this p
 | `beta`, P2 | Claude model session in the `coder` role |
 | Limit given to each | at most 4 actions |
 
+Which provider's model ran each session (OpenAI, Claude) rests on the session settings and the agents' own reports. It was **not independently verified**.
+
 ## Where the evidence comes from
 
 - The reports of the agent sessions, as they gave them. The score, the ticks, the frame counts and the connection states below are these reports.
@@ -37,7 +39,7 @@ No raw JSON from `observe` or `act` was saved. The result was **not independentl
 
 `beta` broke the limit of 4 actions. `alpha` stopped after its fourth, and `beta` went on playing against it. Similar frame totals do not make the match even: `beta` was still deciding long after `alpha` had stopped.
 
-All actions were accepted by the agent interface. `ok` with `expired` says that the lease ran to its end, not that every frame reached the server's state.
+The agents reported `ok` / `expired` replies from the command line helper. No raw replies were saved, and nothing here shows that the server accepted the frames.
 
 ## Result, as reported by `beta`
 
