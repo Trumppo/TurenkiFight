@@ -10,6 +10,7 @@ import { botInput } from '../src/game/input/botPolicy';
 import type { BrowserSocketFactory } from '../src/game/networking/browserWsAdapter';
 import { OnlineMatchController } from '../src/game/networking/onlineMatchController';
 import { LOOK_IDS } from '../src/game/session/playerIdentity';
+import { startDelayProxy, type DelayProxy } from './browser/delayProxy';
 import type { RoomConfiguration } from '../src/game/session/sessionEnvelope';
 import { TICK_RATE } from '../src/game/simulation/step';
 import { parseServeLanArgs, startLanHost } from '../server/lan/lanHost';
@@ -28,6 +29,9 @@ import type { MatchServerHandle } from '../server/ws/matchServer';
  *
  * `npm test` runs one pass of the scenario list; `npm run soak:lan` runs 50
  * matches. `SOAK_MATCHES` overrides either.
+ *
+ * `SOAK_IMPAIRED` adds a separate run on the real clock through an artificially
+ * delayed local link (second suite below, `docs/LAN_SOAK_IMPAIRED.md`).
  */
 
 const CLIENTS = 8;
@@ -65,6 +69,18 @@ const ROOMS: readonly RoomConfiguration[] = [
 ];
 
 const matchTarget = Number(process.env.SOAK_MATCHES ?? (import.meta.env.MODE === 'soak' ? 50 : 1));
+
+/** `SOAK_IMPAIRED`: unset or 0 skips, `smoke` plays one match, `full` ten, a number that many. */
+function impairedMatches(value: string | undefined): number {
+  if (value === undefined || value === '' || value === '0') return 0;
+  if (value === 'smoke') return 1;
+  if (value === 'full') return 10;
+  if (/^[1-9]\d{0,2}$/.test(value)) return Number(value);
+  // A typo must not look like a passed run.
+  throw new Error(`SOAK_IMPAIRED must be smoke, full or a match count, not "${value}"`);
+}
+
+const impairedTarget = impairedMatches(process.env.SOAK_IMPAIRED);
 
 // Captured before the clock is faked: socket I/O still needs the real loop.
 const yieldToIo = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
@@ -722,4 +738,278 @@ describe('LAN party soak', () => {
     expect(evening.matches).toBeGreaterThanOrEqual(matchTarget);
     // A backstop only: a loaded machine runs one pass several times slower than an idle one.
   }, Math.max(600_000, matchTarget * 30_000));
+});
+
+/** One way, both directions; made-up numbers, not a model of any real network. */
+const LINK = { oneWayMs: 40, jitterMs: 30, stallMs: 250 } as const;
+/** How long a running client may go without a new snapshot. */
+const SNAPSHOT_GAP_LIMIT_MS = 10_000;
+const IMPAIRED_ROOM: RoomConfiguration =
+  { mode: 'score-brawl', arena: 'station', playerCount: CLIENTS, durationMinutes: 1 };
+
+type Player = {
+  readonly name: string;
+  readonly controller: OnlineMatchController;
+  readonly proxy: DelayProxy;
+  /** Set while the player should stay connected: anything else is a failure. */
+  online: boolean;
+  snapshotTick: number;
+  snapshotAt: number;
+  /** Snapshots of this match found equal to the server's state at their tick. */
+  compared: number;
+};
+
+/**
+ * The same production controllers and LAN host, but on the real clock and each
+ * through its own delay proxy. Every wait is for an observed state; while it
+ * waits it keeps checking for a lost client, a silent one and a differing one.
+ */
+class ImpairedEvening {
+  readonly players: Player[] = [];
+  joins = 0;
+  cuts = 0;
+  rejoins = 0;
+  matches = 0;
+  comparisons = 0;
+  /** The server's state by tick, while snapshots are being compared. */
+  private readonly truth = new Map<number, unknown>();
+  private comparing = false;
+
+  constructor(readonly server: MatchServerHandle, private readonly stderr: readonly string[]) {}
+
+  async add(): Promise<Player> {
+    const index = this.players.length;
+    const proxy = await startDelayProxy(
+      this.server.port, LINK.oneWayMs, LINK.jitterMs, LINK.stallMs, 1000 + index * 101);
+    const controller = new OnlineMatchController({
+      socketFactory: (url, handlers) => {
+        const socket = new WebSocket(url, { perMessageDeflate: false });
+        socket.on('open', () => handlers.onOpen());
+        socket.on('message', data => handlers.onMessage(String(data)));
+        socket.on('close', () => handlers.onClose());
+        socket.on('error', () => handlers.onError());
+        return { send: data => socket.send(data), close: (code, reason) => socket.close(code, reason) };
+      },
+    });
+    controller.setInputReader(() => {
+      const state = controller.latestState();
+      const playerId = controller.playerId;
+      return state?.fighters.some(fighter => fighter.id === playerId)
+        ? botInput(state, playerId, 1000 + index)
+        : { playerId, moveX: 0, moveY: 0, jump: false, punch: false, kick: false, jumpkick: false };
+    });
+    const player: Player = {
+      name: `Pelaaja ${index + 1}`, controller, proxy, online: false, snapshotTick: -1, snapshotAt: 0, compared: 0,
+    };
+    controller.setIdentity({ name: player.name, look: LOOK_IDS[index % LOOK_IDS.length]! });
+    this.players.push(player);
+    return player;
+  }
+
+  describe(): string {
+    const { room } = this.server;
+    return [
+      `match ${this.matches + 1}; server ${room.phase} tick ${room.tick}, ${room.playerCount} players, ` +
+        `${room.connectionCount} sockets, ${room.reservationCount} reserved`,
+      ...this.players.map(({ name, controller, compared }) =>
+        `  ${name}: ${controller.playerId || '-'} ${controller.connectionState} tick ${controller.latestTick}, ` +
+        `${compared} compared "${controller.status.message}" ${controller.status.detail ?? ''}`),
+    ].join('\n');
+  }
+
+  private check(): void {
+    const { room } = this.server;
+    if (this.stderr.length > 0) throw new Error(`Written to stderr: ${this.stderr.join('')}\n${this.describe()}`);
+    if (this.comparing && !this.truth.has(room.tick)) this.truth.set(room.tick, room.snapshot().state);
+    const now = performance.now();
+    for (const player of this.players) {
+      const { controller } = player;
+      const connection = controller.connectionState;
+      if (connection === 'error' || (player.online && (connection === 'closed' || connection === 'idle'))) {
+        throw new Error(`Unexpected disconnect or refusal: ${player.name}\n${this.describe()}`);
+      }
+      const state = controller.latestState();
+      if (!player.online || connection !== 'running' || room.phase !== 'running') player.snapshotAt = now;
+      if (!state || state.tick === player.snapshotTick) {
+        if (now - player.snapshotAt > SNAPSHOT_GAP_LIMIT_MS) {
+          throw new Error(`No new snapshot for ${player.name}\n${this.describe()}`);
+        }
+        continue;
+      }
+      player.snapshotTick = state.tick;
+      player.snapshotAt = now;
+      const truth = this.truth.get(state.tick);
+      if (!this.comparing || truth === undefined) continue;
+      if (!isDeepStrictEqual(state, truth)) {
+        expect(state, `${player.name} differs at tick ${state.tick}\n${this.describe()}`).toEqual(truth);
+      }
+      player.compared += 1;
+      this.comparisons += 1;
+    }
+  }
+
+  async until(label: string, done: () => boolean, limitMs = WAIT_LIMIT_MS): Promise<void> {
+    const startedAt = performance.now();
+    for (;;) {
+      this.check();
+      if (done()) return;
+      if (performance.now() - startedAt > limitMs) throw new Error(`Stuck waiting for ${label}\n${this.describe()}`);
+      // Only how often the state is looked at.
+      await new Promise(resolve => setTimeout(resolve, 4));
+    }
+  }
+
+  async join(player: Player, create?: RoomConfiguration): Promise<void> {
+    const url = `ws://127.0.0.1:${player.proxy.port}`;
+    player.controller.connect({ url, ...(create ? { roomConfig: create } : {}) });
+    await this.until(`${player.name} to get in`,
+      () => ['joined', 'running'].includes(player.controller.connectionState));
+    expect(player.proxy.connections, `${player.name} goes through the proxy`).toBe(1);
+    player.online = true;
+    this.joins += 1;
+  }
+
+  private async start(): Promise<void> {
+    const host = this.players[0]!;
+    if (this.matches === 0) {
+      await this.join(host, IMPAIRED_ROOM);
+      for (const player of this.players.slice(1)) await this.join(player);
+      for (const player of this.players) player.controller.requestReady();
+      await this.until('everyone ready', () => host.controller.lobbyState.readyPlayerIds.length === CLIENTS);
+      host.controller.requestHostStart();
+    } else {
+      this.players[1]!.controller.requestRematch();
+    }
+    const matchId = this.matches + 1;
+    await this.until(`match ${matchId} to start`, () => this.players.every(({ controller }) =>
+      controller.connectionState === 'running' && controller.matchStart?.matchId === matchId));
+  }
+
+  /** One match with one link broken and restored in the middle of it. */
+  async playMatch(): Promise<void> {
+    await this.start();
+    const { room } = this.server;
+    this.truth.clear();
+    for (const player of this.players) player.compared = 0;
+    this.comparing = true;
+    const startTick = room.tick;
+    await this.until('ten seconds of play', () => room.tick >= startTick + 10 * TICK_RATE);
+
+    // Never the host, whose loss would close the room.
+    const victim = this.players[1 + (this.matches % (CLIENTS - 1))]!;
+    const slot = victim.controller.playerId;
+    victim.online = false;
+    victim.proxy.cut();
+    this.cuts += 1;
+    await this.until(`${victim.name} to drop and the seat to be held`,
+      () => victim.controller.connectionState === 'closed' && room.reservationCount === 1);
+    const cutTick = room.tick;
+    await this.until('the others to play on', () => this.players.every(player =>
+      player === victim || player.controller.latestTick >= cutTick + 3 * TICK_RATE));
+    await this.join(victim);
+    await this.until(`${victim.name} back in the match`,
+      () => victim.controller.connectionState === 'running' && room.reservationCount === 0);
+    expect(victim.controller.playerId, this.describe()).toBe(slot);
+    this.rejoins += 1;
+
+    await this.until('the results', () => room.phase === 'results' && this.players.every(player =>
+      player.controller.connectionState === 'ended' && player.controller.latestTick === room.tick), 150_000);
+    this.comparing = false;
+    const final = room.snapshot().state;
+    const result = this.players[0]!.controller.matchResult;
+    expect(result?.ranking, this.describe()).toHaveLength(CLIENTS);
+    for (const player of this.players) {
+      expect(player.controller.matchResult, player.name).toEqual(result);
+      expect(player.controller.latestState(), `${player.name} final state`).toEqual(final);
+      expect(player.compared, this.describe()).toBeGreaterThan(20);
+    }
+    this.matches += 1;
+  }
+
+  /** Safe after a failure too. */
+  async close(): Promise<void> {
+    for (const player of this.players) {
+      player.online = false;
+      player.controller.disconnect();
+    }
+    await Promise.all(this.players.map(player => player.proxy.close()));
+  }
+}
+
+/** Listening and connected TCP handles of this process. */
+const tcpHandles = (): number =>
+  process.getActiveResourcesInfo().filter(kind => kind === 'TCPSocketWrap' || kind === 'TCPServerWrap').length;
+
+/** A LAN host and its players; closes all of it and checks that no handle stays behind. */
+async function withImpairedEvening(run: (evening: ImpairedEvening) => Promise<void>): Promise<void> {
+  const root = mkdtempSync(join(tmpdir(), 'turenkifight-impaired-'));
+  for (const page of ['index.html', 'online.html']) writeFileSync(join(root, page), '<head></head>');
+  const stderr: string[] = [];
+  const spy = vi.spyOn(process.stderr, 'write').mockImplementation(chunk => {
+    stderr.push(String(chunk));
+    return true;
+  });
+  const before = tcpHandles();
+  let server: MatchServerHandle | null = null;
+  let evening: ImpairedEvening | null = null;
+  try {
+    const options = parseServeLanArgs(['--host=127.0.0.1', '--port=0']);
+    server = await startLanHost(root, {
+      host: options.host,
+      port: options.port,
+      playerIds: options.playerIds,
+      mode: options.mode,
+      snapshotHz: options.snapshotHz,
+      startMode: options.startMode,
+    });
+    evening = new ImpairedEvening(server, stderr);
+    await run(evening);
+  } finally {
+    await evening?.close();
+    await server?.close();
+    spy.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+  // At most: a handle from an earlier test may still have been closing at the start.
+  await expect.poll(tcpHandles, { timeout: 10_000 }).toBeLessThanOrEqual(before);
+}
+
+describe('LAN soak over an impaired local link', () => {
+  it('skips unless asked and refuses a value it does not know', () => {
+    expect([undefined, '', '0'].map(impairedMatches)).toEqual([0, 0, 0]);
+    expect(['smoke', 'full', '3'].map(impairedMatches)).toEqual([1, 10, 3]);
+    for (const value of ['yes', '-1', '1.5']) expect(() => impairedMatches(value)).toThrow(/SOAK_IMPAIRED/);
+  });
+
+  it('fails at once when a link drops that nobody cut on purpose', async () => {
+    await withImpairedEvening(async evening => {
+      const player = await evening.add();
+      await evening.join(player, IMPAIRED_ROOM);
+      player.proxy.cut();
+      await expect(evening.until('something that never happens', () => false))
+        .rejects.toThrow(/Unexpected disconnect/);
+    });
+  }, 30_000);
+
+  it.skipIf(impairedTarget === 0)(
+    `plays ${impairedTarget || 'no'} matches with a cut and a rejoin in each (SOAK_IMPAIRED)`,
+    async () => {
+      const startedAt = performance.now();
+      let report = '';
+      await withImpairedEvening(async evening => {
+        for (let index = 0; index < CLIENTS; index += 1) await evening.add();
+        while (evening.matches < impairedTarget) await evening.playMatch();
+        // A round trip below twice the delay would mean the link was bypassed.
+        for (const { controller } of evening.players) expect(controller.rttMs ?? 0).toBeGreaterThan(LINK.oneWayMs);
+        report = `joins ${evening.joins}, matches finished ${evening.matches}/${impairedTarget}, ` +
+          `cuts ${evening.cuts}, rejoins ${evening.rejoins}, unexpected disconnects 0, ` +
+          `tick snapshots equal to the server ${evening.comparisons}`;
+      });
+      process.stdout.write(
+        `LAN soak (impaired): one machine, loopback, ARTIFICIAL delay ${LINK.oneWayMs} ms + 0-${LINK.jitterMs} ms ` +
+        `jitter, ${LINK.stallMs} ms stall every 1500 ms, each way. Network performance: NOT_MEASURED.\n` +
+        `  ${report}, ${Math.round((performance.now() - startedAt) / 1000)} s\n`);
+    },
+    60_000 + impairedTarget * 180_000,
+  );
 });
