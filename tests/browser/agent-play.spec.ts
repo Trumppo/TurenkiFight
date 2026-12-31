@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_pro
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve as resolvePath } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import { startLanHost } from '../../server/lan/lanHost';
@@ -22,6 +22,7 @@ import { endCountdown, endMatch } from './serverClock';
  */
 
 const CLI = 'src/game/agent/cli/agentTab.mjs';
+const RECORDER = resolvePath('src/game/agent/cli/matchRecorder.mjs');
 const LINK = { timeout: ONLINE_CONNECT_TIMEOUT_MS };
 const run = promisify(execFile);
 
@@ -330,6 +331,52 @@ test('a guest whose host leaves mid-fight is told its observation is frozen', as
   } finally {
     await closeBrowser(port, shared);
     await server.close();
+  }
+});
+
+test('the match recorder drives real tabs, holds the limit and records the result', async ({ baseURL }) => {
+  test.setTimeout(150_000);
+  const server = await match();
+  const port = await freePort();
+  const recorderPort = await freePort();
+  const directory = await mkdtemp(join(tmpdir(), 'turenki-recorder-'));
+  let shared: ChildProcess | null = null;
+  let recorder: ChildProcess | null = null;
+  /** One agent's call of the recorder. */
+  const ask = async <T>(...args: string[]): Promise<T> => {
+    const { stdout } = await run(process.execPath, [RECORDER, ...args, '--port', String(recorderPort)],
+      { timeout: 45_000 });
+    return JSON.parse(stdout) as T;
+  };
+  try {
+    shared = await sharedBrowser(port);
+    await startFight(server, port, `${baseURL}/online.html`);
+    recorder = spawn(process.execPath,
+      [RECORDER, 'serve', '--port', String(recorderPort), '--browser-port', String(port), '--limit', '1'],
+      { cwd: directory, stdio: ['ignore', 'pipe', 'inherit'] });
+    await new Promise(resolve => recorder!.stdout!.once('data', resolve));
+
+    const start = x(server, 'P1');
+    const seen = await ask<Seen>('observe', '--agent', 'alpha');
+    const from = `${seen.seq}:${seen.match}:${seen.tick}`;
+    expect(await ask<Acted>('act', '--agent', 'alpha', '--from', from, '--ticks', '40', '--move-x=1'))
+      .toMatchObject({ ok: true, outcome: 'expired', framesSent: 40 });
+    await expect.poll(() => x(server, 'P1')).toBeGreaterThan(start + 20);
+    expect(await ask<Acted>('act', '--agent', 'alpha', '--from', from, '--move-x=1'))
+      .toMatchObject({ ok: false, reason: 'limit-reached' });
+
+    endMatch(server);
+    await expect.poll(async () => (await ask<Seen>('observe', '--agent', 'beta')).connection, LINK).toBe('ended');
+    expect(await ask('stop')).toMatchObject({ result: 'recorded', recordingComplete: true });
+    const logs = join(directory, 'artifacts-agentplay');
+    const text = await readFile(join(logs, (await readdir(logs))[0]!), 'utf8');
+    // Every word a real page sends is one the recorder knows.
+    expect(text).not.toMatch(/unrecognized|outside-wrapper-act|observe-failed/);
+  } finally {
+    recorder?.kill();
+    await closeBrowser(port, shared);
+    await server.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
