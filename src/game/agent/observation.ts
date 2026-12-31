@@ -17,6 +17,40 @@ export type AgentSource = Pick<OnlineMatchController,
 
 const MAX_OBJECTS = 16;
 
+/**
+ * Whether the match data in an observation can still be acted on.
+ * `stale` in the same object is narrower: the controller raises it only while
+ * running, so it stays false for data left over from a closed connection.
+ */
+export type AgentObservationStatus =
+  /** No snapshot: the match fields are empty or come from the lobby. */
+  | 'none'
+  /** Running, and the last snapshot arrived recently enough. */
+  | 'live'
+  /** Running, but no snapshot for too long. */
+  | 'delayed'
+  /** Running, but the age of the snapshot cannot be measured. */
+  | 'invalid'
+  /** Kept from before the connection left `running`. */
+  | 'frozen';
+
+/**
+ * The age if it is one, else null. `stale` only compares the age with a limit,
+ * so it is false for a NaN age.
+ */
+export function measuredAge(age: number | null): number | null {
+  return typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null;
+}
+
+function observationStatus(
+  running: boolean, received: boolean, age: number | null, stale: boolean,
+): AgentObservationStatus {
+  if (!received) return 'none';
+  if (!running) return 'frozen';
+  if (age === null) return 'invalid';
+  return stale ? 'delayed' : 'live';
+}
+
 /** The pose a viewer sees, never the frame counters behind it. */
 function visibleAction(fighter: Fighter): string {
   if (fighter.eliminated || fighter.koTimer) return 'ko';
@@ -34,11 +68,16 @@ export function observeMatch(source: AgentSource) {
   const link = source.linkInfo();
   const result = source.matchResult;
   const you = source.playerId || null;
+  const age = measuredAge(link.lastSnapshotAgeMs);
+  const freshness = observationStatus(status.state === 'running', state !== null, age, link.stale);
   return {
+    observationStatus: freshness,
+    /** True for `live` only. Says nothing about the phase: `act` also needs `fighting`. */
+    usable: freshness === 'live',
     connection: status.state,
     message: status.message,
     you,
-    snapshotAgeMs: link.lastSnapshotAgeMs === null ? null : Math.round(link.lastSnapshotAgeMs),
+    snapshotAgeMs: age === null ? null : Math.round(age),
     stale: link.stale,
     tick: state?.tick ?? null,
     phase: state?.phase ?? null,

@@ -1,6 +1,6 @@
 import { TICK_RATE } from '../simulation/step';
 import type { PlayerInput } from '../simulation/types';
-import { observeMatch, type AgentSource } from './observation';
+import { measuredAge, observeMatch, type AgentSource } from './observation';
 
 /**
  * Opt-in control of this tab's own fighter by an external agent
@@ -133,7 +133,8 @@ export class AgentControl {
       return refuse('invalid');
     }
     if (seq <= this.lastSeq) return refuse('duplicate-seq');
-    if (this.source.linkInfo().stale) return refuse('link-stale');
+    const link = this.source.linkInfo();
+    if (link.stale || measuredAge(link.lastSnapshotAgeMs) === null) return refuse('link-stale');
     if (match !== this.match) return refuse('wrong-match');
     if (basedOnTick > state.tick) return refuse('invalid');
     if (state.tick - basedOnTick > maxAgeTicks) return refuse('stale');
