@@ -528,12 +528,15 @@ export async function runSmokeCli(
     io.stderr(`remote-ws-smoke: ${error instanceof Error ? error.message : 'invalid arguments'}`);
     return 2;
   }
+  const text = JSON.stringify(manifest, null, 2);
   try {
     writeSmokeManifest(outPath ?? `benchmarks/out/${manifest.runId}.json`, manifest);
   } catch {
-    io.stderr('remote-ws-smoke: could not write the manifest');
+    // The run already happened: print its manifest so the evidence is not lost, and fail.
+    io.stderr('remote-ws-smoke: could not write the manifest; printing it instead');
+    io.stdout(text);
     return 1;
   }
-  io.stdout(JSON.stringify(manifest, null, 2));
+  io.stdout(text);
   return manifest.result.status === 'passed' ? 0 : 1;
 }
