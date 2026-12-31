@@ -1,10 +1,12 @@
-# TurenkiFight – Prototype Roadmap v0.4
+# TurenkiFight – Prototype Roadmap v0.5
 
-**Updated:** 2026-12-23. Milestones, not calendar commitments. **Milestone 5 gate changed by the owner on 2026-11-02:** the transport decision is based on a literature review plus single-machine measurements; LAN/internet/TURN runs are no longer required and were never performed. See [next engineering gates](M2_NEXT_GATES_2026-10-31.md).
+**Updated:** 2026-12-30. Milestones, not calendar commitments. **Milestone 5 gate changed by the owner on 2026-11-02:** the transport decision is based on a literature review plus single-machine measurements; LAN/internet/TURN runs are no longer required and were never performed. See [next engineering gates](M2_NEXT_GATES_2026-10-31.md).
 
 **Network architecture decision: DECIDED (2026-11-02) — central authoritative WebSocket server.** The owner approved [ADR 0001](adr/0001-network-topology.md) on the basis of a documented source review plus single-machine measurements; no network measurement was performed. Architecture B remains in the repository as an evaluated alternative and WebTransport is the leading reconsideration candidate. See the [benchmark plan](NETWORK_BENCHMARK_PLAN.md).
 
-> **Current main checkpoint (2026-12-23, `main` at `6c90ec5`):** M1 and M1.5 are accepted with documented limitations. Four modes (Score Brawl, Last Man Standing, Deathmatch, Wave) are playable locally and online with up to eight players. The station entry screen offers LOCAL and ONLINE (#211). LOCAL has per-seat names, fighter choice, human READY and a dedicated fighter renderer (#212). The WebSocket server supports optional TLS/WSS, room codes, limits and rejoin; these are not authentication. Retro is the only visual style. **Open:** owner playtest of the entry screen and local roster, online name/character synchronisation, and Gate G acceptance. No network was measured; every network field stays `NOT_MEASURED`. Current order of work: [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md). The milestone sections below record history.
+> **Current checkpoint (2026-12-30, `main` at `e4e4441`):** see [current status](CURRENT_STATUS.md). On 2026-12-24 the owner accepted the work delivered until then, including Gate G, LAN release 1.0 and the pending M10-M13 playtests ([decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues)). That is a declaration, not test evidence. The decision records only a date, so whether a change merged on 2026-12-24 came before or after it is unclear; changes merged on later days are not covered by it. Neither group has a separate acceptance. On 2026-12-30 the owner reported a small playtest and that the game seems good, and separately mentioned the different character animations and the special moves; no detailed results or separate acceptance were given. Network performance stays `NOT_MEASURED`. Milestone sections below record history. An unticked box there can mean implementation or hardening work that was not done, a measurement that was not made, or a playtest with no recorded result; the boxes were not all re-checked against later work.
+
+> **Historical checkpoint (2026-12-23, `main` at `6c90ec5`):** M1 and M1.5 are accepted with documented limitations. Four modes (Score Brawl, Last Man Standing, Deathmatch, Wave) are playable locally and online with up to eight players. The station entry screen offers LOCAL and ONLINE (#211). LOCAL has per-seat names, fighter choice, human READY and a dedicated fighter renderer (#212). The WebSocket server supports optional TLS/WSS, room codes, limits and rejoin; these are not authentication. Retro is the only visual style. **Open:** owner playtest of the entry screen and local roster, online name/character synchronisation, and Gate G acceptance. No network was measured; every network field stays `NOT_MEASURED`. Current order of work: [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md). The milestone sections below record history.
 
 ## Milestone 0 – Project foundations
 
@@ -96,6 +98,8 @@
 ## Milestone 6 – Multiplayer productization
 **Status: PARTIALLY IMPLEMENTED (prototype).** Interpolation and an online browser client exist; prediction, security controls, LAN hosting documentation and eight-player network measurement remain open.
 
+**Update 2026-12-30:** since this was written, the one-command LAN host and guides, rejoin, limits and own-fighter prediction ([online feel](ONLINE_FEEL.md)) have been delivered. Eight-player network measurement remains open. The list below was not re-audited item by item.
+
 - [ ] Harden selected architecture and room/join workflow
 - [ ] Add client prediction, interpolation and reconciliation as needed
 - [ ] Implement security controls, disconnect handling and robust errors
@@ -148,7 +152,7 @@
 
 ## Milestone 10 - Deathmatch identity
 
-**Status: IMPLEMENTED (2026-11-06), awaiting owner playtest.** The owner reported that Deathmatch plays almost like Score Brawl and chose a shrinking safe platform as its identity instead of removing the mode.
+**Status: IMPLEMENTED (2026-11-06); accepted by the owner's declaration of 2026-12-24, no playtest result recorded.** The owner reported that Deathmatch plays almost like Score Brawl and chose a shrinking safe platform as its identity instead of removing the mode.
 
 - [x] Simulation: zone stage as a pure function of tick, outside damage, zone knockout attribution, respawn clamped into the safe range (#156, `e9a90e9`)
 - [x] Presentation: visible moving edge, shrink warning, HUD stage and danger state, online client derives the same zone (#156)
@@ -159,7 +163,7 @@ Spec: [M10_DEATHMATCH_ZONE.md](M10_DEATHMATCH_ZONE.md).
 
 ## Milestone 11 - Arcade feel (implemented)
 
-**Status: IMPLEMENTED (2026-11-07), awaiting playtest.** Movement **+20 %**, from 1.3 to **1.56 px/tick (93.6 px/s)** with diagonal normalisation (PR #157, `a1fcf0f`); deterministic **hit stop** of 3 ticks (5 on KO) and **knockback** of 2/4/6 px clamped to the arena, with the new state fields optional and canonically omitted (PR #161, `ac81bb5`); KO **camera shake** with reduced-motion suppression and sharper procedural cues (same PR); bots jump, jump-in and occasionally evade (PR #160, `2a902eb`).
+**Status: IMPLEMENTED (2026-11-07); accepted by the owner's declaration of 2026-12-24, no playtest result recorded.** Movement **+20 %**, from 1.3 to **1.56 px/tick (93.6 px/s)** with diagonal normalisation (PR #157, `a1fcf0f`); deterministic **hit stop** of 3 ticks (5 on KO) and **knockback** of 2/4/6 px clamped to the arena, with the new state fields optional and canonically omitted (PR #161, `ac81bb5`); KO **camera shake** with reduced-motion suppression and sharper procedural cues (same PR); bots jump, jump-in and occasionally evade (PR #160, `2a902eb`).
 
 - [x] Movement speed +20 %
 - [x] Hit stop, knockback and camera/audio punch
@@ -168,7 +172,7 @@ Spec: [M10_DEATHMATCH_ZONE.md](M10_DEATHMATCH_ZONE.md).
 
 ## Milestone 12 - Chaos layer (implemented)
 
-**Status: IMPLEMENTED (2026-11-07), awaiting playtest.** One throwable object type and shared station ambience, all deterministic and independent of wall time.
+**Status: IMPLEMENTED (2026-11-07); accepted by the owner's declaration of 2026-12-24, no playtest result recorded.** One throwable object type and shared station ambience, all deterministic and independent of wall time. More items and arena events came later (see the 2026-12 section below).
 
 - [x] Bottle object: deterministic spawn, pickup/hold/throw/impact/break, strict optional snapshot fields, `grab` input bit (PR #162, `444a4eb`)
 - [x] Grab bound to `T`/`I`/gamepad LB; fixed the input buffer that had rejected the new field and broken online input (PR #165, `f346307`)
@@ -182,7 +186,7 @@ Spec: [M10_DEATHMATCH_ZONE.md](M10_DEATHMATCH_ZONE.md).
 
 ## Milestone 13 - Co-op wave mode (implemented)
 
-**Status: IMPLEMENTED (2026-11-07), awaiting playtest.** `ModeId wave` with teams, wave state and `waves-cleared` (ADR 0005, PR #166, `f10d471`), plus selector, lobby team rule and HUD (PR #169, `de7acc4`). The authoritative server now accepts `--mode=wave`: connected humans are players, unclaimed slots are seeded bot enemies, and `serve:match` refuses an empty or enemy-less wave roster with a typed reason (M15-ONLINE-WAVE).
+**Status: IMPLEMENTED (2026-11-07); accepted by the owner's declaration of 2026-12-24, no playtest result recorded.** `ModeId wave` with teams, wave state and `waves-cleared` (ADR 0005, PR #166, `f10d471`), plus selector, lobby team rule and HUD (PR #169, `de7acc4`). The authoritative server now accepts `--mode=wave`: connected humans are players, unclaimed slots are seeded bot enemies, and `serve:match` refuses an empty or enemy-less wave roster with a typed reason (M15-ONLINE-WAVE).
 
 - [x] Teams, no friendly fire, no teammate targeting
 - [x] Three waves, countdown, enemy revival at spawn, players never eliminated
@@ -191,6 +195,8 @@ Spec: [M10_DEATHMATCH_ZONE.md](M10_DEATHMATCH_ZONE.md).
 - [ ] Owner playtest: is the wave mode fun, and is three waves the right length?
 
 **Known limits:** enemies use the same roster slots with identical stats; no enemy types or bosses. Online wave matches keep the normal 30 s rejoin window for human slots; an expired human slot stays a player fighter with neutral input for the rest of the match. Waves have no dedicated online lobby selector: `online.html` has no mode selector, so the server's `--mode` flag decides.
+
+**Update 2026-12-30:** the limits about identical enemies and the online mode selector are out of date. The online lobby has a mode selector, and [enemy types and a boss](WAVE_ENEMIES.md) were added by N7 (#262).
 
 ## Milestone 14 - Eight-player online productisation (part implemented)
 
@@ -215,6 +221,8 @@ Spec: [M10_DEATHMATCH_ZONE.md](M10_DEATHMATCH_ZONE.md).
 - [ ] **Real audio samples and mixing: owner-blocked.**
 
 **Known limits:** only the K-kauppa arena has a damaging hazard so far; pad pairing verified with simulated pads only; physical controllers unverified; eight-human crowd readability still needs a playtest.
+
+**Update 2026-12-30:** every arena now has an [event](ARENA_EVENTS.md) (#257, #265), and the audio item was overtaken by the owner's 2026-12-25 choice of generated sounds (#270, no recorded samples). No physical controller result is recorded.
 
 ## Graphics track (designer proposal, 2026-11-07)
 
@@ -242,6 +250,23 @@ The owner set the product direction: **eight players online, up to four locally*
 | M15 | Content and local comfort: more arenas, characters, four-human input, real audio | proposal |
 
 No phase in this table is accepted; each ends with an owner playtest.
+
+That sentence dates from 2026-11-06. The owner's 2026-12-24 declaration accepted the work delivered by then; it is not test evidence.
+
+## December 2026: LAN release, stages N1-N8 and later features
+
+| Work | State | Owner |
+| --- | --- | --- |
+| Gate G onboarding (#199-#225) | Merged | Accepted 2026-12-24 |
+| LAN release 1.0, stages G1-G5 (#217-#232) | Merged | Accepted 2026-12-24 |
+| Combat slices, items, fighter and arena art, livelier bots (#235-#250) | Merged 2026-12-24 | Relation to that day's acceptance unclear; no separate acceptance |
+| N1-N6: LAN robustness, fighter types, match options, arena events, items, sound (#252, #254, #256-#259) | Merged 2026-12-24 | Relation to that day's acceptance unclear; no separate acceptance |
+| N7-N8: wave depth, online feel (#262, #266) | Merged 2026-12-25 | Not covered; no separate acceptance |
+| Series, school yard, LAN package, menu polish, network diagnostics, impact effects (#263-#269) | Merged | No separate acceptance |
+| Generated sounds, songs, shouts and arena sound (#270, #272, #275) | Merged | Direction chosen 2026-12-25; no acceptance of the result |
+| Practice mode, special moves, match statistics (#273, #274, #276) | Merged | First two approved for building 2026-12-26; no acceptance of the result |
+
+Stage details are in the [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md), open items in [current status](CURRENT_STATUS.md) and later goals in the [long-term plan](LONG_TERM_PLAN.md).
 
 ## Definition of done
 

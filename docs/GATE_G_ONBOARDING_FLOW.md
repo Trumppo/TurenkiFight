@@ -1,12 +1,19 @@
 # Gate G playtest prerequisite: start screen, lobby and player identity
 
+**Status (2026-12-30): delivered and accepted.** On 2026-12-24 the owner accepted the work delivered until then,
+including Gate G ([decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues)).
+It is the owner's declaration, not test evidence: no physical two-computer, gamepad or audio result is recorded, and
+network performance stays `NOT_MEASURED`. On 2026-12-30 the owner reported a small playtest and that the game seems
+good, without detailed results. The requirements and work packages below are kept as the specification and its
+history. See [current status](CURRENT_STATUS.md).
+
 **Entry design (2026-12-18):** The owner chose concept C, a pixel-art station platform at dusk. The first screen offers **LOCAL** (local setup) and **ONLINE** (CREATE ROOM, JOIN ROOM or BACK). There is no preliminary activation screen. Local Phaser startup still waits for the LOCAL choice. This supersedes the November title and menu requirements below; the identity, READY and owner playtest requirements remain in effect.
 
-| Route | Implemented | Remaining work |
+| Route | Implemented | Pull requests |
 | --- | --- | --- |
-| Entry menu | LOCAL and ONLINE appear immediately. ONLINE opens the room choices. | Owner playtest of the entry experience. |
-| LOCAL | Local names, appearance selection, READY per human, automatically ready bots, aliases alongside stable slot IDs, and a distinct local fighter renderer. | Owner playtest: check recognizability and crowded fights at native game size before adapting the art or identity flow to online. |
-| CREATE ROOM / JOIN ROOM | Separate online client; the room already supports READY and host START with a match server. | Synchronize each player's name and character, clear READY when identity changes, and display aliases. |
+| Entry menu | LOCAL and ONLINE appear immediately. ONLINE opens the room choices. | #199, #211 |
+| LOCAL | Local names, appearance selection, READY per human, automatically ready bots, aliases alongside stable slot IDs, and the pixel-art fighters. | #212, #220 |
+| CREATE ROOM / JOIN ROOM | Separate online client with READY and host START; names and character choice synchronised through the server, the same fighter art as local play. | #218, #225 |
 
 
 ### Published client check — 2026-12-16
@@ -57,6 +64,8 @@ The join-form mismatch was fixed in code by #211 (carrying #210). It has not bee
 
 ## Local art direction — 2026-12-18
 
+History: the art has since been adapted to online play (#218).
+
 Develop and playtest the local experience first. Judge the eight fighters in the arena: distinguish their silhouettes without relying only on colour, tell a punch from a kick in motion, and recognize the same costume in the lobby and match. Local animation art may evolve independently of hitboxes and simulation. Adapt the approved presentation to online as a later slice.
 
 ## Identity and ready contract
@@ -81,6 +90,9 @@ Develop and playtest the local experience first. Judge the eight fighters in the
   asking a bot to perform a UI action.
 
 ## Work packages
+
+All four packages are delivered (see the table above). The text below is the original specification; its
+dependencies and branch names are not current instructions.
 
 ### GATE-G-TITLE-SCREEN
 
@@ -202,9 +214,10 @@ Develop and playtest the local experience first. Judge the eight fighters in the
   readiness barrier. Visual treatment and alias-length fit remain for owner
   review; no online account identity is implied.
 
-## Gate G acceptance remains owner-controlled
+## Gate G acceptance
 
-These tasks prepare and test the requested flow. They do not mark Gate G
-accepted, replace the owner's local/online playtest, change M1/M1.5 accepted
-baselines, or claim network performance. Keep all network measurements
-`NOT_MEASURED`.
+Gate G acceptance was the owner's to give, and the owner gave it on 2026-12-24
+(see the status at the top). The merged tasks and their tests are not that
+acceptance, and it does not supply missing test results. It did not change the
+M1/M1.5 accepted baselines and claims no network performance. Keep all network
+measurements `NOT_MEASURED`.
