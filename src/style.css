@@ -688,6 +688,14 @@ body.integer-scale-2 .credits { display: none; }
 .is-lobby-slot .hud-slot-action { grid-area: bot; }
 .is-lobby-slot .hud-alias { grid-area: alias; }
 .is-lobby-slot .hud-ready { grid-area: ready; }
+/* The chosen fighter's line, on the arena floor beside the KEYS button. */
+.lobby-persona { position: absolute; z-index: 1; left: 4px; bottom: 4px; max-width: calc(100% - 90px); margin: 0; padding: 1px 4px; background: rgba(16, 24, 38, .82); color: #ffe39a; font-size: 12px; font-weight: 800; line-height: 14px; text-align: left; pointer-events: none; }
+.lobby-persona[hidden] { display: none; }
+/* The open KEYS panel (350px, 5px from the right) floats on the same floor: the
+   line wraps into the space beside it. Narrower pages stack the panel instead. */
+@media (min-width: 601px) {
+  .keyboard-editor[open] ~ .lobby-persona { max-width: calc(100% - 365px); }
+}
 @media (max-width: 720px) {
   #player-hud:has(.is-lobby-slot) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

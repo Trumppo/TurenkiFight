@@ -12,6 +12,7 @@ import { ArenaLifePresentation } from './arenaLife';
 import { matchTick } from '../simulation/matchTick';
 import { isLookId, LOOK_IDS, lookArchetypes, lookSpecials, LOOK_NAMES, lookTypeLabel, lookTypeSummary } from '../session/playerIdentity';
 import { type FighterPose } from './fighterSprites';
+import { personaFor } from './personas';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPose';
 import { createRetroP1Textures } from './retroPrototype';
 import { createRetroP2Textures } from './retroP2';
@@ -151,6 +152,8 @@ export class StationScene extends Phaser.Scene {
   }
 
   private characterSelections = new Map<string, string>();
+  /** Whose fighter line the lobby shows. */
+  private personaSlot = 'P1';
   private elapsedMs = 0;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -204,7 +207,8 @@ export class StationScene extends Phaser.Scene {
     seriesStatus?: HTMLElement;
     waveHelp?: HTMLElement;
     playerList: HTMLElement;
-    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>;
+    players: Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement; persona: HTMLElement }>;
+    personaLine: HTMLElement;
   };
   private previous = new Map<string, { x: number; y: number; health: number }>();
   private hitFlash = new Map<string, number>();
@@ -1174,6 +1178,16 @@ export class StationScene extends Phaser.Scene {
     return this.characterSelections.get(slotId) ?? slotId;
   }
 
+  /** The line of the fighter choice last touched, and each choice's description. */
+  private renderPersona(hud: NonNullable<StationScene['domHud']>): void {
+    const slot = hud.players.get(this.personaSlot)?.root.hidden === false ? this.personaSlot : 'P1';
+    const set = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
+    for (const [id, nodes] of hud.players) set(nodes.persona, personaFor(this.characterFor(id)));
+    const look = this.characterFor(slot);
+    set(hud.personaLine, `${slot} ${this.characterName(look)}: ${personaFor(look)}`);
+    hud.personaLine.hidden = this.state.phase !== 'lobby' || !!this.practice;
+  }
+
   private characterName(characterId: string): string {
     return CHARACTER_NAMES[characterId] ?? characterId;
   }
@@ -1182,6 +1196,7 @@ export class StationScene extends Phaser.Scene {
     if (this.state.phase !== 'lobby' || !PLAYER_IDS.includes(slotId) || !PLAYER_IDS.includes(characterId)) return;
     if (this.characterFor(slotId) !== characterId) this.readyHumans.delete(slotId);
     this.characterSelections.set(slotId, characterId);
+    this.personaSlot = slotId;
     try {
       window.localStorage.setItem(CHARACTER_SELECTION_STORAGE_KEY, JSON.stringify(Object.fromEntries(this.characterSelections)));
     } catch { /* Storage is optional. */ }
@@ -1529,7 +1544,18 @@ export class StationScene extends Phaser.Scene {
     const resetKeyboardSlot = document.getElementById('keyboard-reset-slot') as HTMLButtonElement | null;
     const resetAllKeyboard = document.getElementById('keyboard-reset-all') as HTMLButtonElement | null;
     if (!timer || !status || !modeSelect || !playerCountSelect || !playerList) return;
-    const players = new Map<string, { root: HTMLElement; score: HTMLElement; health: HTMLElement; name: HTMLElement; character: HTMLSelectElement; action: HTMLButtonElement; alias: HTMLInputElement; ready: HTMLButtonElement; preview: HTMLImageElement }>();
+    const players: NonNullable<StationScene['domHud']>['players'] = new Map();
+    // The fighter lines live beside the HUD: the player cards have no spare row.
+    const stage = document.getElementById('game')!;
+    const element = (tag: string, id: string): HTMLElement => {
+      const node = document.getElementById(id) ?? stage.appendChild(document.createElement(tag));
+      node.id = id;
+      return node;
+    };
+    const personaLine = element('p', 'lobby-persona');
+    personaLine.className = 'lobby-persona';
+    // Each fighter choice carries its own description instead.
+    personaLine.setAttribute('aria-hidden', 'true');
     for (const node of Array.from(document.querySelectorAll('.hud-player[data-player]'))) {
       const root = node as HTMLElement;
       const id = root.dataset.player;
@@ -1561,6 +1587,10 @@ export class StationScene extends Phaser.Scene {
           if (!this.readyHumans.delete(id)) this.readyHumans.add(id);
           this.drawFighters();
         });
+        const persona = element('span', `persona-${id}`);
+        persona.hidden = true;
+        character.setAttribute('aria-describedby', persona.id);
+        for (const type of ['focusin', 'pointerover']) root.addEventListener(type, () => { this.personaSlot = id; });
         groupByType(character);
         character.addEventListener('change', () => this.setCharacterSelection(id, character.value));
         action.addEventListener('click', () => {
@@ -1568,7 +1598,7 @@ export class StationScene extends Phaser.Scene {
           else this.addBotSlot(id);
           this.drawFighters();
         });
-        players.set(id, { root, score, health, name, character, action, alias, ready, preview });
+        players.set(id, { root, score, health, name, character, action, alias, ready, preview, persona });
       }
     }
     modeSelect.value = this.selectedMode;
@@ -1701,7 +1731,7 @@ export class StationScene extends Phaser.Scene {
       zoneStatus: zoneStatus ?? undefined, zoneSummary: zoneSummary ?? undefined,
       zoneDanger: zoneDanger ?? undefined, resetButton: resetButton ?? undefined,
       pauseButton: pauseButton ?? undefined,
-      allBotsPanel: allBotsPanel ?? undefined, playerList, players,
+      allBotsPanel: allBotsPanel ?? undefined, playerList, players, personaLine,
     };
     if (keyboardEditor) keyboardEditor.hidden = false;
     this.renderKeyboardEditor();
@@ -2011,6 +2041,7 @@ export class StationScene extends Phaser.Scene {
       const accessibleLabel = outsideZone ? `${label}, outside the safe zone` : label;
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);
     }
+    this.renderPersona(hud);
     const compactDesktopHud = window.innerWidth >= 601 && window.innerHeight <= 540;
     let statusText: string;
     let fullStatusText: string;
@@ -2123,6 +2154,7 @@ export class StationScene extends Phaser.Scene {
       hud.pauseButton.setAttribute('aria-pressed', String(paused));
     }
     hud.playerList.classList.remove('mode-specific', 'has-alias');
+    hud.personaLine.hidden = true;
     for (const [id, nodes] of hud.players) {
       const fighter = this.state.fighters.find(f => f.id === id);
       nodes.root.hidden = !fighter;
