@@ -59,7 +59,8 @@ export function parseBatchArguments(argv: readonly string[]): BatchArguments {
     seen.add(name);
     if (name === 'run' && value === undefined) parsed.run = true;
     else if (!value) throw new Error(`Unknown or empty argument: --${name}`);
-    else if (name === 'seeds') parsed.report.seeds = value.split(',').map(seed => whole('seeds', seed, 0, 0xffffffff));
+    // Sorted, so the written config does not depend on the order given; the plan sorts them the same way.
+    else if (name === 'seeds') parsed.report.seeds = value.split(',').map(seed => whole('seeds', seed, 0, 0xffffffff)).sort((a, b) => a - b);
     else if (name === 'modes') parsed.report.modes = value.split(',') as ReportOptions['modes'];
     else if (name === 'arenas') parsed.report.arenas = value.split(',') as ReportOptions['arenas'];
     else if (name === 'matches') parsed.matches = whole(name, value, 1, MAX_BATCH_MATCHES);
@@ -79,19 +80,45 @@ export function parseBatchArguments(argv: readonly string[]): BatchArguments {
   return parsed;
 }
 
-/** What git says about the checkout; null where there is none to ask. */
+/** What git says about the checkout; null where there is no `.git` to ask. */
 export type Checkout = { head: string; clean: boolean };
 
 export function readCheckout(projectRoot: string): Checkout | null {
-  // Without its own `.git`, git would answer for a repository further up.
-  if (!existsSync(join(projectRoot, '.git'))) return null;
-  const git = (...args: string[]) => execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args],
+  // Without its own `.git`, git would answer for a repository further up, so none is asked.
+  const gitDir = join(projectRoot, '.git');
+  if (!existsSync(gitDir)) return null;
+  // An explicit `--git-dir` stops git from searching upwards too: a broken `.git` gets no borrowed answer.
+  const git = (...args: string[]) => execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', `--git-dir=${gitDir}`, ...args],
     { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }).trim();
   try {
     return { head: git('rev-parse', 'HEAD'), clean: git('status', '--porcelain') === '' };
   } catch {
-    return null;
+    // Refused rather than recorded unverified: a `--commit` taken on trust is what the provenance must not hide.
+    throw new Error('.git is present but git gives no answer for it; the commit cannot be checked');
   }
+}
+
+/** A Ctrl+C that npm passes on as well reaches this process twice at once; repeats this soon after the first are the same press. */
+export const REPEATED_SIGNAL_MS = 1000;
+
+/**
+ * What a signal means. The first asks for a stop after the match in progress.
+ * A repeat within `REPEATED_SIGNAL_MS` of the first changes nothing. A later one
+ * forces the exit, and the results not yet written are lost.
+ */
+export function createSignalHandler(now: () => number): { receive: () => 'stop' | 'ignore' | 'exit'; stopRequested: () => boolean } {
+  let first: number | null = null;
+  return {
+    receive: () => {
+      const at = now();
+      if (first === null) {
+        first = at;
+        return 'stop';
+      }
+      return at - first < REPEATED_SIGNAL_MS ? 'ignore' : 'exit';
+    },
+    stopRequested: () => first !== null,
+  };
 }
 
 export type BatchDependencies = {

@@ -1,8 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BATCH_ROOT, parseBatchArguments, runBatch, type BatchDependencies } from '../benchmarks/remote/botBatch';
+import {
+  BATCH_ROOT, createSignalHandler, parseBatchArguments, readCheckout, REPEATED_SIGNAL_MS, runBatch, type BatchDependencies,
+} from '../benchmarks/remote/botBatch';
 
 const COMMIT = 'a'.repeat(40);
 /** Short matches: the countdown and a few seconds of fighting. */
@@ -134,5 +137,49 @@ describe('remote bot batch', () => {
     await runBatch(run('y'), dirty.dependencies);
     expect(JSON.parse(dirty.read('y', 'bot-batch.json')).provenance)
       .toMatchObject({ commitVerifiedByGit: true, workingTreeClean: false });
+  });
+
+  it('refuses a .git that git does not answer for, before creating anything', async () => {
+    const { dependencies } = setup({ checkout: readCheckout });
+    // An empty directory is not a repository; git must not borrow one from further up.
+    mkdirSync(join(dependencies.projectRoot, '.git'));
+    await expect(runBatch(run('broken'), dependencies)).rejects.toThrow('cannot be checked');
+    expect(readdirSync(dependencies.projectRoot)).toEqual(['.git']);
+  });
+
+  it('reads HEAD and cleanliness from a real checkout', () => {
+    const root = newRoot();
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid',
+      '-c', 'commit.gpgsign=false', ...args], { cwd: root, stdio: 'ignore' });
+    git('init', '-q');
+    git('commit', '--allow-empty', '-q', '-m', 'test');
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    expect(readCheckout(root)).toEqual({ head, clean: true });
+    writeFileSync(join(root, 'changed.txt'), 'x');
+    expect(readCheckout(root)).toEqual({ head, clean: false });
+  });
+
+  it('writes the seeds in order, so the order on the command line changes nothing', async () => {
+    const args = (seeds: string, out: string) => ['--run', `--seeds=${seeds}`, '--matches=2', '--max-ticks=600', `--commit=${COMMIT}`, `--out=${out}`];
+    const forward = setup();
+    const backward = setup();
+    expect(await runBatch(args('1,2', 'forward'), forward.dependencies)).toBe(0);
+    expect(await runBatch(args('2,1', 'backward'), backward.dependencies)).toBe(0);
+    expect(backward.read('backward', 'bot-batch.json')).toBe(forward.read('forward', 'bot-batch.json'));
+    expect(JSON.parse(forward.read('forward', 'bot-batch.json')).config.seeds).toEqual([1, 2]);
+  });
+
+  it('treats a repeat within a second of the first signal as the same press, a later one as a forced exit', () => {
+    let at = 0;
+    const handler = createSignalHandler(() => at);
+    expect(handler.stopRequested()).toBe(false);
+    expect(handler.receive()).toBe('stop');
+    expect(handler.stopRequested()).toBe(true);
+    at = 40;
+    expect(handler.receive()).toBe('ignore');
+    at = REPEATED_SIGNAL_MS - 1;
+    expect(handler.receive()).toBe('ignore');
+    at = REPEATED_SIGNAL_MS;
+    expect(handler.receive()).toBe('exit');
   });
 });

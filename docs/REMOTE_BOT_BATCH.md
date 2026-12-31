@@ -1,6 +1,6 @@
 # Käsin käynnistettävä headless-bottimittaus (REMOTE-BOT-BATCH)
 
-Rajattu erä botit vastaan botit -otteluita testikoneella ajettavaksi. Ottelut ovat samat kuin
+Rajattu erä bottien ja bottien välisiä otteluita testikoneella ajettavaksi. Ottelut ovat samat kuin
 [bottiraportissa](BOT_REPORT.md) (`benchmarks/playtest/botReport.ts`); tässä lisätään vain rajat, pysäytys ja
 alkuperätiedot. Mikään ei käynnisty itsestään: ei CI:ssä, ei `npm test`issä eikä ilman `--run`-lippua.
 
@@ -12,30 +12,39 @@ kuormittaa mitään konetta.
 | Kysymys | Miten | Mitä se ei kerro |
 | --- | --- | --- |
 | Antaako sama commit toisella koneella samat ottelut? | Sama komento kummallakin, vertaa `bot-batch.json`-tiedostoja tavuittain | Selaimen tai verkon toimintaa |
-| Kuinka nopeasti yksi säie simuloi tällä koneella? | `fightingTicksPerSecond` tiedostossa `bot-batch-run.json` | Palvelimen kapasiteettia tai montako huonetta se kantaa |
-| Muuttiko jokin commit bottiotteluiden kulkua? | Samat siemenet ja rajat kahdesta commitista, vertaa `matches`-rivejä | Onko muutos hyvä tai hauska |
+| Kuinka nopeasti yksi prosessi simuloi tällä koneella? | `fightingTicksPerSecond` tiedostossa `bot-batch-run.json` | Palvelimen kapasiteettia tai montako huonetta se kantaa |
+| Muuttiko jokin commit bottiotteluiden kulkua? | Samat siemenet, tilat ja areenat kahdesta commitista. Vertaa `matches`-taulukon rivejä kenttä kerrallaan | Onko muutos hyvä tai hauska |
+
+Tiedostojen tavuvertailu ei kelpaa eri commiteille: `provenance`-kenttä eroaa jo silloin. Vertaa siksi `matches`-rivejä.
 
 ## Käynnistys
 
-Vaatimukset: Node (CI käyttää versiota 22) ja projektin lukitut riippuvuudet valmiiksi asennettuina
-(`npm ci`, erillinen vaihe). Työkalu ei asenna mitään, ei avaa verkkoyhteyksiä, ei tarvitse ylläpito-oikeuksia
-eikä muuta koneen asetuksia. Komennot ajetaan projektin juuressa.
+Vaatimukset: Node (CI käyttää versiota 22; tätä ohjetta on kokeiltu Node 26.5.1:llä Windowsissa) ja projektin lukitut
+riippuvuudet asennettuina (`npm ci`, erillinen vaihe). Työkalu ei asenna mitään, ei avaa verkkoyhteyksiä, ei tarvitse
+ylläpito-oikeuksia eikä muuta koneen asetuksia. Komennot ajetaan projektin juuressa.
+
+Käynnistys tehdään suoraan Nodella ilman npm:ää tai välissä olevaa shellia. Silloin Ctrl+C ja `kill` osuvat Node-prosessiin
+itseensä. `npx`:n tai npm:n pidin kautta käynnistetty prosessi voi jättää Noden jälkeensä eloon (ei testattu tällä koneella).
+
+Ajo on rajattu yhteen Node-säikeeseen lipulla `--single-threaded`, koska jaetulla palvelimella ajo ei saa vallata
+kahta ydintä (ks. alla). Lippu ei ole Noden dokumentoitujen valintojen joukossa 26.x-versiossa, ja sen toimintaa on
+kokeiltu vain Node 26.5.1:llä. CI:n Node 22:ta ei ole kokeiltu.
 
 Ensin kuivaharjoitus, joka ei pelaa eikä kirjoita mitään:
 
 ```
-npx --no-install vite-node benchmarks/remote/botBatchCli.ts -- --seeds=1 --matches=3
+node --single-threaded node_modules/vite-node/vite-node.mjs benchmarks/remote/botBatchCli.ts -- --seeds=1 --matches=3
 ```
 
 Varsinainen ajo (`git rev-parse HEAD` antaa commitin):
 
 ```
-npx --no-install vite-node benchmarks/remote/botBatchCli.ts -- --run --seeds=1 --matches=3 --out=kone-a-1 --commit=<40 merkin commit>
+node --single-threaded node_modules/vite-node/vite-node.mjs benchmarks/remote/botBatchCli.ts -- --run --seeds=1 --matches=3 --out=kone-a-1 --commit=<40 merkin commit>
 ```
 
 | Valinta | Arvot | Oletus |
 | --- | --- | --- |
-| `--seeds` | 1-5 eri kokonaislukua 0-4294967295, pilkuin | pakollinen |
+| `--seeds` | 1-5 eri kokonaislukua 0-4294967295, pilkuin; tallennetaan kasvavassa järjestyksessä | pakollinen |
 | `--matches` | 1-75; suunnitelman ensimmäiset N ottelua | pakollinen |
 | `--modes` | `score-brawl`, `last-man-standing`, `deathmatch` | kaikki |
 | `--arenas` | pelin areenatunnisteet | kaikki |
@@ -48,18 +57,28 @@ Suunnitelman järjestys on siemen, tila, areena. Jos `--matches` on suunnitelmaa
 
 ## Kuorma ja pysäytys
 
-- Ottelut ajetaan yksi kerrallaan yhdessä säikeessä, ilman työsäikeitä. Noden roskienkeruu ja `vite-node`n
-  käynnistyksen aikainen käännös (`esbuild`) voivat hetkellisesti käyttää muitakin ytimiä.
+- Ottelut ajetaan yksi kerrallaan. Ajo ei ole yhden ytimen työ: arvioijan mittauksessa (sama erä ilman
+  `--single-threaded`) prosessi käytti noin 199 % eli lähes kahta ydintä. Lipulla `--single-threaded` käyttö on noin
+  100 %, mutta kesto on arvioijan mukaan noin kolminkertainen. Syytä ei ole eritelty. Muistia kului arvioijan mukaan
+  noin 330 MB huippuna koko prosessipuulle. Nämä ovat yhden mittauksen arvioita, eivät muiden koneiden lukuja.
+- Kolminkertainen kesto tarkoittaa, että `--max-seconds` (oletus 120 s) katkaisee ajon herkemmin. Nosta rajaa tai
+  pienennä erää, muuten ajo päättyy aikarajaan ja paluukoodi on `2`.
 - Prosessi laskee oman prioriteettinsa (`lowPriority` kertoo, onnistuiko). Muihin prosesseihin ei kosketa.
 - Aikaraja ja pysäytys tarkistetaan **otteluiden välissä**. Kesken oleva ottelu pelataan loppuun, joten raja voi
   ylittyä yhden ottelun verran. Yksi koko ottelu kesti kehityskoneella noin 0,6 s; muita koneita ei ole mitattu.
 - Siisti pysäytys ilman päätettä: luo tyhjä tiedosto `STOP` ajon hakemistoon
-  (`artifacts/playtest/remote-batch/<nimi>/STOP`). `Ctrl+C` ja `SIGTERM` tekevät saman; toinen signaali lopettaa
-  heti eikä silloin kirjoiteta tuloksia. Signaalipolkua ei ole testattu oikealla signaalilla.
-- Ehdoton ulkoinen katto tarvittaessa ajokohtaisesti, esimerkiksi Linuxissa `timeout 300 <komento>`.
+  (`artifacts/playtest/remote-batch/<nimi>/STOP`). Ensimmäinen signaali (Ctrl+C tai, Linuxissa, `kill <node-pid>`
+  eli SIGTERM) pyytää pysäytystä nykyisen ottelun jälkeen. Windowsissa käyttöjärjestelmä ei lähetä SIGTERMiä.
+- Saman painalluksen toistot sekunnin sisällä ensimmäisestä ohitetaan. Npm voi välittää Ctrl+C:n kahteen kertaan.
+  Toinen signaali yli sekunnin kuluttua lopettaa heti eikä silloin kirjoiteta tuloksia (paluukoodi `130`).
+- Oikeilla käyttöjärjestelmän signaaleilla ei ole testattu tätä ohjetta. Testi koskee vain signaalin tulkintaa
+  (`createSignalHandler`).
+- Ehdoton ulkoinen katto (vain Linux, **ei ajettu**): `timeout -k 10 300 node --single-threaded node_modules/vite-node/vite-node.mjs benchmarks/remote/botBatchCli.ts -- --run ...`.
+  `timeout` lähettää Node-prosessille SIGTERMin ja `-k 10` SIGKILLin, jos prosessi ei ole kuollut 10 sekunnissa.
+  SIGKILL ei kirjoita tuloksia.
 
 Paluukoodi: `0` koko pyydetty erä ajettu (tai kuivaharjoitus), `2` pysäytetty tai aikaraja (osatulokset
-kirjoitettu), `1` virhe, `130` pakotettu lopetus.
+kirjoitettu), `1` virhe (myös `.git`, jota git ei lue), `130` pakotettu lopetus (tulokset menetetty).
 
 ## Tulokset
 
@@ -67,16 +86,16 @@ Vain hakemistoon `artifacts/playtest/remote-batch/<nimi>/`, joka on versionhalli
 on oltava uusi: aiempaa ajoa ei kirjoiteta yli. Linkki (symbolinen tai junction) polulla hylätään. Suojaus ei
 kata sitä, että joku toinen prosessi vaihtaisi hakemiston kesken kirjoituksen.
 
-- `bot-batch.json`: commit, pakettiversio, asetukset ja ottelukohtaiset luvut. Sama commit ja samat pelatut
-  ottelut antavat samat tavut. Toisto on todennettu kahdella prosessilla yhdellä Windows-koneella; muita
-  käyttöjärjestelmiä tai Node-versioita ei ole verrattu.
+- `bot-batch.json`: commit, pakettiversio, asetukset ja ottelukohtaiset luvut. Sama commit, samat asetukset ja samat
+  pelatut ottelut antavat samat tavut. Testi (`tests/remote-bot-batch.test.ts`) ajaa saman erän kahdella eri kellolla
+  samassa prosessissa ja vertaa tavuja. Kahta eri konetta tai käyttöjärjestelmää ei ole vertailtu.
 - `bot-batch-run.json`: lopetussyy, kesto, tikit sekunnissa, Node-versio ja alusta. Vaihtelee ajosta toiseen.
 
 Tiedostoihin ei kirjoiteta koneen nimeä, käyttäjänimeä, polkuja eikä aikaleimoja.
 
-**Alkuperä.** `--commit` on ajajan ilmoitus. Jos projektin juuressa on `.git`, sen täytyy vastata
-checkoutia (`commitVerifiedByGit: true`), ja `workingTreeClean` kertoo, oliko muutoksia. Ilman `.git`iä arvot ovat
-`false` ja `null`: tunnistetta ei silloin ole todennettu.
+**Alkuperä.** `--commit` on ajajan ilmoitus. Jos projektin juuressa on `.git`, git on luettava ja sen HEADin täytyy
+vastata `--commit`ia (`commitVerifiedByGit: true`); muuten ajo hylätään ennen kuin mitään luodaan. `workingTreeClean`
+kertoo, oliko muutoksia. Ilman `.git`-hakemistoa arvot ovat `false` ja `null`: tunnistetta ei silloin ole todennettu.
 
 ## Mitä ei mitata
 

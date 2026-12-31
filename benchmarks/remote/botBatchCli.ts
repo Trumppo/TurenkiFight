@@ -4,15 +4,15 @@
  */
 import { constants, setPriority } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { readCheckout, runBatch } from './botBatch';
+import { createSignalHandler, readCheckout, runBatch } from './botBatch';
 
-let stop = false;
+const signals = createSignalHandler(() => performance.now());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    // The second one does not wait for the match in progress.
-    if (stop) process.exit(130);
-    stop = true;
-    process.stderr.write('bot batch: stopping after the current match\n');
+    const action = signals.receive();
+    // A later second signal does not wait for the match in progress.
+    if (action === 'exit') process.exit(130);
+    if (action === 'stop') process.stderr.write('bot batch: stopping after the current match\n');
   });
 }
 
@@ -30,7 +30,7 @@ const nextTurn = () => new Promise<void>(resolve => { setImmediate(resolve); });
 runBatch(process.argv.slice(2).filter(argument => argument !== '--'), {
   projectRoot: fileURLToPath(new URL('../../', import.meta.url)),
   now: () => performance.now(),
-  stopRequested: () => stop,
+  stopRequested: () => signals.stopRequested(),
   checkout: readCheckout,
   // Two turns: the first may run before the signal has been polled.
   pause: async () => { await nextTurn(); await nextTurn(); },
