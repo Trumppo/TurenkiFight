@@ -27,7 +27,7 @@ import {
   MAX_CLIENT_MESSAGES_PER_WINDOW,
   MAX_CLIENT_VALIDATION_FAILURES,
 } from './clientMessageLimits';
-import { JOIN_THROTTLE_POLICY } from './joinThrottle';
+import { JOIN_THROTTLE_POLICY, type JoinThrottlePolicy } from './joinThrottle';
 import {
   startWsServer,
   type WsServerEnvelopeEvent,
@@ -187,6 +187,8 @@ export type MatchServerOptions = {
   heartbeatMs?: number;
   /** Closes a socket that holds no seat this long; defaults to 15 s. */
   joinTimeoutMs?: number;
+  /** Room-code pacing; defaults to `JOIN_THROTTLE_POLICY`. Tests use it to fill the queue at once. */
+  joinThrottle?: JoinThrottlePolicy;
   /** Human-readable lifecycle status. Never contains a client's remote address. */
   log?: (line: string) => void;
   /** Called once after the socket binds, with the advertised connection info. */
@@ -694,7 +696,7 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     rejoinWindowMs,
     heartbeatMs: options.heartbeatMs ?? DEFAULT_MATCH_HEARTBEAT_MS,
     joinTimeoutMs: options.joinTimeoutMs ?? DEFAULT_JOIN_TIMEOUT_MS,
-    joinThrottle: JOIN_THROTTLE_POLICY,
+    joinThrottle: options.joinThrottle ?? JOIN_THROTTLE_POLICY,
     startDelayMs: options.startDelayMs,
     firstTickDelayMs: options.firstTickDelayMs,
     // Roster plus the documented margin: surplus sockets are closed before

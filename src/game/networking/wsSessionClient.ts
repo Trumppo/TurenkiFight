@@ -60,9 +60,13 @@ export type SessionClientHandlers = {
   onSessionClosed?: (reason: SessionClosedReason) => void;
   /** Malformed server bytes are ignored without mutating client state. */
   onProtocolError?: (message: string) => void;
-  onTransportClosed?: () => void;
+  /** `close` is the WebSocket close code and reason when the transport reports them. */
+  onTransportClosed?: (close?: TransportClose) => void;
   onTransportError?: (message: string) => void;
 };
+
+/** WebSocket close code and reason, as the browser reports them. */
+export type TransportClose = { code: number; reason: string };
 
 export type ClientSessionState = 'idle' | 'joined' | 'closed';
 
@@ -326,11 +330,11 @@ export class SessionClientCore {
   }
 
   /** Trusted transport closure: revoke the local view without inventing authority. */
-  markTransportClosed(): void {
+  markTransportClosed(close?: TransportClose): void {
     if (this.state === 'closed') return;
     this.state = 'closed';
     this.owned = [];
-    this.handlers.onTransportClosed?.();
+    this.handlers.onTransportClosed?.(close);
   }
 
   markTransportError(message: string): void {
