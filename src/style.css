@@ -866,3 +866,27 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 .playtest-rating, .playtest-save { min-height: 22px; font: inherit; color: #fff1b7; background: #192836; border: 1px solid #d8b76f; }
 .playtest-save { padding: 1px 10px; cursor: pointer; }
 .playtest-status:empty { display: none; }
+
+/* Campaign prototype (KOKEILU): a card over the arena between its matches, so
+   that it is in view at 640x360 without scrolling. */
+.campaign-panel { position: absolute; z-index: 2; top: 55%; left: 50%; box-sizing: border-box; width: min(92%, 620px); max-height: calc(100% - 68px); overflow: auto; padding: 6px 10px; transform: translate(-50%, -50%); text-align: center; }
+.campaign-panel[hidden] { display: none; }
+.campaign-title { margin: 0 0 4px; font-size: 18px; letter-spacing: .14em; }
+.campaign-tag { display: inline-block; padding: 0 6px; background: #ffc76d; color: #2a2033; }
+.campaign-stages { margin: 0 0 4px; padding: 0; list-style: none; text-align: left; font-weight: 800; }
+.campaign-stages [data-state="won"] { color: #b6ffba; }
+.campaign-stages [data-state="current"] { color: #ffc76d; }
+.campaign-stages [data-state="locked"] { color: #b9b0c9; }
+.campaign-panel .campaign-status { margin: 0 0 4px; font-weight: 900; }
+.campaign-panel .lobby-go { margin: 0; }
+.campaign-panel .menu-keys { margin: 4px 0 0; }
+.victory-campaign { z-index: 1; margin: 0; color: #ffd45e; font-size: 14px; font-weight: 800; }
+.victory-campaign[hidden] { display: none; }
+.lobby-go.campaign-entry { margin: 6px 0 0; }
+@media (max-height: 420px) and (min-width: 601px) {
+  .campaign-panel { top: 50%; max-height: calc(100% - 44px); padding: 3px 8px; line-height: 1.2; }
+  .campaign-panel .menu-keys { display: none; }
+}
+@media (max-width: 600px) {
+  .campaign-panel { position: static; order: 2; width: auto; max-height: none; transform: none; }
+}
