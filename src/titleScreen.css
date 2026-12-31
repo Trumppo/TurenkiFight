@@ -10,8 +10,10 @@
   --k: 1;                                         /* sprite scale: integer, for pixel-exact art */
   position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
 }
-@media (min-width: 1200px) { .start-decor { --k: 2; } }
-@media (min-width: 1900px) { .start-decor { --k: 3; } }
+/* Sprites scale up only when the screen is also tall enough for them: at 1280x600 a 2x fighter
+   (224 px) would reach up into the menu. */
+@media (min-width: 1200px) and (min-height: 680px) { .start-decor { --k: 2; } }
+@media (min-width: 1900px) and (min-height: 1000px) { .start-decor { --k: 3; } }
 @media (max-aspect-ratio: 1/1) { .start-decor { --k: 1; --s: calc(100vh * .85 / 360); } }
 
 .onboarding .onboarding-panel { position: relative; z-index: 1; }
@@ -53,9 +55,12 @@
 .start-fighter-left { left: 0; }
 .start-fighter-right { right: 0; background-image: url('/assets/fighters/p2.png'); transform: scaleX(-1); }
 
+/* Centred at 72 % of the height, between the menu and the scenery. The box shrinks on short
+   screens (at most 12vh), so that its rays, about 0.55 of the box, stay below the menu bottom,
+   which reaches about 64 % of the height in landscape. */
 .start-spark {
-  display: none; position: absolute; left: 50%; top: 66%;
-  width: calc(var(--k) * 39px); height: calc(var(--k) * 39px);
+  display: none; position: absolute; left: 50%; top: 72%;
+  width: min(calc(var(--k) * 39px), 12vh); height: min(calc(var(--k) * 39px), 12vh);
   transform: translate(-50%, -50%);
 }
 

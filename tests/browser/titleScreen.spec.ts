@@ -3,10 +3,23 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 // TITLE-SCREEN-POLISH: the start screen with its dusk train, fighters and spark (titleScreen.ts).
-const SIZES = [
+// LAYOUT_SIZES includes the short landscape viewports where the menu reaches lowest.
+const LAYOUT_SIZES = [
+  { name: '640x360', width: 640, height: 360 },
+  { name: '1280x720', width: 1280, height: 720 },
+  { name: '390x844', width: 390, height: 844 },
+  { name: '1200x600', width: 1200, height: 600 },
+  { name: '1280x600', width: 1280, height: 600 },
+  { name: '1280x650', width: 1280, height: 650 },
+  { name: '1536x730', width: 1536, height: 730 },
+  { name: '844x390', width: 844, height: 390 },
+] as const;
+// Review screenshots: the three sizes of the first review, and the 1536x730 landscape.
+const SCREENSHOT_SIZES = [
   { name: '640x360', width: 640, height: 360, scale: 2 },
   { name: '1280x720', width: 1280, height: 720, scale: 1 },
   { name: '390x844', width: 390, height: 844, scale: 2 },
+  { name: '1536x730', width: 1536, height: 730, scale: 1 },
 ] as const;
 
 /** Animations still running on the start screen (CSS animations, pseudo-elements included). */
@@ -63,7 +76,7 @@ test.describe('start screen menu', () => {
   });
 });
 
-for (const size of SIZES) {
+for (const size of LAYOUT_SIZES) {
   test.describe(`start screen at ${size.name}`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
@@ -89,6 +102,8 @@ for (const size of SIZES) {
           train: rect('.start-train'),
           fighters: [rect('.start-fighter-left'), rect('.start-fighter-right')],
           rails: rect('.start-rails'),
+          // The box grows with rotation and scale, so its centre (fixed) is used, not its height.
+          sparkCentreY: rect('.start-spark').top + rect('.start-spark').height / 2,
           sparkSize: parseFloat(getComputedStyle(document.querySelector('.start-spark')!).width),
         };
       });
@@ -104,8 +119,9 @@ for (const size of SIZES) {
         expect(fighter.top, 'a fighter overlaps the menu').toBeGreaterThanOrEqual(textBottom);
         expect(fighter.right - fighter.left, 'a fighter is wider than the screen').toBeLessThanOrEqual(layout.width);
       }
-      // The spark's centre is at 66 % of the height; its rays reach about 0.6 of the sprite size.
-      expect(0.66 * layout.height - 0.6 * layout.sparkSize, 'the clash spark overlaps the menu').toBeGreaterThanOrEqual(textBottom);
+      // The spark is centred on its box, which does not move with its rotation or scale. Its rays
+      // reach about 0.55 of the box at the largest scale, so 0.6 of the box is the margin used here.
+      expect(layout.sparkCentreY - 0.6 * layout.sparkSize, 'the clash spark overlaps the menu').toBeGreaterThanOrEqual(textBottom);
 
       // Every button is still the element under its own centre, so the pointer reaches it.
       for (const route of ['local', 'online']) {
@@ -158,7 +174,7 @@ test('write the review screenshots of the start screen', async ({ browser }) => 
   mkdirSync(dir!, { recursive: true });
   // 7.7 s: the train is on the rails, the embers are falling and the spark is in its first frames.
   const MOMENT_MS = 7700;
-  for (const size of SIZES) {
+  for (const size of SCREENSHOT_SIZES) {
     const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale });
     const page = await context.newPage();
     await page.goto('/');
