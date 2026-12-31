@@ -70,9 +70,11 @@ Suunnitelman järjestys on siemen, tila, areena. Jos `--matches` on suunnitelmaa
   (`artifacts/playtest/remote-batch/<nimi>/STOP`). Ensimmäinen signaali (Ctrl+C tai, Linuxissa, `kill <node-pid>`
   eli SIGTERM) pyytää pysäytystä nykyisen ottelun jälkeen. Windowsissa käyttöjärjestelmä ei lähetä SIGTERMiä.
 - Saman painalluksen toistot sekunnin sisällä ensimmäisestä ohitetaan. Npm voi välittää Ctrl+C:n kahteen kertaan.
-  Toinen signaali yli sekunnin kuluttua lopettaa heti eikä silloin kirjoiteta tuloksia (paluukoodi `130`).
-- Oikeilla käyttöjärjestelmän signaaleilla ei ole testattu tätä ohjetta. Testi koskee vain signaalin tulkintaa
-  (`createSignalHandler`).
+  Signaalit käsitellään vasta otteluiden välissä, joten toinen signaali ei keskeytä jumiin jäänyttä ottelua; siihen
+  auttaa vain `kill -9`, jolloin tuloksia ei kirjoiteta.
+- SSH-yhteyden katkeaminen (SIGHUP) lopettaa ajon ja hävittää tulokset. Pidä etäajo esimerkiksi `tmux`-istunnossa
+  (ei testattu).
+- Signaalit on kokeiltu WSL:n Linuxissa (Node 20 ja 22), ei kohdepalvelimella eikä Windowsin Ctrl+C:llä.
 - Ehdoton ulkoinen katto (vain Linux, **ei ajettu**): `timeout -k 10 300 node --single-threaded node_modules/vite-node/vite-node.mjs benchmarks/remote/botBatchCli.ts -- --run ...`.
   `timeout` lähettää Node-prosessille SIGTERMin ja `-k 10` SIGKILLin, jos prosessi ei ole kuollut 10 sekunnissa.
   SIGKILL ei kirjoita tuloksia.
