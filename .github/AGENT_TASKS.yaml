@@ -3546,11 +3546,13 @@ tasks:
   - id: REMOTE-TEST-RIG
     title: Persistent Tailscale-only multiplayer test rig on the remote test server
     assigned_role: coder-session
+    session_id: ses_d33b45495ffeko6gaMN40Lli6x
     status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/313
     priority: P2
     branch: logic/remote-test-rig
     specification: docs/REMOTE_TEST_RIG.md
-    depends_on: [REMOTE-WS-SMOKE]
+    depends_on: []
     scope: [scripts/testRig, server/lan, benchmarks/remote/wsSmoke.ts, tests/lan-host.test.ts, tests/remote-ws-smoke.test.ts, docs/REMOTE_TEST_RIG.md, docs/REMOTE_WS_SMOKE.md, .gitattributes, .github/AGENT_TASKS.yaml]
     acceptance:
       - The built game and match server run as an unprivileged, resource-limited service bound to loopback and reached only through tailscale serve
