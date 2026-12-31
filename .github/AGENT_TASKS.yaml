@@ -3469,9 +3469,10 @@ tasks:
     title: Optional recorder that limits and logs both agents' actions
     assigned_role: coder-session
     session_id: ses_d3622b1c0ffeN1pPWlIeUX9mHo
-    status: in_progress
+    status: review
     priority: P2
     branch: logic/agent-match-recorder
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/293
     specification: docs/AGENT_BROWSER_PLAY.md#recorded-matches
     depends_on: []
     scope: [src/game/agent/cli/, tests/agent-recorder.test.ts, tests/browser/agent-play.spec.ts, docs/AGENT_BROWSER_PLAY.md, .gitignore, .github/AGENT_TASKS.yaml]
