@@ -229,6 +229,8 @@ export class StationScene extends Phaser.Scene {
   private paused = false;
   private lastStart = false;
   private lastPadStart = new Map<number, boolean>();
+  /** Pads that dropped out: a Start already down when one returns is not a pause press. */
+  private readonly returnedPadStarts = new Set<number>();
   private lastKeyboardJoin = false;
   private lastJoinButtons = new Map<number, boolean>();
   private lastResult?: { mode: ModeId; reason: EndReason; winner: string | null };
@@ -476,7 +478,11 @@ export class StationScene extends Phaser.Scene {
       this.gamepadSlots.set(pad.index, remembered.slot);
       this.reclaimableGamepadSlots.delete(remembered.slot);
     }
-    for (const index of this.lastPadStart.keys()) if (!connected.has(index)) this.lastPadStart.delete(index);
+    for (const index of this.lastPadStart.keys()) {
+      if (connected.has(index)) continue;
+      this.lastPadStart.delete(index);
+      this.returnedPadStarts.add(index);
+    }
     for (const index of this.lastJoinButtons.keys()) if (!connected.has(index)) this.lastJoinButtons.delete(index);
     this.readPadMenu(pads);
     // Explicit reset (Esc / HUD button). It runs before the other edge-triggered
@@ -508,7 +514,7 @@ export class StationScene extends Phaser.Scene {
     const allBots = this.keys.O.isDown;
     if (allBots && !this.lastAllBots) this.startAllBotMatch();
     this.lastAllBots = allBots;
-    // Only a deliberate Start press by the host begins the match.
+    // Only a deliberate Start press by the host begins, pauses or resumes a match.
     // Gamepad button 9 is Start; button 8 is the dedicated Join button.
     if (this.state.phase === 'lobby') {
       for (const pad of pads) {
@@ -530,19 +536,27 @@ export class StationScene extends Phaser.Scene {
     // P1 is initially keyboard-hosted. An unassigned controller may explicitly
     // claim P1 with Start; controllers assigned to another slot cannot start.
     // Never auto-claim merely because a controller is connected.
-    const padHostStart = pads.some(p => {
+    let padHostStart = false;
+    let padHostPause = false;
+    for (const p of pads) {
       const pressed = !!p.buttons[GAMEPAD_BUTTONS.start]?.pressed;
       const fresh = pressed && !this.lastPadStart.get(p.index);
       if (fresh && this.state.fighters.length >= 2 && !this.gamepadSlots.has(p.index) && ![...this.gamepadSlots.values()].includes('P1')) {
         this.gamepadSlots.set(p.index, 'P1');
         if (p.id) this.rememberedGamepadSlots.set(p.index, { id: p.id, slot: 'P1' });
       }
-      return fresh && this.gamepadSlots.get(p.index) === 'P1';
-    });
-    for (const pad of pads) this.lastPadStart.set(pad.index, !!pad.buttons[GAMEPAD_BUTTONS.start]?.pressed);
+      if (fresh && this.gamepadSlots.get(p.index) === 'P1') {
+        padHostStart = true;
+        if (!this.returnedPadStarts.has(p.index)) padHostPause = true;
+      }
+      if (!pressed) this.returnedPadStarts.delete(p.index);
+      this.lastPadStart.set(p.index, pressed);
+    }
     const start = this.keys.ENTER.isDown;
     if (this.practice && start && !this.lastStart) this.restartPractice();
     if (((start && !this.lastStart) || padHostStart) && (this.state.phase === 'results' || this.canStartLocalMatch())) this.startLocalMatch();
+    // One press does one thing: the Start that began this match does not also pause it.
+    else if (padHostPause && !this.practice) this.togglePause();
     this.lastStart = start;
     // A finished match is terminal for the presentation loop. `step` keeps its
     // existing results early-out, which still advances `tick` and clears
@@ -1524,7 +1538,7 @@ export class StationScene extends Phaser.Scene {
       const summary = guide.querySelector('summary');
       if (summary) summary.textContent = 'Keyboard P1-P4 · P3/P4 keyboard after assignment · gamepad P1-P8';
       const note = guide.querySelector<HTMLElement>('.controls-note');
-      if (note) note.textContent = 'P3/P4 remain gamepad slots until keys are assigned in the lobby KEYS panel; assigning a key joins that keyboard player. This table updates to current persisted bindings. Gamepad buttons apply to all pad-controlled slots. Pause: P or HUD button. Walk over an item to pick it up.';
+      if (note) note.textContent = 'P3/P4 remain gamepad slots until keys are assigned in the lobby KEYS panel; assigning a key joins that keyboard player. This table updates to current persisted bindings. Gamepad buttons apply to all pad-controlled slots. Pause: P, HUD button or the P1 host pad Start. Walk over an item to pick it up.';
     }
     const rows = Array.from(table?.tBodies[0]?.rows ?? []);
     for (const slot of KEYBOARD_SLOTS) {
@@ -1779,8 +1793,8 @@ export class StationScene extends Phaser.Scene {
       fullStatusText += ' · Fill every selected slot, then READY each human.';
     }
     else if (this.paused && this.canPauseLocal()) {
-      fullStatusText = 'PAUSED · LOCAL MATCH FROZEN · PRESS P OR RESUME';
-      statusText = compactDesktopHud ? 'PAUSED · PRESS P OR RESUME' : fullStatusText;
+      fullStatusText = 'PAUSED · LOCAL MATCH FROZEN · PRESS P, P1 START OR RESUME';
+      statusText = compactDesktopHud ? 'PAUSED · P / START / RESUME' : fullStatusText;
     }
     else if (this.state.phase === 'results') {
       const again = this.series.length === 1 ? 'ENTER: REMATCH'
