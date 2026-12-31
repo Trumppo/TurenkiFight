@@ -100,12 +100,23 @@
             </div>
           </div>
         </details>
+        <section id="campaign-panel" class="campaign-panel menu-panel" aria-label="Kampanja, kokeilu" hidden>
+          <h2 class="campaign-title">KAMPANJA <span class="campaign-tag">KOKEILU</span></h2>
+          <ol id="campaign-stages" class="campaign-stages"></ol>
+          <p id="campaign-status" class="campaign-status" aria-live="polite"></p>
+          <div class="lobby-go">
+            <button id="campaign-play" type="button"></button>
+            <button id="campaign-leave" type="button">AULAAN</button>
+          </div>
+          <p class="menu-keys"><kbd>Enter</kbd> / Start: aloita · <kbd>Esc</kbd>: aulaan · Edistymistä ei tallenneta.</p>
+        </section>
         <section id="victory-reveal" class="victory-reveal" aria-label="Match podium" aria-live="polite" aria-atomic="true" hidden>
           <div class="victory-burst" aria-hidden="true"></div>
           <p id="victory-kicker" class="victory-kicker">FINAL PLACES</p>
           <img id="victory-champion" class="series-champion" alt="" hidden>
           <h2 class="victory-title" id="victory-title"></h2>
           <p id="victory-series" class="victory-series" hidden></p>
+          <p id="victory-campaign" class="victory-campaign" hidden></p>
           <p id="victory-ties" class="victory-ties"></p>
           <ol id="victory-podium" class="victory-podium"></ol>
           <p id="victory-rest" class="victory-rest"></p>
@@ -170,6 +181,9 @@
                 <select id="match-events" aria-label="Arena events"><option value="on" selected>On</option><option value="off">Off</option></select>
               </label>
           </fieldset>
+        </div>
+        <div class="lobby-go campaign-entry">
+          <button id="campaign-match" type="button">KAMPANJA · KOKEILU</button>
         </div>
         <p class="lobby-bots-note">Fill the selected slots with bots and start. <strong>P1 is bot-driven</strong>. Shortcut: <kbd>O</kbd>.</p>
         <p id="wave-lobby-help" hidden>Wave requires at least one human and one bot. Humans are allies; bots are enemies.</p>

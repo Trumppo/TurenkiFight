@@ -1,8 +1,9 @@
 # Campaign prototype (CAMPAIGN-CORE)
 
-**Status:** rules only, in `src/game/simulation/campaign.ts`. Nothing in the game uses it yet: no UI, saving,
-network play or story. The stages, their order and opponents are a **designer proposal** that the owner has not
-approved. Merging is not acceptance.
+**Status:** rules in `src/game/simulation/campaign.ts` (CAMPAIGN-CORE) and a local trial UI (CAMPAIGN-LOCAL-UI),
+marked **KOKEILU** in the game. There is no saving, network play or story. The stages, their order and opponents
+are a **designer proposal** that the owner has not approved, and no person has test-played the campaign. Merging is
+not acceptance.
 
 ## Stages
 
@@ -90,6 +91,34 @@ a hostile or badly broken caller:
 - A restored campaign value is not validated. Saving and loading are not part of this prototype.
 
 A trusted result would need the module (or a server) to run the match itself. That is out of scope here.
+
+## The local trial UI (CAMPAIGN-LOCAL-UI)
+
+`KAMPANJA · KOKEILU` at the bottom of the local lobby starts a campaign for P1. Code:
+`src/game/presentation/campaignPanel.ts` and `StationScene.ts`.
+
+| Where | Enter / pad Start | Esc / RESET |
+| --- | --- | --- |
+| Campaign card (between matches) | starts the stage | ends the campaign, back to the lobby |
+| Running match (P pauses, as does pad Start) | - | leaves the match; nothing is recorded and the stage stays |
+| Result card | back to the campaign card | the same; the result is already recorded |
+
+- A stage is played exactly as its data says: the lobby's items, arena events, bot level, length, series and player
+  count do not apply. Costumes and the display name are the lobby's; the name is shown only and is never part of the
+  campaign value.
+- The arena changes on the page, without a reload. Leaving restores the lobby's players, bots, mode and arena.
+- The gamepad that chooses a button on the campaign card takes P1, if no pad has it.
+- **Nothing is saved.** Reloading or closing the page loses the campaign. The display scale choice, which reloads,
+  is locked while a campaign is on.
+- `?playtest=1` works as in other local matches; the file gives the stage's settings.
+
+`CampaignManager` is the only holder of the campaign value. It reads it and stores the successor in one synchronous
+step, draws a new random `campaignId` and raises `generation` for every campaign (outside the simulation), and takes
+no report for a match that was left.
+
+`tests/browser/campaign.spec.ts` plays the three stages through the real scene and `step`, with the countdown and
+clock running. To get a chosen result quickly the test **moves fighters, lowers health and holds bots stunned**; it
+says nothing about how hard a stage is for a person.
 
 ## Bot-only measurement
 

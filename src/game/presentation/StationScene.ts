@@ -28,12 +28,15 @@ import {
 } from '../simulation/practice';
 import { ITEM_KINDS } from '../simulation/items';
 import { PRACTICE_BEHAVIOUR_NAMES, PracticePanel } from './practicePanel';
-import { botInput } from '../input/botPolicy';
+import { botInput, matchBotSeed } from '../input/botPolicy';
+import { campaignCompleted, type CampaignStage, type CampaignTicket } from '../simulation/campaign';
+import { CampaignManager, CampaignPanel, currentStage, outcomeText, stageArenaId } from './campaignPanel';
 import { localBotSeed } from './localBotSeed';
 import {
   loadMatchOptions, localMatchSetup, matchOptionsSummary, saveMatchOptions, type LocalMatchOptions,
 } from './localMatchOptions';
 import { rankedWinner, rankMatch } from '../simulation/ranking';
+import { DEFAULT_MATCH_MINUTES } from '../simulation/matchOptions';
 import { matchWinnerSide, newSeries, recordMatch, type SeriesState } from '../simulation/series';
 import { seriesHudText, seriesKicker, seriesResultText } from './seriesText';
 import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '../simulation/matchStats';
@@ -84,6 +87,9 @@ const RESET_LABEL = 'Reset (Esc). In a match, countdown or results: return to th
 const ALL_BOT_RESET_LABEL = 'Reset (Esc). In the all-bot match, return to the lobby with a human P1 and no bots. '
   + 'Use ALL BOTS again to start another all-bot match.';
 
+const CAMPAIGN_CARD_RESET_LABEL = 'Reset (Esc). Leave the campaign for the lobby. Its progress is not saved.';
+const CAMPAIGN_MATCH_RESET_LABEL = 'Reset (Esc). Leave this match for the campaign card. The stage stays.';
+
 function resultReason(state: GameState): EndReason {
   const event = [...state.events].reverse().find(item => item.type === 'MatchEnded');
   if (event?.reason) return event.reason;
@@ -120,10 +126,13 @@ function groupByType(select: HTMLSelectElement): void {
 }
 
 /** What the arrow keys and a gamepad can move between in the lobby. */
-const LOBBY_MENU = ['#lobby-actions', '#player-hud'];
+const LOBBY_MENU = ['#campaign-panel', '#lobby-actions', '#player-hud'];
 
 export class StationScene extends Phaser.Scene {
+  /** The arena the player chose; a campaign stage shows its own without changing it. */
   private readonly arenaSelection: ArenaSelection;
+  private shownArena: ArenaSelection;
+  private backdrop?: Phaser.GameObjects.Image | Phaser.GameObjects.Text;
   private state!: GameState;
   private selectedMode: ModeId = 'score-brawl';
   private selectedPlayerCount = MAX_PLAYERS;
@@ -220,6 +229,12 @@ export class StationScene extends Phaser.Scene {
   /** Opt-in with `?playtest=1`; without it the result card has no such controls. */
   private readonly playtestOptIn = playtestEnabled(window.location.search);
   private playtest?: PlaytestPanel;
+  private readonly campaigns = new CampaignManager();
+  private campaignPanel?: CampaignPanel;
+  /** The lobby to come back to; present exactly while the campaign is on. */
+  private campaignLobby?: { ids: string[]; bots: Set<string>; mode: ModeId; description: string };
+  /** The running or just ended campaign match: its stage and what its result is reported with. */
+  private campaignMatchOn?: { stage: CampaignStage; ticket: CampaignTicket };
   /** A practice match while one is on; state is then its state. */
   private practice?: PracticeSession;
   /** The lobby seats to come back to. */
@@ -262,6 +277,7 @@ export class StationScene extends Phaser.Scene {
     audioPresentation?: AudioPresentation) {
     super('StationScene');
     this.arenaSelection = arenaSelection;
+    this.shownArena = arenaSelection;
     this.selectedMode = mode;
     this.audio = audioPresentation;
     // Gate B technical: load persisted player count and character selections early
@@ -299,22 +315,7 @@ export class StationScene extends Phaser.Scene {
     createRetroP5P8Textures(this);
     createLocalFighterArt(this);
     createFighterSheets(this);
-    const textureKey = arenaBackdropTextureKey(this.arenaSelection.manifest.id);
-    const backgroundDepth = this.arenaSelection.layers.find(layer => layer.id === 'architecture')?.depth ?? -100;
-    if (this.textures.exists(textureKey)) {
-      const backdrop = this.add.image(0, 0, textureKey).setOrigin(0, 0)
-        .setDisplaySize(VIEWPORT.logicalWidth, VIEWPORT.logicalHeight).setDepth(backgroundDepth);
-      if (this.arenaSelection.manifest.id === 'station') {
-        this.stationLayers = new StationLayers(this);
-        backdrop.setVisible(!this.stationLayers.present);
-        // Its perch belongs to the pixel station, not to the fallback backdrop.
-        if (this.stationLayers.present) this.arenaLife = new ArenaLifePresentation(this);
-      }
-    } else {
-      this.add.text(12, 42, `ARENA ART ERROR\n${this.arenaSelection.manifest.displayName}\n${this.arenaSelection.backdropPath}`, {
-        color: '#fff1b7', backgroundColor: '#172536', fontFamily: 'monospace', fontSize: '14px', padding: { x: 8, y: 6 },
-      }).setDepth(1000);
-    }
+    this.drawArena();
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
     this.itemPresentation = new ObjectPresentation(this, this.fighterArt);
@@ -333,6 +334,10 @@ export class StationScene extends Phaser.Scene {
     // DOM HUD. It occupies the reserved scoreboard band on desktop and moves
     // above the playfield on narrow screens.
     this.initDomHud();
+    this.campaignPanel = CampaignPanel.find({
+      play: () => this.startCampaignStage(),
+      leave: () => this.leaveCampaign(),
+    });
     this.audio ??= createAudioPresentation(audioControlsHost());
     this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), false, false,
       (id, kind) => {
@@ -340,10 +345,7 @@ export class StationScene extends Phaser.Scene {
         if (isLookId(look)) this.audio?.director.playShout(look, kind);
       });
     this.audio.director.setAmbience(this.arenaSelection.manifest.id);
-    if (this.arenaSelection.manifest.id === 'station') {
-      const status = document.getElementById('station-event-status');
-      if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
-    }
+    this.createStationEvent();
     this.arenaTelegraph = new ArenaTelegraphPresentation(this, cue => this.playAudioCue(cue));
     this.audioBridge.observe(this.state);
     this.reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -367,6 +369,14 @@ export class StationScene extends Phaser.Scene {
       this.practicePanel?.destroy();
       this.practicePanel = undefined;
       this.practice = undefined;
+      this.campaignPanel?.hide();
+      this.campaignPanel = undefined;
+      this.campaigns.end();
+      this.campaignLobby = undefined;
+      this.campaignMatchOn = undefined;
+      this.backdrop = undefined;
+      this.stationLayers = undefined;
+      document.body.classList.remove('campaign-active');
       this.audioBridge?.reset();
       this.audio?.dispose();
       this.combatFeedbackGraphics?.destroy();
@@ -505,7 +515,7 @@ export class StationScene extends Phaser.Scene {
     this.lastResetKey = resetKey;
     // The host occupies P1; every additional player must explicitly join.
     const keyboardJoin = this.keys.SHIFT.isDown;
-    if (this.state.phase === 'lobby' && keyboardJoin && !this.lastKeyboardJoin && !this.state.fighters.some(f => f.id === 'P2') && ![...this.gamepadSlots.values()].includes('P2')) {
+    if (this.state.phase === 'lobby' && !this.campaignLobby && keyboardJoin && !this.lastKeyboardJoin && !this.state.fighters.some(f => f.id === 'P2') && ![...this.gamepadSlots.values()].includes('P2')) {
       this.state = this.createLobbyState([...this.state.fighters.map(f => f.id), 'P2']);
     }
     this.lastKeyboardJoin = keyboardJoin;
@@ -527,7 +537,7 @@ export class StationScene extends Phaser.Scene {
     this.lastAllBots = allBots;
     // Only a deliberate Start press by the host begins, pauses or resumes a match.
     // Gamepad button 9 is Start; button 8 is the dedicated Join button.
-    if (this.state.phase === 'lobby') {
+    if (this.state.phase === 'lobby' && !this.campaignLobby) {
       for (const pad of pads) {
         const join = !!pad.buttons[GAMEPAD_BUTTONS.join]?.pressed;
         if (join && !this.lastJoinButtons.get(pad.index) && !this.gamepadSlots.has(pad.index)) {
@@ -552,7 +562,7 @@ export class StationScene extends Phaser.Scene {
     for (const p of pads) {
       const pressed = !!p.buttons[GAMEPAD_BUTTONS.start]?.pressed;
       const fresh = pressed && !this.lastPadStart.get(p.index);
-      if (fresh && this.state.fighters.length >= 2 && !this.gamepadSlots.has(p.index) && ![...this.gamepadSlots.values()].includes('P1')) {
+      if (fresh && (this.state.fighters.length >= 2 || this.campaignLobby) && !this.gamepadSlots.has(p.index) && ![...this.gamepadSlots.values()].includes('P1')) {
         this.gamepadSlots.set(p.index, 'P1');
         if (p.id) this.rememberedGamepadSlots.set(p.index, { id: p.id, slot: 'P1' });
       }
@@ -565,7 +575,11 @@ export class StationScene extends Phaser.Scene {
     }
     const start = this.keys.ENTER.isDown;
     if (this.practice && start && !this.lastStart) this.restartPractice();
-    if (((start && !this.lastStart) || padHostStart) && (this.state.phase === 'results' || this.canStartLocalMatch())) this.startLocalMatch();
+    const startPressed = (start && !this.lastStart) || padHostStart;
+    // In a campaign Start goes on: from the result to the card, from the card to the match.
+    if (this.campaignLobby && startPressed && this.state.phase === 'results') this.showCampaignStage();
+    else if (this.campaignLobby && startPressed && this.state.phase === 'lobby') this.startCampaignStage();
+    else if (startPressed && (this.state.phase === 'results' || this.canStartLocalMatch())) this.startLocalMatch();
     // One press does one thing: the Start that began this match does not also pause it.
     else if (padHostPause && !this.practice) this.togglePause();
     this.lastStart = start;
@@ -624,7 +638,7 @@ export class StationScene extends Phaser.Scene {
    * that has more than the host in it. The HUD button is disabled otherwise.
    */
   private canResetLocal(): boolean {
-    return this.state.phase !== 'lobby' || this.state.fighters.length > 1;
+    return !!this.campaignLobby || this.state.phase !== 'lobby' || this.state.fighters.length > 1;
   }
 
   private canPauseLocal(): boolean {
@@ -657,6 +671,12 @@ export class StationScene extends Phaser.Scene {
       this.leavePractice();
       return;
     }
+    if (this.campaignLobby) {
+      // From a match back to the card, the stage kept; from the card out of the campaign.
+      if (this.state.phase === 'lobby') this.leaveCampaign();
+      else this.showCampaignStage();
+      return;
+    }
     const clearingLobby = this.state.phase === 'lobby';
     const clearingAllBotMatch = this.allBotMatch && !clearingLobby;
     const ids = clearingLobby || clearingAllBotMatch ? ['P1'] : this.state.fighters.map(fighter => fighter.id);
@@ -669,8 +689,13 @@ export class StationScene extends Phaser.Scene {
       this.lastJoinButtons.clear();
     }
     this.allBotMatch = false;
-    this.paused = false;
     this.state = this.createLobbyState(ids);
+    this.clearMatch();
+  }
+
+  /** Forget the match that was on, after `state` has become a lobby again. */
+  private clearMatch(): void {
+    this.paused = false;
     this.series = newSeries(this.matchOptions.seriesLength);
     this.matchStats = null;
     this.seriesStats = {};
@@ -703,7 +728,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Start a normal match or rematch without repeating its presentation reset. */
   private startLocalMatch(): void {
-    if (this.state.phase === 'lobby' && !this.canStartLocalMatch()) return;
+    if (this.campaignLobby || (this.state.phase === 'lobby' && !this.canStartLocalMatch())) return;
     const ids = this.state.fighters.map(f => f.id);
     // A rematch carries the score on; a match from the lobby or after a decided series opens a new one.
     if (this.state.phase === 'lobby' || this.series.winner !== null) {
@@ -711,7 +736,7 @@ export class StationScene extends Phaser.Scene {
       this.seriesStats = {};
     }
     this.botSeed = localBotSeed(window.location.search);
-    this.state = createState(ids, 'countdown', {
+    this.beginMatch(createState(ids, 'countdown', {
       mode: this.selectedMode,
       // The costume decides the fighter type and special move for the whole match.
       archetypes: lookArchetypes(ids, id => this.characterFor(id)),
@@ -719,7 +744,12 @@ export class StationScene extends Phaser.Scene {
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
       ...localMatchSetup(this.matchOptions),
       ...(this.selectedMode === 'wave' ? { teams: this.waveTeams(ids) } : {}),
-    });
+    }));
+  }
+
+  /** The presentation side of a new match, the same for every kind of local match. */
+  private beginMatch(state: GameState): void {
+    this.state = state;
     this.matchStats = createMatchStats(this.state);
     // A button still held from the fight is not a press on the result card.
     this.lastStatsButton = true;
@@ -739,9 +769,170 @@ export class StationScene extends Phaser.Scene {
     this.lastHazardFeedbackTick = -1;
   }
 
+  /** From the lobby to the first stage of a new campaign; the lobby is remembered. */
+  private beginCampaign(): void {
+    if (this.state.phase !== 'lobby' || this.campaignLobby || this.practice) return;
+    this.campaignLobby = {
+      ids: this.state.fighters.map(fighter => fighter.id),
+      bots: new Set(this.botSlots),
+      mode: this.selectedMode,
+      description: document.querySelector('.page-header p')?.textContent ?? '',
+    };
+    this.campaigns.begin();
+    this.setScaleLocked(true);
+    this.showCampaignStage();
+  }
+
+  /** The card between matches: the next stage's arena, P1 alone, play or leave. */
+  private showCampaignStage(): void {
+    const campaign = this.campaigns.campaign;
+    if (!campaign) return;
+    const stage = currentStage(campaign);
+    this.campaigns.abandon();
+    this.campaignMatchOn = undefined;
+    this.botSlots.clear();
+    this.selectedMode = stage.mode;
+    this.state = createState({ ids: ['P1'], phase: 'lobby', ...(stage.arena ? { arena: stage.arena } : {}) });
+    this.clearMatch();
+    // A campaign match is one match, whatever the lobby's series option says.
+    this.series = newSeries(1);
+    this.useArena(stageArenaId(stage));
+    this.describePage(`KAMPANJA · KOKEILU · ${this.shownArena.manifest.displayName}`);
+    this.campaignPanel?.show(campaign);
+    this.drawFighters();
+  }
+
+  /** The stage's match exactly as the campaign defines it; only the costumes are the player's. */
+  private startCampaignStage(): void {
+    if (!this.campaignLobby || this.state.phase !== 'lobby') return;
+    const match = this.campaigns.start();
+    if (!match) return;
+    const ids = [...match.setup.ids!];
+    this.botSlots = new Set(match.botIds);
+    this.campaignMatchOn = { stage: currentStage(this.campaigns.campaign!), ticket: match.ticket };
+    this.botSeed = matchBotSeed(localBotSeed(window.location.search), match.ticket.attempt);
+    this.campaignPanel?.hide();
+    this.beginMatch(createState({
+      ...match.setup,
+      ids,
+      archetypes: lookArchetypes(ids, id => this.characterFor(id)),
+      specials: lookSpecials(ids, id => this.characterFor(id)),
+    }));
+    this.drawFighters();
+  }
+
+  private leaveCampaign(): void {
+    const lobby = this.campaignLobby;
+    if (!lobby) return;
+    this.campaignLobby = undefined;
+    this.campaignMatchOn = undefined;
+    this.campaigns.end();
+    this.campaignPanel?.hide();
+    this.setScaleLocked(false);
+    this.describePage(lobby.description);
+    this.selectedMode = lobby.mode;
+    this.botSlots = lobby.bots;
+    this.useArena(this.arenaSelection.manifest.id);
+    this.state = this.createLobbyState(lobby.ids);
+    this.clearMatch();
+  }
+
+  /** Changing the scale reloads the page, which would lose the unsaved campaign. */
+  private setScaleLocked(locked: boolean): void {
+    const select = document.getElementById('display-scale') as HTMLSelectElement | null;
+    if (select) select.disabled = locked;
+  }
+
+  private describePage(text: string): void {
+    const description = document.querySelector('.page-header p');
+    if (description) description.textContent = text;
+  }
+
+  /** Reports the ended match against the campaign as it is now and says what came of it. */
+  private recordCampaignResult(events: readonly GameEvent[]): void {
+    if (!this.campaignMatchOn) return;
+    const record = this.campaigns.record({ ticket: this.campaignMatchOn.ticket, finished: this.state, events });
+    const line = document.getElementById('victory-campaign');
+    if (!line) return;
+    const campaign = this.campaigns.campaign;
+    const told = record?.applied && campaign ? outcomeText(campaign) : 'tulosta ei kirjattu';
+    line.textContent = `KAMPANJA · KOKEILU · ${told} · ENTER / START: JATKA`;
+    line.hidden = false;
+  }
+
+  /**
+   * Swaps the backdrop and the arena's own decorations. The rules get their
+   * arena from the match setup, not from here.
+   */
+  private useArena(id: string): void {
+    if (id === this.shownArena.manifest.id) return;
+    const arena = id === this.arenaSelection.manifest.id ? this.arenaSelection : resolveArenaSelection(`?arena=${id}`);
+    this.shownArena = arena;
+    this.backdrop?.destroy();
+    this.backdrop = undefined;
+    this.stationLayers?.setVisible(false);
+    this.arenaLife?.destroy();
+    this.arenaLife = undefined;
+    this.stationEvent?.destroy();
+    this.stationEvent = undefined;
+    this.createStationEvent();
+    this.audio?.director.setAmbience(arena.manifest.id);
+    const key = arenaBackdropTextureKey(arena.manifest.id);
+    if (this.textures.exists(key)) {
+      this.drawArena();
+      return;
+    }
+    loadArenaBackdrop(this.load, key, publicAssetUrl(import.meta.env.BASE_URL, arena.backdropPath));
+    if (arena.manifest.id === 'station') preloadStationLayers(this);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      // Another arena may have been chosen while this one was on its way.
+      if (this.shownArena === arena && !this.backdrop) this.drawArena();
+    });
+    this.load.start();
+  }
+
+  private drawArena(): void {
+    const arena = this.shownArena;
+    const textureKey = arenaBackdropTextureKey(arena.manifest.id);
+    if (!this.textures.exists(textureKey)) {
+      this.backdrop = this.add.text(12, 42, `ARENA ART ERROR\n${arena.manifest.displayName}\n${arena.backdropPath}`, {
+        color: '#fff1b7', backgroundColor: '#172536', fontFamily: 'monospace', fontSize: '14px', padding: { x: 8, y: 6 },
+      }).setDepth(1000);
+      return;
+    }
+    const depth = arena.layers.find(layer => layer.id === 'architecture')?.depth ?? -100;
+    const backdrop = this.add.image(0, 0, textureKey).setOrigin(0, 0)
+      .setDisplaySize(VIEWPORT.logicalWidth, VIEWPORT.logicalHeight).setDepth(depth);
+    this.backdrop = backdrop;
+    if (arena.manifest.id !== 'station') return;
+    if (this.stationLayers?.present) this.stationLayers.setVisible(true);
+    else this.stationLayers = new StationLayers(this);
+    backdrop.setVisible(!this.stationLayers.present);
+    // Its perch belongs to the pixel station, not to the fallback backdrop.
+    if (this.stationLayers.present) this.arenaLife = new ArenaLifePresentation(this);
+  }
+
+  private createStationEvent(): void {
+    if (this.shownArena.manifest.id !== 'station') return;
+    const status = document.getElementById('station-event-status');
+    if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
+  }
+
+  /** Read-only, for browser checks: what is shown and where the campaign is. */
+  campaignDiagnostics() {
+    const backdrop = this.backdrop;
+    return {
+      active: !!this.campaignLobby,
+      campaign: this.campaigns.campaign,
+      ticket: this.campaignMatchOn?.ticket ?? null,
+      arena: this.shownArena.manifest.id,
+      backdrop: backdrop && 'texture' in backdrop && backdrop.type === 'Image' ? backdrop.texture.key : null,
+    };
+  }
+
   /** From the lobby: the host against one opponent, with the fighters chosen for P1 and P2. */
   private startPractice(behaviour: PracticeBehaviour = 'stand'): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
     this.practiceReturnIds = this.state.fighters.map(fighter => fighter.id);
     this.botSeed = localBotSeed(window.location.search);
     this.practice = createPracticeSession(this.practiceSetup(), behaviour);
@@ -860,7 +1051,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Fill P1-P8 with bots and immediately begin the countdown. */
   private startAllBotMatch(): void {
-    if (this.state.phase !== 'lobby' || this.selectedMode === 'wave') return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby || this.selectedMode === 'wave') return;
     const ids = this.activePlayerIds();
     this.botSlots = new Set(ids);
     this.gamepadSlots.clear();
@@ -878,7 +1069,7 @@ export class StationScene extends Phaser.Scene {
    * Fill the requested (or next free) non-host slot with a bot.
    */
   private addBotSlot(requestedId?: string): string | null {
-    if (this.state.phase !== 'lobby') return null;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return null;
     const id = requestedId
       ? this.activePlayerIds().slice(1).includes(requestedId) && !this.state.fighters.some(fighter => fighter.id === requestedId) ? requestedId : undefined
       : this.activePlayerIds().slice(1).find(candidate => !this.state.fighters.some(fighter => fighter.id === candidate));
@@ -890,7 +1081,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Removes the requested bot, or highest-numbered bot; never touches humans. */
   private removeBotSlot(requestedId?: string): string | null {
-    if (this.state.phase !== 'lobby') return null;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return null;
     const id = requestedId
       ? this.botSlots.has(requestedId) ? requestedId : undefined
       : [...this.activePlayerIds()].reverse().find(candidate => this.botSlots.has(candidate));
@@ -903,7 +1094,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Adds or removes bots until there are this many; the humans keep their slots. */
   private setBotCount(count: number): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
     const bots = () => this.state.fighters.map(fighter => fighter.id).filter(id => this.botSlots.has(id)).sort();
     while (bots().length < count) {
       // The highest free slot, as online, so P2 and the pads keep theirs.
@@ -920,7 +1111,7 @@ export class StationScene extends Phaser.Scene {
 
   /** A changed option is a different match: the humans confirm READY again. */
   private setMatchOptions(change: Partial<LocalMatchOptions>): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
     this.matchOptions = { ...this.matchOptions, ...change };
     saveMatchOptions(this.matchOptions);
     this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id));
@@ -995,6 +1186,13 @@ export class StationScene extends Phaser.Scene {
       return;
     }
     for (const { pad, action } of this.padMenu.read(pads)) {
+      // The campaign is for one player: the pad that chooses on its card plays P1.
+      if (this.campaignLobby && action === 'press' && this.gamepadSlotFor('P1') === undefined
+        && !this.gamepadSlots.has(pad)) {
+        this.gamepadSlots.set(pad, 'P1');
+        const id = pads.find(candidate => candidate.index === pad)?.id;
+        if (id) this.rememberedGamepadSlots.set(pad, { id, slot: 'P1' });
+      }
       if (action !== 'previous-fighter' && action !== 'next-fighter') {
         menuStep(LOBBY_MENU, action);
         continue;
@@ -1009,7 +1207,7 @@ export class StationScene extends Phaser.Scene {
   }
 
   private setPlayerCount(count: number): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
     const next = Math.max(1, Math.min(MAX_PLAYERS, Math.trunc(count)));
     this.selectedPlayerCount = next;
     const allowed = new Set(this.activePlayerIds());
@@ -1044,7 +1242,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Lobby Start requires two fighters normally, and both control sides in Wave. */
   private canStartLocalMatch(): boolean {
-    if (this.state.phase !== 'lobby') return false;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return false;
     if (!this.activePlayerIds().every(id => this.state.fighters.some(f => f.id === id) && (this.botSlots.has(id) || (this.readyHumans.has(id) && !this.reclaimableGamepadSlots.has(id))))) return false;
     return this.selectedMode === 'wave'
       ? this.waveRosterReady()
@@ -1164,7 +1362,7 @@ export class StationScene extends Phaser.Scene {
   }
 
   private ensureKeyboardSlotJoined(slot: KeyboardSlot): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
     if (this.botSlots.has(slot)) this.removeBotSlot(slot);
     if (!this.state.fighters.some(fighter => fighter.id === slot)) {
       this.state = this.createLobbyState([...this.state.fighters.map(fighter => fighter.id), slot]);
@@ -1459,6 +1657,11 @@ export class StationScene extends Phaser.Scene {
       practiceButton.blur();
       this.startPractice();
     });
+    const campaignButton = document.getElementById('campaign-match') as HTMLButtonElement | null;
+    campaignButton?.addEventListener('click', () => {
+      campaignButton.blur();
+      this.beginCampaign();
+    });
     allBotsButton?.addEventListener('click', () => {
       this.startAllBotMatch();
       allBotsButton.blur();
@@ -1579,7 +1782,7 @@ export class StationScene extends Phaser.Scene {
   }
 
   private removeKeyboardOnlySlot(slot: 'P3' | 'P4'): void {
-    if (this.state.phase !== 'lobby' || !this.state.fighters.some(fighter => fighter.id === slot)) return;
+    if (this.state.phase !== 'lobby' || this.campaignLobby || !this.state.fighters.some(fighter => fighter.id === slot)) return;
     this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id).filter(id => id !== slot));
   }
 
@@ -1650,7 +1853,9 @@ export class StationScene extends Phaser.Scene {
     if (hud.resetButton) {
       const resetEnabled = this.canResetLocal();
       if (hud.resetButton.disabled !== !resetEnabled) hud.resetButton.disabled = !resetEnabled;
-      const resetLabel = this.allBotMatch ? ALL_BOT_RESET_LABEL : RESET_LABEL;
+      const resetLabel = this.campaignLobby
+        ? this.state.phase === 'lobby' ? CAMPAIGN_CARD_RESET_LABEL : CAMPAIGN_MATCH_RESET_LABEL
+        : this.allBotMatch ? ALL_BOT_RESET_LABEL : RESET_LABEL;
       if (hud.resetButton.title !== resetLabel) hud.resetButton.title = resetLabel;
       if (hud.resetButton.getAttribute('aria-label') !== resetLabel) hud.resetButton.setAttribute('aria-label', resetLabel);
     }
@@ -1664,17 +1869,19 @@ export class StationScene extends Phaser.Scene {
       hud.pauseButton.title = this.paused ? 'Resume the local match (P)' : 'Pause the local match (P)';
       hud.pauseButton.setAttribute('aria-pressed', String(this.paused));
     }
-    if (hud.allBotsPanel) hud.allBotsPanel.hidden = this.state.phase !== 'lobby';
+    const campaign = this.campaignLobby ? this.campaigns.campaign : null;
+    document.body.classList.toggle('campaign-active', !!campaign);
+    if (hud.allBotsPanel) hud.allBotsPanel.hidden = this.state.phase !== 'lobby' || !!campaign;
     this.placeModeControl();
     if (hud.lobbySummary) {
-      hud.lobbySummary.hidden = this.state.phase !== 'lobby';
+      hud.lobbySummary.hidden = this.state.phase !== 'lobby' || !!campaign;
       const humans = this.state.fighters.filter(fighter => !this.botSlots.has(fighter.id)).length;
       const bots = this.state.fighters.filter(fighter => this.botSlots.has(fighter.id)).length;
       hud.lobbySummary.textContent = `ARENA ${this.arenaSelection.manifest.displayName.toUpperCase()} · MODE ${MODE_NAMES[this.selectedMode].toUpperCase()} · PLAYERS ${this.selectedPlayerCount} · HUMANS ${humans} · BOTS ${bots}${matchOptionsSummary(this.matchOptions)}`;
       hud.lobbySummary.setAttribute('aria-label', `Arena ${this.arenaSelection.manifest.displayName}, mode ${MODE_NAMES[this.selectedMode]}, ${this.selectedPlayerCount} player slots, ${humans} humans, ${bots} bots`);
     }
     if (hud.waveHelp) {
-      hud.waveHelp.hidden = this.selectedMode !== 'wave' || this.state.phase !== 'lobby';
+      hud.waveHelp.hidden = this.selectedMode !== 'wave' || this.state.phase !== 'lobby' || !!campaign;
       hud.waveHelp.textContent = this.selectedPlayerCount === 1
         ? 'Wave needs at least 2 active slots: one human player and one bot enemy.'
         : 'Wave requires at least one human and one bot. Humans are allies; bots are enemies.';
@@ -1692,7 +1899,8 @@ export class StationScene extends Phaser.Scene {
       && this.state.fighters.some(fighter => !!this.aliases.get(fighter.id)));
     for (const [id, nodes] of hud.players) {
       const fighter = this.state.fighters.find(f => f.id === id);
-      const slotActive = Number(id.slice(1)) <= this.selectedPlayerCount;
+      // A campaign brings its own roster, whatever the lobby's player count is.
+      const slotActive = campaign ? !!fighter : Number(id.slice(1)) <= this.selectedPlayerCount;
       const characterId = this.characterFor(id);
       const isBot = this.botSlots.has(id) && !!fighter;
       nodes.root.classList.toggle('is-empty', !fighter);
@@ -1731,12 +1939,12 @@ export class StationScene extends Phaser.Scene {
       const waiting = this.state.phase === 'lobby';
       nodes.alias.hidden = !waiting;
       nodes.alias.disabled = !fighter;
-      nodes.ready.hidden = !waiting;
+      nodes.ready.hidden = !waiting || !!campaign;
       nodes.ready.disabled = !fighter || isBot || this.reclaimableGamepadSlots.has(id);
       const confirmed = isBot || this.readyHumans.has(id);
       nodes.ready.textContent = isBot ? 'AUTO READY' : confirmed ? 'READY ✓' : fighter ? 'READY?' : 'EMPTY';
       nodes.ready.setAttribute('aria-pressed', String(confirmed));
-      const canEditBot = this.state.phase === 'lobby' && id !== 'P1' && (!fighter || isBot);
+      const canEditBot = !campaign && this.state.phase === 'lobby' && id !== 'P1' && (!fighter || isBot);
       nodes.action.hidden = !canEditBot;
       nodes.action.textContent = isBot ? '−BOT' : 'BOT';
       nodes.action.setAttribute('aria-label', `${isBot ? 'Remove bot from' : 'Add bot to'} ${id}`);
@@ -1811,13 +2019,18 @@ export class StationScene extends Phaser.Scene {
         if (!compactDesktopHud) statusText += pairing;
       }
       fullStatusText += ' · Fill every selected slot, then READY each human.';
+      if (campaign) {
+        statusText = campaignCompleted(campaign) ? 'KAMPANJA · KOKEILU · LÄPÄISTY'
+          : `KAMPANJA · KOKEILU · VAIHE ${campaign.stage + 1}/${campaign.stages.length}`;
+        fullStatusText = `${statusText} · ENTER / PAD START: ALOITA · ESC: AULAAN`;
+      }
     }
     else if (this.paused && this.canPauseLocal()) {
       fullStatusText = 'PAUSED · LOCAL MATCH FROZEN · PRESS P, P1 START OR RESUME';
       statusText = compactDesktopHud ? 'PAUSED · P / START / RESUME' : fullStatusText;
     }
     else if (this.state.phase === 'results') {
-      const again = this.series.length === 1 ? 'ENTER: REMATCH'
+      const again = campaign ? 'ENTER: JATKA KAMPANJAA' : this.series.length === 1 ? 'ENTER: REMATCH'
         : this.series.winner === null ? 'ENTER: NEXT MATCH' : 'ENTER: NEW SERIES';
       const winner = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.winner : resultWinner(this.state);
       const reason = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.reason : resultReason(this.state);
@@ -1928,6 +2141,7 @@ export class StationScene extends Phaser.Scene {
       if (this.matchStats) this.seriesStats = addMatchStats(this.seriesStats, this.matchStats);
     }
     this.populateVictoryReveal(this.resultRanking, end);
+    this.recordCampaignResult(events);
     if (this.playtestOptIn) this.presentPlaytest(this.resultRanking, events);
   }
 
@@ -1939,17 +2153,25 @@ export class StationScene extends Phaser.Scene {
     const ended = [...events].reverse().find(event => event.type === 'MatchEnded');
     const { mode, reason } = this.lastResult!;
     this.playtest ??= new PlaytestPanel(card, card.querySelector('.victory-skip'), code => this.keyboardBinds(code));
+    // A campaign match plays by its stage, not by the lobby's options.
+    const stage = this.campaignMatchOn?.stage;
+    const settings = stage ? {
+      durationMinutes: stage.durationMinutes ?? DEFAULT_MATCH_MINUTES,
+      botDifficulty: stage.botDifficulty ?? 'normal',
+      items: true,
+      hazards: true,
+    } : this.matchOptions;
     this.playtest.show({
       mode,
-      arena: this.arenaSelection.manifest.id,
+      arena: this.shownArena.manifest.id,
       endReason: reason,
       fightTicks: started && ended ? ended.tick - started.tick : null,
       tickRate: TICK_RATE,
       winner: matchWinnerSide(mode, reason, rankedWinner(ranking, events)),
-      durationMinutes: this.matchOptions.durationMinutes,
-      botDifficulty: this.matchOptions.botDifficulty,
-      items: this.matchOptions.items,
-      hazards: this.matchOptions.hazards,
+      durationMinutes: settings.durationMinutes,
+      botDifficulty: settings.botDifficulty,
+      items: settings.items,
+      hazards: settings.hazards,
       seriesLength: this.series.length,
       seriesMatch: this.series.length > 1 ? this.series.played : 1,
       fighters: this.state.fighters.map(fighter => ({
@@ -2082,6 +2304,8 @@ export class StationScene extends Phaser.Scene {
     this.clearRevealTimer();
     const panel = document.getElementById('victory-reveal');
     panel?.classList.remove('is-revealing', 'is-results', 'is-champion');
+    const campaignLine = document.getElementById('victory-campaign');
+    if (campaignLine) campaignLine.hidden = true;
     this.statsPanel?.reset();
     this.playtest?.hide();
     if (panel) panel.hidden = true;
