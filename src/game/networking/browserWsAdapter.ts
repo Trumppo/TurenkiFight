@@ -57,7 +57,7 @@ export function createGlobalWebSocketFactory(): BrowserSocketFactory {
       else if (data instanceof Uint8Array) handlers.onMessage(data);
       else handlers.onMessage(String(data));
     };
-    socket.onclose = (event: CloseEvent) => handlers.onClose({ code: event.code, reason: event.reason });
+    socket.onclose = (event?: CloseEvent) => handlers.onClose(event && { code: event.code, reason: event.reason });
     socket.onerror = (event: Event) => handlers.onError(event);
     return {
       send: (data: string) => {
