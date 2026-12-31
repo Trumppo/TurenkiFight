@@ -8,7 +8,10 @@ import {
   type RoomConfiguration,
 } from '../src/game/session/sessionEnvelope';
 import { matchWinnerSide, newSeries, recordMatch, winsNeeded, type SeriesState } from '../src/game/simulation/series';
-import { seriesChampionText, seriesHudText, seriesKicker, seriesResultText } from '../src/game/presentation/seriesText';
+import {
+  matchPointCountdown, matchPointSides, matchPointText, playingSides,
+  seriesChampionText, seriesHudText, seriesKicker, seriesResultText,
+} from '../src/game/presentation/seriesText';
 import type { GameState } from '../src/game/simulation/types';
 import { AuthoritativeWsSession } from '../server/ws/authoritativeWsSession';
 
@@ -295,5 +298,64 @@ describe('series texts', () => {
     const team: SeriesState = { length: 5, played: 3, standings: [{ id: 'enemies', wins: 3 }], winner: 'enemies' };
     expect(seriesChampionText(team, label)).toBe('ENEMIES WIN THE SERIES');
     expect(seriesKicker(team)).toBe('SERIES LOST');
+  });
+});
+
+describe('series match point', () => {
+  const label = (id: string) => `Aino · ${id}`;
+  const everyone = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
+  const after = (length: 1 | 3 | 5, ...sides: Array<string | null>) =>
+    sides.reduce<SeriesState>((series, side) => recordMatch(series, side as SeriesState['winner']), newSeries(length));
+
+  it('is one win short of 2 of 3 and of 3 of 5', () => {
+    expect(matchPointSides(newSeries(3), everyone)).toEqual([]);
+    expect(matchPointSides(after(3, 'P2'), everyone)).toEqual(['P2']);
+    expect(matchPointSides(after(5, 'P2'), everyone)).toEqual([]);
+    expect(matchPointSides(after(5, 'P2', 'P2'), everyone)).toEqual(['P2']);
+    expect(matchPointSides(after(3, 'P2', 'P1'), everyone)).toEqual(['P1', 'P2']);
+    // Only the sides on two wins, not the one still on one.
+    expect(matchPointSides(after(5, 'P2', 'P2', 'P1'), everyone)).toEqual(['P2']);
+  });
+
+  it('adds no win for a draw, however many matches were played', () => {
+    expect(matchPointSides(after(3, null, null, null), everyone)).toEqual([]);
+    expect(matchPointSides(after(5, 'P2', null, null, null), everyone)).toEqual([]);
+    expect(matchPointSides(after(3, 'P2', null, null), everyone)).toEqual(['P2']);
+  });
+
+  it('is never said of a single match, a decided series or a side that is not playing', () => {
+    expect(matchPointSides(newSeries(1), everyone)).toEqual([]);
+    // A single match has no wins to be short of, even with a score handed to it.
+    expect(matchPointSides({ length: 1, played: 0, standings: [{ id: 'P1', wins: 0 }], winner: null }, everyone)).toEqual([]);
+    expect(matchPointSides(after(3, 'P2', 'P1', 'P2'), everyone)).toEqual([]);
+    expect(matchPointSides(after(3, 'P2'), ['P1', 'P3'])).toEqual([]);
+    // A new series after a decided one starts without it.
+    expect(matchPointSides(after(3, 'P2', 'P2', null), everyone)).toEqual([]);
+  });
+
+  it('goes by team in a wave series', () => {
+    const fighters = [{ id: 'P1', team: 'players' }, { id: 'P2', team: 'enemies' }, { id: 'P3', team: 'enemies' }];
+    const wave = playingSides({ mode: 'wave', fighters } as unknown as GameState);
+    expect(wave).toEqual(['players', 'enemies']);
+    expect(playingSides({ mode: 'score-brawl', fighters } as unknown as GameState)).toEqual(['P1', 'P2', 'P3']);
+    expect(matchPointSides(after(3, 'enemies'), wave)).toEqual(['enemies']);
+    expect(matchPointText(matchPointSides(after(5, 'players', 'enemies', 'players', 'enemies'), wave)))
+      .toBe('MATCH POINT: ENEMIES & PLAYERS');
+  });
+
+  it('marks the HUD line and the countdown once, and counts many sides', () => {
+    const series = after(3, 'P2');
+    expect(seriesHudText(series, false, label, everyone))
+      .toBe('MATCH POINT: P2 · BEST OF 3 · MATCH 2 · Aino · P2 1');
+    expect(seriesHudText(series, true, label, everyone))
+      .toBe('MATCH POINT: P2 · BEST OF 3 · AFTER MATCH 1 · Aino · P2 1');
+    expect(seriesHudText(series, false, label)).not.toContain('MATCH POINT');
+    expect(matchPointText(matchPointSides(after(3, ...everyone), everyone))).toBe('MATCH POINT: 8 SIDES');
+
+    const countdown = { short: 'START 3', full: 'START 3 · SCORE BRAWL' };
+    expect(matchPointCountdown(countdown, [])).toEqual(countdown);
+    expect(matchPointCountdown(countdown, ['P2'])).toEqual({
+      short: 'START 3 · MATCH POINT', full: 'START 3 · MATCH POINT: P2 · SCORE BRAWL',
+    });
   });
 });

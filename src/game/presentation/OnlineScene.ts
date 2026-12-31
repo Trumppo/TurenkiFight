@@ -13,7 +13,7 @@ import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
 import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
-import { seriesHudText } from './seriesText';
+import { matchPointCountdown, matchPointSides, playingSides, seriesHudText } from './seriesText';
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { ArenaLifePresentation } from './arenaLife';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
@@ -604,10 +604,15 @@ export class OnlineScene extends Phaser.Scene {
     if (seriesStatus) {
       const series = state && state.phase !== 'lobby' ? this.controller.series : null;
       seriesStatus.hidden = series === null;
-      const text = series === null ? '' : seriesHudText(series, state!.phase === 'results', id => {
+      const finished = state?.phase === 'results';
+      // The server sends the score before the first snapshot of a match and before
+      // its end. A result snapshot can arrive ahead of both, with the score still
+      // the one from before the match: match point waits for the end message.
+      const current = !finished || this.controller.matchResult !== null;
+      const text = series === null ? '' : seriesHudText(series, finished, id => {
         const name = this.controller.identities.get(id)?.name;
         return name ? `${name} · ${id}` : id;
-      });
+      }, current ? playingSides(state!) : []);
       if (seriesStatus.textContent !== text) seriesStatus.textContent = text;
     }
     // Wave HUD is a pure projection of the authoritative snapshot: the wave
@@ -714,7 +719,10 @@ export class OnlineScene extends Phaser.Scene {
     let label = text;
     // The opening countdown, worded as in local play, short on a low desktop window.
     if (modeState?.phase === 'countdown') {
-      const countdown = countdownStatus(modeState, modeState.mode && MODE_NAMES[modeState.mode]);
+      const series = this.controller.series;
+      const countdown = matchPointCountdown(
+        countdownStatus(modeState, modeState.mode && MODE_NAMES[modeState.mode]),
+        series ? matchPointSides(series, playingSides(modeState)) : []);
       label = countdown.full;
       text = window.innerWidth >= 601 && window.innerHeight <= 540 ? countdown.short : countdown.full;
     }
