@@ -126,14 +126,17 @@ function errorOf(value: unknown): BotClientError {
   return new BotClientError('invalid-options', value instanceof Error ? value.message : String(value));
 }
 
-/** Waits for a close while clearing the guard timer, so no timer is leaked. */
-async function waitForClose(closed: Promise<void>, ms: number): Promise<void> {
+/**
+ * Waits up to `ms` for a close and reports whether it came. The guard timer is
+ * cleared either way, so no timer is leaked.
+ */
+async function waitForClose(closed: Promise<void>, ms: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    await Promise.race([
-      closed,
-      new Promise<void>(resolve => {
-        timer = setTimeout(resolve, ms);
+    return await Promise.race([
+      closed.then(() => true),
+      new Promise<boolean>(resolve => {
+        timer = setTimeout(() => resolve(false), ms);
       }),
     ]);
   } finally {
@@ -492,7 +495,11 @@ export async function runBotClient(options: BotClientOptions): Promise<BotClient
       } catch {
         // Already closed.
       }
-      await waitForClose(activeSession.closed, 1000);
+      // A peer that accepted the upgrade but never answers the close frame would
+      // keep the socket (and the process) open until the library gives up, so
+      // destroy it after a bounded wait.
+      const closedInTime = await waitForClose(activeSession.closed, 1000);
+      if (!closedInTime) activeSession.terminate();
     }
   }
 }

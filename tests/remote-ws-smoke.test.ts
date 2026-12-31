@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
@@ -46,6 +47,41 @@ async function waitFor(label: string, check: () => boolean, timeoutMs = 5000): P
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}`);
     await new Promise(resolve => setTimeout(resolve, 5));
   }
+}
+
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+/**
+ * A raw loopback peer that completes the WebSocket handshake and then stays
+ * silent: no frame and no close frame ever comes back. `ended` counts the
+ * sockets the client has closed, as seen from this side.
+ */
+async function silentUpgradePeer(): Promise<{ port: number; ended: () => number }> {
+  const sockets: Socket[] = [];
+  let ended = 0;
+  const peer = createServer(socket => {
+    sockets.push(socket);
+    socket.on('error', () => undefined);
+    socket.on('close', () => { ended += 1; });
+    let head = '';
+    let upgraded = false;
+    socket.on('data', (chunk: Buffer) => {
+      if (upgraded) return; // read and discard: the peer never answers
+      head += chunk.toString('latin1');
+      if (!head.includes('\r\n\r\n')) return;
+      upgraded = true;
+      const key = /Sec-WebSocket-Key: (.+)\r\n/i.exec(head)?.[1]?.trim() ?? '';
+      const accept = createHash('sha1').update(key + WS_GUID).digest('base64');
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    });
+  });
+  cleanups.push(() => new Promise<void>(resolve => {
+    for (const socket of sockets) socket.destroy();
+    peer.close(() => resolve());
+  }));
+  await new Promise<void>(resolve => peer.listen(0, '127.0.0.1', resolve));
+  return { port: (peer.address() as AddressInfo).port, ended: () => ended };
 }
 
 /** A canned client result: the offline fixture, no socket involved. */
@@ -252,4 +288,34 @@ describe('remote WS smoke: real loopback WebSocket', () => {
     expect(server.room.playerCount).toBe(0);
     expect(existsSync(path)).toBe(true);
   });
+
+  it('destroys the socket of a peer that upgrades and then never answers', async () => {
+    // Without the forced close, the client waits for the library's 30 s close timer.
+    const peer = await silentUpgradePeer();
+    const manifest = await runSmoke(
+      { route: 'ssh-tunnel', port: peer.port, ticks: 60, timeoutMs: 1000 },
+      { clientCommit: commit });
+    expect(manifest.result).toMatchObject({ status: 'failed', failureReason: 'timeout' });
+    await waitFor('the peer to see the client socket closed', () => peer.ended() === 1, 8000);
+  }, 20_000);
+
+  it('prints the manifest and exits 1 when the output file cannot be written', async () => {
+    // A regular file where the output directory should be: nothing can be created under it.
+    const blocker = join(tempDir(), 'blocker');
+    writeFileSync(blocker, 'not a directory');
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const code = await runSmokeCli(
+      ['--self-test', '--ticks=60', `--out=${join(blocker, 'run.json')}`],
+      {},
+      { stdout: line => stdout.push(line), stderr: line => stderr.push(line) },
+    );
+    expect(code).toBe(1);
+    expect(stderr.join('\n')).toContain('could not write the manifest');
+    expect(stdout).toHaveLength(1);
+    const printed: unknown = JSON.parse(stdout[0] as string);
+    validateSmokeManifest(printed);
+    expect(printed.limits.plannedTicks).toBe(60);
+    expect(existsSync(join(blocker, 'run.json'))).toBe(false);
+  }, 60_000);
 });
