@@ -3524,3 +3524,21 @@ tasks:
     out_of_scope: [simulation, protocol, server, model-skill-claims]
     notes: "Slices 1-3 on this branch. Owner approved on 2026-12-31 that the built-in bot may play for an external browser agent provided the match log shows it, and that the autopilot continues after window blur. Not run as a real two-tab match in this change."
     last_updated: "2026-12-31"
+
+  - id: REMOTE-WS-SMOKE-FOLLOWUP
+    title: Forced socket close for silent peers and manifest printing on write failure
+    assigned_role: coder-session
+    session_id: ses_d34c63ebaffeo4145M4kJBF9Oi
+    status: in_progress
+    priority: P2
+    branch: logic/remote-ws-smoke-followup
+    specification: docs/REMOTE_WS_SMOKE.md
+    depends_on: []
+    scope: [benchmarks/bot/botClient.ts, benchmarks/remote/wsSmoke.ts, tests/remote-ws-smoke.test.ts, docs/REMOTE_WS_SMOKE.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A peer that accepts the upgrade and never answers is destroyed after the 1 s close wait, so the process does not wait for the library's 30 s close timer
+      - A manifest that cannot be written is printed to stdout and the CLI still exits 1
+      - The documented time bound includes the connect and close waits
+    out_of_scope: [protocol, simulation, manifest-fields, server]
+    notes: "Review findings on REMOTE-WS-SMOKE (PR #307). No remote server was contacted."
+    last_updated: "2026-12-31"

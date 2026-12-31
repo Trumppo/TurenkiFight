@@ -41,7 +41,15 @@ npx vite-node benchmarks/remote/cli.ts --route=loopback-direct
 ```
 
 `--help` lists the options. A run is 600 ticks (10 s) by default and at most 1800, under a timeout of
-at most 90 s. Exit code `0` passed, `1` failed, `2` invalid arguments (no manifest).
+at most 90 s.
+
+Time bound: the connect waits at most `min(timeout, 10 s)` for the WebSocket to open. The run then has
+the timeout to finish. After the run, the client waits at most 1 s for the close handshake and, if the
+peer has not answered, destroys the socket. So the process ends within
+`timeout + min(timeout, 10 s) + 1 s`: at most 101 s with `--timeout-ms=90000`.
+
+Exit code `0` passed, `1` failed (including a manifest that could not be written; it is then printed
+to stdout), `2` invalid arguments (no manifest).
 
 ## Proposed remote procedure (not verified)
 
@@ -86,7 +94,8 @@ A second run needs a new server process (step 2): the smoke client is the room h
 ## Manifest
 
 Written to `benchmarks/out/<runId>.json` (git-ignored), never overwritten, and also printed. A failed
-run writes one too.
+run writes one too. If the file cannot be written, the manifest is still printed to stdout, with a
+message on stderr, and the exit code is `1`.
 
 | Field | Meaning |
 | --- | --- |

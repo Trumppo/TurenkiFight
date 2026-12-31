@@ -34,7 +34,10 @@ export type NodeSession = {
   client: SessionClientCore;
   /** Test/benchmark hook for deliberately malformed or spoofed payloads. */
   sendRaw: (data: string) => void;
+  /** Starts the closing handshake; a peer that never answers keeps the socket open until `terminate`. */
   close: (code?: number, reason?: string) => void;
+  /** Destroys the TCP socket at once, without waiting for the peer. Safe to call after close. */
+  terminate: () => void;
   closed: Promise<void>;
 };
 
@@ -118,6 +121,9 @@ export async function openNodeSession(options: NodeSessionOptions): Promise<Node
       if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
         socket.close(code, reason);
       }
+    },
+    terminate: () => {
+      socket.terminate();
     },
     closed,
   };
