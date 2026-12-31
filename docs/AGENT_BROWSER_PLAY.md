@@ -169,6 +169,32 @@ Read the log, not the agents' reports: `act-request` lines are the actions, `res
 
 The log replays what was seen and sent, not the match: which server ticks each input frame reached is not in it.
 
+### Reporting a recorded match
+
+Task: `AGENT-MATCH-REPORT`. An offline summary of **one** log, so that two agents can be discussed on what was recorded. It opens no connection, calls no model and only reads the log.
+
+```powershell
+npx vite-node benchmarks/agent/matchReportCli.ts -- --log=artifacts-agentplay/match-TIME-PID.jsonl
+```
+
+It writes `match-report-v3-HASH.md` and `.json` into `artifacts-agentplay/report/` of the project (git ignores it). `HASH` comes from the log's content. The same log gives the same bytes; a different file already under that name is not overwritten, and the command fails.
+
+It holds, for each agent: the slot, actions against the limit, every `act` request with its result or `no result recorded`, outcomes and refusals, observations, outside-wrapper actions seen, and median, minimum and maximum of `replyToActMs` and `callMs` (the median of an even count is the mean of the middle two). Then the `result` records and the session end, if the log has them. No result, cause or winner is derived from anything else. [What the times mean](#what-the-times-mean) applies, and the report repeats it.
+
+**The log is untrusted input**, as another process wrote it. A line is used only if every value read from it has the expected type, and a string only if it is a slot id or a known word. Other lines are left out and counted; other keys are ignored. Neither their text nor the path of the input appears in a report or an error. A last line without a newline is dropped as torn. A file that does not begin with a session start, or holds two, is refused.
+
+The report says whether the log **looks complete**. It does not when a line is torn, rejected or after the session end (such lines are not used), when records are missing, repeated or out of order, when a `result` differs from the observation before it, or when the session end disagrees with the records: its limit, action, observation and refusal counts, and `recorded` or `missing`. It also follows the records as the recorder writes them:
+
+- Each action names an earlier observation of the same agent that reached it, the first with its `seq`, match and tick, and repeats those three. `observationsSince` and the durations must fit the records.
+- Any observation with a tick may be acted on, so refusals such as `stale`, `wrong-match` or `not-fighting` are kept as recorded. An `ok` reply to an observation that was not `running`, or showed the results, is a contradiction, as are more frames than asked for.
+- Action numbers count up per agent; `limit-reached` appears only at the limit; `outside-wrapper-act`, `undelivered` and the recorder's final looks must be where its rules put them.
+
+The names of the failed checks and their counts are in the report. This is a check of consistency, not proof that the log is genuine or that nothing happened beside it.
+
+A rematch gives one `result` per match, and `recorded` means that at least one is there. A log whose last match did not end is complete; the report names that match as one with no result. Match numbers are counted by each tab.
+
+The report states the **configured** limit (`--limit`: a whole number from 1 to 10000, default 4) and each agent's `act` requests against it, whether both made the same number and whether both used all. Whether that limit was the intended one is not in the log. The limit belongs to one recorder instance, a direct DevTools (CDP) call on the host passes the recorder, and the report never says that a match was fair.
+
 ## Interface
 
 `window.__turenkiAgent`, in a tab opened with `?agent=NAME` (letters, digits, `_`, `-`, at most 32) on the development server. Every call takes that name first.
