@@ -12,10 +12,14 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-export const REPORT_VERSION = 1;
+export const REPORT_VERSION = 2;
 export const REPORT_DIRECTORY = 'artifacts-agentplay/report';
 const MAX_LOG_BYTES = 32 * 1024 * 1024;
 const MAX_LINE_CHARS = 64 * 1024;
+/** `DEFAULT_ACT_LIMIT` of the recorder; `--limit` may set any whole number up to `MAX_LIMIT`. */
+export const DEFAULT_LIMIT = 4;
+const MAX_LIMIT = 10_000;
+const MAX_LOGGED_REFUSALS = 100;
 
 const AGENTS = ['alpha', 'beta'] as const;
 type Agent = (typeof AGENTS)[number];
@@ -103,7 +107,17 @@ interface EndCounts {
 
 type LogRecord = { n: number; atMs: number } & (
   | { type: 'session-start'; limit: number }
-  | { type: 'observe'; agent: Agent; purpose: 'agent' | 'final'; callMs: number; you: string | null }
+  | {
+      type: 'observe';
+      agent: Agent;
+      purpose: 'agent' | 'final';
+      callMs: number;
+      you: string | null;
+      match: number;
+      running: boolean;
+      /** The result row the recorder writes after this observation, if the match had ended. */
+      ended: Result | null;
+    }
   | { type: 'observe-failed'; agent: Agent; purpose: 'agent' | 'final'; failure: string }
   | { type: 'act-request'; agent: Agent; observationRecord: number; row: ActionRow }
   | { type: 'act-result'; agent: Agent; action: number; callMs: number; reply: Reply }
@@ -113,6 +127,7 @@ type LogRecord = { n: number; atMs: number } & (
   | { type: 'outside-wrapper-act'; agent: Agent }
   | {
       type: 'session-end';
+      limit: number;
       agents: Record<Agent, EndCounts>;
       unknownRefused: number;
       result: 'recorded' | 'missing';
@@ -191,6 +206,19 @@ function endCounts(value: unknown): EndCounts {
   };
 }
 
+function observed(view: Json, observedBy: Agent) {
+  const match = int(view.match);
+  const connection = view.connection;
+  return {
+    you: orNull(view.you, slot),
+    match,
+    running: connection === 'running',
+    ended: connection === 'ended' && view.result !== null
+      ? resultOf({ match, tick: view.tick, observedBy, result: view.result, fighters: view.fighters })
+      : null,
+  };
+}
+
 /** The record of one line, or `'unknown-type'`; throws `REJECT` for a bad shape. */
 function parseRecord(line: string): LogRecord | 'unknown-type' {
   if (line.length > MAX_LINE_CHARS) reject();
@@ -207,12 +235,14 @@ function parseRecord(line: string): LogRecord | 'unknown-type' {
   const purpose = () => oneOf(['agent', 'final'] as const, record.purpose);
   switch (record.type) {
     case 'session-start':
-      return { ...base, type: 'session-start', limit: int(record.limit, 1, 10_000) };
-    case 'observe':
+      return { ...base, type: 'session-start', limit: int(record.limit, 1, MAX_LIMIT) };
+    case 'observe': {
+      const by = agent();
       return {
-        ...base, type: 'observe', agent: agent(), purpose: purpose(),
-        callMs: int(record.callMs), you: orNull(object(record.view).you, slot),
+        ...base, type: 'observe', agent: by, purpose: purpose(),
+        callMs: int(record.callMs), ...observed(object(record.view), by),
       };
+    }
     case 'observe-failed':
       return { ...base, type: 'observe-failed', agent: agent(), purpose: purpose(), failure: oneOf(FAILURES, record.failure) };
     case 'act-request':
@@ -246,7 +276,7 @@ function parseRecord(line: string): LogRecord | 'unknown-type' {
     case 'session-end': {
       const agents = object(record.agents);
       return {
-        ...base, type: 'session-end',
+        ...base, type: 'session-end', limit: int(record.limit, 1, MAX_LIMIT),
         agents: { alpha: endCounts(agents.alpha), beta: endCounts(agents.beta) },
         unknownRefused: int(record.unknownRefused),
         result: oneOf(['recorded', 'missing'] as const, record.result),
@@ -323,11 +353,21 @@ export function buildReport(bytes: Uint8Array) {
   const records: LogRecord[] = [];
   let rejectedLines = 0;
   let unknownTypeRecords = 0;
+  let sessionStarts = 0;
+  let ended = false;
+  let linesAfterSessionEnd = 0;
   for (const line of lines) {
+    // The recorder writes nothing after its session end, so nothing there is used.
+    const late = ended;
+    if (late) linesAfterSessionEnd += 1;
     try {
       const record = parseRecord(line);
       if (record === 'unknown-type') unknownTypeRecords += 1;
-      else records.push(record);
+      else {
+        if (record.type === 'session-start') sessionStarts += 1;
+        if (!late) records.push(record);
+        if (record.type === 'session-end') ended = true;
+      }
     } catch (error) {
       if (error !== REJECT) throw error;
       rejectedLines += 1;
@@ -337,84 +377,124 @@ export function buildReport(bytes: Uint8Array) {
   if (start?.type !== 'session-start' || start.n !== 1) {
     throw new MatchLogError('Not a match recorder log: it does not begin with a session start');
   }
-  if (records.filter(record => record.type === 'session-start').length > 1) {
+  if (sessionStarts > 1) {
     throw new MatchLogError('More than one session start: give the log of one recorder instance');
   }
 
   const rows: Record<Agent, Map<number, ActionRow>> = { alpha: new Map(), beta: new Map() };
   const byNumber = new Map<number, LogRecord>();
+  const results: Result[] = [];
+  const endedMatches = new Set<number>();
+  const playedMatches = new Set<number>();
   let duplicateActionRecords = 0;
   let resultsWithoutRequest = 0;
   let requestsWithoutObservation = 0;
+  let duplicateResults = 0;
+  let resultsUnlikeTheirObservation = 0;
   let timeOrderBreaks = 0;
-  let previousAtMs = 0;
+  let previous: LogRecord | undefined;
   for (const record of records) {
-    if (record.atMs < previousAtMs) timeOrderBreaks += 1;
-    previousAtMs = record.atMs;
+    if (record.atMs < (previous?.atMs ?? 0)) timeOrderBreaks += 1;
     if (record.type === 'act-request') {
       const basis = byNumber.get(record.observationRecord);
       if (basis?.type !== 'observe' || basis.agent !== record.agent) requestsWithoutObservation += 1;
       if (rows[record.agent].has(record.row.action)) duplicateActionRecords += 1;
       else rows[record.agent].set(record.row.action, { ...record.row });
+      playedMatches.add(record.row.match);
     } else if (record.type === 'act-result') {
       const row = rows[record.agent].get(record.action);
       if (!row) resultsWithoutRequest += 1;
       else if (row.reply) duplicateActionRecords += 1;
       else Object.assign(row, { callMs: record.callMs, reply: record.reply });
+    } else if (record.type === 'observe') {
+      if (record.ended) endedMatches.add(record.match);
+      else if (record.running && record.match > 0) playedMatches.add(record.match);
+    } else if (record.type === 'result') {
+      // One per match number, written straight after the observation it copies.
+      if (results.some(result => result.match === record.result.match)) duplicateResults += 1;
+      else if (previous?.type !== 'observe' || JSON.stringify(previous.ended) !== JSON.stringify(record.result)) {
+        resultsUnlikeTheirObservation += 1;
+      }
+      results.push(record.result);
     }
     byNumber.set(record.n, record);
+    previous = record;
   }
+  const resultMatches = new Set(results.map(result => result.match));
 
   const agents = Object.fromEntries(AGENTS.map(name => [
     name,
     agentSummary(name, records, [...rows[name].values()].sort((a, b) => a.action - b.action), start.limit),
   ])) as Record<Agent, ReturnType<typeof agentSummary>>;
+  const unattributedRefusals = tally(records.flatMap(record =>
+    record.type === 'refused' && record.agent === null ? [record.reason] : []));
 
-  const endIndex = records.findIndex(record => record.type === 'session-end');
-  const end = records[endIndex];
+  const end = records.at(-1);
   const sessionEnd = end?.type === 'session-end' ? end : null;
-  // Compared only as far as the log can tell: at most 100 refusals are written.
-  const endMismatches = sessionEnd === null ? [] : AGENTS.flatMap(name => {
-    const stated = sessionEnd.agents[name];
-    const seen = agents[name];
-    const refused = Object.values(seen.recorderRefusals).reduce((sum, count) => sum + count, 0);
-    return [
-      stated.actsUsed !== seen.actionRequests && `${name}.actsUsed`,
-      stated.observations !== seen.observations + seen.observationFailures && `${name}.observations`,
-      stated.outsideWrapperActs !== seen.outsideWrapperActs && `${name}.outsideWrapperActs`,
-      stated.refused < refused && `${name}.refused`,
-    ].filter((mismatch): mismatch is string => mismatch !== false);
-  });
+  // The recorder writes down its first 100 refusals and counts all of them.
+  const everyRefusalWritten = records.filter(record => record.type === 'refused').length < MAX_LOGGED_REFUSALS;
+  const refusalsAgree = (stated: number, written: Record<string, number>) => {
+    const total = Object.values(written).reduce((sum, count) => sum + count, 0);
+    return everyRefusalWritten ? stated === total : stated >= total;
+  };
+  const sessionEndMismatches = sessionEnd === null ? [] : [
+    sessionEnd.limit !== start.limit && 'limit',
+    sessionEnd.result !== (results.length ? 'recorded' : 'missing') && 'result',
+    !refusalsAgree(sessionEnd.unknownRefused, unattributedRefusals) && 'unknownRefused',
+    ...AGENTS.flatMap(name => {
+      const stated = sessionEnd.agents[name];
+      const seen = agents[name];
+      return [
+        stated.actsUsed !== seen.actionRequests && `${name}.actsUsed`,
+        stated.actsRemaining !== start.limit - stated.actsUsed && `${name}.actsRemaining`,
+        stated.observations !== seen.observations + seen.observationFailures && `${name}.observations`,
+        stated.outsideWrapperActs !== seen.outsideWrapperActs && `${name}.outsideWrapperActs`,
+        !refusalsAgree(stated.refused, seen.recorderRefusals) && `${name}.refused`,
+      ];
+    }),
+  ].filter((mismatch): mismatch is string => mismatch !== false);
 
+  const actions = AGENTS.flatMap(name => agents[name].actions);
   const checks = {
     sessionEndPresent: sessionEnd !== null,
     recordingCompleteStated: sessionEnd?.recordingComplete ?? null,
     tornLastLine,
     rejectedLines,
     unknownTypeRecords,
+    linesAfterSessionEnd,
     numberingBreaks: records.filter((record, index) => record.n !== (records[index - 1]?.n ?? 0) + 1).length,
     timeOrderBreaks,
-    recordsAfterSessionEnd: endIndex < 0 ? 0 : records.length - 1 - endIndex,
     duplicateActionRecords,
-    actionsOverLimit: AGENTS.reduce((sum, name) =>
-      sum + agents[name].actions.filter(row => row.action > start.limit).length, 0),
+    actionNumberBreaks: AGENTS.reduce((sum, name) => sum + agents[name].actions.filter((row, index) =>
+      row.action !== (agents[name].actions[index - 1]?.action ?? 0) + 1).length, 0),
+    actionsOverLimit: actions.filter(row => row.action > start.limit).length,
     resultsWithoutRequest,
+    requestsWithoutResult: actions.filter(row => row.reply === null).length,
     requestsWithoutObservation,
-    sessionEndMismatches: endMismatches,
+    duplicateResults,
+    resultsUnlikeTheirObservation,
+    endedObservationsWithoutResult: [...endedMatches].filter(match => !resultMatches.has(match)).length,
+    sessionEndMismatches,
   };
+  const used = { alpha: agents.alpha.actionRequests, beta: agents.beta.actionRequests };
 
   return {
     reportVersion: REPORT_VERSION,
     input: { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') },
-    actionLimitPerAgent: start.limit,
+    quota: {
+      configuredPerAgent: start.limit,
+      isRecorderDefault: start.limit === DEFAULT_LIMIT,
+      actionRequests: used,
+      sameNumberOfActions: used.alpha === used.beta,
+      bothUsedAll: used.alpha === start.limit && used.beta === start.limit,
+    },
     recordsUsed: records.length,
-    lastRecordAtMs: previousAtMs,
+    lastRecordAtMs: records.at(-1)!.atMs,
     checks,
-    /** Shape only: it says nothing about who wrote the log or what else happened. */
-    logLooksComplete: sessionEnd !== null && sessionEnd.recordingComplete && !tornLastLine &&
-      rejectedLines + unknownTypeRecords + checks.numberingBreaks + timeOrderBreaks + checks.recordsAfterSessionEnd +
-      duplicateActionRecords + checks.actionsOverLimit + resultsWithoutRequest + requestsWithoutObservation +
-      endMismatches.length === 0,
+    /** Consistency only: it says nothing about who wrote the log or what else happened. */
+    logLooksComplete: sessionEnd?.recordingComplete === true && !tornLastLine &&
+      Object.values(checks).every(value => typeof value !== 'number' || value === 0) &&
+      sessionEndMismatches.length === 0,
     sessionEnd: sessionEnd && {
       atMs: sessionEnd.atMs,
       result: sessionEnd.result,
@@ -422,15 +502,15 @@ export function buildReport(bytes: Uint8Array) {
       agents: sessionEnd.agents,
       unknownRefused: sessionEnd.unknownRefused,
     },
-    unattributedRefusals: tally(records.flatMap(record =>
-      record.type === 'refused' && record.agent === null ? [record.reason] : [])),
-    results: records.flatMap(record => (record.type === 'result' ? [record.result] : [])),
+    unattributedRefusals,
+    results,
+    /** Match numbers, as each tab counts them, seen running but with no result record. */
+    matchesWithoutResult: [...playedMatches].filter(match => !resultMatches.has(match)).sort((a, b) => a - b),
     agents,
     notMeasured: ['modelDecisionMs', 'pageToServerMs', 'serverMs'],
     limitations: LIMITATIONS,
   };
 }
-
 export const LIMITATIONS: readonly string[] = [
   'The log was written by another process and is not authenticated. This report checks its shape, not its truth.',
   '`replyToActMs` runs from the recorder handing an observation to an agent until the matching `act` request arrives. ' +
@@ -438,6 +518,10 @@ export const LIMITATIONS: readonly string[] = [
     'It is not model decision time, network latency or server latency.',
   '`callMs` is the recorder running its helper. For `act` it includes the lease playing out. It is not a latency.',
   'The action limit holds for one recorder instance. A restarted recorder counts from zero; other logs are not read.',
+  'Whether the configured limit was the intended one is not in the log. Compare two runs only when it is, the runs ' +
+    'share it and both agents made the same number of actions.',
+  'Each tab counts its own matches, and the recorder keeps one result for each match number. A reloaded tab can ' +
+    'repeat a number, and then a later result is not in the log.',
   'The recorder is not a security boundary. Anyone with a shell on this computer can drive the tabs directly, ' +
     'with `agentTab.mjs` or the unauthenticated loopback DevTools (CDP) port, past the limit.',
   'An outside-wrapper action is detected only from the page sequence number. A direct call the page refused, ' +
@@ -473,14 +557,23 @@ export function reportMarkdown(report: MatchReport): string {
     [label, ...AGENTS.map(name => pick(report.agents[name]))];
   const times = ({ count, min, median, max }: Spread) =>
     count ? `${cell(median)} (${cell(min)}�${cell(max)}, n=${count})` : '�';
+  const { quota } = report;
+  const yes = (value: boolean) => (value ? 'yes' : 'no');
   const lines = [
     '# Recorded agent match',
     '',
     `Input: ${report.input.bytes} bytes, SHA-256 \`${report.input.sha256}\`. Report version ${report.reportVersion}.`,
     '',
     report.logLooksComplete
-      ? 'The log has the shape of a complete recording. This does not verify what it says.'
+      ? 'The log is consistent with a complete recording. This does not verify that it is genuine.'
       : '**The log is incomplete or inconsistent: counts and times below may be short of what happened.**',
+    '',
+    '## Quota',
+    '',
+    `Configured: ${quota.configuredPerAgent} actions per agent (${quota.isRecorderDefault ? 'the' : 'not the'} ` +
+      `recorder default of ${DEFAULT_LIMIT}).`,
+    `Requested: ${AGENTS.map(name => `${name} ${quota.actionRequests[name]} of ${quota.configuredPerAgent}`).join(', ')}. ` +
+      `Same number: ${yes(quota.sameNumberOfActions)}. Both used all: ${yes(quota.bothUsedAll)}.`,
     '',
     '## Log checks',
     '',
@@ -525,6 +618,7 @@ export function reportMarkdown(report: MatchReport): string {
   }
   lines.push('', '## Match result', '');
   if (!report.results.length) lines.push('No result record. None is derived from other records.');
+  for (const match of report.matchesWithoutResult) lines.push(`Match ${match}: seen running, no result record.`, '');
   for (const result of report.results) {
     lines.push(
       `Match ${result.match}, tick ${cell(result.tick)}: winner ${cell(result.winner)}, ` +
