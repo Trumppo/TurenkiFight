@@ -60,7 +60,7 @@ import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHa
 import { StationEventPresentation } from './stationEvent';
 import { CombatFeedbackState } from './combatFeedback';
 import { effectsLevel } from './effectsSettings';
-import { drawSpecials, type SpecialDrawn } from './specialEffects';
+import { drawSpecials, SpecialCalloutPresentation, type CalloutShown, type SpecialDrawn } from './specialEffects';
 import { applyShake, shakeFor, type PunchReason, type ShakePlan } from './impactEffects';
 
 const PLAYER_IDS = Array.from({ length: MAX_PLAYERS }, (_, index) => `P${index + 1}`);
@@ -272,6 +272,7 @@ export class StationScene extends Phaser.Scene {
   private lastHazardFeedbackTick = -1;
   private readonly combatFeedback = new CombatFeedbackState();
   private combatFeedbackGraphics?: Phaser.GameObjects.Graphics;
+  private readonly specialCallouts = new SpecialCalloutPresentation();
 
   constructor(arenaSelection = resolveArenaSelection(window.location.search), mode: ModeId = 'score-brawl',
     audioPresentation?: AudioPresentation) {
@@ -382,6 +383,7 @@ export class StationScene extends Phaser.Scene {
       this.combatFeedbackGraphics?.destroy();
       this.combatFeedbackGraphics = undefined;
       this.combatFeedback.reset();
+      this.specialCallouts.reset();
       this.itemPresentation?.destroy();
       this.itemPresentation = undefined;
       this.arenaTelegraph?.destroy();
@@ -614,6 +616,7 @@ export class StationScene extends Phaser.Scene {
           if (this.matchStats) recordTick(this.matchStats, before, this.state);
         }
         this.combatFeedback.observe(this.state);
+        this.specialCallouts.observe(this.state);
         // Practice has no results and no end, so it keeps no history.
         if (!this.practice && (previousPhase === 'fighting' || this.state.phase === 'fighting' || this.state.phase === 'results')) {
           this.matchEvents.push(...this.state.events);
@@ -709,6 +712,7 @@ export class StationScene extends Phaser.Scene {
     this.previous.clear();
     this.hitFlash.clear();
     this.combatFeedback.reset();
+    this.specialCallouts.reset();
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
     // Clear the cue bridge's seen events and previous frame: the results cue
@@ -765,6 +769,7 @@ export class StationScene extends Phaser.Scene {
     this.previous.clear();
     this.hitFlash.clear();
     this.combatFeedback.reset();
+    this.specialCallouts.reset();
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
   }
@@ -965,6 +970,7 @@ export class StationScene extends Phaser.Scene {
     this.previous.clear();
     this.hitFlash.clear();
     this.combatFeedback.reset();
+    this.specialCallouts.reset();
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
     // What is held now started the practice; it does not act in it.
@@ -983,6 +989,7 @@ export class StationScene extends Phaser.Scene {
     this.previous.clear();
     this.hitFlash.clear();
     this.combatFeedback.reset();
+    this.specialCallouts.reset();
     this.lastDrawTick = undefined;
     this.lastHazardFeedbackTick = -1;
     this.audioBridge?.reset();
@@ -1461,6 +1468,16 @@ export class StationScene extends Phaser.Scene {
     this.specialDrawn = drawSpecials(this.specialGround, this.specialAir, this.state,
       fighter => localFighterMarkerPosition(fighter, fighter.id, sheetKoAnchor(this, this.characterFor(fighter.id))),
       reducedMotion, effectsLevel());
+    this.specialCallouts.observe(this.state);
+    this.specialCallouts.draw(this, this.state.fighters, {
+      tagOf: fighter => localFighterMarkerPosition(fighter, fighter.id, sheetKoAnchor(this, this.characterFor(fighter.id))),
+      own: id => !this.botSlots.has(id),
+    }, effectsLevel());
+  }
+
+  /** Read-only special move name diagnostics for browser checks. */
+  debugSpecialCallouts(): CalloutShown[] {
+    return this.specialCallouts.shown();
   }
 
   /** Read-only special move draw diagnostics for browser checks. */
