@@ -167,6 +167,7 @@ window.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', () => {
   pressed.clear();
+  // Ends a leased input only: an agent's autopilot plays on without focus.
   agent?.interrupt('blur');
 });
 

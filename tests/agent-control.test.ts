@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  AGENT_MAX_TICKS, AGENT_TIMEOUT_SLACK_MS, AgentControl, agentNameFrom, exposeAgentControl,
+  AGENT_MAX_TICKS, AGENT_TIMEOUT_SLACK_MS, AUTOPILOT_DEFAULT_VALID_TICKS, AUTOPILOT_MAX_SNAPSHOT_AGE_MS,
+  AUTOPILOT_MAX_VALID_TICKS, AgentControl, agentNameFrom, exposeAgentControl, type AgentMatchReport,
 } from '../src/game/agent/agentControl';
+import * as autopilot from '../src/game/agent/autopilot';
 import type { AgentSource } from '../src/game/agent/observation';
 import type { BrowserSocketHandlers } from '../src/game/networking/browserWsAdapter';
 import { OnlineMatchController } from '../src/game/networking/onlineMatchController';
@@ -326,7 +328,7 @@ describe('agent observation', () => {
     exposeAgentControl(target, control, () => 'online-ready');
     const api = target.__turenkiAgent!;
     expect(Object.isFrozen(api)).toBe(true);
-    expect(Object.keys(api)).toEqual(['version', 'observe', 'act', 'release', 'pressStart']);
+    expect(Object.keys(api)).toEqual(['version', 'observe', 'act', 'auto', 'report', 'release', 'pressStart']);
     expect((api.pressStart as (agent: string) => unknown)('beta')).toEqual({ ok: false, reason: 'wrong-agent' });
     expect((api.pressStart as (agent: string) => unknown)('alpha')).toEqual({ ok: true, pressed: 'online-ready' });
   });
@@ -334,5 +336,218 @@ describe('agent observation', () => {
   it('accepts short plain agent names only', () => {
     expect(agentNameFrom('alpha-1')).toBe('alpha-1');
     for (const name of [null, '', 'a b', 'x'.repeat(33)]) expect(agentNameFrom(name)).toBeNull();
+  });
+});
+
+describe('agent autopilot', () => {
+  function pilot(intent?: string, more: object = {}) {
+    const made = setup();
+    const start = () => {
+      const seen = made.control.observe('alpha');
+      if (!seen.ok) throw new Error('observe refused');
+      return made.control.auto('alpha',
+        { seq: seen.seq, match: seen.match, basedOnTick: seen.tick, ...(intent ? { intent } : {}), ...more });
+    };
+    const report = (): AgentMatchReport => {
+      const reply = made.control.reportFor('alpha');
+      if (!reply.ok) throw new Error('report refused');
+      const last = reply.matches[reply.matches.length - 1]!;
+      expect(Object.values(last.frames).reduce((a, b) => a + b)).toBe(last.sent);
+      expect(Object.values(last.neutral).reduce((a, b) => a + b)).toBe(last.frames['neutral-failsafe']);
+      return last;
+    };
+    return { ...made, start, report };
+  }
+  const acting = (frame: object) => Object.values(frame).some(value => value === true || value === 1 || value === -1);
+
+  it('plays from one start, under the intent until it expires and then as the default', () => {
+    const { state, start, frames, report } = pilot('attack');
+    expect(start()).toEqual({
+      ok: true, intent: 'attack', source: 'model', tick: 1000, expiresAtTick: 1000 + AUTOPILOT_DEFAULT_VALID_TICKS,
+    });
+    expect(frames(30).some(acting)).toBe(true);
+    state.tick += AUTOPILOT_DEFAULT_VALID_TICKS - 1;
+    frames(1);
+    state.tick += 1;
+    frames(4);
+    expect(report()).toMatchObject({ sent: 35, frames: { 'policy-model-intent': 31, 'policy-default': 4 }, errors: 0 });
+    expect(report().changes).toEqual([
+      { tick: 1000, kind: 'on', intent: 'attack', source: 'model' },
+      { tick: 1600, kind: 'expired', intent: 'balanced', source: 'default' },
+    ]);
+  });
+
+  it('is the default without an intent, and a new intent replaces the old', () => {
+    const { control, start, frames, report } = pilot();
+    expect(start()).toMatchObject({ ok: true, intent: 'balanced', source: 'default', expiresAtTick: null });
+    frames(2);
+    const seen = control.observe('alpha');
+    if (!seen.ok) throw new Error('observe refused');
+    expect(control.auto('alpha', { seq: seen.seq, match: 1, basedOnTick: 1000, intent: 'evade', validTicks: 60 }))
+      .toMatchObject({ ok: true, expiresAtTick: 1060 });
+    expect(control.observe('alpha')).toMatchObject({ autopilot: { intent: 'evade', source: 'model' } });
+    frames(3);
+    expect(report()).toMatchObject({ frames: { 'policy-default': 2, 'policy-model-intent': 3 } });
+    expect(report().changes.map(change => change.kind)).toEqual(['on', 'intent']);
+  });
+
+  it('yields to a lease and takes over again after it, also after a blur', async () => {
+    const { control, command, start, frames, report } = pilot('attack');
+    start();
+    frames(2);
+    void control.act('alpha', command({ moveY: -1 }));
+    expect(frames(3)).toEqual(Array(3).fill({ ...neutral, moveY: -1 }));
+    frames(2);
+    const cut = control.act('alpha', command({ moveY: 1 }, { ticks: 60 }));
+    frames(1);
+    control.interrupt('blur');
+    await expect(cut).resolves.toMatchObject({ outcome: 'blur' });
+    frames(2);
+    expect(report()).toMatchObject({ frames: { 'model-act': 4, 'policy-model-intent': 6, 'neutral-failsafe': 0 } });
+    expect(control.observe('alpha')).toMatchObject({ autopilot: { intent: 'attack' } });
+  });
+
+  it('releases a held button before the policy presses it again, and tells the policy what was sent', () => {
+    const { control, command, start, frames } = pilot('attack');
+    const spy = vi.spyOn(autopilot, 'autopilotInput').mockReturnValue({
+      ok: true, seed: 1, personality: 'brawler', input: { playerId: 'P1', moveX: 1, moveY: 0, jump: false, punch: true },
+    });
+    void control.act('alpha', command({ punch: true }, { ticks: 1 }));
+    start();
+    expect(frames(4).map(frame => [frame.moveX, frame.punch])).toEqual([[0, true], [1, false], [1, true], [1, false]]);
+    expect(spy.mock.calls.map(([request]) => request.sentButtons)).toEqual([['punch'], [], ['punch']]);
+    spy.mockRestore();
+  });
+
+  it.each([
+    ['a snapshot too old', 'stale-snapshot', (made: ReturnType<typeof setup>) => { made.link.age = AUTOPILOT_MAX_SNAPSHOT_AGE_MS + 1; }],
+    ['an unmeasured age', 'stale-snapshot', (made: ReturnType<typeof setup>) => { made.link.age = null; }],
+    ['an age that is no number', 'stale-snapshot', (made: ReturnType<typeof setup>) => { made.link.age = NaN; }],
+    ['a countdown', 'not-fighting', (made: ReturnType<typeof setup>) => { made.state.phase = 'countdown'; }],
+    ['results', 'not-fighting', (made: ReturnType<typeof setup>) => { made.state.phase = 'results'; }],
+  ] as const)('sends neutral on %s, and plays on afterwards', (_name, reason, spoil) => {
+    const made = pilot('attack');
+    made.start();
+    spoil(made);
+    expect(made.frames(3)).toEqual(Array(3).fill(neutral));
+    expect(made.report()).toMatchObject({ frames: { 'neutral-failsafe': 3 }, neutral: { [reason]: 3 } });
+    made.link.age = AUTOPILOT_MAX_SNAPSHOT_AGE_MS;
+    made.state.phase = 'fighting';
+    made.frames(1);
+    expect(made.report().frames['policy-model-intent']).toBe(1);
+  });
+
+  it('sends neutral and counts an exception of the policy, or a slot it cannot play', () => {
+    const made = pilot('attack');
+    made.start();
+    const spy = vi.spyOn(autopilot, 'autopilotInput').mockImplementation(() => { throw new Error('boom'); });
+    expect(made.frames(2)).toEqual([neutral, neutral]);
+    spy.mockReturnValue({ ok: false, reason: 'no-seed' });
+    expect(made.frames(1)).toEqual([neutral]);
+    spy.mockRestore();
+    expect(made.report()).toMatchObject({ errors: 2, neutral: { error: 2, 'policy-refused': 1 } });
+  });
+
+  it.each([['ended', 'match-over'], ['closed', 'disconnected'], ['joined', 'disconnected'], [null, 'released']])(
+    'turns off on %s and needs a new start for the next match', (status, reason) => {
+      const { control, link, start, frames, report } = pilot('attack');
+      start();
+      frames(2);
+      if (status === null) control.release('alpha');
+      else {
+        link.state = status;
+        control.statusChanged();
+      }
+      expect(control.observe('alpha')).toMatchObject({ autopilot: null });
+      expect(report().changes.at(-1)).toMatchObject({ kind: 'off', reason, tick: 1000 });
+      if (status !== null) {
+        link.state = 'running';
+        control.statusChanged();
+      }
+      expect(frames(2)).toEqual([neutral, neutral]);
+      expect(report().neutral.idle).toBe(2);
+    });
+
+  it.each([
+    ['another agent', 'wrong-agent', {}],
+    ['an unknown intent', 'invalid', { intent: 'win' }],
+    ['an unknown key', 'invalid', { input: { punch: true } }],
+    ['a validity too long', 'invalid', { validTicks: AUTOPILOT_MAX_VALID_TICKS + 1 }],
+    ['a used sequence number', 'duplicate-seq', { seq: 0.5 + 0.5 }],
+    ['another match', 'wrong-match', { match: 2 }],
+  ])('refuses %s', (name, reason, more) => {
+    const { control, command } = pilot();
+    void control.act('alpha', command({}));
+    const { input: _input, ticks: _ticks, ...header } = command({});
+    expect(control.auto(name === 'another agent' ? 'beta' : 'alpha', { ...header, ...more })).toEqual({ ok: false, reason });
+    expect(control.observe('alpha')).toMatchObject({ autopilot: null });
+    control.interrupt('released');
+  });
+
+  it('plays a real match from one start to its end, counting every frame the controller sends', () => {
+    let clock = 1000;
+    let handlers!: BrowserSocketHandlers;
+    let server!: AuthoritativeWsSession;
+    let agent: AgentControl | null = null;
+    let inputs = 0;
+    // A pong must arrive after the ping call returns, as over a socket, or it answers nothing.
+    const pongs: string[] = [];
+    const controller = new OnlineMatchController({
+      now: () => clock,
+      onStatus: () => agent?.statusChanged(),
+      socketFactory: (_address, socketHandlers) => {
+        handlers = socketHandlers;
+        server = new AuthoritativeWsSession({
+          playerIds: ['P1', 'P2'],
+          onOutgoing: (_target, message) => {
+            const data = encodeWsServerMessage(message);
+            if (message.kind === 'pong') pongs.push(data);
+            else handlers.onMessage(data);
+          },
+        });
+        return {
+          send: data => {
+            if ((JSON.parse(data) as { kind?: string }).kind === 'input') inputs += 1;
+            server.handleMessage('c', data);
+          },
+          close: () => undefined,
+        };
+      },
+    });
+    agent = new AgentControl('alpha', controller);
+    controller.setInputReader(() => agent!.input());
+    controller.connect({
+      url: 'ws://127.0.0.1:1', playerId: 'P1',
+      roomConfig: { mode: 'score-brawl', arena: 'station', playerCount: 2, durationMinutes: 1, botCount: 1 },
+    });
+    server.addConnection('c', { events: true });
+    handlers.onOpen();
+    expect(server.beginMatch()).toBe(true);
+    const step = () => {
+      clock += 1000 / 60;
+      // The ping and input timers: without answered pings the controller stops at its input window.
+      vi.advanceTimersByTime(1000 / 60);
+      server.stepOnce();
+      for (const data of pongs.splice(0)) handlers.onMessage(data);
+    };
+    const seen = () => {
+      const reply = agent!.observe('alpha');
+      if (!reply.ok) throw new Error('observe refused');
+      return reply;
+    };
+    while (seen().tick === null) step();
+    expect(agent.auto('alpha', { seq: seen().seq, match: seen().match, basedOnTick: seen().tick }))
+      .toMatchObject({ ok: true });
+    while (server.phase === 'running') step();
+    const reply = agent.reportFor('alpha');
+    if (!reply.ok) throw new Error('report refused');
+    const [report] = reply.matches;
+    expect(reply.matches).toHaveLength(1);
+    expect(report!.sent).toBe(inputs);
+    expect(Object.values(report!.frames).reduce((a, b) => a + b)).toBe(inputs);
+    expect(report!.frames['policy-default']).toBeGreaterThan(3000);
+    expect(report!.errors).toBe(0);
+    expect(report!.changes.map(change => change.kind)).toEqual(['on', 'off']);
+    controller.disconnect();
   });
 });

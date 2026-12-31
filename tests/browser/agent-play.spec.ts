@@ -304,6 +304,48 @@ test('a real tab switch ends the lease of the tab left behind, which can still a
   }
 });
 
+test('the autopilot plays on in the tab left behind, until the match ends', async ({ baseURL }) => {
+  test.setTimeout(150_000);
+  const server = await match();
+  const port = await freePort();
+  let shared: ChildProcess | null = null;
+  try {
+    shared = await sharedBrowser(port);
+    const { alpha, beta } = await startFight(server, port, `${baseURL}/online.html`);
+    await alpha.activate();
+    await expect.poll(alpha.focus).toEqual({ focused: true, visibility: 'visible' });
+
+    expect(await alpha.evaluate(`(() => {
+      const api = window.__turenkiAgent, seen = api.observe('alpha');
+      return api.auto('alpha', { seq: seen.seq, match: seen.match, basedOnTick: seen.tick, intent: 'attack' });
+    })()`)).toMatchObject({ ok: true, intent: 'attack', source: 'model' });
+    await beta.activate();
+    await expect.poll(async () => (await alpha.focus()).focused).toBe(false);
+
+    type Report = { matches: Array<{ sent: number; frames: Record<string, number>; errors: number;
+      changes: Array<{ kind: string; reason?: string }> }> };
+    const report = async () => (await alpha.evaluate<Report>(`window.__turenkiAgent.report('alpha')`)).matches[0]!;
+    const before = await report();
+    const start = x(server, 'P1');
+    await expect.poll(() => x(server, 'P1')).not.toBe(start);
+    // Past the validity of the intent: the default takes over.
+    await ticks(server, 620);
+    await expect.poll(async () => (await report()).frames['policy-default']).toBeGreaterThan(0);
+    expect((await report()).frames['policy-model-intent']).toBeGreaterThan(before.frames['policy-model-intent']!);
+
+    endMatch(server);
+    await expect.poll(async () => (await alpha.observe()).connection, LINK).toBe('ended');
+    const last = await report();
+    expect(last.errors).toBe(0);
+    expect(Object.values(last.frames).reduce((a, b) => a + b)).toBe(last.sent);
+    expect(last.changes.map(change => change.kind)).toEqual(['on', 'expired', 'off']);
+    expect(last.changes.at(-1)).toMatchObject({ reason: 'match-over' });
+  } finally {
+    await closeBrowser(port, shared);
+    await server.close();
+  }
+});
+
 test('a guest whose host leaves mid-fight is told its observation is frozen', async ({ baseURL }) => {
   test.setTimeout(150_000);
   const server = await match();
@@ -395,7 +437,7 @@ test('the agent interface is off without ?agent and absent from a production bui
     const scripts = await Promise.all(assets.filter(name => name.endsWith('.js'))
       .map(name => readFile(join(output, 'assets', name), 'utf8')));
     expect(scripts.length).toBeGreaterThan(0);
-    for (const script of scripts) expect(script).not.toMatch(/__turenkiAgent|duplicate-seq|rejoin\.agent/);
+    for (const script of scripts) expect(script).not.toMatch(/__turenkiAgent|duplicate-seq|rejoin\.agent|policy-model-intent|neutral-failsafe/);
 
     server = await startLanHost(output, { host: '127.0.0.1', port: 0 });
     await page.goto(`http://127.0.0.1:${server.port}/online.html?agent=alpha`);
