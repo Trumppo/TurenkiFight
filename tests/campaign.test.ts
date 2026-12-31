@@ -95,7 +95,7 @@ describe('campaign progression', () => {
       const won = record(campaign, 'win');
       expect(won.outcome, `stage ${index}`).toBe('win');
       expect(won.campaign).toMatchObject({ stage: index + 1, retries: 0, played: index + 1 });
-      const lost = record(campaign, 'loss');
+      const lost = record(atStage(index), 'loss');
       expect(lost.outcome, `stage ${index}`).toBe('loss');
       expect(lost.campaign).toMatchObject({ stage: index, retries: 1, played: index + 1 });
     }
@@ -149,12 +149,16 @@ describe('campaign progression', () => {
   });
 
   it('is deterministic and mutates nothing', () => {
-    const campaign = atStage(1);
-    const match = campaignMatch(campaign)!;
-    const finished = result(match, 'win');
-    const before = JSON.stringify([campaign, match, finished]);
-    expect(recordCampaignMatch(campaign, match, finished)).toEqual(recordCampaignMatch(campaign, match, finished));
-    expect(JSON.stringify([campaign, match, finished])).toBe(before);
+    const run = () => {
+      const campaign = atStage(1);
+      const match = campaignMatch(campaign)!;
+      const finished = result(match, 'win');
+      const before = JSON.stringify([campaign, match, finished]);
+      const recorded = recordCampaignMatch(campaign, match, finished);
+      expect(JSON.stringify([campaign, match, finished])).toBe(before);
+      return recorded;
+    };
+    expect(run()).toEqual(run());
   });
 });
 
@@ -167,6 +171,56 @@ describe('campaign refuses results that are not its own', () => {
       const next = recordCampaignMatch(campaign, match, result(match, wanted)).campaign;
       expect(() => recordCampaignMatch(next, match, finished)).toThrow('current campaign match');
     }
+  });
+
+  it('refuses the same campaign, token and state reported again', () => {
+    const campaign = newCampaign();
+    const match = campaignMatch(campaign)!;
+    const won = result(match, 'win');
+    const current = recordCampaignMatch(campaign, match, won).campaign;
+    expect(current.stage).toBe(1);
+    for (const finished of [won, result(match, 'win'), result(match, 'loss')]) {
+      expect(() => recordCampaignMatch(campaign, match, finished)).toThrow('already recorded');
+    }
+    // Asking for the old value's match again does not reopen it.
+    expect(campaignMatch(campaign)).toBe(match);
+    expect(() => recordCampaignMatch(campaign, campaignMatch(campaign)!, won)).toThrow('already recorded');
+  });
+
+  it('gives a late callback nothing to put over the current campaign', () => {
+    let current = newCampaign();
+    const old = current;
+    const match = campaignMatch(old)!;
+    const finished = result(match, 'loss');
+    // What a UI callback holding these three would do, whenever it runs.
+    const callback = () => { current = recordCampaignMatch(old, match, finished).campaign; };
+    callback();
+    current = record(current, 'win').campaign;
+    current = record(current, 'win').campaign;
+    const newest = current;
+    expect(callback).toThrow('already recorded');
+    expect(current).toBe(newest);
+    expect(current).toMatchObject({ stage: 2, played: 3 });
+    expect(record(current, 'win').campaign.stage).toBe(3);
+  });
+
+  it('cannot know that the caller abandoned a campaign that has no result yet', () => {
+    const abandoned = newCampaign();
+    const match = campaignMatch(abandoned)!;
+    const current = newCampaign();
+    // The caller has to compare: `abandoned !== current`, so this must not be applied.
+    expect(recordCampaignMatch(abandoned, match, result(match, 'win')).campaign.stage).toBe(1);
+    expect(current).toMatchObject({ stage: 0, played: 0 });
+    expect(record(current, 'loss').campaign).toMatchObject({ stage: 0, played: 1 });
+  });
+
+  it('does not use the campaign value up on a refused report', () => {
+    const campaign = newCampaign();
+    const match = campaignMatch(campaign)!;
+    expect(() => recordCampaignMatch(campaign, match, createState(match.setup))).toThrow('not ended');
+    expect(() => recordCampaignMatch(campaign, { ...match }, result(match, 'win'))).toThrow('current campaign match');
+    expect(() => recordCampaignMatch(campaign, match, otherMatch(match, { durationMinutes: 1 }))).toThrow('stage clock');
+    expect(recordCampaignMatch(campaign, match, result(match, 'win')).campaign.stage).toBe(1);
   });
 
   it('refuses a match of another stage', () => {
@@ -310,12 +364,13 @@ describe('campaign played by bots', () => {
       const match = campaignMatch(campaign)!;
       const finished = play(match, 1);
       expect(finished.phase, match.stageId).toBe('results');
-      const recorded = recordCampaignMatch(campaign, match, finished);
-      expect(recorded.campaign.stage, match.stageId).toBe(index + (recorded.outcome === 'win' ? 1 : 0));
-      expect(recordCampaignMatch(campaign, match, play(match, 1))).toEqual(recorded);
       // The clock check holds for real matches: another length is refused.
       const short = play({ ...match, setup: { ...match.setup, durationMinutes: 1 } }, 1);
       expect(() => recordCampaignMatch(campaign, match, short), match.stageId).toThrow('stage clock');
+      const recorded = recordCampaignMatch(campaign, match, finished);
+      expect(recorded.campaign.stage, match.stageId).toBe(index + (recorded.outcome === 'win' ? 1 : 0));
+      const again = atStage(index);
+      expect(recordCampaignMatch(again, campaignMatch(again)!, play(match, 1))).toEqual(recorded);
     }
   }, 60_000);
 });

@@ -39,14 +39,30 @@ let state = createState({ ...match.setup });     // add archetypes/specials for 
 `match` is also the token the result is reported with. Keep the object itself, and the campaign value it was issued
 for, until the result is recorded.
 
+## One result per campaign value
+
+A campaign value takes exactly one result. A second report from the same value throws, even with the same token and
+state, and a refused report does not use the value up. So a value never has two successors, and a late callback that
+still holds an old one gets no state it could put over a newer one. Keep the returned campaign: the old value cannot
+produce it again.
+
+This was chosen over returning the same next campaign again (idempotent), which would have handed a late callback an
+outdated state and left the check to a UI that does not exist yet. The cost is that the module remembers, in memory,
+which values are used, so `recordCampaignMatch` is deterministic but not a pure function of its arguments.
+
+**A UI must still check that the value it reports from is its current campaign** (`campaign !== current`: drop the
+result). The module cannot know that a campaign with no result yet was abandoned, for instance by starting over: a
+late report for it is accepted and returns a state of the abandoned campaign.
+
 The module keeps no seed. For different bot play on a retry, pass `matchBotSeed(seed, match.number)` to the bots.
 
 ## What a result is checked against
 
 `recordCampaignMatch` throws, and changes nothing, when:
 
-- the token is not the object issued for this campaign value: a second report, an earlier attempt, another or
-  restarted campaign, a copy, or a rewritten setup;
+- a result is already recorded from this campaign value;
+- the token is not the object issued for this campaign value: an earlier attempt's, another or restarted campaign's,
+  a copy, or a rewritten setup;
 - the match has not ended (`MatchEnded` is needed; `step` drops events on the next tick, so a caller that records
   later passes the events it collected);
 - the state's mode, arena, roster, teams, bot skill, items or arena events differ from the stage;
@@ -62,7 +78,8 @@ against a hostile or badly broken caller:
 
 - The state and events are caller-supplied. Nothing ties them to the token: the finished state of another match
   with the same setup and length is accepted, and a state can be edited or built by hand.
-- A campaign value written by hand, for instance at the last stage, is not detected.
+- A campaign value written by hand, for instance at the last stage, is not detected. A copy of a value is a new
+  value, with its own token and its own one result.
 - Tokens live in memory. After a serialised campaign is restored, ask `campaignMatch` again and play the match
   from the start. Saving is not part of this prototype.
 

@@ -74,6 +74,8 @@ export type CampaignMatch = {
 
 /** Tokens by campaign value. In memory only: no randomness, nothing to save. */
 const issued = new WeakMap<CampaignState, CampaignMatch>();
+/** Campaign values whose result is in. Each has at most one successor. */
+const recorded = new WeakSet<CampaignState>();
 
 export type CampaignOutcome = 'win' | 'loss' | 'draw';
 
@@ -170,6 +172,10 @@ function hasStageClock(stage: CampaignStage, finished: GameState, end: GameEvent
  * one, a match that has not ended and a state that does not fit the stage are
  * refused with an error and change nothing.
  *
+ * A campaign value takes one result. Reporting it again throws, also with the
+ * same token and state, so a late callback that still holds an old value gets
+ * no state it could put over a newer one. A refused report does not use it up.
+ *
  * This guards against a caller's mistakes, not a hostile caller: the state and
  * events are whatever the caller supplies, and nothing proves they came from
  * the match the token was issued for.
@@ -179,6 +185,7 @@ export function recordCampaignMatch(
 ): { campaign: CampaignState; outcome: CampaignOutcome } {
   const stage = campaign.stages[campaign.stage];
   if (!stage) throw new Error('The campaign is already completed');
+  if (recorded.has(campaign)) throw new Error('A result is already recorded for this campaign value');
   if (match !== issued.get(campaign)) {
     throw new Error('Result is not for the current campaign match');
   }
@@ -190,6 +197,7 @@ export function recordCampaignMatch(
   const side = matchWinnerSide(stage.mode, end.reason ?? 'time', rankedWinner(rankMatch(finished, events), events));
   const outcome: CampaignOutcome = side === null ? 'draw'
     : side === CAMPAIGN_PLAYER || side === 'players' ? 'win' : 'loss';
+  recorded.add(campaign);
   return {
     outcome,
     campaign: Object.freeze({
