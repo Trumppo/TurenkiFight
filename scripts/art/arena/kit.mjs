@@ -407,6 +407,28 @@ function bench(img, { x, y, w, h }) {
   for (const at of [x + 3, x + w - 6]) img.rect(at, y + 3, 3, h - 3, '#47414f');
 }
 
+/**
+ * A round tank: a shaded cylinder, lit from the upper left, with a domed top and a
+ * ring every seven pixels. `box` is the body's width and its full height.
+ */
+function silo(img, { x, y, w, h }, { colour = '#8e9198' }) {
+  const r = w / 2, ry = Math.round(r * 0.9), bodyTop = y + ry;
+  const factor = px => {
+    const u = (px - x + 0.5) / w;
+    return 0.66 + 0.46 * Math.sin(Math.PI * u) + (u < 0.16 ? 0.06 : 0);
+  };
+  fillWith(img, [[x, bodyTop], [x + w, bodyTop], [x + w, y + h], [x, y + h]],
+    (px, py) => shade(colour, factor(px) * (py % 7 === 6 ? 0.9 : 1)));
+  const dome = [];
+  for (let a = 0; a <= 16; a++) {
+    const t = Math.PI * a / 16;
+    dome.push([x + r - Math.cos(t) * r, bodyTop - Math.sin(t) * ry]);
+  }
+  fillWith(img, dome, px => shade(colour, factor(px) * 1.1));
+  img.rect(x + w - 3, bodyTop, 1, h - ry, PALETTE.ink, 0.35);
+  img.rect(x - 1, y + h, w + 2, 2, PALETTE.ink, 0.6);
+}
+
 /** Draw one traced object. `points` are already in art coordinates. */
 function drawObject(img, kind, points, props, rnd) {
   const box = bounds(points);
@@ -428,6 +450,7 @@ function drawObject(img, kind, points, props, rnd) {
     case 'bikes': return bikes(img, box, rnd);
     case 'hoop': return hoop(img, box);
     case 'bench': return bench(img, box);
+    case 'silo': return silo(img, box, props);
     case 'roof': return roof(img, points, props);
     case 'window': return window_(img, box, props);
     case 'door': return door(img, box);

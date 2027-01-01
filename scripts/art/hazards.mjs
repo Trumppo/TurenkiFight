@@ -271,24 +271,56 @@ export function renderRush(frame) {
   return outline(img);
 }
 
-// --- Beet wagons (placeholder) ------------------------------------------------
+// --- Beet wagons ------------------------------------------------------------------
+// A shunting engine leads, nose to the left, and three open wagons follow it loaded
+// with sugar beet. Drawn facing left; the wheels sit on the bottom row.
 export const BEET_WIDTH = 576;
 export const BEET_HEIGHT = 56;
 
+const ENGINE = '#b8863a', ENGINE_DARK = '#5e4420', STEEL = '#5d5868', STEEL_DARK = '#3f3a48', IRON = '#2f2a36';
+const BEET = ['#e2d3ae', '#cdb892', '#b59d74'], LEAF = '#5f7d4c';
+
+function engine(img, x) {
+  // Bonnet with a grille at the nose, cab behind it, white stripe along the side.
+  img.poly([[x, 32], [x + 8, 26], [x + 58, 26], [x + 58, 48], [x, 48]], ENGINE);
+  img.rect(x + 9, 30, 9, 14, ENGINE_DARK);
+  for (let i = 0; i < 3; i++) img.rect(x + 11 + i * 3, 31, 1, 12, '#8a6230');
+  img.rect(x + 58, 10, 54, 38, ENGINE);
+  img.rect(x + 54, 8, 62, 4, ENGINE_DARK);
+  img.rect(x + 64, 16, 42, 10, '#8fb4c9');
+  img.rect(x + 64, 16, 42, 1, ENGINE_DARK);
+  img.rect(x + 74, 16, 1, 10, ENGINE_DARK);
+  img.rect(x, 37, 112, 2, '#f1e3b8');
+  img.rect(x - 4, 38, 4, 4, IRON);
+  img.rect(x, 46, 114, 6, IRON);
+  for (const wx of [x + 20, x + 44, x + 92, x + 106]) disc(img, wx, 48, 6, IRON);
+  for (const wx of [x + 20, x + 44, x + 92, x + 106]) disc(img, wx, 48, 3, '#7d7889');
+}
+
+function beetWagon(img, left) {
+  const width = 138;
+  img.rect(left, 30, width, 20, STEEL);
+  img.rect(left, 30, width, 2, STEEL_DARK);
+  for (let x = left + 12; x < left + width - 4; x += 12) img.rect(x, 32, 1, 18, STEEL_DARK);
+  // Beet heaped above the rim: tan roots with a few leaves poking out.
+  for (let x = left + 6; x < left + width - 4; x += 9) {
+    const shade = BEET[(x * 7 + left) % BEET.length];
+    const step = (x - left) / 9;
+    // Every other root sits a pixel higher, so the heap does not read as a fringe.
+    const cy = step % 2 ? 27 : 25;
+    disc(img, x, cy, 6, shade);
+    if (step % 3 === 0) img.rect(x - 1, cy - 8, 3, 3, LEAF);
+    if (step % 4 === 1) img.put(x + 2, cy - 9, LEAF);
+  }
+  for (const wx of [left + 20, left + 118]) disc(img, wx, 48, 6, IRON);
+  for (const wx of [left + 20, left + 118]) disc(img, wx, 48, 3, '#7d7889');
+  img.rect(left + width, 40, 4, 3, IRON);
+}
+
 export function renderBeetWagons() {
   const img = new Img(BEET_WIDTH, BEET_HEIGHT);
-  const wheel = x => disc(img, x, BEET_HEIGHT - 8, 6, '#3a3640');
-  // The engine leads.
-  img.rect(8, 22, 100, 24, '#5d6b4f');
-  img.rect(70, 6, 38, 16, '#5d6b4f');
-  img.rect(20, 10, 10, 12, '#3a3640');
-  for (const x of [22, 52, 92]) wheel(x);
-  for (const left of [120, 272, 424]) {
-    for (let x = left + 10; x < left + 134; x += 12) disc(img, x, 20, 8, '#b9a67c');
-    img.rect(left, 22, 144, 24, '#7a4a32');
-    img.rect(left - 12, 38, 12, 4, '#3a3640');
-    for (const x of [left + 20, left + 124]) wheel(x);
-  }
+  engine(img, 4);
+  for (const left of [124, 270, 416]) beetWagon(img, left);
   return outline(img);
 }
 

@@ -20,7 +20,7 @@ export const FIGHTER_MARKER_FLOORS = {
   meskuRetro: 0x666a64,
   tyovaentaloRetro: 0x7b7784,
   kouluRetro: 0x7b7784,
-  sokeritehdasRetro: 0x7b7784,
+  sokeritehdasRetro: 0x847a73,
 } as const;
 
 const rgb = (color: number): [number, number, number] => [

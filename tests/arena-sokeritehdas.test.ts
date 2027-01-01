@@ -1,6 +1,7 @@
 /**
  * ARENA-SOKERITEHDAS: the sugar factory's rules and its shunting wagons.
- * The art is a placeholder. See docs/ARENA_SOKERITEHDAS.md.
+ * The art is a hand-placed redraw; its own checks are in arena-sokeritehdas-art.test.ts.
+ * See docs/ARENA_SOKERITEHDAS.md.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

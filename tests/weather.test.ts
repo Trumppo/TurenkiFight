@@ -59,9 +59,9 @@ describe('arena weather setting', () => {
 });
 
 describe('outdoor flag of the arena manifests', () => {
-  it('marks the station, Mesku, the workers hall and the schoolyard outdoor and K-kauppa indoor', () => {
+  it('marks the station, Mesku, the workers hall, the schoolyard and the sugar factory outdoor and K-kauppa indoor', () => {
     const outdoor = Object.fromEntries(Object.entries(ARENA_MANIFESTS).map(([id, manifest]) => [id, manifest.outdoor]));
-    expect(outdoor).toEqual({ station: true, mesku: true, kkauppa: false, tyovaentalo: true, koulu: true });
+    expect(outdoor).toEqual({ station: true, mesku: true, kkauppa: false, tyovaentalo: true, koulu: true, sokeritehdas: true });
   });
 
   it('requires a boolean outdoor flag on every arena', () => {

@@ -98,11 +98,12 @@ export const ARENA_MANIFESTS = {
   },
   sokeritehdas: {
     id: 'sokeritehdas',
+    outdoor: true,
     displayName: 'Turengin sokeritehdas',
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 640, height: 360 },
     variants: {
-      // Placeholder until the art is drawn; see docs/ARENA_SOKERITEHDAS.md.
+      // Hand-placed redraw, no photograph traced; see docs/ARENA_SOKERITEHDAS.md.
       retro: { backdropPath: 'assets/sokeritehdas/backdrop.png' },
     },
     layers: [],
