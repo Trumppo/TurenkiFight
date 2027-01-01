@@ -1,39 +1,36 @@
-# Turengin työväentalo (Turenki Workers' House)
+# Turengin työväentalo (Turenki Workers' House), winter
 
-Arena pipeline pilot (`ART-ARENA-PIPELINE`), playable as an arena since `ARENA-TYOVAENTALO`.
-
-| File | What it is |
-| --- | --- |
-| `photo.jpg` | 1280 px copy of the reference photograph |
-| `layout.tmj` | Tiled map: the photo as an image layer, traced outlines as objects |
-
-## Source and licence
-
-"[Turengin työväentalo.jpg](https://commons.wikimedia.org/wiki/File:Turengin_ty%C3%B6v%C3%A4entalo.jpg)"
-by **Vihruli**, 2022-08-30, Wikimedia Commons,
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `photo.jpg` is downscaled, otherwise unchanged.
-
-The traced layout and the rendered images made from it are adaptations of that photograph and are
-also **CC BY-SA 4.0**, not CC0 like the rest of the project's art.
-
-## Observations
-
-* Falu-red horizontal boarding, black sheet roof, white verges, corner boards and window frames.
-* Three gables: a recessed left wing with its own porch, a middle gable and a right gable.
-* Name lettering `TURENGIN TYÖVÄENTALO` on the left wing. In the art it is enlarged into a sign board
-  so that it can be read at 640x360.
-* The asphalt yard in front is a natural walkable area.
-
-## Editing the trace
-
-Open `layout.tmj` in [Tiled](https://www.mapeditor.org/) (free). Move or add objects; an object's
-**Class/Type** picks the material. Map properties `xMap` and `yMap` are `photo:art` control points.
-Then:
+`layout.tmj` renders `public/assets/tyovaentalo/backdrop.png`:
 
 ```bash
 node scripts/art/arena/build.mjs docs/visual/references/turenki-tyovaentalo/layout.tmj public/assets/tyovaentalo
 node scripts/art/arena/check.mjs public/assets/tyovaentalo/backdrop.png
 ```
 
-The layout follows Tiled's JSON format but has not yet been opened in the Tiled application itself
-(Tiled is not installed on the machine that made it).
+## What the art shows (TURENKI-ARENAS-2)
+
+The house is a hand-placed winter redraw, following the owner's winter photo of the red wooden house:
+
+- red horizontal boarding, with two steep gables in sequence: the left wing with the name lettering on its
+  face, and the right wing with its attic window;
+- white verges, corner boards and window frames; three-pane window on the left, two-by-two windows on the right;
+- a lower middle section with a snowy porch roof and brown double doors;
+- snow on all the roofs, on the sills, and on the yard, with a cleared path to the door;
+- a grey overcast sky and snow-laden spruces behind.
+
+The name `TURENGIN TYÖVÄENTALO` is plain lettering painted on the wall, not a logo.
+
+## Licence
+
+No photograph is in this folder or in the art, and the game shows no photo credit. The earlier photo copy
+and its credit were removed with the owner's approval (2027-01-01). These files are still based on that
+earlier photograph and stay CC BY-SA 4.0, credited to Vihruli (see `docs/visual/arena-pipeline/ATTRIBUTION.md`):
+
+- `docs/visual/arena-pipeline/trace-over-photo.jpg`, `method-comparison.png`, `before-after-ingame.png`;
+- the in-game captures `docs/screenshots/team-marks/local-arena-tyovaentalo.png` and
+  `docs/art/body-throw/in-game-tyovaentalo.png`.
+
+## Editing
+
+Coordinates are 640x360 render pixels. Edit `layout.tmj` in [Tiled](https://www.mapeditor.org/) or with a
+script, then rebuild with the commands above.

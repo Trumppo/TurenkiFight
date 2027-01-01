@@ -53,15 +53,15 @@
    "y": 0,
    "objects": [
     {
-     "id": 1,
+     "id": 49,
      "name": "ceiling",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 640,
-     "height": 20,
      "x": 0,
      "y": 0,
+     "width": 640,
+     "height": 20,
      "properties": [
       {
        "name": "colour",
@@ -71,15 +71,15 @@
      ]
     },
     {
-     "id": 2,
+     "id": 50,
      "name": "upper wall",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 640,
-     "height": 56,
      "x": 0,
      "y": 20,
+     "width": 640,
+     "height": 56,
      "properties": [
       {
        "name": "colour",
@@ -89,15 +89,51 @@
      ]
     },
     {
-     "id": 3,
+     "id": 51,
+     "name": "canopy beam",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 20,
+     "width": 640,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 52,
+     "name": "canopy beam underside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 26,
+     "width": 640,
+     "height": 2,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6d4122",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 53,
      "name": "shop window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "width": 84,
-     "height": 42,
      "x": 30,
-     "y": 24,
+     "y": 34,
+     "width": 84,
+     "height": 32,
      "properties": [
       {
        "name": "cols",
@@ -108,19 +144,61 @@
        "name": "rows",
        "value": 1,
        "type": "int"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
+       "type": "string"
       }
      ]
     },
     {
-     "id": 4,
+     "id": 54,
+     "name": "spruce outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "polygon": [
+      {
+       "x": 50,
+       "y": 66
+      },
+      {
+       "x": 60,
+       "y": 52
+      },
+      {
+       "x": 70,
+       "y": 66
+      }
+     ],
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 55,
      "name": "shop window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "width": 84,
-     "height": 42,
      "x": 126,
-     "y": 24,
+     "y": 34,
+     "width": 84,
+     "height": 32,
      "properties": [
       {
        "name": "cols",
@@ -131,19 +209,61 @@
        "name": "rows",
        "value": 1,
        "type": "int"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
+       "type": "string"
       }
      ]
     },
     {
-     "id": 5,
+     "id": 56,
+     "name": "spruce outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "polygon": [
+      {
+       "x": 146,
+       "y": 66
+      },
+      {
+       "x": 156,
+       "y": 52
+      },
+      {
+       "x": 166,
+       "y": 66
+      }
+     ],
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 57,
      "name": "shop window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "width": 84,
-     "height": 42,
      "x": 222,
-     "y": 24,
+     "y": 34,
+     "width": 84,
+     "height": 32,
      "properties": [
       {
        "name": "cols",
@@ -154,19 +274,61 @@
        "name": "rows",
        "value": 1,
        "type": "int"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
+       "type": "string"
       }
      ]
     },
     {
-     "id": 6,
+     "id": 58,
+     "name": "spruce outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "polygon": [
+      {
+       "x": 242,
+       "y": 66
+      },
+      {
+       "x": 252,
+       "y": 52
+      },
+      {
+       "x": 262,
+       "y": 66
+      }
+     ],
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 59,
      "name": "shop window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "width": 84,
-     "height": 42,
      "x": 318,
-     "y": 24,
+     "y": 34,
+     "width": 84,
+     "height": 32,
      "properties": [
       {
        "name": "cols",
@@ -177,19 +339,61 @@
        "name": "rows",
        "value": 1,
        "type": "int"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
+       "type": "string"
       }
      ]
     },
     {
-     "id": 7,
+     "id": 60,
+     "name": "spruce outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "polygon": [
+      {
+       "x": 338,
+       "y": 66
+      },
+      {
+       "x": 348,
+       "y": 52
+      },
+      {
+       "x": 358,
+       "y": 66
+      }
+     ],
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 61,
      "name": "shop window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "width": 84,
-     "height": 42,
      "x": 414,
-     "y": 24,
+     "y": 34,
+     "width": 84,
+     "height": 32,
      "properties": [
       {
        "name": "cols",
@@ -200,19 +404,61 @@
        "name": "rows",
        "value": 1,
        "type": "int"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
+       "type": "string"
       }
      ]
     },
     {
-     "id": 8,
+     "id": 62,
+     "name": "spruce outside",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "polygon": [
+      {
+       "x": 434,
+       "y": 66
+      },
+      {
+       "x": 444,
+       "y": 52
+      },
+      {
+       "x": 454,
+       "y": 66
+      }
+     ],
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#4c5468",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 63,
      "name": "shop window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "width": 84,
-     "height": 42,
      "x": 510,
-     "y": 24,
+     "y": 34,
+     "width": 84,
+     "height": 32,
      "properties": [
       {
        "name": "cols",
@@ -223,499 +469,61 @@
        "name": "rows",
        "value": 1,
        "type": "int"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
+       "type": "string"
       }
      ]
     },
     {
-     "id": 9,
-     "name": "spruces outside",
+     "id": 64,
+     "name": "spruce outside",
      "type": "fill",
      "rotation": 0,
      "visible": true,
+     "x": 0,
+     "y": 0,
      "width": 0,
      "height": 0,
-     "x": 31,
-     "y": 65,
+     "polygon": [
+      {
+       "x": 530,
+       "y": 66
+      },
+      {
+       "x": 540,
+       "y": 52
+      },
+      {
+       "x": 550,
+       "y": 66
+      }
+     ],
      "properties": [
       {
        "name": "colour",
        "value": "#4c5468",
        "type": "string"
       }
-     ],
-     "polygon": [
-      {
-       "x": 0,
-       "y": 0
-      },
-      {
-       "x": 0,
-       "y": -13
-      },
-      {
-       "x": 6,
-       "y": -21
-      },
-      {
-       "x": 12,
-       "y": -11
-      },
-      {
-       "x": 17,
-       "y": -17
-      },
-      {
-       "x": 23,
-       "y": -8
-      },
-      {
-       "x": 32,
-       "y": -25
-      },
-      {
-       "x": 39,
-       "y": -10
-      },
-      {
-       "x": 47,
-       "y": -15
-      },
-      {
-       "x": 54,
-       "y": -7
-      },
-      {
-       "x": 61,
-       "y": -20
-      },
-      {
-       "x": 68,
-       "y": -10
-      },
-      {
-       "x": 75,
-       "y": -16
-      },
-      {
-       "x": 82,
-       "y": -9
-      },
-      {
-       "x": 82,
-       "y": 0
-      }
      ]
     },
     {
-     "id": 10,
-     "name": "spruces outside",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 127,
-     "y": 65,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#4c5468",
-       "type": "string"
-      }
-     ],
-     "polygon": [
-      {
-       "x": 0,
-       "y": 0
-      },
-      {
-       "x": 0,
-       "y": -13
-      },
-      {
-       "x": 6,
-       "y": -21
-      },
-      {
-       "x": 12,
-       "y": -11
-      },
-      {
-       "x": 17,
-       "y": -17
-      },
-      {
-       "x": 23,
-       "y": -8
-      },
-      {
-       "x": 32,
-       "y": -25
-      },
-      {
-       "x": 39,
-       "y": -10
-      },
-      {
-       "x": 47,
-       "y": -15
-      },
-      {
-       "x": 54,
-       "y": -7
-      },
-      {
-       "x": 61,
-       "y": -20
-      },
-      {
-       "x": 68,
-       "y": -10
-      },
-      {
-       "x": 75,
-       "y": -16
-      },
-      {
-       "x": 82,
-       "y": -9
-      },
-      {
-       "x": 82,
-       "y": 0
-      }
-     ]
-    },
-    {
-     "id": 11,
-     "name": "spruces outside",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 223,
-     "y": 65,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#4c5468",
-       "type": "string"
-      }
-     ],
-     "polygon": [
-      {
-       "x": 0,
-       "y": 0
-      },
-      {
-       "x": 0,
-       "y": -13
-      },
-      {
-       "x": 6,
-       "y": -21
-      },
-      {
-       "x": 12,
-       "y": -11
-      },
-      {
-       "x": 17,
-       "y": -17
-      },
-      {
-       "x": 23,
-       "y": -8
-      },
-      {
-       "x": 32,
-       "y": -25
-      },
-      {
-       "x": 39,
-       "y": -10
-      },
-      {
-       "x": 47,
-       "y": -15
-      },
-      {
-       "x": 54,
-       "y": -7
-      },
-      {
-       "x": 61,
-       "y": -20
-      },
-      {
-       "x": 68,
-       "y": -10
-      },
-      {
-       "x": 75,
-       "y": -16
-      },
-      {
-       "x": 82,
-       "y": -9
-      },
-      {
-       "x": 82,
-       "y": 0
-      }
-     ]
-    },
-    {
-     "id": 12,
-     "name": "spruces outside",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 319,
-     "y": 65,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#4c5468",
-       "type": "string"
-      }
-     ],
-     "polygon": [
-      {
-       "x": 0,
-       "y": 0
-      },
-      {
-       "x": 0,
-       "y": -13
-      },
-      {
-       "x": 6,
-       "y": -21
-      },
-      {
-       "x": 12,
-       "y": -11
-      },
-      {
-       "x": 17,
-       "y": -17
-      },
-      {
-       "x": 23,
-       "y": -8
-      },
-      {
-       "x": 32,
-       "y": -25
-      },
-      {
-       "x": 39,
-       "y": -10
-      },
-      {
-       "x": 47,
-       "y": -15
-      },
-      {
-       "x": 54,
-       "y": -7
-      },
-      {
-       "x": 61,
-       "y": -20
-      },
-      {
-       "x": 68,
-       "y": -10
-      },
-      {
-       "x": 75,
-       "y": -16
-      },
-      {
-       "x": 82,
-       "y": -9
-      },
-      {
-       "x": 82,
-       "y": 0
-      }
-     ]
-    },
-    {
-     "id": 13,
-     "name": "spruces outside",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 415,
-     "y": 65,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#4c5468",
-       "type": "string"
-      }
-     ],
-     "polygon": [
-      {
-       "x": 0,
-       "y": 0
-      },
-      {
-       "x": 0,
-       "y": -13
-      },
-      {
-       "x": 6,
-       "y": -21
-      },
-      {
-       "x": 12,
-       "y": -11
-      },
-      {
-       "x": 17,
-       "y": -17
-      },
-      {
-       "x": 23,
-       "y": -8
-      },
-      {
-       "x": 32,
-       "y": -25
-      },
-      {
-       "x": 39,
-       "y": -10
-      },
-      {
-       "x": 47,
-       "y": -15
-      },
-      {
-       "x": 54,
-       "y": -7
-      },
-      {
-       "x": 61,
-       "y": -20
-      },
-      {
-       "x": 68,
-       "y": -10
-      },
-      {
-       "x": 75,
-       "y": -16
-      },
-      {
-       "x": 82,
-       "y": -9
-      },
-      {
-       "x": 82,
-       "y": 0
-      }
-     ]
-    },
-    {
-     "id": 14,
-     "name": "spruces outside",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 511,
-     "y": 65,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#4c5468",
-       "type": "string"
-      }
-     ],
-     "polygon": [
-      {
-       "x": 0,
-       "y": 0
-      },
-      {
-       "x": 0,
-       "y": -13
-      },
-      {
-       "x": 6,
-       "y": -21
-      },
-      {
-       "x": 12,
-       "y": -11
-      },
-      {
-       "x": 17,
-       "y": -17
-      },
-      {
-       "x": 23,
-       "y": -8
-      },
-      {
-       "x": 32,
-       "y": -25
-      },
-      {
-       "x": 39,
-       "y": -10
-      },
-      {
-       "x": 47,
-       "y": -15
-      },
-      {
-       "x": 54,
-       "y": -7
-      },
-      {
-       "x": 61,
-       "y": -20
-      },
-      {
-       "x": 68,
-       "y": -10
-      },
-      {
-       "x": 75,
-       "y": -16
-      },
-      {
-       "x": 82,
-       "y": -9
-      },
-      {
-       "x": 82,
-       "y": 0
-      }
-     ]
-    },
-    {
-     "id": 15,
+     "id": 65,
      "name": "wall",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 640,
-     "height": 124,
      "x": 0,
      "y": 74,
+     "width": 640,
+     "height": 124,
      "properties": [
       {
        "name": "colour",
@@ -725,15 +533,15 @@
      ]
     },
     {
-     "id": 16,
+     "id": 66,
      "name": "wall trim",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 640,
-     "height": 5,
      "x": 0,
      "y": 74,
+     "width": 640,
+     "height": 5,
      "properties": [
       {
        "name": "colour",
@@ -743,15 +551,15 @@
      ]
     },
     {
-     "id": 17,
+     "id": 67,
      "name": "wall shade",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 640,
-     "height": 6,
      "x": 0,
      "y": 79,
+     "width": 640,
+     "height": 6,
      "properties": [
       {
        "name": "colour",
@@ -761,87 +569,304 @@
      ]
     },
     {
-     "id": 18,
-     "name": "ceiling lamp 1",
-     "type": "lamp",
+     "id": 68,
+     "name": "orange post",
+     "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 126,
-     "y": 10,
+     "x": 116,
+     "y": 26,
+     "width": 8,
+     "height": 170,
      "properties": [
       {
-       "name": "radius",
-       "value": 22,
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 69,
+     "name": "orange post light edge",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 116,
+     "y": 26,
+     "width": 2,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c98a4e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 70,
+     "name": "orange post",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 212,
+     "y": 26,
+     "width": 8,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 71,
+     "name": "orange post light edge",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 212,
+     "y": 26,
+     "width": 2,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c98a4e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 72,
+     "name": "orange post",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 308,
+     "y": 26,
+     "width": 8,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 73,
+     "name": "orange post light edge",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 308,
+     "y": 26,
+     "width": 2,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c98a4e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 74,
+     "name": "orange post",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 404,
+     "y": 26,
+     "width": 8,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 75,
+     "name": "orange post light edge",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 404,
+     "y": 26,
+     "width": 2,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c98a4e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 76,
+     "name": "orange post",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 500,
+     "y": 26,
+     "width": 8,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 77,
+     "name": "orange post light edge",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 500,
+     "y": 26,
+     "width": 2,
+     "height": 170,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c98a4e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 78,
+     "name": "entrance fascia",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 216,
+     "y": 104,
+     "width": 60,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 79,
+     "name": "entrance frame",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 216,
+     "y": 110,
+     "width": 60,
+     "height": 88,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#a8672f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 80,
+     "name": "entrance glass",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 222,
+     "y": 116,
+     "width": 48,
+     "height": 80,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
        "type": "int"
       },
       {
-       "name": "colour",
-       "value": "#d6e0d8",
-       "type": "string"
-      }
-     ],
-     "point": true
-    },
-    {
-     "id": 19,
-     "name": "ceiling lamp 2",
-     "type": "lamp",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 320,
-     "y": 10,
-     "properties": [
-      {
-       "name": "radius",
-       "value": 22,
+       "name": "rows",
+       "value": 1,
        "type": "int"
       },
       {
-       "name": "colour",
-       "value": "#d6e0d8",
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      },
+      {
+       "name": "frame",
+       "value": "#a8672f",
+       "type": "string"
+      },
+      {
+       "name": "frameLight",
+       "value": "#c98a4e",
        "type": "string"
       }
-     ],
-     "point": true
+     ]
     },
     {
-     "id": 20,
-     "name": "ceiling lamp 3",
-     "type": "lamp",
+     "id": 81,
+     "name": "shop name",
+     "type": "sign",
      "rotation": 0,
      "visible": true,
+     "x": 248,
+     "y": 70,
      "width": 0,
      "height": 0,
-     "x": 514,
-     "y": 10,
+     "point": true,
      "properties": [
       {
-       "name": "radius",
-       "value": 22,
+       "name": "text",
+       "value": "K-KAUPPA",
+       "type": "string"
+      },
+      {
+       "name": "scale",
+       "value": 2,
        "type": "int"
       },
       {
+       "name": "board",
+       "value": "#2b3d63",
+       "type": "string"
+      },
+      {
        "name": "colour",
-       "value": "#d6e0d8",
+       "value": "#eef0f2",
        "type": "string"
       }
-     ],
-     "point": true
+     ]
     },
     {
-     "id": 21,
+     "id": 82,
      "name": "bread aisle",
      "type": "sign",
      "rotation": 0,
      "visible": true,
-     "width": 0,
-     "height": 0,
      "x": 132,
      "y": 90,
+     "width": 0,
+     "height": 0,
+     "point": true,
      "properties": [
       {
        "name": "text",
@@ -853,19 +878,19 @@
        "value": "#59696e",
        "type": "string"
       }
-     ],
-     "point": true
+     ]
     },
     {
-     "id": 22,
+     "id": 83,
      "name": "drinks aisle",
      "type": "sign",
      "rotation": 0,
      "visible": true,
-     "width": 0,
-     "height": 0,
      "x": 539,
      "y": 89,
+     "width": 0,
+     "height": 0,
+     "point": true,
      "properties": [
       {
        "name": "text",
@@ -877,19 +902,18 @@
        "value": "#59696e",
        "type": "string"
       }
-     ],
-     "point": true
+     ]
     },
     {
-     "id": 23,
+     "id": 84,
      "name": "left shelving",
      "type": "shelves",
      "rotation": 0,
      "visible": true,
-     "width": 200,
-     "height": 88,
      "x": 32,
      "y": 108,
+     "width": 182,
+     "height": 88,
      "properties": [
       {
        "name": "rows",
@@ -904,15 +928,15 @@
      ]
     },
     {
-     "id": 24,
+     "id": 85,
      "name": "right shelving",
      "type": "shelves",
      "rotation": 0,
      "visible": true,
-     "width": 200,
-     "height": 88,
-     "x": 246,
+     "x": 282,
      "y": 108,
+     "width": 164,
+     "height": 88,
      "properties": [
       {
        "name": "rows",
@@ -927,15 +951,15 @@
      ]
     },
     {
-     "id": 25,
+     "id": 86,
      "name": "drinks fridge",
      "type": "fridge",
      "rotation": 0,
      "visible": true,
-     "width": 130,
-     "height": 94,
      "x": 474,
      "y": 110,
+     "width": 130,
+     "height": 94,
      "properties": [
       {
        "name": "doors",
@@ -950,85 +974,51 @@
      ]
     },
     {
-     "id": 26,
-     "name": "shop name",
-     "type": "sign",
-     "rotation": 0,
-     "visible": true,
-     "width": 0,
-     "height": 0,
-     "x": 320,
-     "y": 82,
-     "properties": [
-      {
-       "name": "text",
-       "value": "K-KAUPPA",
-       "type": "string"
-      },
-      {
-       "name": "scale",
-       "value": 2,
-       "type": "int"
-      },
-      {
-       "name": "board",
-       "value": "#d2c7a9",
-       "type": "string"
-      },
-      {
-       "name": "colour",
-       "value": "#3f5458",
-       "type": "string"
-      }
-     ],
-     "point": true
-    },
-    {
-     "id": 27,
-     "name": "produce left",
-     "type": "crate",
-     "rotation": 0,
-     "visible": true,
-     "width": 24,
-     "height": 18,
-     "x": 0,
-     "y": 186,
-     "properties": []
-    },
-    {
-     "id": 28,
-     "name": "produce right",
-     "type": "crate",
-     "rotation": 0,
-     "visible": true,
-     "width": 24,
-     "height": 18,
-     "x": 616,
-     "y": 186,
-     "properties": []
-    },
-    {
-     "id": 29,
+     "id": 87,
      "name": "checkout",
      "type": "counter",
      "rotation": 0,
      "visible": true,
-     "width": 122,
-     "height": 30,
      "x": 88,
      "y": 174,
+     "width": 122,
+     "height": 30,
      "properties": []
     },
     {
-     "id": 30,
+     "id": 88,
+     "name": "produce left",
+     "type": "crate",
+     "rotation": 0,
+     "visible": true,
+     "x": 0,
+     "y": 186,
+     "width": 24,
+     "height": 18,
+     "properties": []
+    },
+    {
+     "id": 89,
+     "name": "produce right",
+     "type": "crate",
+     "rotation": 0,
+     "visible": true,
+     "x": 616,
+     "y": 186,
+     "width": 24,
+     "height": 18,
+     "properties": []
+    },
+    {
+     "id": 90,
      "name": "skirting",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "width": 32,
-     "height": 3,
      "x": 0,
      "y": 196,
+     "width": 32,
+     "height": 3,
      "properties": [
       {
        "name": "colour",
@@ -1038,22 +1028,15 @@
      ]
     },
     {
-     "id": 31,
+     "id": 91,
      "name": "wall foot",
      "type": "base",
      "rotation": 0,
      "visible": true,
+     "x": 0,
+     "y": 0,
      "width": 0,
      "height": 0,
-     "x": 0,
-     "y": 205,
-     "properties": [
-      {
-       "name": "width",
-       "value": 3,
-       "type": "int"
-      }
-     ],
      "polyline": [
       {
        "x": 0,
@@ -1062,6 +1045,13 @@
       {
        "x": 640,
        "y": 0
+      }
+     ],
+     "properties": [
+      {
+       "name": "width",
+       "value": 3,
+       "type": "int"
       }
      ]
     }
@@ -1455,5 +1445,5 @@
   }
  ],
  "nextlayerid": 3,
- "nextobjectid": 49
+ "nextobjectid": 92
 }

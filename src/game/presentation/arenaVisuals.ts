@@ -71,7 +71,7 @@ export const ARENA_MANIFESTS = {
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 640, height: 360 },
     variants: {
-      // Traced from a CC BY-SA 4.0 photograph; see docs/ARENA_TYOVAENTALO.md.
+      // Hand-placed winter redraw, no photograph; see docs/ARENA_TYOVAENTALO.md.
       retro: { backdropPath: 'assets/tyovaentalo/backdrop.png' },
     },
     layers: [],
