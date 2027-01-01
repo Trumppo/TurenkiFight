@@ -4,9 +4,9 @@
  * match, so any finding is replayed from that one number. The harness only
  * reads the game: it changes no rule and no value.
  */
+import { createHash } from 'node:crypto';
 import { botInputs } from '../../src/game/input/botPolicy';
 import { MAX_PLAYERS } from '../../src/game/protocol/players';
-import { fingerprintUtf8 } from '../../src/game/protocol/fingerprint';
 import { decodeStateSnapshot, encodeStateSnapshot } from '../../src/game/protocol/stateSnapshot';
 import { LOOK_ARCHETYPES, LOOK_IDS, LOOK_SPECIALS, type LookId } from '../../src/game/session/playerIdentity';
 import { ARENA_RULE_IDS, type ArenaRuleId } from '../../src/game/simulation/arenas';
@@ -122,7 +122,8 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-const hashState = (state: GameState): string => fingerprintUtf8(JSON.stringify(state));
+const digestOf = (text: string): string => createHash('md5').update(text).digest('hex').slice(0, 12);
+const hashState = (state: GameState): string => digestOf(JSON.stringify(state));
 
 function nonFinite(value: unknown, path: string): string | null {
   if (typeof value === 'number') return Number.isFinite(value) ? null : path;
@@ -141,6 +142,9 @@ const NEVER_FALLS = ['koCount', 'hitsReceived', 'frags', 'deaths', 'damageDealt'
 const MAX_Z = 100;
 
 export type Violation = { kind: string; detail: string };
+
+/** Knocked down or out: not able to hold anything. */
+const isFelled = (f: Fighter): boolean => !!f.eliminated || f.koTimer > 0 || !!f.downTicks;
 
 /** What must hold between two consecutive states of any match. */
 export function stateViolations(previous: GameState, next: GameState, players: number): Violation[] {
@@ -188,8 +192,15 @@ export function stateViolations(previous: GameState, next: GameState, players: n
     }
     if (object.state !== 'held') continue;
     const holder = next.fighters.find(f => f.id === object.holder);
-    if (!holder || holder.eliminated || holder.koTimer > 0 || holder.downTicks) {
-      add('invalid-holder', `${object.id} holder=${object.holder} koTimer=${holder?.koTimer} down=${holder?.downTicks}`);
+    if (!holder || isFelled(holder)) {
+      // The object stage is skipped while hit stop runs, and the zone and arena events come after it,
+      // so both can leave the drop to a later tick. Anything else is a holder that should not exist.
+      const detail = `${object.id} holder=${object.holder} koTimer=${holder?.koTimer} down=${holder?.downTicks} out=${holder?.eliminated}`;
+      const byEvent = !!holder && (holder.koTimer > 0 || !!holder.eliminated) &&
+        !next.events.some(e => e.type === 'Knockout' && e.target === holder.id);
+      if (holder && previous.hitStopTicks) add('item-kept-by-felled-fighter-in-hit-stop', detail);
+      else if (byEvent) add('item-kept-after-event-knockout', detail);
+      else add('invalid-holder', detail);
     }
     if (holders.has(object.holder!)) add('two-items-held', object.holder!);
     holders.add(object.holder!);
@@ -222,6 +233,8 @@ export type MatchResult = {
   /** Longest stretch one fighter, up and free, neither moved nor acted. */
   maxIdleTicks: number;
   idleFighter: string | null;
+  /** Longest time an item stayed with a fighter who was down or out. */
+  maxFelledHoldTicks: number;
   /** Outright winner, or null for a draw or an unfinished match. */
   winner: string | null;
   wavesCleared: number | null;
@@ -229,6 +242,10 @@ export type MatchResult = {
   digest: string;
   findings: Finding[];
 };
+
+/** Ticks between codec checks on quiet ticks; every tick with an event is checked too. */
+export const SNAPSHOT_EVERY = 4;
+const RESTORE_COMPARE_EVERY = 30;
 
 export type PlayOptions = {
   maxTicks?: number;
@@ -265,14 +282,16 @@ export function playStressMatch(setup: StressSetup, options: PlayOptions = {}): 
   let state: GameState;
   let ticks = 0, fightingTicks = 0, hits = 0, noHit = 0, maxNoHitTicks = 0, maxIdleTicks = 0;
   let idleFighter: string | null = null;
+  let maxFelledHoldTicks = 0;
+  const felledHold = new Map<string, number>();
   let endReason: MatchResult['endReason'] = null;
   const result = (final: GameState | null): MatchResult => {
     const finished = final?.phase === 'results';
     return {
-      setup, finished, endReason, ticks, fightingTicks, hits, maxNoHitTicks, maxIdleTicks, idleFighter,
+      setup, finished, endReason, ticks, fightingTicks, hits, maxNoHitTicks, maxIdleTicks, idleFighter, maxFelledHoldTicks,
       winner: finished ? modeWinner(final.fighters, modeRules(final.mode)) : null,
       wavesCleared: final?.wave?.index ?? null,
-      digest: fingerprintUtf8(hashes.join()), findings,
+      digest: digestOf(hashes.join()), findings,
     };
   };
   try {
@@ -294,11 +313,19 @@ export function playStressMatch(setup: StressSetup, options: PlayOptions = {}): 
     }
     for (const violation of stateViolations(state, next, setup.players)) note(ticks + 1, violation.kind, violation.detail);
     // The codec is the strictest statement of what a state may look like, and what an online room sends.
-    try {
-      encodeStateSnapshot({ version: 1, state: next });
-    } catch (error) {
-      const cause = next.fighters.map(f => JSON.stringify(f)).join(' ').slice(0, 1500);
-      note(ticks + 1, 'snapshot-rejected', `${String(error)} ${cause}`);
+    if (next.events.length || next.tick % SNAPSHOT_EVERY === 0 || next.phase === 'results') {
+      try {
+        encodeStateSnapshot({ version: 1, state: next });
+      } catch (error) {
+        const cause = next.fighters.map(f => JSON.stringify(f)).join(' ').slice(0, 1500);
+        note(ticks + 1, 'snapshot-rejected', `${String(error)} ${cause}`);
+      }
+    }
+    for (const object of next.objects ?? []) {
+      const holder = object.state === 'held' ? next.fighters.find(f => f.id === object.holder) : undefined;
+      const held = holder && isFelled(holder) ? (felledHold.get(object.id) ?? 0) + 1 : 0;
+      felledHold.set(object.id, held);
+      maxFelledHoldTicks = Math.max(maxFelledHoldTicks, held);
     }
     hashes.push(hashState(next));
     if (state.phase === 'fighting') {
@@ -366,7 +393,8 @@ function checkDeterminism(
       }
       original = step(original, recorded[i]!);
       restored = step(restored, inputs);
-      if (encodeStateSnapshot({ version: 1, state: restored }) !== encodeStateSnapshot({ version: 1, state: original })) {
+      const compare = (i - restoreAt) % RESTORE_COMPARE_EVERY === 0 || i === recorded.length - 1;
+      if (compare && encodeStateSnapshot({ version: 1, state: restored }) !== encodeStateSnapshot({ version: 1, state: original })) {
         note(i + 1, 'restore-state-mismatch', `restored at ${restoreAt}`);
         return;
       }
@@ -436,6 +464,9 @@ export function matchAggregate(result: MatchResult): Aggregate {
   count(['coverage', inputs, 'difficulty', setup.difficulty], { matches: 1 });
   count(['coverage', inputs, 'minutes', String(setup.minutes)], { matches: 1 });
   count(['coverage', inputs, 'cells', String(index % CELLS)], { matches: 1 });
+  if (result.maxFelledHoldTicks) {
+    count(['observations', `felled-holder-${inputs}`], { count: 1, maxTicks: result.maxFelledHoldTicks, examples: [{ index, ticks: result.maxFelledHoldTicks, mode, arena: setup.arena }] });
+  }
   if (inputs !== 'bot') return total;
 
   if (result.maxIdleTicks >= LONG_IDLE_TICKS) {

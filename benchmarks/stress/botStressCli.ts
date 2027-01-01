@@ -47,10 +47,14 @@ export function parseArguments(argv: readonly string[]): Arguments {
   return parsed;
 }
 
+/** Rotates by one each round, so that no shard gets only the long (or only the short) modes. */
+export const shardOf = (offset: number, shards: number): number => (offset + Math.floor(offset / shards)) % shards;
+
 function playShard(args: Arguments): Aggregate {
   const total: Aggregate = {};
   const started = Date.now();
-  for (let index = args.from + args.shard; index < args.from + args.count; index += args.shards) {
+  for (let index = args.from; index < args.from + args.count; index++) {
+    if (shardOf(index - args.from, args.shards) !== args.shard) continue;
     if (Date.now() - started >= args.maxSeconds * 1000) {
       merge(total, { stoppedByTime: 1 });
       break;
