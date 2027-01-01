@@ -3775,7 +3775,7 @@ tasks:
     branch: graphics/tournament-ui
     specification: docs/TOURNAMENT.md
     depends_on: []
-    scope: [src/game/presentation/tournamentPanel.ts, src/game/presentation/StationScene.ts, src/style.css, index.html, tests/tournament-ui.test.ts, tests/browser/tournament.spec.ts, .github/AGENT_TASKS.yaml]
+    scope: [src/game/presentation/tournamentPanel.ts, src/game/presentation/StationScene.ts, src/style.css, index.html, tests/tournament-ui.test.ts, tests/browser/tournament.spec.ts, .github/AGENT_TASKS.yaml, docs/TOURNAMENT.md, docs/GAME_DESIGN_DECISIONS.md, docs/CURRENT_STATUS.md, docs/TURENKI_FIGHT_FUTURE_PACKAGES.md]
     acceptance:
       - "The local lobby has a tournament card (TURNAUS · KOKEILU) for 4 or 8 entrants; each entrant has a unique name, a human or bot kind and a costume, and an invalid setup is refused with a message"
       - "The bracket shows every round and bout, the bout to play, draws played again and the champion; a bout is started from the card by keyboard, pointer or pad menu"
@@ -3784,7 +3784,7 @@ tasks:
       - "Normal match, series, campaign and practice are unchanged; no simulation, protocol, save or network change"
       - "npm run build and vitest tests/tournament-ui.test.ts pass locally; tests/browser/tournament.spec.ts passes on the CI worker"
     out_of_scope: [simulation, protocol, networking, saving, weather, new-arena, third-place-bout, byes, wave-mode, deathmatch]
-    notes: "Owner asked 2027-01-01 for the local tournament UI to be built and reviewed. No PR until the owner has reviewed the look. Rules unchanged from docs/TOURNAMENT.md (EHDOTUS / PROTOTYYPPI)."
+    notes: "Owner asked 2027-01-01 for the local tournament UI to be built and reviewed. Owner approved the look and the existing format (4 or 8 entrants, single elimination, a drawn bout played again) on 2027-01-01; recorded in docs/GAME_DESIGN_DECISIONS.md. Approval of the format and look, not milestone acceptance. Not approved: saving, network play, byes for 3, 5, 6 or 7 entrants, withdrawals, a tie-break in place of replay. Rules unchanged from docs/TOURNAMENT.md. Worker, PR head e65ace0: tests/browser/tournament.spec.ts, match-intro.spec.ts, lobbyCharacterSelect.spec.ts and campaign.spec.ts, 20 passed. Not merged."
     last_updated: "2027-01-01"
   - id: TASK-STATUS-2027-01
     title: Mark the merged tasks done and point the coder agent at the CI worker

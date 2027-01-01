@@ -1,8 +1,12 @@
 # Tournament rules (TOURNAMENT-RULES)
 
-**EHDOTUS / PROTOTYYPPI.** The owner approved the direction and trying it, not the format or any value below.
-The module is `src/game/simulation/tournament.ts`. **A tournament cannot be played in the game:** there is no UI,
-saving, network play or match runner, and nothing calls the module yet. Merging is not acceptance.
+**Approved format, prototype.** On 2027-01-01 the owner approved the format (4 or 8 entrants, single elimination,
+a drawn bout played again) and the local tournament screens. This is not milestone acceptance, and the values below
+(including the byes table) are still prototype values.
+The module is `src/game/simulation/tournament.ts`. The local lobby has a tournament card (TOURNAMENT-UI-LOCAL,
+`src/game/presentation/tournamentPanel.ts`): 4 or 8 entrants, the bracket, each bout played as an ordinary match,
+and a champion card. There is no saving, no network play and no tournament record outside the page. The card offers
+only 4 and 8 entrants, so the byes of other sizes are reachable through the module alone. Merging is not acceptance.
 
 ## Proposed format
 
@@ -105,7 +109,10 @@ reported winner won it, and a value edited or written by hand, or restored from 
 
 ## Open for the owner
 
-- Whether single elimination is the wanted format, and whether 3-8 entrants with byes is.
-- Endless replay of a draw, or a tie-break after some number of draws.
-- The mode, arena and match length of a bout, and whether bots can enter.
+- Answered 2027-01-01: single elimination with 4 or 8 entrants is approved. Whether 3, 5, 6 and 7 entrants with byes
+  are wanted is still open; the card does not offer them.
+- The approval covers a drawn bout being played again. Endless replay, or a tie-break after some number of draws, is
+  still open.
+- Mode and arena: the card takes the mode (Score Brawl or Last Man Standing) and the lobby's arena. Match length and
+  the other match options are the defaults of a new match. Bots may enter.
 - Withdrawals and forfeits: there are none. A UI would need a rule before offering one.
