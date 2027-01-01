@@ -107,7 +107,7 @@ for (const viewport of [
     await expect(card).toBeVisible();
     await expect(card.locator('.intro-row')).toHaveCount(8);
     await expect(card.locator('.intro-type:visible')).toHaveCount(0);
-    const layout = await page.evaluate(() => {
+    const readLayout = () => page.evaluate(() => {
       const card = document.querySelector<HTMLElement>('#game .intro-card')!;
       const box = card.getBoundingClientRect();
       const canvas = document.querySelector<HTMLCanvasElement>('#game canvas')!.getBoundingClientRect();
@@ -123,6 +123,9 @@ for (const viewport of [
         inside: rows.every(row => row.left >= box.left - 1 && row.right <= box.right + 1 && row.bottom <= box.bottom + 1),
       };
     });
+    // Each name and costume is fitted to its column once its portrait has loaded: wait until no line is cut off.
+    await expect.poll(async () => (await readLayout()).truncated).toEqual([]);
+    const layout = await readLayout();
     expect(layout.rowTops).toBe(4);
     expect(layout.truncated).toEqual([]);
     expect(layout.belowHud).toBe(true);

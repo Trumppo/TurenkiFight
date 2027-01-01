@@ -65,7 +65,7 @@ for (const viewport of [
     await expect(pose).toBeVisible();
     await expect.poll(() => page.evaluate(() =>
       (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
-    const layout = await page.evaluate(() => {
+    const readLayout = () => page.evaluate(() => {
       const panel = document.getElementById('victory-reveal')!;
       const poseBox = document.getElementById('victory-pose')!.getBoundingClientRect();
       // Every text line in the card, except the pose itself, as a rectangle.
@@ -83,6 +83,9 @@ for (const viewport of [
       }
       return { covered, overflowY: panel.scrollHeight - panel.clientHeight };
     });
+    // The badge takes its size when its image loads, and the name is fitted beside it then: wait for the layout to settle.
+    await expect.poll(async () => (await readLayout()).covered).toEqual([]);
+    const layout = await readLayout();
     expect(layout.covered).toEqual([]);
     expect(layout.overflowY).toBeLessThanOrEqual(1);
   });

@@ -8,6 +8,9 @@
  */
 import { isLookId, LOOK_NAMES, lookTypeLabel } from '../session/playerIdentity';
 
+/** A name or costume is never set smaller than this to fit its column, in CSS pixels. */
+const MIN_LINE_PX = 10;
+
 export type IntroRow = {
   readonly slot: string;
   /** The typed name, `BOT` for a bot, or empty when the slot has none. */
@@ -48,6 +51,7 @@ export class IntroCard {
   private readonly host: HTMLElement;
   private readonly hud: HTMLElement | null;
   private shown = '';
+  private fittedWidth = -1;
 
   constructor(host: HTMLElement, hud: HTMLElement | null = null) {
     this.host = host;
@@ -70,7 +74,8 @@ export class IntroCard {
       return;
     }
     const key = rows.map(row => [row.slot, row.name, row.look, row.costume, row.type, row.color].join('|')).join(';');
-    if (key !== this.shown) {
+    const rebuilt = key !== this.shown;
+    if (rebuilt) {
       this.shown = key;
       this.root.replaceChildren(...rows.map(row => this.cell(row, portraitOf(row.look))));
     }
@@ -78,6 +83,27 @@ export class IntroCard {
     // way to the countdown, so a position taken once would sit over the fighters.
     this.place();
     this.root.hidden = false;
+    // Fitted once the card is visible, and again when the frame changes width.
+    const width = this.host.clientWidth;
+    if (rebuilt || width !== this.fittedWidth) {
+      this.fittedWidth = width;
+      this.fitLines();
+    }
+  }
+
+  /**
+   * Sets a name or costume smaller only when it is wider than its column, so that
+   * no line is cut off whatever the font. A line that fits keeps its size.
+   */
+  private fitLines(): void {
+    for (const line of Array.from(this.root.querySelectorAll<HTMLElement>('.intro-name, .intro-kind'))) {
+      line.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(line).fontSize);
+      while (size > MIN_LINE_PX && line.scrollWidth > line.clientWidth + 0.5) {
+        size = Math.max(MIN_LINE_PX, size - 0.5);
+        line.style.fontSize = `${size}px`;
+      }
+    }
   }
 
   /** Top edge of the card: just under the HUD, measured from the frame's padding edge. */
@@ -99,6 +125,8 @@ export class IntroCard {
     const image = document.createElement('img');
     image.className = 'intro-portrait';
     image.alt = '';
+    // A portrait takes its width when it loads, which narrows the text column: fit again then.
+    image.addEventListener('load', () => this.fitLines());
     if (portrait) image.src = portrait;
     const text = document.createElement('div');
     text.className = 'intro-text';

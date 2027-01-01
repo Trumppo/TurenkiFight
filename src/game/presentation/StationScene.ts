@@ -371,6 +371,8 @@ export class StationScene extends Phaser.Scene {
       this.clearRevealState();
       this.introCard?.destroy();
       this.introCard = undefined;
+      this.victoryPose?.destroy();
+      this.victoryPose = undefined;
       if (this.revealKeyHandler) document.removeEventListener('keydown', this.revealKeyHandler);
       if (this.revealClickHandler) document.removeEventListener('click', this.revealClickHandler);
       if (this.keyboardKeyDownHandler) window.removeEventListener('keydown', this.keyboardKeyDownHandler, true);
@@ -2296,6 +2298,8 @@ export class StationScene extends Phaser.Scene {
     if (this.state.fighters.length > 3 && laterPlaces.length) {
       rest.textContent = `PLACES: ${laterPlaces.map(entry => `${this.ordinal(entry.rank)} ${this.displayIdentity(entry.id)}`).join('  ·  ')}`;
     }
+    // The card is visible and the name is set: keep the name clear of the pose badge now.
+    this.victoryPose?.fitTitle();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {
       panel.classList.add('is-revealing');
@@ -2377,7 +2381,7 @@ export class StationScene extends Phaser.Scene {
     const reason = this.lastResult?.reason ?? resultReason(this.state);
     const winner = victoryPoseWinner(ranking, matchWinnerSide(mode, reason, ranking.winners[0] ?? null));
     const fighter = winner ? this.state.fighters.find(f => f.id === winner) : undefined;
-    this.victoryPose ??= new VictoryPoseView(panel, panel.querySelector('.victory-title'));
+    this.victoryPose ??= new VictoryPoseView(panel, panel.querySelector<HTMLElement>('.victory-title'));
     const frames = winner && fighter && !fighter.enemy && fighter.team !== 'enemies'
       ? victoryPoseKeys(this, this.characterFor(winner)).map(key => this.textures.getBase64(key))
       : [];
