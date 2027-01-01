@@ -40,21 +40,32 @@ function stopClockWhen(server: MatchServerHandle, arrived: () => boolean): () =>
 export type CountdownHold = { next(seconds: number | null): void };
 
 /**
- * Stops the clock whenever the countdown shows the START number `seconds`. A
- * client that renders slowly still sees every number, because the clock waits
- * on the page: call `next` with the following number only after the page has
- * shown this one, or with `null` to let the fight start.
+ * Holds the clock on the START number `seconds`: it runs until one snapshot has
+ * gone out that shows this number, then stops. A client that renders slowly
+ * still receives and shows every number, because the clock waits for the
+ * snapshot, not for time. Call `next` with the following number, or with `null`
+ * to let the fight start, once the pages have shown this one.
  */
 export function holdCountdownAt(server: MatchServerHandle, seconds: number): CountdownHold {
+  const room = server.room;
+  const tick = room.stepOnce.bind(room);
   let hold: number | null = seconds;
-  const resume = stopClockWhen(server, () => {
-    const state = live(server);
-    return hold !== null && state.phase === 'countdown' && Math.ceil(state.countdownTicks / TICK_RATE) === hold;
-  });
+  let sent = false;
+  const onHold = (): boolean => {
+    const state = live(server) as GameState | undefined;
+    return hold !== null && state?.phase === 'countdown' && Math.ceil(state.countdownTicks / TICK_RATE) === hold;
+  };
+  room.stepOnce = () => {
+    if (onHold() && sent) return { stepped: false, tick: room.tick, snapshotSent: false, complete: false };
+    const result = tick();
+    if (result.snapshotSent && onHold()) sent = true;
+    return result;
+  };
   return {
     next(next) {
       hold = next;
-      if (next === null) resume();
+      sent = false;
+      if (next === null) delete (room as { stepOnce?: unknown }).stepOnce;
     },
   };
 }

@@ -65,13 +65,16 @@ const SETTLE_TIMEOUT_MS = 20_000;
  * skip hint is on screen. The wait is on this state, not on a set time.
  */
 async function revealSettled(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => {
-    const panel = document.getElementById('victory-reveal')!;
+  // Checked inside the page on every animation frame: the state holds only for a
+  // short window, and a test-side poll with a round trip per check can miss it.
+  await page.waitForFunction(() => {
+    const panel = document.getElementById('victory-reveal');
+    if (!panel) return false;
     const animations = Array.from(panel.querySelectorAll<HTMLElement>('.victory-podium, .victory-rest'))
       .flatMap(element => element.getAnimations());
     return panel.classList.contains('is-revealing') && animations.length > 0
       && animations.every(animation => animation.playState === 'finished');
-  }), { message: 'reveal settled with the skip hint shown', timeout: SETTLE_TIMEOUT_MS }).toBe(true);
+  }, undefined, { polling: 'raf', timeout: SETTLE_TIMEOUT_MS });
 }
 
 for (const viewport of [
