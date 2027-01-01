@@ -3,7 +3,11 @@
 **Updated:** 2026-12-30
 **Status:** Planning document; it does not itself approve new product scope or accept a milestone.
 
-## Where we are (2026-12-30)
+## Where we are (2027-01-01)
+
+See [current status](CURRENT_STATUS.md) for what was merged after 2026-12-30. The owner asked on 2027-01-01 for implementation to continue; the next package is the fighter introduction and victory pose from the [work packages](TURENKI_FIGHT_FUTURE_PACKAGES.md).
+
+## Where we were (2026-12-30)
 
 - Gate G and LAN release 1.0 were accepted by the owner's declaration of 2026-12-24
   ([decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues)). It is

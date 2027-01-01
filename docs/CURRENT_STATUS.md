@@ -1,7 +1,6 @@
 # TurenkiFight: current status
 
-**Updated:** 2026-12-30, describing `main` at `e4e4441` (PR #276). Its CI, game harness, Pages, LAN package and
-task validation runs passed.
+**Updated:** 2027-01-01, describing `main` at `abbeec2` (PR #319).
 
 This page says where the project stands now. The [roadmap](ROADMAP.md), [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md)
 and task specifications keep the history. Merged, accepted by the owner and measured are three different things.
@@ -10,9 +9,9 @@ and task specifications keep the history. Merged, accepted by the owner and meas
 
 | Area | State in `main` | Details |
 | --- | --- | --- |
-| Play | Up to eight fighters with bots. Local play and practice (local only). Online/LAN play is implemented; no test on physical separate computers is documented | [README](../README.md) |
+| Play | Up to eight fighters with bots. Local play and practice (local only). Online/LAN play is implemented, with rejoin, host handover and reload rejoin; no session with people on separate computers is documented | [README](../README.md) |
 | Modes | Score Brawl, Last Man Standing, Deathmatch, Wave with enemy types and a boss; single match or best of 3 or 5 | [Wave enemies](WAVE_ENEMIES.md), [series](MATCH_SERIES.md) |
-| Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard; a telegraphed event in each, can be switched off | [Arena events](ARENA_EVENTS.md) |
+| Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard; a telegraphed event in each, can be switched off. All five redrawn as their Turenki places (#318, #319) | [Arena events](ARENA_EVENTS.md) |
 | Fighters | Eight pixel-art costumes, four types, one special move per costume | [Types](FIGHTER_ARCHETYPES.md), [special moves](SPECIAL_MOVES.md) |
 | Combat | Knockdown, throws, guard, melee and throwable items | [Items](ITEM_RULES.md), [bots](BOT_BEHAVIOUR.md) |
 | Sound and effects | Own generated effects, nine match songs and a boss song, costume shouts, arena backgrounds, announcer calls, impact effects | [Audio](M7_AUDIO_PLAN.md), [effects](IMPACT_EFFECTS.md) |
@@ -27,6 +26,7 @@ and task specifications keep the history. Merged, accepted by the owner and meas
 | 2026-11-06 | M5, M7, M8 and M9, with the limits recorded there | [Roadmap](ROADMAP.md) |
 | 2026-12-24 | The work delivered so far, including Gate G, LAN release 1.0 and the pending M10-M13 playtests | [Decision](GAME_DESIGN_DECISIONS.md#owner-decision-2026-12-24-work-so-far-accepted-development-continues) |
 | 2026-12-30 | Reported a small playtest; the game seems good. Separately mentioned the different character animations and the special moves | Owner's report |
+| 2027-01-01 | Approved host handover, reload as a held seat, and the looks of the title screen and the redrawn arenas. These are not milestone acceptances | [Decisions](GAME_DESIGN_DECISIONS.md) |
 
 The 2026-12-24 acceptance is the owner's declaration, not test evidence: it records no result of a physical
 two-computer, gamepad or audio check.
@@ -66,6 +66,24 @@ GitHub holds no review or comment records for #252-#276, so this page does not s
 review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these tasks as `review`, and `SOUND-N6` as
 `backlog` although #254 is merged.
 
+### Merged after 2026-12-30
+
+| Work | Pull requests |
+| --- | --- |
+| Feel, controls, reports and tools from the [work packages](TURENKI_FIGHT_FUTURE_PACKAGES.md): block feedback, gamepad D-pad and pause, special move callout, match point, personas, arena life and sounds, playtest export, bot and LAN reports | #278-#304 |
+| Tournament rules and daily challenge (rules only, no UI), three-match campaign trial | #291, #294, #295, #297 |
+| Agents playing the game, bot batch and WebSocket smoke tools | #281, #289, #290, #293, #299, #303, #306, #307, #309, #311, #312 |
+| Private [test rig](REMOTE_TEST_RIG.md), reachable only inside the owner's tailnet | #313 |
+| Animated title screen | #315 |
+| Join refusal message, reconnect takeover, host handover, reload rejoin, online polish | #314, #316, #317 |
+| Arena redraws as Turenki places | #318, #319 |
+
+The list is grouped from pull request titles and is not a review record for each change.
+
+On 2027-01-01 agents ran matches with 2, 4 and 8 players against the test rig. Matches, results and rematches
+worked; the problems found were fixed in #316 and #317, which were then tested locally and in CI but not again with
+people over a network. This was not a network performance measurement.
+
 ## Not measured or not verified
 
 - **Network performance is `NOT_MEASURED`.** No two-computer session is recorded. The [online feel](ONLINE_FEEL.md)
@@ -78,7 +96,10 @@ review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these 
 
 ## Not built or not decided
 
-- Pedestrian street arena, tournaments, a published release.
+- Pedestrian street arena, tournament and daily challenge screens, a published release.
+- From the work packages: cosmetic weather, fighter introduction at match start, victory pose, second costume
+  colours, air kick, gamepad rumble. The introduction and the victory pose are being built.
+- Turenki localisation of fighters and new Turenki arenas.
 - Internet play has not been studied and needs an owner decision. Browser-to-browser (WebRTC) play is not scheduled
   or approved ([ADR 0001](adr/0001-network-topology.md)).
 
@@ -86,6 +107,7 @@ review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these 
 
 Designer suggestions, not approved work:
 
-1. The [two-computer test](LAN_DIAGNOSTICS.fi.md), which would give the first network figures.
-2. A listening and playtest round on what arrived from 2026-12-24 onwards, with the tested version noted.
-3. Bring the task queue's statuses up to date.
+1. A real online match with friends on the test rig, including a dropped connection and a page reload.
+2. The [two-computer test](LAN_DIAGNOSTICS.fi.md), which would give the first network figures.
+3. A listening and playtest round on what arrived from 2026-12-24 onwards, with the tested version noted.
+4. Bring the task queue's statuses up to date.

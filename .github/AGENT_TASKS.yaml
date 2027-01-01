@@ -3705,7 +3705,7 @@ tasks:
       - With prefers-reduced-motion the card shows as a still with no entrance animation
       - npm run build, vitest on introCard.test.ts and the match-intro browser spec pass; no simulation or protocol change
     out_of_scope: [simulation, protocol, networking, practice-mode, wave-enemies, persona-text, audio, fighter-art]
-    notes: "Owner asked for implementation 2027-01-01. Owner visual approval pending; the PR is not opened until the owner has reviewed the screenshots. Online countdown is not covered by a browser spec."
+    notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the intro card on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). The online countdown is covered by a browser spec."
     last_updated: "2027-01-01"
   - id: VICTORY-POSE
     title: "Victory pose - the single-match winner strikes a short pose on the local result card"
@@ -3725,5 +3725,21 @@ tasks:
       - With prefers-reduced-motion the card shows one frame and starts no timer
       - npm run build, vitest on victoryPose.test.ts and the victory-celebration browser spec pass; no simulation or protocol change
     out_of_scope: [simulation, protocol, online-result-card, new-art, audio, series-rules]
-    notes: "Owner asked for implementation 2027-01-01. Owner visual approval pending; the PR is not opened until the owner has reviewed the screenshots. In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before."
+    notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the victory pose on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before."
+    last_updated: "2027-01-01"
+  - id: DOCS-STATUS-2027-01
+    title: Bring the status documents up to 2027-01-01
+    assigned_role: designer
+    session_id: designer-docs-2027-01
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/320
+    priority: P2
+    branch: designer/status-2027-01
+    specification: docs/CURRENT_STATUS.md
+    depends_on: []
+    scope: [docs/CURRENT_STATUS.md, docs/ROADMAP.md, docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md, docs/GAME_DESIGN_DECISIONS.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Status, roadmap, plan and decisions describe what is merged, approved and not measured as of 2027-01-01
+    out_of_scope: [code, milestone-acceptance]
+    notes: "Owner asked for the documentation update on 2027-01-01."
     last_updated: "2027-01-01"
