@@ -3769,8 +3769,8 @@ tasks:
     title: "Tournament in the local lobby - 4 or 8 entrants, single elimination, bracket and champion (KOKEILU)"
     assigned_role: graphics
     session_id: graphics-tournament-ui
-    status: in_progress
-    pull_request: null
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/325
     priority: P2
     branch: graphics/tournament-ui
     specification: docs/TOURNAMENT.md
