@@ -3769,8 +3769,8 @@ tasks:
     title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
     assigned_role: graphics
     session_id: graphics-arena-weather
-    status: in_progress
-    pull_request: null
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/324
     priority: P2
     branch: graphics/arena-weather
     specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
