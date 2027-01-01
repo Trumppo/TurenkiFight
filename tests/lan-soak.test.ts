@@ -381,12 +381,12 @@ class Evening {
         client.controller.matchStart?.matchId === before + 1 && client.controller.matchResult === null));
   }
 
-  private async hostRoomClosed(others: Client[]): Promise<void> {
-    await this.until('the room to close for everyone', () =>
-      others.every(client => client.controller.connectionState === 'closed'));
-    for (const client of others) expect(client.controller.status.message).toMatch(/host disconnected/);
-    expect(this.room.phase).toBe('lobby');
-    expect(this.room.playerCount).toBe(0);
+  /** The host is gone; everyone else stays and agrees on who took over. */
+  private async hostPassedOn(others: Client[]): Promise<void> {
+    // The lowest seat left. A vanished host's page still believes it is the host.
+    const next = others.map(client => client.controller.playerId).sort()[0];
+    await this.until('the host role to pass on', () => others.every(client =>
+      client.controller.lobbyState.hostPlayerId === next && client.controller.connectionState !== 'closed'));
   }
 
   /** Runs one story from a fresh room. */
@@ -468,13 +468,15 @@ class Evening {
         this.calm = true;
         await this.startMatch();
         await this.playTicks(5 * TICK_RATE);
-        const others = this.seated().filter(client => client !== this.host());
-        await this.leave(this.host());
-        await this.hostRoomClosed(others);
+        const host = this.host();
+        const others = this.seated().filter(client => client !== host);
+        await this.leave(host);
+        await this.hostPassedOn(others);
         this.calm = false;
-        // The same evening goes on: a new room, then a whole match.
-        await this.openRoom(this.roomConfig);
-        await this.startMatch();
+        // The same match goes on under the new host, and the old one joins its result.
+        await this.finishMatch();
+        await this.joinResults(host);
+        await this.rematch();
         await this.finishMatch();
         return;
       }
@@ -491,9 +493,10 @@ class Evening {
         expect(guest.controller.playerId).toBe(slot);
         await this.rematch();
         await this.finishMatch();
-        const others = this.seated().filter(client => client !== this.host());
-        await this.leave(this.host());
-        await this.hostRoomClosed(others);
+        const host = this.host();
+        const others = this.seated().filter(client => client !== host);
+        await this.leave(host);
+        await this.hostPassedOn(others);
         return;
       }
 
@@ -523,7 +526,7 @@ class Evening {
         const host = this.host();
         const others = this.seated().filter(client => client !== host);
         await this.drop(host);
-        await this.hostRoomClosed(others);
+        await this.hostPassedOn(others);
         return;
       }
 
@@ -564,10 +567,10 @@ class Evening {
         const others = this.seated().filter(client => client !== host);
         const silent = host.socket!;
         silent.pause();
-        await this.hostRoomClosed(others);
+        await this.hostPassedOn(others);
         silent.terminate();
         await this.until('their page to notice', () => host.controller.connectionState === 'closed');
-        await this.openRoom(this.roomConfig);
+        await this.join(host);
         await this.startMatch();
         await this.finishMatch();
         return;

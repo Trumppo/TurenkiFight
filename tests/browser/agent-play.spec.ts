@@ -346,7 +346,7 @@ test('the autopilot plays on in the tab left behind, until the match ends', asyn
   }
 });
 
-test('a guest whose host leaves mid-fight is told its observation is frozen', async ({ baseURL }) => {
+test('a guest whose server goes away mid-fight is told its observation is frozen', async ({ baseURL }) => {
   test.setTimeout(150_000);
   const server = await match();
   const port = await freePort();
@@ -357,7 +357,10 @@ test('a guest whose host leaves mid-fight is told its observation is frozen', as
     expect(await cli<Seen>(port, 'beta', 'observe'))
       .toMatchObject({ connection: 'running', observationStatus: 'live', usable: true });
 
+    // A leaving host hands the room over and the fight stays live for the guest.
     await alpha.evaluate(`(document.querySelector('#online-leave').click(), true)`);
+    expect(await cli<Seen>(port, 'beta', 'observe')).toMatchObject({ connection: 'running', usable: true });
+    await server.close();
     await expect.poll(async () => (await beta.observe()).connection, LINK).toBe('closed');
 
     // The last fight is still there, and the controller's `stale` stays false.

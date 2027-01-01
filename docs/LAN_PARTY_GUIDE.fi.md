@@ -84,9 +84,10 @@ Torjunta pysäyttää erikoisliikkeen, kaatunutta se ei satuta, joukkuetoveriin 
 | Sivu ei aukea | Sama verkko (ei vierasverkko, joka estää koneiden välisen liikenteen)? Osoite oikein, `http://`? Salli Node.js: Windowsin suojaus → Palomuuri → Salli sovellus → *Node.js*, Yksityinen. |
 | Yhteys katkeaa kesken ottelun | Paina **Join room** 30 sekunnin kuluessa **samalla selaimella**, niin saat saman hahmon. Muuten pääset mukaan tulosruudussa. |
 | Kuva jähmettyy, tilarivillä `NO SNAPSHOTS` | **LEAVE**, odota hetki, **Join room**. Jos peli ilmoittaa ottelun jo alkaneen, yritä tulosruudun aikaan. |
-| Painoit **LEAVE** | Paina **Join room** (luoja: **Create room**). |
-| Huoneen luoja katoaa | Huone sulkeutuu. Luoja painaa ensin **Create room**, sitten muut **Join room**. |
-| Palvelinikkuna sulkeutui | Käynnistä `host-lan.cmd` uudelleen. Sivuja ei tarvitse ladata: luoja painaa **Create room**, muut **Join room**. |
+| Painoit **LEAVE** | Paikkasi vapautuu. Paina **Join room**; kesken ottelun pääset mukaan tulosruudussa. Jos olit yksin, huone sulkeutui: valitse **CREATE ROOM**. |
+| Latasit sivun uudelleen | Lomakkeessa on valmiina **JOIN ROOM**: paina **Join room** 30 sekunnin kuluessa, niin saat hahmosi takaisin. |
+| Huoneen luoja katoaa tai poistuu | Peli jatkuu. Alimmalla paikalla oleva yhteydessä oleva pelaaja saa luojan roolin (aulassa **HOST**) ja luojan napit. Vanha luoja voi palata **Join room** -napilla tavallisena pelaajana. Huone sulkeutuu vasta, kun ketään ei ole jäljellä. |
+| Palvelinikkuna sulkeutui | Käynnistä `host-lan.cmd` uudelleen. Sivuja ei tarvitse ladata: luoja valitsee **CREATE ROOM** ja painaa **Create room**, sitten muut valitsevat **JOIN ROOM** ja painavat **Join room**. |
 | `Port 8787 is already in use` | Peli on ehkä jo auki toisessa ikkunassa. Muuten aja kansiossa `.\host-lan.cmd --port=9000`. |
 
-Sivun lataus uudelleen tai välilehden sulkeminen kesken ottelun on poistuminen: paikkaa ei varata.
+Sivun lataus uudelleen tai välilehden sulkeminen kesken ottelun on yhteyden katkeaminen, ei **LEAVE**: paikka pidetään samalle selaimelle 30 sekuntia. Aulassa ja tulosruudussa paikkaa ei varata; liity uudelleen **Join room** -napilla.

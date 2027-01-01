@@ -91,9 +91,10 @@ describe('LAN soak regressions', () => {
     const [first, second] = await finishedMatch(url);
     first.socket().terminate();
     await waitFor('loss noticed', () => first.controller.connectionState === 'closed');
-    await waitFor('room closed', () => second.controller.connectionState === 'closed');
-    first.controller.connect({ url, roomConfig: ROOM });
-    await waitFor('new room', () => first.controller.connectionState === 'joined');
+    await waitFor('handover', () => second.controller.lobbyState.hostPlayerId === second.controller.playerId);
+    first.controller.connect({ url });
+    await waitFor('back in the room', () => first.controller.connectionState === 'ended' ||
+      first.controller.connectionState === 'joined');
   });
 
   it('frees the seat of a player whose machine stopped answering', async () => {
