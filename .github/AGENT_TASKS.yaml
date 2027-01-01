@@ -3786,7 +3786,7 @@ tasks:
     assigned_role: gameplay
     session_id: gameplay-server-hardening
     status: review
-    pull_request: null
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/326
     priority: P1
     branch: logic/server-hardening
     specification: docs/M14_ONLINE_SECURITY.md
