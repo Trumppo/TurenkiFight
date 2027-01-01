@@ -397,7 +397,8 @@ export class OnlineMatchController {
           'Waiting for every configured slot…');
       },
       onLobbyState: state => {
-        if (attempt !== this.attemptToken || this.terminal) return;
+        // Also on the result screen, where the host role can pass to this player.
+        if (attempt !== this.attemptToken || (this.terminal && this.statusValue.state !== 'ended')) return;
         this.lobbyStateValue = {
           requiredPlayerIds: [...state.requiredPlayerIds],
           playerIds: [...state.playerIds],

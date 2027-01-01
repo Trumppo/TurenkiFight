@@ -162,6 +162,8 @@ export type WsServerConfig = {
    * Undefined keeps the transport unbounded as before.
    */
   maxConnections?: number;
+  /** See `WsSessionOptions.hostSuccession`; off by default. */
+  hostSuccession?: boolean;
   /**
    * How long a seat holder may take to answer before a join with its rejoin
    * token takes the seat over. Defaults to 1 s.
@@ -539,6 +541,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     ...(config.fighterTypes === undefined ? {} : { fighterTypes: config.fighterTypes }),
     ...(config.allowRematch === undefined ? {} : { allowRematch: config.allowRematch }),
     rejoinWindowMs,
+    hostSuccession: config.hostSuccession === true,
     onOutgoing: (targetConnectionId, message) => {
       let encoded: string;
       try {
@@ -828,6 +831,8 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       sockets.clear();
       guards.clear();
       for (const socket of departing) socket.terminate();
+      // With host succession held seats would otherwise outlive the server.
+      room.close('host-lost');
       await new Promise<void>(resolve => {
         wss.close(() => resolve());
       });

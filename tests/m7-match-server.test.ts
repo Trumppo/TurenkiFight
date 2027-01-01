@@ -313,7 +313,8 @@ describe('M7 real-match server mode', () => {
 
     for (const client of clients) client.close();
     await delay(50);
-    expect(server.room.playerCount).toBe(0);
+    // Mid-match drops, the host's too, hold both seats for a rejoin.
+    expect(server.room.reservedPlayerIds).toEqual(['P1', 'P2']);
   }, 20000);
 });
 

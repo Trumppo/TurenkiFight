@@ -81,7 +81,7 @@ Anyone can press **PELAA UUDESTAAN** while everyone is present. If someone is mi
 | Your connection drops mid-match | Press **Join room** within 30 seconds **in the same browser** to get the same fighter back. Otherwise join on the result screen. |
 | The picture freezes, status says `NO SNAPSHOTS` | **LEAVE**, wait a moment, **Join room**. If it says the match has already started, try again on the result screen. |
 | You pressed **LEAVE** | Press **Join room** (the creator: **Create room**). |
-| The room creator disappears | The room closes. The creator presses **Create room** first, then the others **Join room**. |
+| The room creator disappears or leaves | The game goes on. The connected player in the lowest seat becomes the creator (marked **HOST** in the lobby) and gets the creator's buttons. The old creator can come back with **Join room** as an ordinary player. The room closes only when nobody is left in it. |
 | The server window was closed | Start `host-lan.cmd` again. No page needs reloading: the creator presses **Create room**, the others **Join room**. |
 | `Port 8787 is already in use` | The game may already be running in another window. Otherwise run `.\host-lan.cmd --port=9000` in the folder. |
 

@@ -85,7 +85,7 @@ Torjunta pysäyttää erikoisliikkeen, kaatunutta se ei satuta, joukkuetoveriin 
 | Yhteys katkeaa kesken ottelun | Paina **Join room** 30 sekunnin kuluessa **samalla selaimella**, niin saat saman hahmon. Muuten pääset mukaan tulosruudussa. |
 | Kuva jähmettyy, tilarivillä `NO SNAPSHOTS` | **LEAVE**, odota hetki, **Join room**. Jos peli ilmoittaa ottelun jo alkaneen, yritä tulosruudun aikaan. |
 | Painoit **LEAVE** | Paina **Join room** (luoja: **Create room**). |
-| Huoneen luoja katoaa | Huone sulkeutuu. Luoja painaa ensin **Create room**, sitten muut **Join room**. |
+| Huoneen luoja katoaa tai poistuu | Peli jatkuu. Alimmalla paikalla oleva yhteydessä oleva pelaaja saa luojan roolin (aulassa **HOST**) ja luojan napit. Vanha luoja voi palata **Join room** -napilla tavallisena pelaajana. Huone sulkeutuu vasta, kun ketään ei ole jäljellä. |
 | Palvelinikkuna sulkeutui | Käynnistä `host-lan.cmd` uudelleen. Sivuja ei tarvitse ladata: luoja painaa **Create room**, muut **Join room**. |
 | `Port 8787 is already in use` | Peli on ehkä jo auki toisessa ikkunassa. Muuten aja kansiossa `.\host-lan.cmd --port=9000`. |
 

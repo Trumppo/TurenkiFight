@@ -225,8 +225,10 @@ describe('online client on a LAN host', () => {
       }
 
       host.disconnect();
-      await waitFor('guest closure', () => guest.connectionState === 'closed');
-      expect(guest.status.message).toMatch(/host disconnected/);
+      await waitFor('handover', () => guest.lobbyState.hostPlayerId === 'P2');
+      const oldRoom = server.room;
+      guest.disconnect();
+      await waitFor('recycled', () => server!.room !== oldRoom);
 
       host.connect({ url, roomConfig: ROOM });
       await waitFor('new room', () => host.connectionState === 'joined');

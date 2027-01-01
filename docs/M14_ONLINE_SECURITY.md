@@ -174,3 +174,12 @@ The room code and player id rule of the rejoin window above let anyone who joine
 seat. A held seat now goes only to the browser holding the `rejoinToken` it joined with
 ([session envelope](M2_SESSION_ENVELOPE_V1.md)). The player-id rule remains only for a seat whose client sent no token.
 This is still not authentication.
+
+## Amendment 2027-01-01: takeover and host handover (`RECONNECT-TAKEOVER`)
+
+Owner approved. This replaces the "Host" rule of §8 on the WebSocket match server.
+
+- A join with the `rejoinToken` of a connected seat holder pings that holder. Without an answer within 1 s the new
+  connection takes the seat and the old one is closed (`1008`). A holder that answers keeps its seat.
+- A host disconnect or leave passes the host role to the connected player in the lowest seat instead of ending the
+  session. The server keeps simulation authority; only the room controls move.
