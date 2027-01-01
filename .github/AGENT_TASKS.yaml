@@ -3805,7 +3805,7 @@ tasks:
       - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approved the look on 2027-01-01 (look only)"
     out_of_scope: [simulation, protocol, room-settings, online-weather-selector, fog, lightning, sound, synchronisation, arena-art]
     notes: "Owner approved the look of the weather on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). Owner also confirmed Mesku and the workers hall are outdoor (their current art is exterior). Rain streaks were raised in width, length and alpha after the first look review, before approval. PR #324 review: tests/browser/menu-navigation.spec.ts expects the WEATHER row between ARENA and LENGTH, so that spec is in scope; the weather clock is now real-time (60 ticks per second, capped at 250 ms per frame) and holds still while the match is paused. The sugar-factory arena must set outdoor in its manifest (required field)."
->    last_updated: "2027-01-01"
+    last_updated: "2027-01-01"
   - id: TASK-STATUS-2027-01
     title: Mark the merged tasks done and point the coder agent at the CI worker
     assigned_role: designer
