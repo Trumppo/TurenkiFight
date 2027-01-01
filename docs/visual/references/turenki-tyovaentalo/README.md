@@ -23,9 +23,12 @@ The name `TURENGIN TYÖVÄENTALO` is plain lettering painted on the wall, not a 
 ## Licence
 
 No photograph is in this folder or in the art, and the game shows no photo credit. The earlier photo copy
-and its credit were removed with the owner's approval (2027-01-01). The illustrations in
-`docs/visual/arena-pipeline/` are still based on that earlier photograph and stay CC BY-SA 4.0
-(see `docs/visual/arena-pipeline/ATTRIBUTION.md`).
+and its credit were removed with the owner's approval (2027-01-01). These files are still based on that
+earlier photograph and stay CC BY-SA 4.0, credited to Vihruli (see `docs/visual/arena-pipeline/ATTRIBUTION.md`):
+
+- `docs/visual/arena-pipeline/trace-over-photo.jpg`, `method-comparison.png`, `before-after-ingame.png`;
+- the in-game captures `docs/screenshots/team-marks/local-arena-tyovaentalo.png` and
+  `docs/art/body-throw/in-game-tyovaentalo.png`.
 
 ## Editing
 

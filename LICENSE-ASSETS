@@ -43,8 +43,9 @@ This file covers the creative work instead:
   published as CC0 1.0 (sources in `audio-lab/SOURCES.md`),
 - screenshots and visual captures under `docs/` and `artifacts/`.
 
-Exception: the three illustrations listed in `docs/visual/arena-pipeline/ATTRIBUTION.md`
-(`trace-over-photo.jpg`, `method-comparison.png`, `before-after-ingame.png`) are based on the photograph
+Exception (these override the CC0 list above): the illustrations listed in `docs/visual/arena-pipeline/ATTRIBUTION.md`
+(`trace-over-photo.jpg`, `method-comparison.png`, `before-after-ingame.png`), and the in-game captures
+`docs/screenshots/team-marks/local-arena-tyovaentalo.png` and `docs/art/body-throw/in-game-tyovaentalo.png`, are based on the photograph
 "Turengin työväentalo.jpg" by Vihruli
 (https://commons.wikimedia.org/wiki/File:Turengin_ty%C3%B6v%C3%A4entalo.jpg) and are
 licensed **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/), not CC0.

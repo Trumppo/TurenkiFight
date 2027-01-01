@@ -25,8 +25,9 @@ node scripts/art/arena/build.mjs docs/visual/references/turenki-tyovaentalo/layo
 Hand edits go in `overrides.png` next to the layout, never directly into `backdrop.png`.
 
 The art is a hand-placed winter redraw (TURENKI-ARENAS-2). No photograph is traced or kept in the layout,
-and the game shows no photo credit. The illustrations in `docs/visual/arena-pipeline/` are still based on
-an earlier photograph and stay CC BY-SA 4.0 (see `ATTRIBUTION.md`).
+and the game shows no photo credit. The illustrations in `docs/visual/arena-pipeline/` and the in-game captures
+`docs/screenshots/team-marks/local-arena-tyovaentalo.png` and `docs/art/body-throw/in-game-tyovaentalo.png`
+are still based on an earlier photograph and stay CC BY-SA 4.0 (see `docs/visual/arena-pipeline/ATTRIBUTION.md`).
 
 ## Known limitations
 
