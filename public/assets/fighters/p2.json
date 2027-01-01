@@ -22,8 +22,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 108,
-    "y": 36,
+    "x": 110,
+    "y": 54,
     "angle": 45,
     "front": true
    }
@@ -50,8 +50,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 108,
-    "y": 34,
+    "x": 110,
+    "y": 54,
     "angle": 45,
     "front": true
    }
@@ -78,8 +78,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 108,
-    "y": 32,
+    "x": 110,
+    "y": 54,
     "angle": 45,
     "front": true
    }
@@ -106,8 +106,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 108,
-    "y": 35,
+    "x": 110,
+    "y": 55,
     "angle": 45,
     "front": true
    }
@@ -134,8 +134,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 108,
-    "y": 37,
+    "x": 110,
+    "y": 55,
     "angle": 45,
     "front": true
    }
@@ -162,8 +162,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 108,
-    "y": 37,
+    "x": 110,
+    "y": 55,
     "angle": 45,
     "front": true
    }
@@ -190,8 +190,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 103,
-    "y": 49,
+    "x": 109,
+    "y": 56,
     "angle": 45,
     "front": true
    }
@@ -218,8 +218,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 96,
-    "y": 50,
+    "x": 104,
+    "y": 56,
     "angle": 45,
     "front": true
    }
@@ -246,8 +246,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 92,
-    "y": 51,
+    "x": 102,
+    "y": 55,
     "angle": 45,
     "front": true
    }
@@ -274,8 +274,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 96,
-    "y": 50,
+    "x": 104,
+    "y": 56,
     "angle": 45,
     "front": true
    }
@@ -302,8 +302,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 103,
-    "y": 49,
+    "x": 109,
+    "y": 56,
     "angle": 45,
     "front": true
    }
@@ -330,8 +330,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 111,
-    "y": 48,
+    "x": 113,
+    "y": 55,
     "angle": 45,
     "front": true
    }
@@ -359,7 +359,7 @@
    "duration": 67,
    "hand": {
     "x": 115,
-    "y": 48,
+    "y": 54,
     "angle": 45,
     "front": true
    }
@@ -386,8 +386,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 111,
-    "y": 48,
+    "x": 113,
+    "y": 55,
     "angle": 45,
     "front": true
    }
@@ -414,8 +414,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 105,
-    "y": 30,
+    "x": 106,
+    "y": 31,
     "angle": 0,
     "front": true
    }
@@ -442,8 +442,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 110,
-    "y": 36,
+    "x": 112,
+    "y": 38,
     "angle": 0,
     "front": true
    }
@@ -470,8 +470,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 110,
-    "y": 34,
+    "x": 111,
+    "y": 36,
     "angle": 0,
     "front": true
    }
@@ -498,8 +498,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 113,
-    "y": 44,
+    "x": 115,
+    "y": 45,
     "angle": 0,
     "front": true
    }
@@ -526,8 +526,8 @@
    },
    "duration": 83,
    "hand": {
-    "x": 99,
-    "y": 54,
+    "x": 100,
+    "y": 56,
     "angle": 45,
     "front": true
    }
@@ -554,8 +554,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 103,
-    "y": 46,
+    "x": 105,
+    "y": 47,
     "angle": 45,
     "front": true
    }
@@ -582,8 +582,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 110,
-    "y": 41,
+    "x": 112,
+    "y": 43,
     "angle": 45,
     "front": true
    }
@@ -610,8 +610,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 103,
-    "y": 39,
+    "x": 104,
+    "y": 41,
     "angle": 45,
     "front": true
    }
@@ -638,8 +638,8 @@
    },
    "duration": 50,
    "hand": {
-    "x": 93,
-    "y": 35,
+    "x": 94,
+    "y": 36,
     "angle": 0,
     "front": true
    }
@@ -694,8 +694,8 @@
    },
    "duration": 133,
    "hand": {
-    "x": 96,
-    "y": 37,
+    "x": 97,
+    "y": 39,
     "angle": 45,
     "front": true
    }
@@ -722,8 +722,8 @@
    },
    "duration": 133,
    "hand": {
-    "x": 111,
-    "y": 42,
+    "x": 112,
+    "y": 43,
     "angle": 45,
     "front": true
    }
@@ -750,8 +750,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 104,
-    "y": 30,
+    "x": 105,
+    "y": 32,
     "angle": 45,
     "front": true
    }
@@ -778,8 +778,8 @@
    },
    "duration": 117,
    "hand": {
-    "x": 86,
-    "y": 30,
+    "x": 87,
+    "y": 32,
     "angle": 45,
     "front": true
    }
@@ -807,7 +807,7 @@
    "duration": 150,
    "hand": {
     "x": 88,
-    "y": 30,
+    "y": 32,
     "angle": 45,
     "front": true
    }
@@ -834,8 +834,8 @@
    },
    "duration": 150,
    "hand": {
-    "x": 104,
-    "y": 33,
+    "x": 105,
+    "y": 35,
     "angle": 45,
     "front": true
    }
@@ -862,8 +862,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 98,
-    "y": 34,
+    "x": 99,
+    "y": 35,
     "angle": 0,
     "front": true
    }
@@ -890,8 +890,8 @@
    },
    "duration": 67,
    "hand": {
-    "x": 94,
-    "y": 43,
+    "x": 95,
+    "y": 45,
     "angle": 0,
     "front": true
    }
@@ -919,7 +919,7 @@
    "duration": 66,
    "hand": {
     "x": 102,
-    "y": 46,
+    "y": 47,
     "angle": 0,
     "front": true
    }
@@ -946,7 +946,7 @@
    },
    "duration": 100,
    "hand": {
-    "x": 79,
+    "x": 78,
     "y": 35,
     "angle": 90,
     "front": true
@@ -974,7 +974,7 @@
    },
    "duration": 100,
    "hand": {
-    "x": 70,
+    "x": 69,
     "y": 57,
     "angle": 90,
     "front": true
@@ -1002,7 +1002,7 @@
    },
    "duration": 133,
    "hand": {
-    "x": 43,
+    "x": 41,
     "y": 78,
     "angle": 90,
     "front": true
@@ -1030,8 +1030,8 @@
    },
    "duration": 500,
    "hand": {
-    "x": 89,
-    "y": 90,
+    "x": 88,
+    "y": 89,
     "angle": 90,
     "front": true
    }
@@ -1058,8 +1058,8 @@
    },
    "duration": 60,
    "hand": {
-    "x": 102,
-    "y": 83,
+    "x": 105,
+    "y": 86,
     "angle": 90,
     "front": true
    }
@@ -1086,8 +1086,8 @@
    },
    "duration": 80,
    "hand": {
-    "x": 104,
-    "y": 94,
+    "x": 105,
+    "y": 97,
     "angle": 90,
     "front": true
    }
@@ -1114,8 +1114,8 @@
    },
    "duration": 60,
    "hand": {
-    "x": 103,
-    "y": 71,
+    "x": 105,
+    "y": 74,
     "angle": 45,
     "front": true
    }
@@ -1142,8 +1142,8 @@
    },
    "duration": 80,
    "hand": {
-    "x": 116,
-    "y": 83,
+    "x": 118,
+    "y": 84,
     "angle": 90,
     "front": true
    }
@@ -1170,8 +1170,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 120,
-    "y": 61,
+    "x": 121,
+    "y": 63,
     "angle": 135,
     "front": true
    }
@@ -1198,8 +1198,8 @@
    },
    "duration": 70,
    "hand": {
-    "x": 104,
-    "y": 55,
+    "x": 105,
+    "y": 56,
     "angle": 45,
     "front": true
    }
@@ -1227,7 +1227,7 @@
    "duration": 120,
    "hand": {
     "x": 57,
-    "y": 28,
+    "y": 29,
     "angle": 315,
     "front": false
    }
@@ -1254,7 +1254,7 @@
    },
    "duration": 70,
    "hand": {
-    "x": 111,
+    "x": 112,
     "y": 25,
     "angle": 0,
     "front": true
@@ -1282,8 +1282,8 @@
    },
    "duration": 90,
    "hand": {
-    "x": 126,
-    "y": 60,
+    "x": 128,
+    "y": 61,
     "angle": 90,
     "front": true
    }
@@ -1310,8 +1310,8 @@
    },
    "duration": 120,
    "hand": {
-    "x": 106,
-    "y": 67,
+    "x": 108,
+    "y": 70,
     "angle": 135,
     "front": true
    }
@@ -1338,8 +1338,8 @@
    },
    "duration": 60,
    "hand": {
-    "x": 91,
-    "y": 30,
+    "x": 92,
+    "y": 31,
     "angle": 45,
     "front": true
    }
@@ -1366,7 +1366,7 @@
    },
    "duration": 70,
    "hand": {
-    "x": 87,
+    "x": 86,
     "y": 33,
     "angle": 45,
     "front": true
@@ -1507,7 +1507,7 @@
    "duration": 150,
    "hand": {
     "x": 96,
-    "y": 81,
+    "y": 82,
     "angle": 45,
     "front": true
    }
@@ -1534,8 +1534,8 @@
    },
    "duration": 120,
    "hand": {
-    "x": 109,
-    "y": 70,
+    "x": 111,
+    "y": 71,
     "angle": 45,
     "front": true
    }
@@ -1562,8 +1562,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 110,
-    "y": 47,
+    "x": 112,
+    "y": 48,
     "angle": 45,
     "front": true
    }
@@ -1590,8 +1590,8 @@
    },
    "duration": 70,
    "hand": {
-    "x": 113,
-    "y": 43,
+    "x": 115,
+    "y": 44,
     "angle": 45,
     "front": true
    }
@@ -1618,8 +1618,8 @@
    },
    "duration": 80,
    "hand": {
-    "x": 126,
-    "y": 43,
+    "x": 128,
+    "y": 44,
     "angle": 45,
     "front": true
    }
@@ -1646,14 +1646,14 @@
    },
    "duration": 100,
    "hand": {
-    "x": 116,
-    "y": 44,
+    "x": 118,
+    "y": 45,
     "angle": 45,
     "front": true
    },
    "carry": {
-    "x": 114,
-    "y": 50,
+    "x": 116,
+    "y": 51,
     "angle": 0,
     "front": false
    }
@@ -1680,14 +1680,14 @@
    },
    "duration": 100,
    "hand": {
-    "x": 120,
+    "x": 122,
     "y": 88,
     "angle": 45,
     "front": true
    },
    "carry": {
-    "x": 113,
-    "y": 87,
+    "x": 115,
+    "y": 89,
     "angle": 0,
     "front": false
    }
@@ -1714,14 +1714,14 @@
    },
    "duration": 100,
    "hand": {
-    "x": 110,
-    "y": 45,
+    "x": 112,
+    "y": 47,
     "angle": 45,
     "front": true
    },
    "carry": {
-    "x": 108,
-    "y": 49,
+    "x": 109,
+    "y": 50,
     "angle": 0,
     "front": false
    }
@@ -1748,14 +1748,14 @@
    },
    "duration": 150,
    "hand": {
-    "x": 103,
-    "y": 16,
+    "x": 104,
+    "y": 17,
     "angle": 45,
     "front": true
    },
    "carry": {
-    "x": 86,
-    "y": 17,
+    "x": 87,
+    "y": 18,
     "angle": 0,
     "front": false
    }
@@ -1782,14 +1782,14 @@
    },
    "duration": 90,
    "hand": {
-    "x": 83,
-    "y": 16,
+    "x": 84,
+    "y": 17,
     "angle": 45,
     "front": true
    },
    "carry": {
     "x": 68,
-    "y": 20,
+    "y": 21,
     "angle": 350,
     "front": false
    }
@@ -1816,14 +1816,14 @@
    },
    "duration": 80,
    "hand": {
-    "x": 124,
-    "y": 29,
+    "x": 126,
+    "y": 30,
     "angle": 45,
     "front": true
    },
    "carry": {
-    "x": 112,
-    "y": 24,
+    "x": 114,
+    "y": 25,
     "angle": 20,
     "front": false
    }
@@ -1850,8 +1850,8 @@
    },
    "duration": 100,
    "hand": {
-    "x": 129,
-    "y": 50,
+    "x": 131,
+    "y": 51,
     "angle": 45,
     "front": true
    }
@@ -1878,8 +1878,8 @@
    },
    "duration": 130,
    "hand": {
-    "x": 108,
-    "y": 49,
+    "x": 110,
+    "y": 50,
     "angle": 45,
     "front": true
    }
@@ -1912,8 +1912,8 @@
     "front": true
    },
    "grip": {
-    "x": 72,
-    "y": 87
+    "x": 71,
+    "y": 86
    }
   },
   {
@@ -1944,7 +1944,7 @@
     "front": true
    },
    "grip": {
-    "x": 72,
+    "x": 71,
     "y": 87
    }
   },
@@ -2034,8 +2034,8 @@
    },
    "duration": 200,
    "hand": {
-    "x": 105,
-    "y": 33,
+    "x": 106,
+    "y": 34,
     "angle": 45,
     "front": true
    }
@@ -2062,8 +2062,8 @@
    },
    "duration": 200,
    "hand": {
-    "x": 103,
-    "y": 35,
+    "x": 104,
+    "y": 36,
     "angle": 45,
     "front": true
    }
@@ -2224,7 +2224,7 @@
      {
       "frame": 0,
       "bounds": {
-       "x": 47,
+       "x": 46,
        "y": 17,
        "w": 76,
        "h": 95
@@ -2240,7 +2240,7 @@
       "frame": 0,
       "bounds": {
        "x": 46,
-       "y": 60,
+       "y": 61,
        "w": 1,
        "h": 1
       }
@@ -2254,7 +2254,7 @@
      {
       "frame": 0,
       "bounds": {
-       "x": 64,
+       "x": 63,
        "y": 65,
        "w": 1,
        "h": 1

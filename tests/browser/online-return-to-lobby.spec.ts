@@ -123,7 +123,7 @@ test('two browsers play several matches in a row and recover without a reload', 
       await expect(status(page)).toHaveAttribute('data-state', 'joined', LINK);
       await expect(page.locator('#online-result')).toBeHidden();
       await expect(page.locator('#online-lobby-roster')).toContainText('Liisa', LINK);
-      await expect(page.locator('#online-lobby-roster')).toContainText('HOODED STUDENT');
+      await expect(page.locator('#online-lobby-roster')).toContainText('SAUNA REGULAR');
     }
     await expect(summary(guest)).toContainText('2/2 JOINED · 0 READY');
     await expect(guest.locator('#online-lobby-wait')).toContainText('press READY');

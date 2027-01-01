@@ -37,13 +37,13 @@ Data: `LOOK_ARCHETYPES` in `src/game/session/playerIdentity.ts`.
 | Costume | Type | Why it suits |
 | --- | --- | --- |
 | P1 RED COAT | reach | tall duellist with long legs |
-| P2 BLUE JACKET | balanced | athletic all-rounder |
+| P2 SUGAR SHIFT | balanced | sturdy all-rounder |
 | P3 RED HOOD | heavy | hulk with huge arms |
 | P4 GREEN COAT | balanced | steady old hand |
 | P5 STATION MASTER | reach | the tallest |
 | P6 KIOSK VENDOR | heavy | short, round and hard to push |
-| P7 HOODED STUDENT | fast | thin and light |
-| P8 COMMUTER | fast | lanky, long brisk steps |
+| P7 SAUNA REGULAR | fast | light and quick in slippers |
+| P8 MOPED YOUTH | fast | lanky, long brisk steps |
 
 A slot without a chosen costume wears its own, so P1 is a reach fighter by default.
 

@@ -11,13 +11,13 @@ export const PERSONA_MAX_LENGTH = 60;
 
 export const PERSONAS: Readonly<Record<LookId, string>> = {
   P1: 'Takki liehuu komeasti, vaikka ei tuule yhtään.',
-  P2: 'Osaa vähän kaikkea. Pomppii silti mieluiten.',
+  P2: 'Vuoro kestää kahdeksan tuntia. Tämäkin kestää.',
   P3: 'Astuu varovasti. Astiat helisevät silti naapurissa.',
   P4: 'Keppi on kävelyä varten. Yleensä.',
   P5: 'Pilli soi ja kaikki pysähtyy. Juna ehkä myös.',
   P6: 'Käsilaukussa on kaikkea. Varsinkin painoa.',
-  P7: 'Läksyt kesken, liukutaklaus hiottu huippuunsa.',
-  P8: 'Juoksee junaan joka aamu. Kunto on sen mukainen.',
+  P7: 'Tossut liukuvat kuin jäällä. Löylyt tekevät loput.',
+  P8: 'Mopolla perille ennen muita. Kypärä on vain koriste.',
 };
 
 /** For an id with no costume, such as a stale stored value. */

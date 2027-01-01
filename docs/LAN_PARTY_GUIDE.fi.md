@@ -51,13 +51,13 @@ Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Oh
 | Puku | Liike |
 | --- | --- |
 | RED COAT | Takinpyörähdys: osuu ympärillä |
-| BLUE JACKET | Pomppupotku: pitkä loikka ja potku alas, kaataa |
+| SUGAR SHIFT | Pomppupotku: pitkä loikka ja potku alas, kaataa |
 | RED HOOD | Maanjäristys: isku maahan, lähellä olevat kaatuvat (hyppää yli) |
 | GREEN COAT | Kepinheilautus: pitkä kaari, työntää kauas |
 | STATION MASTER | Pillin vihellys: lähellä olevat pysähtyvät hetkeksi |
 | KIOSK VENDOR | Käsilaukkumylly: pyörii eteenpäin, monta osumaa |
-| HOODED STUDENT | Liukutaklaus: nopea liuku, kaataa (hyppää yli) |
-| COMMUTER | Ajopuskuri: pitkä suora syöksy |
+| SAUNA REGULAR | Liukutaklaus: nopea liuku, kaataa (hyppää yli) |
+| MOPED YOUTH | Ajopuskuri: pitkä suora syöksy |
 
 Torjunta pysäyttää erikoisliikkeen, kaatunutta se ei satuta, joukkuetoveriin se ei osu eikä pomo kaadu tai pysähdy. Osuma ennen loppua katkaisee liikkeen, ja lataus kuluu silti.
 

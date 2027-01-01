@@ -218,3 +218,15 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - The art is the project's own pixel art; reference photos are not committed. Business names are plain lettering.
 - This is approval of the look only, not milestone acceptance. Permission to use the business names in a public
   release has not been asked.
+
+## Owner delegation 2027-01-01: three costume looks (TURENKI-FIGHTER-SKETCHES)
+
+- Delegated: on 2027-01-01 the owner delegated approval of this costume swap to the agents. The PR is opened for
+  review and is not merged by the agent; the owner makes the merge call. This record is not milestone acceptance and
+  not product acceptance.
+- The three most generic costumes are redrawn: P2 BLUE JACKET becomes SUGAR SHIFT, P7 HOODED STUDENT becomes SAUNA
+  REGULAR and P8 COMMUTER becomes MOPED YOUTH. The station master and kiosk vendor are left alone.
+- Purely cosmetic: slot IDs, fighter types, special moves, hitboxes, timing and simulation are unchanged. The special
+  move's prop is a moped helmet in place of the briefcase.
+- Persona lines are Finnish, at most 60 characters ([personas.ts](../src/game/presentation/personas.ts)).
+- Shouts keep their voices; the costume swap does not change the synthesized sound.
