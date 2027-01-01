@@ -74,7 +74,9 @@ export class IntroCard {
       this.shown = key;
       this.root.replaceChildren(...rows.map(row => this.cell(row, portraitOf(row.look))));
     }
-    if (this.root.hidden) this.place();
+    // Placed on every frame it is shown: the HUD changes height when the lobby gives
+    // way to the countdown, so a position taken once would sit over the fighters.
+    this.place();
     this.root.hidden = false;
   }
 
@@ -82,8 +84,8 @@ export class IntroCard {
   private place(): void {
     const frame = this.host.getBoundingClientRect();
     const hudBottom = this.hud ? this.hud.getBoundingClientRect().bottom : frame.top;
-    const top = Math.max(0, hudBottom - frame.top - this.host.clientTop) + 4;
-    this.root.style.top = `${Math.round(top)}px`;
+    const top = `${Math.round(Math.max(0, hudBottom - frame.top - this.host.clientTop) + 4)}px`;
+    if (this.root.style.top !== top) this.root.style.top = top;
   }
 
   destroy(): void {

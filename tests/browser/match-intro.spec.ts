@@ -72,8 +72,16 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 1280, height: 720 
         rowsInside: Array.from(card.querySelectorAll<HTMLElement>('.intro-row')).every(row => inside(row.getBoundingClientRect(), box)),
         truncated: Array.from(card.querySelectorAll<HTMLElement>('.intro-name, .intro-kind')).some(line => line.scrollWidth > line.clientWidth + 1),
         cardHeightRatio: box.height / canvas.height,
+        // Each entry is one left-aligned block: name and costume lines share the left edge.
+        alignedLines: Array.from(card.querySelectorAll<HTMLElement>('.intro-row')).every(row => {
+          const name = row.querySelector<HTMLElement>('.intro-name')!;
+          const kind = row.querySelector<HTMLElement>('.intro-kind')!;
+          return getComputedStyle(name).textAlign === 'left' && getComputedStyle(kind).textAlign === 'left'
+            && Math.abs(name.getBoundingClientRect().left - kind.getBoundingClientRect().left) <= 1;
+        }),
       };
     });
+    expect(layout.alignedLines).toBe(true);
     expect(layout.cardInsideCanvas).toBe(true);
     expect(layout.cardInsideFrame).toBe(true);
     expect(layout.cardBelowHud).toBe(true);

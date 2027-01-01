@@ -911,17 +911,26 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
   background: rgba(17, 29, 42, .88);
   color: #fff1c9;
   line-height: 1;
+  text-align: left;
   pointer-events: none;
   transform: translateX(-50%);
   animation: intro-in .18s steps(3, end) both;
 }
 .intro-card[hidden] { display: none; }
-.intro-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.intro-row { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
 .intro-portrait { flex: 0 0 auto; width: auto; height: 26px; max-width: 26px; object-fit: contain; image-rendering: pixelated; }
-.intro-text { display: flex; flex-direction: column; min-width: 0; }
-.intro-name, .intro-kind { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+/* Both lines share the block's left edge: the block is a column, each line left-aligned. */
+.intro-text { display: flex; flex-direction: column; align-items: stretch; min-width: 0; text-align: left; }
+.intro-name, .intro-kind { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 14px; line-height: 15px; }
 .intro-name { color: var(--player-color, #fff1b7); font-weight: 800; text-shadow: 1px 1px #172536; }
 .intro-kind { color: #dbe5e4; font-weight: 600; }
+/* Short windows (640x360): the card is kept as low as it can be, so it covers less of the fighters. */
+@media (max-height: 420px) {
+  .intro-card { gap: 1px 10px; padding: 2px 8px; }
+  .intro-row { gap: 5px; }
+  .intro-portrait { height: 22px; max-width: 22px; }
+  .intro-name, .intro-kind { font-size: 13px; line-height: 13px; }
+}
 @keyframes intro-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
 .lobby-go.campaign-entry { margin: 6px 0 0; }
