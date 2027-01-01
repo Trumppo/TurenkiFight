@@ -7,7 +7,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ARENA_MANIFESTS, validateArenaManifest } from '../src/game/presentation/arenaVisuals';
 import {
-  RAIN_STREAK, WEATHER_PARTICLES, WEATHER_STORAGE_KEY, effectiveWeather, loadWeather, parseWeather, saveWeather,
+  RAIN_STREAK, WEATHER_MAX_STEP_MS, WEATHER_PARTICLES, WEATHER_STORAGE_KEY, advanceWeatherClock, effectiveWeather,
+  loadWeather, parseWeather, saveWeather,
   weatherMotion, weatherParticles, type WeatherKind,
 } from '../src/game/presentation/weather';
 import { createState, step } from '../src/game/simulation/step';
@@ -145,6 +146,42 @@ describe('weather particles', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('weather clock', () => {
+  it('runs at the simulation rate in real time: one second is 60 ticks', () => {
+    // Five frames of 200 ms, each under the cap, make one second.
+    let clock = 0;
+    for (let i = 0; i < 5; i += 1) clock = advanceWeatherClock(clock, 200, false);
+    expect(clock).toBeCloseTo(60, 9);
+  });
+
+  it('gives the same result for many short frames as for fewer long ones', () => {
+    // 125 frames of 8 ms and 25 frames of 40 ms are both one second.
+    let short = 0;
+    for (let i = 0; i < 125; i += 1) short = advanceWeatherClock(short, 8, false);
+    let long = 0;
+    for (let i = 0; i < 25; i += 1) long = advanceWeatherClock(long, 40, false);
+    expect(short).toBeCloseTo(60, 9);
+    expect(long).toBeCloseTo(short, 9);
+  });
+
+  it('adds nothing while the match is paused, however long the pause', () => {
+    expect(advanceWeatherClock(42, 5000, true)).toBe(42);
+    let clock = 10;
+    for (let i = 0; i < 50; i += 1) clock = advanceWeatherClock(clock, 16.7, true);
+    expect(clock).toBe(10);
+  });
+
+  it('caps one long gap, so a stalled or hidden tab does not make the rain jump', () => {
+    expect(advanceWeatherClock(0, 10_000, false)).toBeCloseTo(WEATHER_MAX_STEP_MS * 60 / 1000, 9);
+  });
+
+  it('ignores a zero, negative or missing step', () => {
+    expect(advanceWeatherClock(7, 0, false)).toBe(7);
+    expect(advanceWeatherClock(7, -16, false)).toBe(7);
+    expect(advanceWeatherClock(7, Number.NaN, false)).toBe(7);
   });
 });
 

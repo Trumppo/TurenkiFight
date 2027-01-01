@@ -202,7 +202,7 @@ export class OnlineScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const now = this.controller.now();
-    this.weather?.update(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.weather?.update(window.matchMedia('(prefers-reduced-motion: reduce)').matches, delta, false);
     const state = this.controller.renderState(now);
     this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena, state?.hazards);
     const lobby = this.controller.lobbyState;

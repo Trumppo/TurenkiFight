@@ -140,12 +140,28 @@ export interface WeatherDiagnostics {
   readonly signature: number;
 }
 
+/** The weather clock runs at the 60 ticks per second of the simulation, in real time. */
+export const WEATHER_TICKS_PER_MS = 60 / 1000;
+/** A longer gap (a hidden tab, a stalled frame) counts as this much, so the rain does not jump. */
+export const WEATHER_MAX_STEP_MS = 250;
+
+/**
+ * Advances the weather clock by one rendered frame's time. Time-based, so the
+ * weather moves at the same speed on a fast and a slow screen. A paused match
+ * adds nothing. Pure, so the tests can check it without Phaser.
+ */
+export function advanceWeatherClock(clock: number, deltaMs: number, paused: boolean): number {
+  if (paused || !Number.isFinite(deltaMs) || deltaMs <= 0) return clock;
+  return clock + Math.min(deltaMs, WEATHER_MAX_STEP_MS) * WEATHER_TICKS_PER_MS;
+}
+
 /** Draws the weather of one scene. Nothing is created until weather is shown. */
 export class ArenaWeather {
   private graphics?: Phaser.GameObjects.Graphics;
   private kind: WeatherKind = 'off';
   private outdoor = false;
-  private frame = 0;
+  /** Weather ticks since the scene started; fractional, advanced by real time. */
+  private clock = 0;
   private last = { particles: 0, motion: 'still' as WeatherMotion, signature: 0 };
 
   constructor(private readonly scene: Phaser.Scene) {}
@@ -167,14 +183,17 @@ export class ArenaWeather {
     return effectiveWeather(this.kind, this.outdoor);
   }
 
-  /** Called once per rendered frame, while the scene runs. */
-  update(reducedMotion: boolean): void {
+  /**
+   * Called once per rendered frame with the frame's time. A paused match holds
+   * the picture where it is.
+   */
+  update(reducedMotion: boolean, deltaMs: number, paused: boolean): void {
+    this.clock = advanceWeatherClock(this.clock, deltaMs, paused);
     const kind = this.effective;
     if (kind === 'off') return;
     this.graphics ??= this.scene.add.graphics().setDepth(WEATHER_DEPTH);
     const level = effectsLevel();
-    const particles = weatherParticles(kind, this.frame, level, reducedMotion);
-    this.frame += 1;
+    const particles = weatherParticles(kind, this.clock, level, reducedMotion);
     const graphics = this.graphics.clear().setVisible(true);
     if (kind === 'rain') {
       for (const drop of particles) {
@@ -195,7 +214,7 @@ export class ArenaWeather {
   }
 
   diagnostics(): WeatherDiagnostics {
-    return { kind: this.effective, frame: this.frame, ...this.last };
+    return { kind: this.effective, frame: this.clock, ...this.last };
   }
 
   destroy(): void {

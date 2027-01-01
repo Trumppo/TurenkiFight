@@ -501,7 +501,7 @@ export class StationScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.combatFeedback.advance(delta);
-    this.weather?.update(this.reducedMotionQuery?.matches ?? false);
+    this.weather?.update(this.reducedMotionQuery?.matches ?? false, delta, this.paused);
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p): p is Gamepad => p !== null) : [];
     this.connectedGamepadIndices = pads.map(pad => pad.index).sort((a, b) => a - b);
     // Release missing gamepads and their button-edge state. The roster remains

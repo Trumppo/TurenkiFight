@@ -49,6 +49,32 @@ test('snow stays still with reduced motion', async ({ page }) => {
   expect((await weather(page))!.signature).toBe(still.signature);
 });
 
+/** Waits for a number of rendered frames: an observed count, not a time. */
+const renderedFrames = (page: Page, count: number) => page.evaluate((n) => new Promise<void>(done => {
+  let left = n;
+  const step = (): void => { if (--left <= 0) done(); else requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}), count);
+
+test('weather holds still while the match is paused and moves again after resume', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page, '/');
+  await page.locator('#weather-select').selectOption('rain');
+  await page.locator('#all-bots-match').click();
+  await expect.poll(() => page.evaluate(() =>
+    (window as any).__turenkiGame.scene.getScene('StationScene').state.phase)).toBe('fighting');
+  await page.locator('#pause-match').click();
+  await expect(page.locator('#pause-match')).toHaveText('RESUME');
+
+  const frozen = await weather(page);
+  await renderedFrames(page, 8);
+  expect(await weather(page)).toEqual(frozen);
+
+  await page.locator('#pause-match').click();
+  await expect(page.locator('#pause-match')).toHaveText('PAUSE');
+  await expect.poll(async () => (await weather(page))!.frame).toBeGreaterThan(frozen!.frame);
+});
+
 test('a K-kauppa room shows no weather, even with rain chosen before', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.setItem('turenkifight.weather', 'rain'));
