@@ -3745,3 +3745,23 @@ tasks:
     out_of_scope: [code, milestone-acceptance]
     notes: "Owner asked for the documentation update on 2027-01-01."
     last_updated: "2027-01-01"
+  - id: CI-WORKER-CLEANUP
+    title: "CI worker documented in the repo, testing rules in AGENTS.md, stable browser waits and status update"
+    assigned_role: coder-session
+    session_id: coder-ci-worker-cleanup
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/322
+    priority: P2
+    branch: logic/ci-worker-cleanup
+    specification: docs/CI_WORKER.md
+    depends_on: []
+    scope: [scripts/ciWorker/run.sh, scripts/ciWorker/cleanup.sh, scripts/ciWorker/Containerfile, docs/CI_WORKER.md, AGENTS.md, docs/CURRENT_STATUS.md, docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md, tests/browser/serverClock.ts, tests/browser/online-countdown.spec.ts, tests/browser/victory-celebration.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "The worker scripts and Containerfile match the worker's own files, except that the lock file is under $HOME; docs/CI_WORKER.md holds no address, account, key name or machine identifier"
+      - "AGENTS.md: with a worker configured, browser tests run there and the developer PC runs only focused vitest; without one the existing rules stand; self-hosted runners stay forbidden"
+      - "CURRENT_STATUS and the development plan say MATCH-INTRO and VICTORY-POSE are merged in PR #321, with no acceptance claim"
+      - "The victory celebration and online countdown specs wait for observed state, not fixed times, and no assertion is weakened; each passes with --repeat-each=5 on the worker"
+      - "npm run build and python scripts/validate_agent_tasks.py pass"
+    out_of_scope: [simulation, protocol, self-hosted-runner, worker-configuration, merge, milestone-acceptance]
+    notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker. Worker at 8ba4395: the two specs with --repeat-each=5, 85 of 85 passed, no retries. Two earlier worker runs found a countdown hold that waited for a snapshot never sent, and a reveal wait that could miss its window; both fixed."
+    last_updated: "2027-01-01"

@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { InputHold } from '../../src/game/session/inputHold';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
 import type { GameState } from '../../src/game/simulation/types';
+import { TICK_RATE } from '../../src/game/simulation/step';
 
 /**
  * Drives a real match server's clock from a test. The countdown and the match
@@ -33,6 +34,40 @@ function stopClockWhen(server: MatchServerHandle, arrived: () => boolean): () =>
     ? { stepped: false, tick: room.tick, snapshotSent: false, complete: false }
     : tick();
   return () => { delete (room as { stepOnce?: unknown }).stepOnce; };
+}
+
+/** Lets the clock run on from a held countdown number, or ends the hold with `null` to run to the fight. */
+export type CountdownHold = { next(seconds: number | null): void };
+
+/**
+ * Holds the clock on the START number `seconds`: it runs until one snapshot has
+ * gone out that shows this number, then stops. A client that renders slowly
+ * still receives and shows every number, because the clock waits for the
+ * snapshot, not for time. Call `next` with the following number, or with `null`
+ * to let the fight start, once the pages have shown this one.
+ */
+export function holdCountdownAt(server: MatchServerHandle, seconds: number): CountdownHold {
+  const room = server.room;
+  const tick = room.stepOnce.bind(room);
+  let hold: number | null = seconds;
+  let sent = false;
+  const onHold = (): boolean => {
+    const state = live(server) as GameState | undefined;
+    return hold !== null && state?.phase === 'countdown' && Math.ceil(state.countdownTicks / TICK_RATE) === hold;
+  };
+  room.stepOnce = () => {
+    if (onHold() && sent) return { stepped: false, tick: room.tick, snapshotSent: false, complete: false };
+    const result = tick();
+    if (result.snapshotSent && onHold()) sent = true;
+    return result;
+  };
+  return {
+    next(next) {
+      hold = next;
+      sent = false;
+      if (next === null) delete (room as { stepOnce?: unknown }).stepOnce;
+    },
+  };
 }
 
 /** Holds the movement input in one direction; `(0, 0)` lets go. */

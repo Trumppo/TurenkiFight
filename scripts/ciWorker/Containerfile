@@ -1,0 +1,9 @@
+# TurenkiFight CI worker image: Node 22 with the Playwright Chromium build for @playwright/test.
+# Build on the worker, from the directory that holds this file and run.sh:
+#   podman build -t localhost/turenki-ci:pw1.64.1 -f Containerfile .
+# The Playwright version must match @playwright/test in package-lock.json.
+FROM docker.io/library/node:22-bookworm
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx -y playwright@1.64.1 install --with-deps chromium && rm -rf /var/lib/apt/lists/* /root/.npm
+WORKDIR /work
+LABEL project="turenki"
