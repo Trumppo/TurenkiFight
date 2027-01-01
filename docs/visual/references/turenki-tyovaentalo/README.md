@@ -20,15 +20,12 @@ The house is a hand-placed winter redraw, following the owner's winter photo of 
 
 The name `TURENGIN TYÖVÄENTALO` is plain lettering painted on the wall, not a logo.
 
-No photograph is traced in this layout. The earlier trace (summer view, CC BY-SA 4.0) was replaced.
+## Licence
 
-## Open licence question (for the owner)
-
-`photo.jpg` in this folder is a copy of the earlier photograph by Vihruli (CC BY-SA 4.0). The art no longer
-derives from it, but this change keeps the file and the credit line `KUVA: VIHRULI  CC BY-SA 4.0  MUOKATTU`,
-because `tests/arena-tyovaentalo.test.ts` and `tests/browser/tyovaentaloArena.spec.ts` pin the credit. The
-owner should decide whether to remove `photo.jpg` and the credit (and change those tests), or keep them.
-The 1956 archive photo is not used: it is no-derivatives.
+No photograph is in this folder or in the art, and the game shows no photo credit. The earlier photo copy
+and its credit were removed with the owner's approval (2027-01-01). The illustrations in
+`docs/visual/arena-pipeline/` are still based on that earlier photograph and stay CC BY-SA 4.0
+(see `docs/visual/arena-pipeline/ATTRIBUTION.md`).
 
 ## Editing
 

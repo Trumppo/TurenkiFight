@@ -4,7 +4,7 @@ import { enterLocalGame } from './titleFlow';
 
 const TEXTURE = 'arena-tyovaentalo-backdrop';
 
-test('the work hall is picked in the local lobby, plays and shows its photo credit', async ({ page }, testInfo) => {
+test('the work hall is picked in the local lobby and plays with no photo credit', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await enterLocalGame(page);
   await page.locator('#arena-select').selectOption('tyovaentalo');
@@ -21,9 +21,8 @@ test('the work hall is picked in the local lobby, plays and shows its photo cred
   expect((await scene())?.arena).toBe('tyovaentalo');
   await page.screenshot({ path: testInfo.outputPath('local.png') });
 
-  await page.locator('.credits summary').click();
-  await expect(page.locator('.credits')).toContainText('Vihruli');
-  await expect(page.locator('.credits a[href*="creativecommons.org/licenses/by-sa/4.0"]')).toBeVisible();
+  // The work hall is a hand-placed redraw with no photograph, so the credits list is gone (TURENKI-ARENAS-2).
+  await expect(page.locator('.credits')).toHaveCount(0);
 });
 
 test('an online room in the work hall shows it to the player', async ({ page }, testInfo) => {
@@ -46,7 +45,7 @@ test('an online room in the work hall shows it to the player', async ({ page }, 
       { timeout: 30_000 }).toBe('fighting');
     await expect(page.locator('#game canvas')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('online.png') });
-    await expect(page.locator('.credits')).toContainText('Vihruli');
+    await expect(page.locator('.credits')).toHaveCount(0);
   } finally {
     await page.close();
     await server.close();
