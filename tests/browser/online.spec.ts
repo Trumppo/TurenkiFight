@@ -398,8 +398,9 @@ test('host disconnect closes the session with a visible message for the remainin
     });
     await expect(guest.locator('#match-mode')).toHaveText('ONLINE MODE · DEATHMATCH');
 
-    await host.close();
-    await expect(guest.locator('#online-status')).toContainText(/Session closed|host disconnected/i, {
+    // A host who only leaves hands the room over, so the session ends with the server.
+    await server.close();
+    await expect(guest.locator('#online-status')).toContainText(/Connection closed|Session closed/i, {
       timeout: 10_000,
     });
     await guest.evaluate(() => new Promise<void>(resolve => {

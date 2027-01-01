@@ -164,13 +164,12 @@ test('two browsers play several matches in a row and recover without a reload', 
     await expect(status(guest)).toHaveAttribute('data-state', 'joined', LINK);
     await expect(summary(host)).toContainText('4/4 JOINED', LINK);
 
-    // The creator leaves: both continue with their one button.
+    // The creator leaves: the guest takes the room over, and the creator's one
+    // button brings them back as a player.
     await host.click('#online-leave');
-    await expect(status(guest)).toHaveAttribute('data-state', 'closed', LINK);
+    await expect(guest.locator('#online-host-start')).toBeVisible(LINK);
     await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
-    await guest.click('#online-connect');
-    await expect(status(guest)).toHaveAttribute('data-state', 'joined', LINK);
 
     // The server is restarted on the same address.
     const port = server.port;
@@ -179,6 +178,7 @@ test('two browsers play several matches in a row and recover without a reload', 
     await guest.click('#online-connect');
     await expect(status(guest)).toHaveAttribute('data-state', 'error', LINK);
     server = await startLanHost(output, { host: '127.0.0.1', port });
+    await host.selectOption('#room-action', 'create');
     await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
     await guest.click('#online-connect');

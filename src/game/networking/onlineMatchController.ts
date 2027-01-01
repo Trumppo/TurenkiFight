@@ -741,8 +741,12 @@ export class OnlineMatchController {
     return this.session.client.startMatch();
   }
 
-  /** Best-effort graceful leave, then close the socket. Idempotent. */
-  disconnect(): void {
+  /**
+   * Closes the socket. Idempotent. By default this first says goodbye, which
+   * gives the seat up. With `keepSeat` (a page being reloaded or closed) the
+   * server sees a dropped connection and holds a mid-match seat for a rejoin.
+   */
+  disconnect({ keepSeat = false }: { keepSeat?: boolean } = {}): void {
     const hadSession = this.session !== null;
     this.diagnostics.end('left', this.clock());
     this.disconnecting = true;
@@ -758,7 +762,7 @@ export class OnlineMatchController {
       const session = this.session;
       this.session = null;
       try {
-        if (session.client.sessionState === 'joined') session.client.leave();
+        if (!keepSeat && session.client.sessionState === 'joined') session.client.leave();
       } catch {
         // The socket may already be closed.
       }

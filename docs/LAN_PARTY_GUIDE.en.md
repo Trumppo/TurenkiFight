@@ -80,12 +80,13 @@ Anyone can press **PELAA UUDESTAAN** while everyone is present. If someone is mi
 | The page does not open | Same network (not a guest Wi-Fi that isolates computers)? Correct address, `http://`? Allow Node.js: Windows Security → Firewall → Allow an app → *Node.js*, Private. |
 | Your connection drops mid-match | Press **Join room** within 30 seconds **in the same browser** to get the same fighter back. Otherwise join on the result screen. |
 | The picture freezes, status says `NO SNAPSHOTS` | **LEAVE**, wait a moment, **Join room**. If it says the match has already started, try again on the result screen. |
-| You pressed **LEAVE** | Press **Join room** (the creator: **Create room**). |
+| You pressed **LEAVE** | Your seat is given up. Press **Join room**; during a match you get in on the result screen. If you were alone, the room closed: choose **CREATE ROOM**. |
+| You reloaded the page | The form already says **JOIN ROOM**: press **Join room** within 30 seconds to get your fighter back. |
 | The room creator disappears or leaves | The game goes on. The connected player in the lowest seat becomes the creator (marked **HOST** in the lobby) and gets the creator's buttons. The old creator can come back with **Join room** as an ordinary player. The room closes only when nobody is left in it. |
-| The server window was closed | Start `host-lan.cmd` again. No page needs reloading: the creator presses **Create room**, the others **Join room**. |
+| The server window was closed | Start `host-lan.cmd` again. No page needs reloading: the creator chooses **CREATE ROOM** and presses **Create room**, then the others choose **JOIN ROOM** and press **Join room**. |
 | `Port 8787 is already in use` | The game may already be running in another window. Otherwise run `.\host-lan.cmd --port=9000` in the folder. |
 
-Reloading the page or closing the tab during a match counts as leaving: the slot is not held for you.
+Reloading the page or closing the tab during a match is a dropped connection, not **LEAVE**: the seat is held for 30 seconds for the same browser. In the lobby and on the result screen no seat is held; join again with **Join room**.
 
 ## Network diagnostics
 

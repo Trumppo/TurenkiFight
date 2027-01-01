@@ -199,3 +199,14 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   or held.
 - A hung connection replaced by the same player's rejoin keeps the role, because the player is the same.
 - The WebRTC prototype, where the room lives in the host's page, still closes on host loss.
+
+## Owner decision 2027-01-01: a reload is a dropped connection
+
+- Approved: reloading the page during a match is treated as a disconnect. The seat is held for 30 s and the join
+  form comes back on JOIN ROOM with the room code, so one press returns the player.
+- The page keeps the server address, room code and slot in that tab's `sessionStorage` only, never in the URL or
+  a log. It is used only after a reload (or browser back/forward), and cleared by LEAVE and by a lobby.
+- Closing or navigating away from the page counts the same as a reload.
+- LEAVE is deliberate: the seat is free at once and there is no way back into that match. The player can join on
+  the result screen or in a lobby. The form comes back on JOIN ROOM when other players stay in the room.
+- No protocol change: the page simply closes the socket without sending a leave request.

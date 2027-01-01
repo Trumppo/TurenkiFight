@@ -4,6 +4,7 @@ import { AgentControl, agentNameFrom, exposeAgentControl } from './game/agent/ag
 import {
   createRejoinToken, OnlineMatchController, type OnlineConnectionState,
 } from './game/networking/onlineMatchController';
+import { clearResumeHint, loadResumeHint, saveResumeHint } from './game/networking/resumeHint';
 import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
 import { isRejoinToken, type RoomConfiguration } from './game/session/sessionEnvelope';
 import { matchOptionsSetup, type BotDifficulty } from './game/simulation/matchOptions';
@@ -178,6 +179,10 @@ let agent: AgentControl | null = null;
 // one rejoin token and one name, so each keeps its own, per tab.
 const clientStorage = (): Storage => agentName ? window.sessionStorage : window.localStorage;
 const storageSuffix = agentName ? `.agent.${agentName}` : '';
+const RESUME_KEY = `turenkifight.online.resume${storageSuffix}`;
+const tabStorage = (): Storage => window.sessionStorage;
+/** This session has reached a match, so the form should offer the way back. */
+let wasInMatch = false;
 
 /** Kept across reloads, so a dropped player gets their own seat back. */
 function storedRejoinToken(): string | undefined {
@@ -721,9 +726,30 @@ hostStartButton.addEventListener('click', () => {
   }
 });
 
+/** Remembers the running match for a reload of this tab, and forgets it in a lobby. */
+function noteResume(state: OnlineConnectionState): void {
+  if (state === 'running' || state === 'ended') {
+    if (wasInMatch) return;
+    wasInMatch = true;
+    saveResumeHint(tabStorage, RESUME_KEY, {
+      server: controller.url, roomCode: controller.roomCode, slot: autoSlot ? '' : controller.playerId,
+    });
+  } else if (state === 'joined') {
+    wasInMatch = false;
+    clearResumeHint(tabStorage, RESUME_KEY);
+  }
+}
+
+/** One press of the form's button then rejoins; creating would be refused. */
+function preselectJoin(): void {
+  roomAction.value = 'join';
+  syncRoomAction();
+}
+
 function updatePanel(): void {
   updateResultCard();
   const info = controller.linkInfo();
+  noteResume(info.state);
   const label = STATE_LABEL[info.state];
   setDataState(statusEl, info.state);
   const stale = info.stale && info.lastSnapshotAgeMs !== null
@@ -799,7 +825,10 @@ function updatePanel(): void {
   }
   // A failed or closed session reopens the form, so no reload is needed. A
   // running or ended match keeps it hidden to leave the arena unobstructed.
-  if ((info.state === 'error' || info.state === 'closed') && setup.hidden) setup.hidden = false;
+  if ((info.state === 'error' || info.state === 'closed') && setup.hidden) {
+    setup.hidden = false;
+    if (wasInMatch) preselectJoin();
+  }
   // LEAVE only means something while a session exists or its match is final.
   if (leaveButton) {
     const leaveDisabled = !(info.state === 'connecting' || info.state === 'joined' ||
@@ -890,9 +919,15 @@ function leaveMatch(): void {
   rematchWaiting = false;
   rematchMatchId = null;
   rematchRefusal = '';
+  // LEAVE gives the seat up. If others stay, the room does too: offer to join it.
+  const { playerIds, botPlayerIds } = controller.lobbyState;
+  const othersStay = playerIds.some(id => id !== controller.playerId && !botPlayerIds.includes(id));
+  wasInMatch = false;
+  clearResumeHint(tabStorage, RESUME_KEY);
   controller.disconnect();
   showError(null);
   setup.hidden = false;
+  if (othersStay) preselectJoin();
   pressed.clear();
   updatePanel();
   leaveButton?.blur();
@@ -921,7 +956,8 @@ let left = false;
 const leave = (): void => {
   if (left) return;
   left = true;
-  controller.disconnect();
+  // A reload is not LEAVE: the server holds a mid-match seat for the return.
+  controller.disconnect({ keepSeat: true });
 };
 window.addEventListener('pagehide', leave);
 window.addEventListener('beforeunload', leave);
@@ -942,8 +978,24 @@ if (/^P[1-8]$/.test(playerParam)) {
   playerSelect.value = playerParam;
   updateKeyHint(playerParam);
 }
-if (autoJoin) start(serverParam, playerParam, roomParam);
-else setup.hidden = false;
+// Only a reload or a return to this page, not a fresh visit from the menu.
+const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+const resume = navigation?.type === 'reload' || navigation?.type === 'back_forward'
+  ? loadResumeHint(tabStorage, RESUME_KEY) : null;
+if (autoJoin) start(serverParam, playerParam, roomParam || (resume?.roomCode ?? ''));
+else {
+  setup.hidden = false;
+  if (resume) {
+    preselectJoin();
+    serverInput.value = resume.server;
+    roomInput.value = resume.roomCode;
+    if (resume.slot) {
+      playerSelect.value = resume.slot;
+      updateKeyHint(resume.slot);
+    }
+    document.getElementById('online-connect')!.focus();
+  }
+}
 
 if (agent) {
   document.title = `TurenkiFight · agent ${agent.name}`;
