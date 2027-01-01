@@ -359,6 +359,12 @@ const RECIPES: Readonly<Record<Exclude<AudioCue, LeaveCue>, CueSound>> = {
     ...ring(1760, bell, 0.7, 0.25),
     hiss(0.55, 0.18, highpass(6000), { start: bell, decay: undefined, release: 0.1, seed: 181 }),
   ]) },
+  // A shunting engine: two short, low steam whistle blasts.
+  'shunt-whistle': { level: 0.17, layers: [0, 0.55].flatMap((start): Layer[] => [
+    { source: 'sine', frequency: 523.25, start, duration: 0.4, gain: 0.5, attack: 0.05, release: 0.12 },
+    { source: 'sine', frequency: 659.25, start, duration: 0.4, gain: 0.35, attack: 0.05, release: 0.12 },
+    { source: 'noise', start, duration: 0.4, gain: 0.25, attack: 0.04, release: 0.12, seed: 191, filter: bandpass(1600, 1) },
+  ]) },
   // A crowd in sneakers running: quick, uneven patter.
   'rush-feet': { level: 0.15, layers: [0, 0.09, 0.2, 0.27, 0.39, 0.5, 0.57, 0.7, 0.79, 0.9, 0.98, 1.11, 1.2, 1.29,
     1.42, 1.5, 1.61, 1.7, 1.83, 1.9].flatMap((start, i) => [

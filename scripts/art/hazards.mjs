@@ -271,6 +271,27 @@ export function renderRush(frame) {
   return outline(img);
 }
 
+// --- Beet wagons (placeholder) ------------------------------------------------
+export const BEET_WIDTH = 576;
+export const BEET_HEIGHT = 56;
+
+export function renderBeetWagons() {
+  const img = new Img(BEET_WIDTH, BEET_HEIGHT);
+  const wheel = x => disc(img, x, BEET_HEIGHT - 8, 6, '#3a3640');
+  // The engine leads.
+  img.rect(8, 22, 100, 24, '#5d6b4f');
+  img.rect(70, 6, 38, 16, '#5d6b4f');
+  img.rect(20, 10, 10, 12, '#3a3640');
+  for (const x of [22, 52, 92]) wheel(x);
+  for (const left of [120, 272, 424]) {
+    for (let x = left + 10; x < left + 134; x += 12) disc(img, x, 20, 8, '#b9a67c');
+    img.rect(left, 22, 144, 24, '#7a4a32');
+    img.rect(left - 12, 38, 12, 4, '#3a3640');
+    for (const x of [left + 20, left + 124]) wheel(x);
+  }
+  return outline(img);
+}
+
 export function renderHazardArt() {
   return {
     'train.png': renderTrain(),
@@ -280,6 +301,7 @@ export function renderHazardArt() {
     'mopeds-b.png': renderMopeds(1),
     'rush-a.png': renderRush(0),
     'rush-b.png': renderRush(1),
+    'beet-wagons.png': renderBeetWagons(),
   };
 }
 

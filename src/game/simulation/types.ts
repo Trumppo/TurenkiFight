@@ -51,7 +51,7 @@ export type ModeId = 'score-brawl' | 'last-man-standing' | 'deathmatch' | 'wave'
  * historical states keep their exact canonical shape. `mesku` is part of the
  * closed union even though its arena rules are still hazard-free.
  */
-export type ArenaId = 'mesku' | 'kkauppa' | 'tyovaentalo' | 'koulu';
+export type ArenaId = 'mesku' | 'kkauppa' | 'tyovaentalo' | 'koulu' | 'sokeritehdas';
 export type EndReason = 'elimination' | 'frag-limit' | 'time' | 'waves-cleared';
 /**
  * Co-op wave progress (ADR 0005). `index` counts cleared waves, so the wave

@@ -47,6 +47,11 @@ export const EVENT_SKINS: Readonly<Record<ArenaRuleId, EventSkin>> = {
     place: 'YARD CROSSING', coming: 'RECESS', warningCue: 'school-bell', activeCue: 'rush-feet', leaveCue: 'rush-leave', alwaysMarked: false,
     art: { frames: ['rush-a', 'rush-b'], feetY: 180, depth: 176 },
   },
+  sokeritehdas: {
+    place: 'BEET SIDING', coming: 'WAGONS', warningCue: 'shunt-whistle', activeCue: 'train-pass', leaveCue: 'train-leave', alwaysMarked: false,
+    // Behind every fighter, like the station's train.
+    art: { frames: ['beet-wagons'], feetY: 128, depth: 121 },
+  },
   kkauppa: {
     place: 'SHELF ZONE', coming: 'DROP', warningCue: 'shop-bell', activeCue: null, leaveCue: null, alwaysMarked: true, art: null,
   },

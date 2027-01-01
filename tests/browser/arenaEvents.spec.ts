@@ -19,6 +19,7 @@ const EVENTS = [
   { arena: 'tyovaentalo', label: 'ARENA: DANCE LANE · LETKA 2S', active: 'ARENA: DANCE LANE · ACTIVE', art: 'letka', cues: ['letka-call', 'letka-stomp'] },
   { arena: 'mesku', label: 'ARENA: STREET EDGE · MOPEDS 2S', active: 'ARENA: STREET EDGE · ACTIVE', art: 'mopeds', cues: ['moped-buzz', 'moped-pass'] },
   { arena: 'koulu', label: 'ARENA: YARD CROSSING · RECESS 2S', active: 'ARENA: YARD CROSSING · ACTIVE', art: 'rush', cues: ['school-bell', 'rush-feet'] },
+  { arena: 'sokeritehdas', label: 'ARENA: BEET SIDING · WAGONS 2S', active: 'ARENA: BEET SIDING · ACTIVE', art: 'beet-wagons', cues: ['shunt-whistle', 'train-pass'] },
 ] as const;
 
 /** Four fighters: two in the event's lane, two clear of it. */
@@ -39,7 +40,7 @@ async function open(page: Page, path: string, arena: ArenaRuleId): Promise<void>
   await expect.poll(() => page.evaluate(() => {
     const scene = (window as any).__turenkiGame?.scene.getScene('StationScene');
     // The event art arrives after the scene is up.
-    return !!scene?.sys.isActive() && !!scene.arenaTelegraph && scene.textures.exists('arena-event-rush-b');
+    return !!scene?.sys.isActive() && !!scene.arenaTelegraph && scene.textures.exists('arena-event-beet-wagons');
   })).toBe(true);
   expect(await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').arenaSelection.manifest.id)).toBe(arena);
   // Music and effects only run after a gesture; the cue counter does not need it.
@@ -174,7 +175,7 @@ for (const event of EVENTS) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     await page.goto('/online.html');
-    await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene?.textures.exists('arena-event-rush-b'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!(window as any).__turenkiOnlineScene?.textures.exists('arena-event-beet-wagons'))).toBe(true);
     for (const [tick, expected] of local) {
       // A later match of the same server: its ticks carry on, the event counts from the match start.
       const later = { ...fixture(event.arena, tick + 100_003), startTick: 100_003 };

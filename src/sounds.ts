@@ -41,7 +41,7 @@ for (const look of LOOK_IDS) {
   }, 'shout', name => name.split('-')[1]!);
 }
 const ARENAS: Readonly<Record<string, string>> = {
-  station: 'Asema', tyovaentalo: 'Työväentalo', kkauppa: 'K-kauppa', mesku: 'Mesku', koulu: 'Koulun piha', off: 'Stop',
+  station: 'Asema', tyovaentalo: 'Työväentalo', kkauppa: 'K-kauppa', mesku: 'Mesku', koulu: 'Koulun piha', sokeritehdas: 'Sokeritehdas', off: 'Stop',
 };
 group('Arena background (with the song, if one has started)', [...AMBIENCE_IDS, 'off'],
   name => director.setAmbience(name), 'ambience', name => ARENAS[name]!);

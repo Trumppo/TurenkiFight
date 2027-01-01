@@ -12,7 +12,7 @@ const STATUS = words('none live delayed invalid frozen');
 const CONNECTION = words('idle connecting joined running ended closed error');
 const PHASE = words('lobby countdown fighting results');
 const MODE = words('score-brawl last-man-standing deathmatch wave');
-const ARENA = words('station mesku kkauppa tyovaentalo koulu');
+const ARENA = words('station mesku kkauppa tyovaentalo koulu sokeritehdas');
 const ACTION = words('idle jump punch kick jumpkick hit ko knockdown down getup grab lift throw-body carried ' +
   'thrown guard swing throw spin pounce quake staff whistle handbag slide rush');
 const TEAM = words('players enemies');

@@ -12,6 +12,7 @@ beside the K-kauppa shelf of [ADR 0006](adr/0006-arena-hazards.md). The school y
 | Work hall | A dance line led by an accordion crosses the yard | 154-176 (middle) | 35 s | 3.5 s | 2.5 s | 2 HP / 15 ticks | 3 |
 | Mesku | A moped convoy rides along the street | 182-204 (front) | 30 s | 3 s | 2 s | 2 HP / 12 ticks | 4 |
 | School yard | The bell rings and the recess rush runs across | 160-184 (middle) | 37.5 s | 3.5 s | 2.5 s | 2 HP / 15 ticks | 3 |
+| Sugar factory | A shunting engine pushes beet wagons along the back track | 124-150 (back) | 32.5 s | 4 s | 3 s | 2 HP / 18 ticks | 3 |
 | K-kauppa | The shelf collapses (unchanged) | 124-156 (back) | 45 s | 3 s | 2 s | 1 HP / 6 ticks | 2 |
 
 Times are match ticks at 60 Hz and include the 3 s countdown. The warning is the end of the calm part
