@@ -3749,8 +3749,8 @@ tasks:
     title: "CI worker documented in the repo, testing rules in AGENTS.md, stable browser waits and status update"
     assigned_role: coder-session
     session_id: coder-ci-worker-cleanup
-    status: in_progress
-    pull_request: null
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/322
     priority: P2
     branch: logic/ci-worker-cleanup
     specification: docs/CI_WORKER.md
@@ -3763,5 +3763,5 @@ tasks:
       - "The victory celebration and online countdown specs wait for observed state, not fixed times, and no assertion is weakened; each passes with --repeat-each=5 on the worker"
       - "npm run build and python scripts/validate_agent_tasks.py pass"
     out_of_scope: [simulation, protocol, self-hosted-runner, worker-configuration, merge, milestone-acceptance]
-    notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker."
+    notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker. Worker at 8ba4395: the two specs with --repeat-each=5, 85 of 85 passed, no retries. Two earlier worker runs found a countdown hold that waited for a snapshot never sent, and a reveal wait that could miss its window; both fixed."
     last_updated: "2027-01-01"
