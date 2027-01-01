@@ -180,6 +180,8 @@ test('two browsers join by address alone, play, rematch and move to a new room w
     await expect(status(guest)).toContainText('no-room-yet', LINK);
     note('test: host creates the next room');
     await host.selectOption('#room-action', 'create');
+    // The reload put the form back on its defaults.
+    await host.selectOption('#room-player-count', '2');
     await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
     await guest.click('#online-connect');
