@@ -3013,13 +3013,13 @@ tasks:
     depends_on: [TURENKI-ARENAS-1]
     scope: [scripts/art/arena/kit.mjs, docs/visual/references/turenki-koulu, docs/visual/references/kkauppa, docs/visual/references/turenki-tyovaentalo, public/assets/koulu, public/assets/kkauppa, public/assets/tyovaentalo, .gitignore, .github/AGENT_TASKS.yaml]
     acceptance:
-      - Koulu shows the old school: a cream three-storey wing with a red roof, a yellow middle block with a flag, a grey right wing and a bare open yard; the name sign is plain lettering
-      - K-kauppa shows the K-Supermarket look: navy K-KAUPPA board, orange posts and beam, orange-framed entrance, shelves, fridge and checkout; the falling-goods shelf zone stays clear and readable
-      - Tyovaentalo shows the red boarded house in winter: two gables in sequence, white frames, snowy roofs and yard
+      - "Koulu shows the old school: a cream three-storey wing with a red roof, a yellow middle block with a flag, a grey right wing and a bare open yard; the name sign is plain lettering"
+      - "K-kauppa shows the K-Supermarket look: navy K-KAUPPA board, orange posts and beam, orange-framed entrance, shelves, fridge and checkout; the falling-goods shelf zone stays clear and readable"
+      - "Tyovaentalo shows the red boarded house in winter: two gables in sequence, white frames, snowy roofs and yard"
       - No photo is traced or committed; the reference folder is git-ignored (/reference/)
       - No change to logical arena data, collision, bounds or hazard bands; fighters stay readable in in-game captures with four fighters and with the hazard active
       - check.mjs passes for all three backdrops; build and the focused arena vitest and browser specs pass
-    out_of_scope: [hazard-rules, simulation-changes, new-arenas, fighter-art, photo-tracing, removing-tyovaentalo-photo-copy]
+    out_of_scope: [hazard-rules, simulation-changes, new-arenas, fighter-art, photo-tracing]
     notes: "Owner approved the choices on 2027-01-01. Hand-placed from reference photos that were only looked at. Kit gained window frame colours, a plain sign (lettering without border), a snow material, an overcast sky and a barn-red wall tone; existing arenas render as before. Owner approved (2027-01-01) the three arenas and removing the Tyovaentalo photo copy and its in-game and UI credit: photo.jpg, the credit line and the credits list are gone, and tests were updated. The docs illustrations in docs/visual/arena-pipeline are still based on that photo and stay CC BY-SA 4.0 with their own attribution. The school name board sits above the roofline (364b54f). This records look and licence approval only, not milestone acceptance. Koulu and Tyovaentalo no longer use an image layer. Known limits: desktop captures only at 1280x720 and 640x360; the school's windows are simplified; the winter house keeps a dusk-grey palette for readability."
     last_updated: "2027-01-01"
 
