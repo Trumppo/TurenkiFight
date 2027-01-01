@@ -169,6 +169,8 @@ export class OnlineScene extends Phaser.Scene {
     if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
     this.arenaTelegraph = new ArenaTelegraphPresentation(this, cue => this.playAudioCue(cue));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.introCard?.destroy();
+      this.introCard = undefined;
       this.audioBridge?.reset();
       this.audio?.dispose();
       this.combatFeedbackGraphics?.destroy();

@@ -107,9 +107,16 @@ export class IntroCard {
     title.className = 'intro-name';
     title.style.setProperty('--player-color', row.color);
     title.textContent = lines.title;
+    // The type sits in its own span so that a narrow screen can leave it out; the text is the same.
     const detail = document.createElement('span');
     detail.className = 'intro-kind';
-    detail.textContent = lines.detail;
+    detail.append(row.costume);
+    if (row.type) {
+      const type = document.createElement('span');
+      type.className = 'intro-type';
+      type.textContent = ` · ${row.type}`;
+      detail.append(type);
+    }
     text.append(title, detail);
     item.append(image, text);
     return item;

@@ -3702,6 +3702,7 @@ tasks:
       - The opening countdown shows each player fighter's slot, name (BOT for a bot), costume and fighter type, locally and online, with the countdown length unchanged at 3 s
       - The card is gone as soon as the fight starts, and it never takes a pointer (pointer-events none, elementFromPoint finds the arena)
       - Eight fighters fit inside the game frame and the canvas at 640x360 and 1280x720 with no truncated name or type line
+      - At 390x844 and 320x568 (narrow portrait) the card shows two columns without the type, no name or costume is cut off, and it covers at most 60% of the canvas at 390x844 and 75% at 320x568
       - With prefers-reduced-motion the card shows as a still with no entrance animation
       - npm run build, vitest on introCard.test.ts and the match-intro browser spec pass; no simulation or protocol change
     out_of_scope: [simulation, protocol, networking, practice-mode, wave-enemies, persona-text, audio, fighter-art]
@@ -3714,18 +3715,19 @@ tasks:
     status: review
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/321
     priority: P2
-    branch: graphics/match-intro-victory-pose
+    branch: null
     specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
     depends_on: []
-    scope: [src/game/presentation/victoryPose.ts, src/game/presentation/victoryPose.test.ts, src/game/presentation/fighterArt.ts, src/game/presentation/StationScene.ts, src/style.css, tests/browser/victory-celebration.spec.ts, .github/AGENT_TASKS.yaml]
+    scope: [src/game/presentation/victoryPose.ts, src/game/presentation/victoryPose.test.ts, src/game/presentation/fighterArt.ts, src/game/presentation/StationScene.ts, src/style.css, tests/browser/victory-celebration.spec.ts, tests/browser/match-series.spec.ts, .github/AGENT_TASKS.yaml]
     acceptance:
       - The winner of a decided local match strikes a pose of about 1 s from the idle and jump frames of its own costume, ending on a held final frame
       - No pose on a draw, on a wave the enemies win, or for a wave enemy; the online result card is unchanged
       - Skipping the reveal (key or pointer) or its end shows the final frame at once, and the static podium is kept as before
       - With prefers-reduced-motion the card shows one frame and starts no timer
-      - npm run build, vitest on victoryPose.test.ts and the victory-celebration browser spec pass; no simulation or protocol change
+      - The pose never overlaps the winner's name or other result text at 320x568, 390x844, 640x360, 844x390 and 1280x720, also with a 12-letter name
+      - npm run build, vitest on victoryPose.test.ts, the victory-celebration and match-series browser specs pass; no simulation or protocol change
     out_of_scope: [simulation, protocol, online-result-card, new-art, audio, series-rules]
-    notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the victory pose on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before."
+    notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the victory pose on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before. Branch is null because MATCH-INTRO owns graphics/match-intro-victory-pose (one task per branch for check_agent_pr); the PR is the same."
     last_updated: "2027-01-01"
   - id: DOCS-STATUS-2027-01
     title: Bring the status documents up to 2027-01-01

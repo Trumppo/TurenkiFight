@@ -369,6 +369,8 @@ export class StationScene extends Phaser.Scene {
     this.reducedMotionQuery.addEventListener('change', this.reducedMotionListener);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.clearRevealState();
+      this.introCard?.destroy();
+      this.introCard = undefined;
       if (this.revealKeyHandler) document.removeEventListener('keydown', this.revealKeyHandler);
       if (this.revealClickHandler) document.removeEventListener('click', this.revealClickHandler);
       if (this.keyboardKeyDownHandler) window.removeEventListener('keydown', this.keyboardKeyDownHandler, true);

@@ -5,11 +5,12 @@ import path from 'node:path';
 
 const EIGHT = Array.from({ length: 8 }, (_, index) => `P${index + 1}`);
 
-async function installResults(page: Page, mode: string, ids = EIGHT, draw = false): Promise<void> {
-  await page.evaluate(async ({ mode, ids, draw }) => {
+async function installResults(page: Page, mode: string, ids = EIGHT, draw = false, alias = ''): Promise<void> {
+  await page.evaluate(async ({ mode, ids, draw, alias }) => {
     const moduleUrl = '/src/game/simulation/step.ts';
     const simulation = await import(/* @vite-ignore */ moduleUrl);
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    if (alias) scene.aliases.set('P1', alias);
     scene.selectedMode = mode;
     const state = simulation.createState({ ids, phase: 'results', mode });
     if (mode === 'score-brawl') {
@@ -47,8 +48,44 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
     scene.matchEvents = [];
     scene.resultPresentationReady = false;
     scene.update(0, 0);
-  }, { mode, ids, draw });
+  }, { mode, ids, draw, alias });
   await expect(page.locator('#victory-reveal')).toBeVisible();
+}
+
+for (const viewport of [
+  { width: 320, height: 568 }, { width: 390, height: 844 }, { width: 640, height: 360 },
+  { width: 844, height: 390 }, { width: 1280, height: 720 },
+]) {
+  test(`the victory pose never covers result text with a 12-letter winner at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await enterLocalGame(page, '/');
+    await expect(page.locator('#game canvas')).toBeVisible();
+    await installResults(page, 'score-brawl', EIGHT, false, 'WWWWWWWWWWWW');
+    const pose = page.locator('#victory-pose');
+    await expect(pose).toBeVisible();
+    await expect.poll(() => page.evaluate(() =>
+      (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
+    const layout = await page.evaluate(() => {
+      const panel = document.getElementById('victory-reveal')!;
+      const poseBox = document.getElementById('victory-pose')!.getBoundingClientRect();
+      // Every text line in the card, except the pose itself, as a rectangle.
+      const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+      const covered: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const line of Array.from(range.getClientRects())) {
+          const overlapX = Math.min(line.right, poseBox.right) - Math.max(line.left, poseBox.left);
+          const overlapY = Math.min(line.bottom, poseBox.bottom) - Math.max(line.top, poseBox.top);
+          if (overlapX > 1 && overlapY > 1) covered.push(node.textContent.trim());
+        }
+      }
+      return { covered, overflowY: panel.scrollHeight - panel.clientHeight };
+    });
+    expect(layout.covered).toEqual([]);
+    expect(layout.overflowY).toBeLessThanOrEqual(1);
+  });
 }
 
 test('Score Brawl, Deathmatch and Last Man Standing reveal their ranked podium metrics', async ({ page }) => {

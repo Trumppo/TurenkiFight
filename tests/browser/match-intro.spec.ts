@@ -94,6 +94,45 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 1280, height: 720 
   });
 }
 
+// Narrow portrait screens: two columns, the type left out, nothing cut off, and the card kept to a share of the canvas.
+// The limits are the design targets for this layout; the measured values are recorded in the PR.
+for (const viewport of [
+  { width: 390, height: 844, maxCoverage: 0.6 },
+  { width: 320, height: 568, maxCoverage: 0.75 },
+]) {
+  test(`eight fighters fit a narrow portrait screen at ${viewport.width}x${viewport.height} without the type`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await startAllBots(page);
+    const card = page.locator('#game .intro-card');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.intro-row')).toHaveCount(8);
+    await expect(card.locator('.intro-type:visible')).toHaveCount(0);
+    const layout = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('#game .intro-card')!;
+      const box = card.getBoundingClientRect();
+      const canvas = document.querySelector<HTMLCanvasElement>('#game canvas')!.getBoundingClientRect();
+      const hud = document.getElementById('fight-hud')!.getBoundingClientRect();
+      const rows = Array.from(card.querySelectorAll<HTMLElement>('.intro-row')).map(row => row.getBoundingClientRect());
+      const lines = Array.from(card.querySelectorAll<HTMLElement>('.intro-name, .intro-kind'));
+      return {
+        // Two columns of four rows: four distinct row tops for eight entries.
+        rowTops: new Set(rows.map(row => Math.round(row.top))).size,
+        truncated: lines.filter(line => line.scrollWidth > line.clientWidth + 1).map(line => line.textContent),
+        coverage: box.height / canvas.height,
+        belowHud: box.top >= hud.bottom - 1,
+        inside: rows.every(row => row.left >= box.left - 1 && row.right <= box.right + 1 && row.bottom <= box.bottom + 1),
+      };
+    });
+    expect(layout.rowTops).toBe(4);
+    expect(layout.truncated).toEqual([]);
+    expect(layout.belowHud).toBe(true);
+    expect(layout.inside).toBe(true);
+    expect(layout.coverage).toBeLessThanOrEqual(viewport.maxCoverage);
+    await expect.poll(async () => (await sceneState(page)).phase, { timeout: 15_000 }).toBe('fighting');
+    await expect(card).toBeHidden();
+  });
+}
+
 test('the online countdown names both fighters and clears when the fight starts', async ({ browser }) => {
   test.setTimeout(90_000);
   let server: MatchServerHandle | null = null;

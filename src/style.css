@@ -894,6 +894,10 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
    so the card keeps its height in short windows (the visible-arena limit of the results layout). */
 .victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
 .victory-pose[hidden] { display: none; }
+/* Narrow portrait screens: the pose takes its own line above the title, so it never sits over a name. */
+@media (max-width: 600px) {
+  .victory-pose { position: static; align-self: center; height: clamp(36px, 10vh, 56px); max-width: 100%; }
+}
 /* Match intro (MATCH-INTRO): the fighters of the opening countdown, over the top of the arena. Never takes a pointer. */
 .intro-card {
   position: absolute;
@@ -930,6 +934,15 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
   .intro-row { gap: 5px; }
   .intro-portrait { height: 22px; max-width: 22px; }
   .intro-name, .intro-kind { font-size: 13px; line-height: 13px; }
+}
+/* Narrow portrait screens (390 and 320 wide): two columns of two-line entries, the type left out, so the card covers
+   less of the small canvas and no name or costume is cut off. */
+@media (max-width: 600px) {
+  .intro-card { gap: 1px 8px; padding: 3px 6px; }
+  .intro-row { gap: 5px; }
+  .intro-portrait { height: 20px; max-width: 20px; }
+  .intro-name, .intro-kind { font-size: 13px; line-height: 13px; }
+  .intro-type { display: none; }
 }
 @keyframes intro-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
