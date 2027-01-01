@@ -890,6 +890,40 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 .campaign-panel .menu-keys { margin: 4px 0 0; }
 .victory-campaign { z-index: 1; margin: 0; color: #ffd45e; font-size: 14px; font-weight: 800; }
 .victory-campaign[hidden] { display: none; }
+/* TOURNAMENT-UI-LOCAL (KOKEILU): the tournament card over the arena, as the campaign card. The setup form and the
+   bracket share it; the bracket is one row of rounds, so a short window scrolls the card instead of cutting it. */
+.tournament-panel { position: absolute; z-index: 2; top: 55%; left: 50%; box-sizing: border-box; width: min(94%, 660px); max-height: calc(100% - 68px); overflow: auto; padding: 6px 10px; transform: translate(-50%, -50%); text-align: center; }
+.tournament-panel [hidden] { display: none !important; }
+.tournament-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 0 0 4px; font-weight: 800; }
+.tournament-options select { font: inherit; }
+.tournament-entrants { margin: 0; padding: 0; list-style: none; text-align: left; }
+.tournament-entrants li { display: flex; align-items: center; gap: 4px; margin: 2px 0; font-weight: 700; }
+.tournament-entrants li > span { width: 1.6em; text-align: right; }
+.tournament-entrants input { flex: 1 1 0; min-width: 0; font: inherit; }
+.tournament-entrants select { font: inherit; }
+.tournament-message { min-height: 1.2em; margin: 2px 0; color: #ffb3a7; font-weight: 800; }
+.tournament-champion { margin: 2px 0 6px; font-size: 18px; font-weight: 900; color: #ffd45e; }
+.tournament-rounds { display: flex; gap: 8px; align-items: stretch; justify-content: center; margin: 0 0 4px; padding: 0; list-style: none; text-align: left; }
+.tournament-round { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+.tournament-round h3 { margin: 0 0 3px; font-size: 11px; letter-spacing: .1em; text-align: center; }
+.tournament-round > ol { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tournament-bout { padding: 2px 4px; border: 1px solid #6b5a86; background: rgba(20, 14, 30, .6); font-size: 12px; font-weight: 800; color: #e8e1f2; }
+.tournament-bout[data-state="current"] { border-color: #ffc76d; color: #ffc76d; }
+.tournament-bout[data-state="locked"] { color: #b9b0c9; }
+.tournament-bout small { display: block; color: #ffc76d; font-size: 10px; }
+.tournament-side { display: flex; justify-content: space-between; gap: 4px; white-space: nowrap; overflow: hidden; }
+.tournament-side b { overflow: hidden; text-overflow: ellipsis; font-weight: 900; }
+.tournament-side i { flex: none; font-size: 9px; font-style: normal; letter-spacing: .06em; opacity: .75; }
+.tournament-side[data-winner] { color: #b6ffba; }
+.tournament-panel.is-champion .campaign-title { color: #ffd45e; }
+.tournament-panel .campaign-status { margin: 0 0 4px; font-weight: 900; }
+.tournament-panel .lobby-go { margin: 0; }
+.tournament-panel .menu-keys { margin: 4px 0 0; }
+@media (max-height: 420px) {
+  .tournament-panel { top: 50%; max-height: calc(100% - 44px); padding: 3px 8px; line-height: 1.2; }
+  .tournament-panel .menu-keys { display: none; }
+  .tournament-entrants li { margin: 0; }
+}
 /* Victory pose (VICTORY-POSE): the winner's frames as a badge in the card's top-left corner. It is out of the flow,
    so the card keeps its height in short windows (the visible-arena limit of the results layout). */
 .victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
