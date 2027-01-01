@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error untyped build script
 import { composite, renderArena } from '../scripts/art/arena/kit.mjs';
@@ -51,19 +51,22 @@ describe('Turengin työväentalo arena', { timeout: 30_000 }, () => {
       expect(decodeStateSnapshot(encodeStateSnapshot({ version: 1, state: here })).state.arena).toBe('tyovaentalo');
     });
 
-  it('ships exactly what its traced layout renders, with the photo credit', () => {
+  it('ships exactly what its layout renders, drawn without any photograph', () => {
     const layout = JSON.parse(read('docs/visual/references/turenki-tyovaentalo/layout.tmj').toString('utf8'));
-    expect(layout.properties.find((p: { name: string }) => p.name === 'credit').value).toContain('VIHRULI');
+    expect(layout.layers.filter((l: { type: string }) => l.type === 'imagelayer')).toEqual([]);
+    expect(layout.properties.find((p: { name: string }) => p.name === 'credit')).toBeUndefined();
+    expect(existsSync(new URL('../docs/visual/references/turenki-tyovaentalo/photo.jpg', import.meta.url))).toBe(false);
     const shipped = decodePng(read(`public/${ARENA_MANIFESTS.tyovaentalo.variants.retro.backdropPath}`));
     expectSamePixels(shipped, composite(renderArena(layout)));
   });
 
-  it('credits the photographer and licence on both pages and in the asset licence', () => {
-    for (const file of ['index.html', 'online.html', 'LICENSE-ASSETS']) {
+  it('names no photographer on the pages and keeps the option on both', () => {
+    for (const file of ['index.html', 'online.html']) {
       const text = read(file).toString('utf8');
-      expect(text, file).toContain('Vihruli');
-      expect(text, file).toContain('creativecommons.org/licenses/by-sa/4.0/');
-      if (file !== 'LICENSE-ASSETS') expect(text, file).toContain('<option value="tyovaentalo">');
+      expect(text, file).not.toContain('Vihruli');
+      expect(text, file).toContain('<option value="tyovaentalo">');
     }
+    // The licence still covers the docs illustrations, but not the shipped backdrop.
+    expect(read('LICENSE-ASSETS').toString('utf8')).not.toContain('public/assets/tyovaentalo/backdrop.png');
   });
 });

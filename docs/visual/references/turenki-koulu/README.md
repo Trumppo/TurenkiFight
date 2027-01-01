@@ -1,11 +1,21 @@
-# Turengin koulun piha (school yard)
+# Turengin koulu: old school yard
 
-`layout.tmj` is an **own composition**, drawn directly in 640x360 art coordinates. There is no reference
-photograph and nothing was traced: no freely licensed picture of the yard was found (see
-[ARENA_SCHOOLYARD.md](../../../ARENA_SCHOOLYARD.md) for what was searched).
+`layout.tmj` renders `public/assets/koulu/backdrop.png`:
 
-The building, its windows and the yard are invented. Only the name on the sign refers to the real school.
-CC0 1.0, like the rest of the project's art.
+```bash
+node scripts/art/arena/build.mjs docs/visual/references/turenki-koulu/layout.tmj public/assets/koulu
+node scripts/art/arena/check.mjs public/assets/koulu/backdrop.png
+```
 
-To replace it with the real place, add the owner's photo as an image layer and trace it, as in
-[the work hall](../turenki-tyovaentalo/README.md).
+This is a redraw, not a trace. The owner's photo of the old Turenki school was only looked at for its shape:
+
+- a long cream three-storey wing with a red roof and rows of tall white-framed windows, on the left;
+- a smaller yellow middle block with a flagpole, lower, in the middle;
+- a grey right-hand wing with a dark roof;
+- shrubs at the foot of the building, and a bare open yard in front, kept free for the fight and the recess rush.
+
+The name on the cream wall is plain lettering, `TURENGIN KOULU`. The art has no image layer and no photo
+credit, because nothing is taken from a photograph. Coordinates are hand-placed 640x360 render pixels.
+
+**Your own photos would improve this.** One straight-on view of the facade and one of the yard from the
+gate would be enough to check the window count and the roof line.

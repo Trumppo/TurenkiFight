@@ -23,3 +23,6 @@ artifacts/
 playwright-report/
 benchmarks/out/
 artifacts-agentplay/
+
+# Local reference material (photos, licences): look only, never committed (TURENKI-ARENAS-2).
+/reference/
