@@ -129,10 +129,13 @@ function text(img, string, x, y, color, scale = 1, spacing = 1) {
 }
 const textWidth = (string, scale, spacing = 1) => [...string].reduce((w, ch) => w + (FONT[ch][0].length + spacing) * scale, -spacing * scale);
 
-// Dusk on nearly white siding: pale dusty rose, never pure white behind the action.
-const WALL = { base: '#b4a5ae', light: '#c3b4b8', dark: '#9b8d9e', seam: '#a697a4', shade: '#837892' };
-const TRIM = { base: '#d3c8c6', light: '#e2d8d1', dark: '#a99daa' };
+// Dusk on pale painted timber (the photographed building is near white): warm and
+// mid-light, never pure white behind the action.
+const WALL = { base: '#c6b9ad', light: '#d6cbc0', dark: '#aa9d92', seam: '#b1a498', shade: '#7f7266' };
+const TRIM = { base: '#e4dbcd', light: '#f1ebe0', dark: '#b4a899' };
 const ROOF = { base: '#4b4a63', light: '#62607b', dark: '#3a394f', ink: '#2c2a40' };
+// The station name board: white, dark border, black capitals (readable at 640x360).
+const SIGN = { border: '#1c1f26', board: '#f2efe6', ink: '#0f1114' };
 
 function siding(img, x, y, w, h, seed) {
   const rnd = random(seed);
@@ -175,83 +178,88 @@ function roof(img, points, rows) {
 
 function station() {
   const img = new Img(W, H);
-  // ---- main house
-  roof(img, [[22, 98], [52, 72], [356, 72], [388, 98]], [76, 98]);
-  img.rect(52, 70, 305, 3, ROOF.light);
-  for (const x of [96, 300]) { // chimneys
-    img.rect(x, 56, 12, 18, '#86707f');
+  // ---- main house: dark hipped roof over pale painted timber
+  roof(img, [[18, 104], [58, 74], [354, 74], [394, 104]], [74, 104]);
+  img.rect(58, 72, 296, 3, ROOF.light);
+  for (const x of [92, 300]) { // chimneys
+    img.rect(x, 56, 12, 18, '#7e6a66');
     img.rect(x - 2, 54, 16, 3, ROOF.ink);
-    img.rect(x + 9, 57, 3, 16, '#6c596c');
+    img.rect(x + 9, 57, 3, 16, '#65555a');
   }
-  siding(img, 32, 101, 346, 101, 31);
-  img.rect(22, 98, 366, 3, TRIM.light);
-  img.rect(24, 101, 362, 3, TRIM.dark);
-  img.rect(32, 104, 346, 3, WALL.shade);
+  siding(img, 30, 104, 352, 98, 31);
+  img.rect(18, 101, 376, 3, TRIM.light);
+  img.rect(20, 104, 372, 3, TRIM.dark);
+  img.rect(30, 107, 352, 3, WALL.shade);
   // Cross gable with its round attic window.
-  roof(img, [[150, 100], [205, 48], [260, 100]], [52, 100]);
-  img.poly([[161, 101], [205, 60], [249, 101]], WALL.base);
-  for (let y = 68; y < 100; y += 6) {
+  roof(img, [[146, 104], [204, 50], [262, 104]], [52, 104]);
+  img.poly([[158, 104], [204, 62], [250, 104]], WALL.base);
+  for (let y = 68; y < 104; y += 6) {
     const half = Math.floor((y - 60) * 1.07) - 2;
-    img.rect(205 - half, y, half * 2, 1, WALL.seam);
+    img.rect(204 - half, y, half * 2, 1, WALL.seam);
   }
-  img.line(150, 99, 205, 48, TRIM.light); img.line(150, 100, 205, 49, TRIM.base); img.line(150, 101, 205, 50, TRIM.dark);
-  img.line(205, 48, 260, 99, TRIM.light); img.line(205, 49, 260, 100, TRIM.base); img.line(205, 50, 260, 101, TRIM.dark);
-  img.rect(204, 40, 2, 9, ROOF.ink); img.rect(203, 38, 4, 3, ROOF.ink);
-  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
+  img.line(146, 103, 204, 50, TRIM.light); img.line(146, 104, 204, 51, TRIM.base); img.line(146, 105, 204, 52, TRIM.dark);
+  img.line(204, 50, 262, 103, TRIM.light); img.line(204, 51, 262, 104, TRIM.base); img.line(204, 52, 262, 105, TRIM.dark);
+  img.rect(203, 40, 2, 9, ROOF.ink); img.rect(202, 38, 4, 3, ROOF.ink);
+  for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
     const d = Math.hypot(x, y);
-    if (d <= 10) img.put(205 + x, 83 + y, d > 7.4 ? TRIM.light : x === 0 || y === 0 ? TRIM.base : '#6b6b8a');
+    if (d <= 9) img.put(204 + x, 86 + y, d > 7.4 ? TRIM.light : x === 0 || y === 0 ? TRIM.base : '#6b6b8a');
   }
-  img.rect(32, 101, 6, 105, TRIM.base); img.rect(37, 101, 1, 105, TRIM.dark);
-  img.rect(372, 101, 6, 105, TRIM.base); img.rect(372, 101, 1, 105, TRIM.dark);
-  for (const [x, lit] of [[52, false], [96, true], [288, false], [332, false]]) sashWindow(img, x, 132, 26, 42, lit);
-  // Double door under the canopy.
-  img.rect(180, 134, 50, 68, TRIM.base);
-  img.rect(183, 137, 44, 65, '#6d6076');
-  img.rect(204, 137, 2, 65, '#57495f');
-  for (const x of [187, 209]) {
-    img.rect(x, 142, 14, 20, '#8b86a0'); img.rect(x, 142, 14, 1, '#57495f');
-    img.rect(x, 168, 14, 28, '#77687e'); img.rect(x, 168, 14, 1, '#57495f');
-  }
-  img.rect(200, 170, 2, 3, '#d9bd8c'); img.rect(208, 170, 2, 3, '#d9bd8c');
-  sashWindow(img, 142, 140, 20, 36, false);
-  sashWindow(img, 248, 140, 20, 36, true);
-  img.rect(32, 190, 346, 1, WALL.light);
-  img.rect(32, 196, 346, 10, '#6f687f');
-  for (let x = 40; x < 376; x += 22) img.rect(x, 197, 1, 9, '#5f586f');
-  img.rect(32, 196, 346, 1, '#8b8499');
-  // Platform canopy on slender white columns, carrying the station name.
-  img.rect(132, 108, 146, 3, ROOF.light);
-  img.rect(128, 111, 154, 6, ROOF.base);
-  img.rect(128, 117, 154, 2, ROOF.ink);
-  for (let x = 130; x < 280; x += 8) img.poly([[x, 119], [x + 8, 119], [x + 4, 124]], TRIM.dark);
-  for (const x of [134, 172, 236, 272]) {
-    img.rect(x, 119, 4, 87, TRIM.base); img.rect(x + 3, 119, 1, 87, TRIM.dark);
-    img.line(x, 134, x - 8, 119, TRIM.dark); img.line(x + 3, 134, x + 11, 119, TRIM.dark);
-    img.rect(x - 1, 200, 6, 6, '#6f687f');
-  }
-  const signWidth = textWidth('TURENKI', 2, 2) + 16;
-  const sx = 205 - Math.floor(signWidth / 2);
-  img.rect(sx - 2, 90, signWidth + 4, 22, TRIM.light);
-  img.rect(sx, 92, signWidth, 18, '#34334d');
-  text(img, 'TURENKI', sx + 8, 94, '#efe2cf', 2, 2);
-  // Wall clock and a timetable case.
+  img.rect(30, 104, 6, 102, TRIM.base); img.rect(35, 104, 1, 102, TRIM.dark);
+  img.rect(376, 104, 6, 102, TRIM.base); img.rect(381, 104, 1, 102, TRIM.dark);
+  for (const [x, lit] of [[44, false], [78, true], [336, false]]) sashWindow(img, x, 134, 24, 40, lit);
+  img.rect(30, 196, 352, 10, '#6f687f');
+  img.rect(30, 195, 352, 1, WALL.light);
+  for (let x = 38; x < 378; x += 22) img.rect(x, 197, 1, 9, '#5f586f');
+
+  // Clock on the main house, clear of the canopy.
   for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
     const d = Math.hypot(x, y);
     if (d <= 9) img.put(357 + x, 117 + y, d > 7 ? ROOF.ink : '#d8cfc4');
   }
   img.line(357, 117, 357, 112, ROOF.ink); img.line(357, 117, 361, 119, ROOF.ink);
-  img.rect(116, 146, 14, 20, TRIM.dark); img.rect(118, 148, 10, 16, '#cdc2b4');
-  for (let y = 151; y < 162; y += 3) img.rect(119, y, 8, 1, '#8d8294');
+
+  // Platform canopy: dark roof, decorative brackets, white columns.
+  // The train's body is drawn at rows 138-210 (its feet at world y 126 = row 210),
+  // so everything above the name board stays above row 138.
+  img.rect(110, 96, 198, 3, ROOF.light);
+  img.rect(108, 99, 202, 5, ROOF.base);
+  img.rect(108, 104, 202, 2, ROOF.ink);
+  for (let x = 110; x < 306; x += 9) img.poly([[x, 106], [x + 6, 106], [x + 3, 110]], TRIM.dark);
+  for (const x of [116, 172, 246, 300]) {
+    img.rect(x, 106, 4, 94, TRIM.base); img.rect(x + 3, 106, 1, 94, TRIM.dark);
+    img.rect(x - 1, 198, 6, 6, TRIM.dark);
+  }
+
+  // Double door and the windows either side, under the canopy.
+  sashWindow(img, 150, 150, 18, 30, false);
+  sashWindow(img, 256, 150, 18, 30, true);
+  img.rect(182, 162, 48, 40, TRIM.base);
+  img.rect(185, 165, 42, 37, '#4f5d5e');
+  img.rect(205, 165, 2, 37, '#3a4546');
+  for (const x of [188, 208]) {
+    img.rect(x, 170, 15, 14, '#7a8a86'); img.rect(x, 170, 15, 1, '#3a4546');
+    img.rect(x, 188, 15, 14, '#5a6a68');
+  }
+  img.rect(202, 184, 2, 3, '#d9bd8c'); img.rect(208, 184, 2, 3, '#d9bd8c');
+  img.rect(176, 202, 60, 4, '#7d7668');
+
+  // The name board is fixed to the canopy columns, in front of them. Its border
+  // ends at row 133, clear of the train (from row 138), so a passing train never hides it.
+  const boardW = textWidth('TURENKI', 2, 2) + 16, boardH = 18;
+  const bx = 208 - Math.floor(boardW / 2), by = 113;
+  img.rect(bx - 2, by - 2, boardW + 4, boardH + 4, SIGN.border);
+  img.rect(bx, by, boardW, boardH, SIGN.board);
+  text(img, 'TURENKI', bx + 8, by + 2, SIGN.ink, 2, 2);
 
   // ---- wooden outbuilding on the right
   roof(img, [[470, 150], [490, 132], [606, 132], [628, 150]], [136, 150]);
   img.rect(490, 130, 117, 2, ROOF.light);
-  img.rect(478, 150, 142, 52, '#8f6f7c');
-  for (let x = 484; x < 620; x += 7) img.rect(x, 150, 1, 52, '#7e6070');
+  img.rect(478, 150, 142, 52, WALL.base);
+  for (let x = 484; x < 620; x += 7) img.rect(x, 150, 1, 52, WALL.seam);
   img.rect(470, 150, 158, 3, TRIM.base);
-  img.rect(478, 153, 142, 2, '#6f5468');
+  img.rect(478, 153, 142, 2, WALL.shade);
   for (const x of [492, 586]) sashWindow(img, x, 168, 18, 20, false);
-  img.rect(532, 164, 30, 38, TRIM.dark); img.rect(535, 167, 24, 35, '#6b4f64');
+  img.rect(532, 164, 30, 38, TRIM.dark); img.rect(535, 167, 24, 35, '#5f5162');
   img.line(535, 167, 558, 201, '#7e6070'); img.line(558, 167, 535, 201, '#7e6070');
   img.rect(478, 196, 142, 10, '#6f687f');
 
@@ -294,7 +302,8 @@ function platform() {
   img.rect(0, GROUND + 2, W, 2, '#b3a18c');
   img.rect(0, GROUND + 4, W, 3, '#5f5a6c');
   // Paving in one-point perspective: seams fan out from above the platform.
-  const seams = [222, 244, 272, 308, 350];
+  // No seam or puddle inside the train's lane (rows 207-243): it stays plain.
+  const seams = [244, 272, 308, 350];
   for (const y of seams) {
     img.rect(0, y, W, 1, '#66626f', 0.55);
     img.rect(0, y + 1, W, 1, '#9a94a0', 0.3);
@@ -313,7 +322,7 @@ function platform() {
     const x = Math.floor(rnd() * W), y = GROUND + 8 + Math.floor(rnd() * (H - GROUND - 8));
     img.rect(x, y, rnd() < 0.2 ? 2 : 1, 1, rnd() < 0.5 ? '#625e6d' : '#9b95a2', 0.45);
   }
-  for (const [cx, cy, rx] of [[118, 258, 30], [452, 318, 46], [560, 236, 22]]) {
+  for (const [cx, cy, rx] of [[118, 258, 30], [452, 318, 46], [560, 268, 22]]) {
     for (let y = -5; y <= 5; y++) for (let x = -rx; x <= rx; x++) {
       const d = (x / rx) ** 2 + (y / 5) ** 2;
       if (d < 1 && bayer(cx + x, cy + y) > d - 0.25) img.put(cx + x, cy + y, '#968da6', 0.45);

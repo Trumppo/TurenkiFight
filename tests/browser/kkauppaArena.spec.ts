@@ -361,10 +361,10 @@ test('the danger band, warning and collapse render at 640x360 and 1280x720', asy
 
 test('supported station and Mesku backdrop content matches the pinned baseline', async () => {
   // The station SVG is hashed as UTF-8 text after CRLF-to-LF normalization, the PNG as bytes.
-  // The Mesku pin moved with its redrawn art (task ARENA-KKAUPPA-MESKU).
+  // The Mesku pin moved with its redrawn art (task ARENA-KKAUPPA-MESKU, then TURENKI-ARENAS-1).
   expect(await assetSha256('assets/station/turenki-station-retro.svg'))
     .toBe('01fcb21015ce6a8666dd15738927480d85353421bf1db59a37a45d6bba0ed4c5');
   const mesku = await readFile(resolve(process.cwd(), 'public', 'assets/mesku/backdrop.png'));
   expect(createHash('sha256').update(mesku).digest('hex'))
-    .toBe('c59bba35adcd60ac85e53b93e211777253863636cd7febab3b714dd7b56199f9');
+    .toBe('b6debfb92a518353137c1199db2d7cd76de698758b0feea1e084c3e980df9abd');
 });
