@@ -481,17 +481,23 @@ export class OnlineMatchController {
           return;
         }
         const text = `${error.code}: ${error.message}`;
-        this.lastDetail = text;
         // Only an input frame is addressed to a tick.
         if (error.targetTick !== undefined) this.diagnostics.refused(error.code);
         if (!this.joined) {
+          // The refusal is already the status message; repeating it as the detail showed it twice.
+          this.lastDetail = undefined;
           this.fail(`Join denied (${error.code}): ${error.message}`);
           return;
         }
-        // Late input and a match completing under our feet are expected races,
-        // not reasons to tear down a healthy link.
-        if (error.code === 'late-tick' || error.code === 'future-tick' ||
-            error.code === 'match-complete' || error.code === 'not-started') {
+        // A late or early input is a timing race. The diagnostics above count it;
+        // it never becomes the status detail, which would stay until the match ends.
+        if (error.code === 'late-tick' || error.code === 'future-tick') {
+          this.emitStatus();
+          return;
+        }
+        this.lastDetail = text;
+        // A match completing under our feet is an expected race, not a reason to tear down a healthy link.
+        if (error.code === 'match-complete' || error.code === 'not-started') {
           this.emitStatus();
           return;
         }
@@ -571,7 +577,8 @@ export class OnlineMatchController {
           // The server is up and answering; it only refused this join while its
           // queue of paced room-code checks is full. Say so, not "cannot connect".
           if (isJoinBusyClose(close)) {
-            this.lastDetail = `close ${close?.code}: ${close?.reason}`;
+            // One message only: the close reason says the same thing again.
+            this.lastDetail = undefined;
             this.fail('The match server is busy checking room codes after repeated wrong ones. ' +
               'Wait a few seconds and try again.');
             return;
@@ -587,12 +594,14 @@ export class OnlineMatchController {
       },
       onTransportError: message => {
         if (attempt !== this.attemptToken || this.disconnecting || this.terminal) return;
-        this.lastDetail = message;
         if (!this.joined) {
+          // The failure text already carries the socket's message.
+          this.lastDetail = undefined;
           this.fail(`Connection failed for ${this.urlValue}: ${message}. Check the URL and ` +
             'that the match server is running.');
           return;
         }
+        this.lastDetail = message;
         this.terminal = true;
         this.running = false;
         this.stopTimers();

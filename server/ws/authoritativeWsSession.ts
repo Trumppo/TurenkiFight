@@ -393,8 +393,10 @@ export class AuthoritativeWsSession {
   addConnection(connectionId: string, options: { events?: boolean; stats?: boolean } = {}): void {
     if (!isSessionIdentifier(connectionId)) throw new Error('Invalid trusted connection ID');
     if (this.connections.has(connectionId)) throw new Error('Connection already registered');
-    if (this.phaseValue === 'closed') throw new Error('Session is closed');
+    // Expiry runs first: releasing the last held seat of an empty room closes it,
+    // and a connection must not be registered into a room that has just closed.
     this.expireReservations();
+    if (this.phaseValue === 'closed') throw new Error('Session is closed');
     this.connections.add(connectionId);
     if (options.events === true) this.eventListeners.add(connectionId);
     if (options.stats === true) this.statsListeners.add(connectionId);
@@ -420,9 +422,12 @@ export class AuthoritativeWsSession {
     } catch {
       return [];
     }
-    // Creating a room over an existing one stays refused.
+    // Creating a room over an existing one stays refused. A join addressed to
+    // another room never takes a seat: nothing here may detach the old socket
+    // before the gateway has refused the join.
     if (join.kind !== 'join-request' || join.rejoinToken === undefined || join.roomConfig !== undefined ||
         join.sequence >= Number.MAX_SAFE_INTEGER ||
+        (join.roomId !== undefined && join.roomId !== this.roomId) ||
         (this.roomCode !== null && join.roomCode !== this.roomCode)) return [];
     // A seat already held for this token is claimed first, by the ordinary rejoin.
     if ([...this.reservations.values()].some(held => held.rejoinToken === join.rejoinToken)) return [];

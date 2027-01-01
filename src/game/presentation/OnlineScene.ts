@@ -715,7 +715,12 @@ export class OnlineScene extends Phaser.Scene {
       if (nodes.root.getAttribute('aria-label') !== accessibleLabel) nodes.root.setAttribute('aria-label', accessibleLabel);
     }
     const status = this.controller.status;
-    let text = status.detail ? `${status.message} · ${status.detail}` : status.message;
+    // An error or a closed link is written in full on the page's status line,
+    // which the join form shows whenever one of these states holds. Repeating it
+    // here showed the same message twice, so the HUD names only the state.
+    let text = status.state === 'error' || status.state === 'closed'
+      ? `ONLINE · ${status.state === 'error' ? 'ERROR' : 'CLOSED'}`
+      : status.detail ? `${status.message} · ${status.detail}` : status.message;
     let label = text;
     // The opening countdown, worded as in local play, short on a low desktop window.
     if (modeState?.phase === 'countdown') {
