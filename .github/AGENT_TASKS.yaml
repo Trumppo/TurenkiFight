@@ -3691,7 +3691,8 @@ tasks:
     title: Bring the status documents up to 2027-01-01
     assigned_role: designer
     session_id: designer-docs-2027-01
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/320
     priority: P2
     branch: designer/status-2027-01
     specification: docs/CURRENT_STATUS.md
