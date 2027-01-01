@@ -3600,3 +3600,23 @@ tasks:
     out_of_scope: [menu-behaviour, routes, simulation, networking, arena-art, audio, fighter-art]
     notes: "Owner decision 2026-12-31: prototype variants A and C combined into the default; variant B removed. Visual approval by the owner is pending; a merge does not accept it."
     last_updated: "2026-12-31"
+  - id: RECONNECT-TAKEOVER
+    title: A rejoin with the same resume token takes over the seat of a hung connection
+    assigned_role: gameplay
+    session_id: gameplay-reconnect-takeover
+    status: review
+    pull_request: null
+    priority: P1
+    branch: logic/reconnect-takeover
+    specification: docs/GAME_DESIGN_DECISIONS.md
+    depends_on: []
+    scope: [server/ws/authoritativeWsSession.ts, server/ws/wsServer.ts, server/ws/matchServer.ts, tests/reconnect-takeover.test.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A join with the exact resume token of a connection that no longer answers takes over its seat in under 2 s and closes the old socket
+      - No other token, a missing token, a wrong room code or another seat's claim can take over; join limits are unchanged
+      - The replaced connection cannot send input or release the seat
+      - A holder that still answers a ping keeps its seat (two tabs of one browser share a token); a running match then refuses with seat-in-use
+      - No change to the wire protocol format or the simulation; focused vitest files and npm run build pass
+    out_of_scope: [simulation, protocol-format, client-ui, deployment]
+    notes: "Multiplayer test 2027-01-01 finding 2. Liveness probe is 1 s."
+    last_updated: "2027-01-01"

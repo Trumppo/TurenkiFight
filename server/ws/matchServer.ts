@@ -478,6 +478,8 @@ export function serveMatchUsage(): string {
     `  a non-host player who drops mid-match keeps their slot for ${DEFAULT_REJOIN_WINDOW_MS / 1000} s.`,
     '  Rejoining needs the same room code and player id; it is not',
     '  authentication and it is never host migration.',
+    '  A join with the same rejoin token replaces a connection that has stopped',
+    '  answering, within about a second.',
     '',
     'Flags also accept a separate value: --cert cert.pem --key key.pem',
     '',

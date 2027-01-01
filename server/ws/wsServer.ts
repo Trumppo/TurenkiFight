@@ -162,6 +162,11 @@ export type WsServerConfig = {
    * Undefined keeps the transport unbounded as before.
    */
   maxConnections?: number;
+  /**
+   * How long a seat holder may take to answer before a join with its rejoin
+   * token takes the seat over. Defaults to 1 s.
+   */
+  resumeProbeMs?: number;
   /** Closes a socket that holds no seat this long after connecting. Undefined never does. */
   joinTimeoutMs?: number;
   /** Paces joins after repeated wrong room codes; see `joinThrottle.ts`. Undefined never does. */
@@ -190,6 +195,8 @@ export type WsServerHandle = {
 const DEFAULT_START_DELAY_MS = 250;
 const DEFAULT_FIRST_TICK_DELAY_MS = 150;
 const CLOSE_FLUSH_MS = 100;
+const DEFAULT_RESUME_PROBE_MS = 1000;
+const CLOSE_REASON_SEAT_RESUMED = 'seat resumed on a new connection';
 /** Bounded wait for the graceful close handshake during shutdown. */
 const CLOSE_SETTLE_MS = 500;
 
@@ -299,6 +306,10 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   if (joinTimeoutMs !== null && (!nonnegativeInteger(joinTimeoutMs) || joinTimeoutMs < 1)) {
     throw new Error('Invalid join timeout');
   }
+  const resumeProbeMs = config.resumeProbeMs ?? DEFAULT_RESUME_PROBE_MS;
+  if (!nonnegativeInteger(resumeProbeMs) || resumeProbeMs < 1) {
+    throw new Error('Invalid resume probe time');
+  }
   const joinThrottle = config.joinThrottle === undefined || config.roomCode === undefined
     ? null : new JoinThrottle(config.joinThrottle);
   const onClientEnvelope = config.onClientEnvelope ?? null;
@@ -346,6 +357,12 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   /** Sockets that have not been heard from since the last ping. */
   const silent = new WeakSet<WebSocket>();
+  /** Frames and pongs received per socket, to see whether a probe was answered. */
+  const heard = new WeakMap<WebSocket, number>();
+  const noteHeard = (socket: WebSocket): void => {
+    silent.delete(socket);
+    heard.set(socket, (heard.get(socket) ?? 0) + 1);
+  };
   let closed = false;
   let nextTickAt = 0;
 
@@ -399,6 +416,26 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
         // Already closed.
       }
     }
+  };
+
+  /** The session has already given this socket's seat to its successor. */
+  const dropReplaced = (connectionId: string): void => {
+    const socket = sockets.get(connectionId);
+    if (!socket) return;
+    sockets.delete(connectionId);
+    guards.delete(connectionId);
+    departing.add(socket);
+    socket.once('close', () => departing.delete(socket));
+    socket.close(WS_CLOSE_POLICY_VIOLATION, CLOSE_REASON_SEAT_RESUMED);
+    // A hung peer never answers the close handshake.
+    setTimeout(() => socket.terminate(), CLOSE_FLUSH_MS).unref();
+    notifyServerEvent({
+      kind: 'connection-closed',
+      connectionId,
+      connections: sockets.size,
+      closeCode: WS_CLOSE_POLICY_VIOLATION,
+      reason: CLOSE_REASON_SEAT_RESUMED,
+    });
   };
 
   const clearTimers = (): void => {
@@ -648,16 +685,18 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       return;
     }
     notifyServerEvent({ kind: 'connection-opened', connectionId, connections: sockets.size });
-    socket.on('pong', () => silent.delete(socket));
+    socket.on('pong', () => noteHeard(socket));
     const joinTimer = joinTimeoutMs === null ? null : setTimeout(() => {
       if (sockets.get(connectionId) !== socket || room.isJoined(connectionId)) return;
       closePeer(connectionId, { closeCode: WS_CLOSE_POLICY_VIOLATION, reason: CLOSE_REASON_JOIN_TIMEOUT });
     }, joinTimeoutMs);
     (joinTimer as { unref?: () => void } | null)?.unref?.();
     let joinWaiting = false;
-    const handle = (bytes: Uint8Array): void => {
+    const deliver = (bytes: Uint8Array, takeoverFrom?: string): void => {
       // Trusted context is the socket's allocated ID, never a payload field.
-      const result = room.handleMessage(connectionId, bytes);
+      const result = room.handleMessage(connectionId, bytes, takeoverFrom);
+      // Only an accepted join has replaced the old connection.
+      if (takeoverFrom !== undefined && result?.accepted) dropReplaced(takeoverFrom);
       if (result === null) return;
       if (onClientEnvelope) observeResult(connectionId, result);
       const guard = guards.get(connectionId);
@@ -668,8 +707,34 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       const failure = guard?.noteDenial(result.code) ?? null;
       if (failure) closePeer(connectionId, failure);
     };
+    /**
+     * A join that would resume a seat still connected waits for the old socket
+     * to answer a ping. A hung one is replaced; a live one (another tab with
+     * the same token) keeps its seat and this is an ordinary join.
+     */
+    const handle = (bytes: Uint8Array): void => {
+      const holders = isJoinRequest(bytes) ? room.resumeHolders(connectionId, bytes) : [];
+      if (holders.length === 0) {
+        deliver(bytes);
+        return;
+      }
+      const probes = holders.flatMap(holder => {
+        const old = sockets.get(holder);
+        if (!old) return [];
+        const before = heard.get(old) ?? 0;
+        if (old.readyState === WebSocket.OPEN) old.ping();
+        return [{ holder, old, before }];
+      });
+      joinWaiting = true;
+      setTimeout(() => {
+        joinWaiting = false;
+        if (closed || sockets.get(connectionId) !== socket) return;
+        const hung = probes.find(({ old, before }) => (heard.get(old) ?? 0) === before);
+        deliver(bytes, hung?.holder);
+      }, resumeProbeMs);
+    };
     socket.on('message', (data: RawData) => {
-      silent.delete(socket);
+      noteHeard(socket);
       const guard = guards.get(connectionId);
       const bytes = rawBytes(data);
       if (guard) {
@@ -681,9 +746,9 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
           return;
         }
       }
+      // One wait per socket; a repeated join while waiting is dropped unread.
+      if (joinWaiting && isJoinRequest(bytes)) return;
       if (joinThrottle !== null && isJoinRequest(bytes)) {
-        // One wait per socket; a repeat while waiting is dropped unread.
-        if (joinWaiting) return;
         const delayMs = joinThrottle.admit(performance.now());
         if (delayMs === null) {
           closePeer(connectionId, { closeCode: WS_CLOSE_RATE_LIMITED, reason: CLOSE_REASON_JOINS_BUSY });
