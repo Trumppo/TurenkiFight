@@ -21,6 +21,8 @@ export interface ArenaVisualManifest {
     readonly parallax?: number;
   }[];
   readonly hudContrast: 'dark' | 'light';
+  /** Outdoor arenas may show the cosmetic weather of weather.ts; an interior never does. */
+  readonly outdoor: boolean;
 }
 
 const STATION_RETRO = 'assets/station/turenki-station-retro.svg';
@@ -28,6 +30,7 @@ const STATION_RETRO = 'assets/station/turenki-station-retro.svg';
 export const ARENA_MANIFESTS = {
   station: {
     id: 'station',
+    outdoor: true,
     displayName: 'Turenki railway station',
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 320, height: 180 },
@@ -41,6 +44,7 @@ export const ARENA_MANIFESTS = {
   },
   mesku: {
     id: 'mesku',
+    outdoor: true,
     displayName: 'Ravintola Mesku',
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 640, height: 360 },
@@ -54,6 +58,7 @@ export const ARENA_MANIFESTS = {
   },
   kkauppa: {
     id: 'kkauppa',
+    outdoor: false,
     displayName: 'K-kauppa',
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 640, height: 360 },
@@ -67,6 +72,7 @@ export const ARENA_MANIFESTS = {
   },
   tyovaentalo: {
     id: 'tyovaentalo',
+    outdoor: true,
     displayName: 'Turengin työväentalo',
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 640, height: 360 },
@@ -79,6 +85,7 @@ export const ARENA_MANIFESTS = {
   },
   koulu: {
     id: 'koulu',
+    outdoor: true,
     displayName: 'Turengin koulun piha',
     logicalSize: { width: 640, height: 360 },
     artSize: { width: 640, height: 360 },
@@ -149,7 +156,7 @@ function assertAssetPath(path: unknown, label: string): asserts path is string {
 /** Validate manifest input at registry boundaries and in tests. */
 export function validateArenaManifest(input: unknown): asserts input is ArenaVisualManifest {
   if (!isRecord(input)) throw new Error('Arena manifest must be an object');
-  assertExactKeys(input, ['id', 'displayName', 'logicalSize', 'artSize', 'variants', 'layers', 'hudContrast'], 'Arena manifest');
+  assertExactKeys(input, ['id', 'displayName', 'logicalSize', 'artSize', 'variants', 'layers', 'hudContrast', 'outdoor'], 'Arena manifest');
   if (typeof input.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(input.id)) throw new Error('Arena manifest id must be a stable lowercase identifier');
   if (typeof input.displayName !== 'string' || input.displayName.trim() === '') throw new Error(`Arena "${input.id}" needs a displayName`);
   const checkSize = (size: unknown, label: string, width: number, height: number): void => {
@@ -179,6 +186,8 @@ export function validateArenaManifest(input: unknown): asserts input is ArenaVis
     }
   }
   if (input.hudContrast !== 'dark' && input.hudContrast !== 'light') throw new Error(`Arena "${input.id}" hudContrast must be dark or light`);
+  // Required, so a new arena states whether it is outdoors; weather never guesses from the id.
+  if (typeof input.outdoor !== 'boolean') throw new Error(`Arena "${input.id}" outdoor must be true or false`);
 }
 
 for (const manifest of Object.values(ARENA_MANIFESTS)) validateArenaManifest(manifest);
