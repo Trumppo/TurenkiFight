@@ -45,7 +45,7 @@ node --single-threaded node_modules/vite-node/vite-node.mjs benchmarks/remote/bo
 | Valinta | Arvot | Oletus |
 | --- | --- | --- |
 | `--seeds` | 1-5 eri kokonaislukua 0-4294967295, pilkuin; tallennetaan kasvavassa järjestyksessä | pakollinen |
-| `--matches` | 1-75; suunnitelman ensimmäiset N ottelua | pakollinen |
+| `--matches` | 1-90; suunnitelman ensimmäiset N ottelua | pakollinen |
 | `--modes` | `score-brawl`, `last-man-standing`, `deathmatch` | kaikki |
 | `--arenas` | pelin areenatunnisteet | kaikki |
 | `--max-seconds` | 1-900, koko erä | 120 |
