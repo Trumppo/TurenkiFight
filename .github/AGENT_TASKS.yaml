@@ -3007,7 +3007,7 @@ tasks:
     session_id: graphics-session-20270101-turenki-arenas-2
     status: review
     branch: graphics/turenki-arenas-2
-    pull_request: null
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/319"
     priority: P2
     specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
     depends_on: [TURENKI-ARENAS-1]
