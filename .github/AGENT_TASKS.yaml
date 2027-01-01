@@ -3769,8 +3769,8 @@ tasks:
     title: Turenki sugar factory as a sixth arena with shunted beet wagons
     assigned_role: gameplay
     session_id: gameplay-arena-sokeritehdas
-    status: in_progress
-    pull_request: null
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/328
     priority: P2
     branch: logic/arena-sokeritehdas
     specification: docs/ARENA_SOKERITEHDAS.md
