@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import type { GameEvent, GameState, Fighter, ModeId } from '../simulation/types';
 import { matchTick } from '../simulation/matchTick';
 import { countdownStatus } from './countdownStatus';
+import { IntroCard, introRow, type IntroRow } from './introCard';
+import { playerColor } from './visualTheme';
 import { BossBanner, bossView, presentBossHud, waveCountdownText } from './waveBoss';
 import { TICK_RATE, WAVE_RULES } from '../simulation/step';
 import type { OnlineMatchController } from '../networking/onlineMatchController';
@@ -88,6 +90,8 @@ export class OnlineScene extends Phaser.Scene {
   private hitUntil = new Map<string, number>();
   private readonly combatFeedback = new CombatFeedbackState();
   private combatFeedbackGraphics?: Phaser.GameObjects.Graphics;
+  /** MATCH-INTRO: the fighters of the opening countdown, in the game frame. */
+  private introCard?: IntroCard;
   private readonly specialCallouts = new SpecialCalloutPresentation();
   private domHud?: {
     timer: HTMLElement;
@@ -228,6 +232,7 @@ export class OnlineScene extends Phaser.Scene {
     const modeState = connectionState === 'closed' || connectionState === 'error' ? null : state;
     this.drawZone(modeState);
     this.renderHud(state, modeState);
+    this.updateIntroCard(modeState);
     this.onFrame?.(now);
   }
 
@@ -576,6 +581,26 @@ export class OnlineScene extends Phaser.Scene {
       waveEnemies: waveEnemies ?? undefined, waveCountdown: waveCountdown ?? undefined,
       playerList, players,
     };
+  }
+
+  /** The fighters of the opening countdown, named as the server's roster names them. */
+  private updateIntroCard(state: GameState | null): void {
+    const host = document.getElementById('game');
+    if (!host) return;
+    this.introCard ??= new IntroCard(host, document.getElementById('fight-hud'));
+    const bots = new Set(this.controller.botPlayerIds);
+    const rows: IntroRow[] | null = state?.phase === 'countdown'
+      ? state.fighters.filter(f => !f.enemy && f.team !== 'enemies').map(f => {
+        const identity = this.controller.identities.get(f.id);
+        return introRow(
+          f.id,
+          bots.has(f.id) ? 'BOT' : identity?.name ?? '',
+          identity?.look ?? f.id,
+          `#${playerColor(f.id).toString(16).padStart(6, '0')}`,
+        );
+      })
+      : null;
+    this.introCard.update(rows, look => this.textures.getBase64(fighterPortraitKey(this, look)));
   }
 
   private renderHud(state: GameState | null, modeState: GameState | null = state): void {

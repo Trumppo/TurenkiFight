@@ -890,6 +890,40 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 .campaign-panel .menu-keys { margin: 4px 0 0; }
 .victory-campaign { z-index: 1; margin: 0; color: #ffd45e; font-size: 14px; font-weight: 800; }
 .victory-campaign[hidden] { display: none; }
+/* Victory pose (VICTORY-POSE): the winner's frames as a badge in the card's top-left corner. It is out of the flow,
+   so the card keeps its height in short windows (the visible-arena limit of the results layout). */
+.victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
+.victory-pose[hidden] { display: none; }
+/* Match intro (MATCH-INTRO): the fighters of the opening countdown, over the top of the arena. Never takes a pointer. */
+.intro-card {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(96%, 560px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 2px solid #d8b76f;
+  background: rgba(17, 29, 42, .88);
+  color: #fff1c9;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: intro-in .18s steps(3, end) both;
+}
+.intro-card[hidden] { display: none; }
+.intro-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.intro-portrait { flex: 0 0 auto; width: auto; height: 26px; max-width: 26px; object-fit: contain; image-rendering: pixelated; }
+.intro-text { display: flex; flex-direction: column; min-width: 0; }
+.intro-name, .intro-kind { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.intro-name { color: var(--player-color, #fff1b7); font-weight: 800; text-shadow: 1px 1px #172536; }
+.intro-kind { color: #dbe5e4; font-weight: 600; }
+@keyframes intro-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
 .lobby-go.campaign-entry { margin: 6px 0 0; }
 @media (max-height: 420px) and (min-width: 601px) {
   .campaign-panel { top: 50%; max-height: calc(100% - 44px); padding: 3px 8px; line-height: 1.2; }
