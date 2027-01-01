@@ -2233,7 +2233,10 @@ export class StationScene extends Phaser.Scene {
           : `KAMPANJA · KOKEILU · VAIHE ${campaign.stage + 1}/${campaign.stages.length}`;
         fullStatusText = `${statusText} · ENTER / PAD START: ALOITA · ESC: AULAAN`;
       } else if (this.tournamentLobby) {
-        fullStatusText = 'TURNAUS · KOKEILU · ESC: AULAAN';
+        const tournament = this.tournaments.tournament;
+        statusText = !tournament ? 'TURNAUS · KOKEILU · ASETUKSET'
+          : tournament.champion ? 'TURNAUS · KOKEILU · MESTARI' : 'TURNAUS · KOKEILU · LOHKO';
+        fullStatusText = `${statusText} · ESC: AULAAN`;
       }
     }
     else if (this.paused && this.canPauseLocal()) {
