@@ -172,7 +172,17 @@ describe('LAN host room lifecycle', () => {
     const oldRoom = handle.room;
 
     first.client.leave();
-    await waitFor('both closures', () => closed.length >= 1 && handle.room !== oldRoom);
+    // The guest takes the room over; it recycles once nobody is left.
+    await waitFor('handover', () => handle.room.playerCount === 1);
+    expect(handle.room).toBe(oldRoom);
+    expect(closed).toEqual([]);
+    const late = await connect(handle.port);
+    late.client.join(['P1'], 'ABCDE');
+    await waitFor('late join', () => late.client.sessionState === 'joined');
+    late.close();
+    await waitFor('late drop', () => handle.room.playerCount === 1);
+    guest.client.leave();
+    await waitFor('recycled', () => handle.room !== oldRoom);
     await guest.closed;
     expect(closed).toContain('guest:host-lost');
     expect(handle.room.phase).toBe('lobby');

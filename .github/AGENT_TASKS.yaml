@@ -3600,3 +3600,26 @@ tasks:
     out_of_scope: [menu-behaviour, routes, simulation, networking, arena-art, audio, fighter-art]
     notes: "Owner decision 2026-12-31: prototype variants A and C combined into the default; variant B removed. Visual approval by the owner is pending; a merge does not accept it."
     last_updated: "2026-12-31"
+  - id: RECONNECT-TAKEOVER
+    title: Reconnect package - takeover of a hung seat, host handover and reload rejoin
+    assigned_role: gameplay
+    session_id: gameplay-reconnect-takeover
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/316
+    priority: P1
+    branch: logic/reconnect-takeover
+    specification: docs/GAME_DESIGN_DECISIONS.md
+    depends_on: []
+    scope: [server/ws, src/online.ts, online.html, src/game/networking/onlineMatchController.ts, src/game/networking/resumeHint.ts, tests, docs, README.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A join with the exact resume token of a connection that no longer answers takes over its seat in under 2 s and closes the old socket
+      - No other token, a missing token, a wrong room code or another seat's claim can take over; join limits are unchanged
+      - The replaced connection cannot send input or release the seat
+      - A holder that still answers a ping keeps its seat (two tabs of one browser share a token); a running match then refuses with seat-in-use
+      - A host who disconnects, reloads or leaves hands the role to the connected player in the lowest seat and the match goes on; the room closes only when nobody is connected or held
+      - A reload mid-match holds the seat for 30 s and the form returns on JOIN ROOM with the room code from that tab's sessionStorage; LEAVE gives the seat up
+      - The player guides match the behaviour
+      - No change to the wire protocol format or the simulation; focused vitest files and npm run build pass
+    out_of_scope: [simulation, protocol-format, webrtc-host-behaviour, deployment]
+    notes: "Multiplayer test 2027-01-01 finding 2. Owner approved host handover and reload rejoin on 2027-01-01. Liveness probe is 1 s."
+    last_updated: "2027-01-01"

@@ -153,13 +153,35 @@ test('two browsers join by address alone, play, rematch and move to a new room w
     await host.click('#online-rematch');
     for (const page of [host, guest]) await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
 
+    // A reload is a dropped connection: the seat waits and the form offers JOIN ROOM.
+    // The creator's own reload also hands the room to the guest.
+    for (const [page, other] of [[guest, host], [host, guest]] as const) {
+      await page.reload();
+      await expect(page.locator('#room-action')).toHaveValue('join', PAGE_LOAD);
+      await expect.poll(() => server.room.reservationCount, LINK).toBe(1);
+      await expect(status(other)).toHaveAttribute('data-state', 'running');
+      await page.click('#online-connect');
+      await expect(status(page)).toHaveAttribute('data-state', 'running', LINK);
+      expect(server.room.reservationCount).toBe(0);
+      expect(page.url()).not.toContain('room=');
+    }
+
+    // LEAVE gives the seat up; the match goes on for whoever stays.
     await host.click('#online-leave');
-    await expect(status(guest)).toHaveAttribute('data-state', 'closed', LINK);
+    await expect.poll(() => server.room.playerCount, LINK).toBe(1);
+    await expect(status(guest)).toHaveAttribute('data-state', 'running');
+    await expect(host.locator('#room-action')).toHaveValue('join');
+    // The last one out closes the room.
+    await guest.click('#online-leave');
+    await expect.poll(() => server.room.phase, LINK).toBe('lobby');
     await expect(guest.locator('#online-setup')).toBeVisible();
     // Too early: the guest is told so and does not silently become the host.
     await guest.click('#online-connect');
     await expect(status(guest)).toContainText('no-room-yet', LINK);
     note('test: host creates the next room');
+    await host.selectOption('#room-action', 'create');
+    // The reload put the form back on its defaults.
+    await host.selectOption('#room-player-count', '2');
     await host.click('#online-connect');
     await expect(status(host)).toHaveAttribute('data-state', 'joined', LINK);
     await guest.click('#online-connect');

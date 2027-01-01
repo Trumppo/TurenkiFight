@@ -53,8 +53,10 @@ import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '..
  *   match needs every player of the last one, or the host, who may start without
  *   the missing ones: their slots get no fighter (wave: a bot enemy) and stay
  *   free for the following results screen;
- * - a host disconnect terminates the session with `session-closed: host-lost`,
- *   never migrating host authority;
+ * - a host disconnect or leave terminates the session with
+ *   `session-closed: host-lost`, unless `hostSuccession` is on (the WebSocket
+ *   match server): then the host role passes to the connected player in the
+ *   lowest seat, and the room closes only when no player is connected or held;
  * - a non-host disconnect during `running` keeps that player's slot reserved
  *   for the configured rejoin window (the operator-facing WebSocket transport
  *   defaults to {@link DEFAULT_REJOIN_WINDOW_MS}); only a new connection with
@@ -77,9 +79,14 @@ import { addMatchStats, createMatchStats, recordTick, type MatchStats } from '..
  * tick keeps counting and the next match gets the next match id. A seat held
  * for a dropped player stays held in the lobby until they return or it expires.
  *
- * Rejoin is not host migration and not authentication: the server stays
- * authoritative, and the rejoin token only ties a held seat to the browser that
- * had it. It travels unencrypted unless the server uses TLS.
+ * A connection can hang without a close frame and keep its seat. A join with
+ * the same rejoin token may then take that seat over (`resumeHolders`); the
+ * transport allows it only for a holder that no longer answers, because two
+ * pages of one browser share a token.
+ *
+ * Rejoin is not authentication: the server stays authoritative, and the rejoin
+ * token only ties a held seat to the browser that had it. A returning former
+ * host is an ordinary player if the role has already passed on. It travels unencrypted unless the server uses TLS.
  *
  * No client prediction, rollback, authentication or production security is
  * implemented here.
@@ -129,6 +136,11 @@ export type WsSessionOptions = {
    * operator-facing WebSocket transport supplies `DEFAULT_REJOIN_WINDOW_MS`.
    */
   rejoinWindowMs?: number;
+  /**
+   * Pass the host role on instead of closing the room when the host goes. Off by
+   * default: a host that runs the session in its own page cannot be replaced.
+   */
+  hostSuccession?: boolean;
   /** Clock used only for reservation expiry; injectable for deterministic tests. */
   now?: () => number;
   /** Simulation roster; the default is the historical P1..P4, up to MAX_PLAYERS. */
@@ -231,6 +243,7 @@ export class AuthoritativeWsSession {
   private readonly openingPhase: 'countdown' | 'fighting';
   private readonly allowRematch: boolean;
   private readonly rejoinWindowMs: number;
+  private readonly hostSuccession: boolean;
   private readonly clock: () => number;
   private readonly onOutgoing: (targetConnectionId: string | null, message: WsServerMessage) => void;
   private readonly onPhaseChange: (phase: WsSessionPhase) => void;
@@ -317,6 +330,7 @@ export class AuthoritativeWsSession {
       throw new Error('Invalid rejoin window');
     }
     this.rejoinWindowMs = rejoinWindowMs;
+    this.hostSuccession = options.hostSuccession === true;
     const clock = options.now ?? (() => Date.now());
     if (typeof clock !== 'function') throw new Error('Invalid clock');
     this.clock = clock;
@@ -392,8 +406,43 @@ export class AuthoritativeWsSession {
     });
   }
 
-  /** Handles one client envelope from a trusted, already-registered socket. */
-  handleMessage(connectionId: string, data: string | Uint8Array): SessionEnvelopeResult | null {
+  /**
+   * Live connections whose seat this join may take over: it carries their
+   * rejoin token and the room code, and asks for any seat or exactly theirs.
+   * Empty for every other message.
+   */
+  resumeHolders(connectionId: string, data: string | Uint8Array): string[] {
+    if (!this.connections.has(connectionId) || this.ownership.has(connectionId) || this.phaseValue === 'closed' ||
+        (this.phaseValue === 'results' && !this.resultsOpen())) return [];
+    let join: ClientSessionEnvelope;
+    try {
+      join = decodeClientEnvelope(data);
+    } catch {
+      return [];
+    }
+    // Creating a room over an existing one stays refused.
+    if (join.kind !== 'join-request' || join.rejoinToken === undefined || join.roomConfig !== undefined ||
+        join.sequence >= Number.MAX_SAFE_INTEGER ||
+        (this.roomCode !== null && join.roomCode !== this.roomCode)) return [];
+    // A seat already held for this token is claimed first, by the ordinary rejoin.
+    if ([...this.reservations.values()].some(held => held.rejoinToken === join.rejoinToken)) return [];
+    const claim = join.autoSlot ? null : [...join.playerIds].sort().join();
+    return [...this.ownership]
+      .filter(([holder, slots]) => this.rejoinTokens.get(holder) === join.rejoinToken &&
+        (claim === null || claim === [...slots].sort().join()))
+      .map(([holder]) => holder);
+  }
+
+  /**
+   * Handles one client envelope from a trusted, already-registered socket.
+   * `takeoverFrom` names one of `resumeHolders` to be replaced by this join;
+   * that connection is then forgotten and the transport must close it.
+   */
+  handleMessage(
+    connectionId: string,
+    data: string | Uint8Array,
+    takeoverFrom?: string,
+  ): SessionEnvelopeResult | null {
     if (!this.connections.has(connectionId)) return null;
     this.expireReservations();
 
@@ -426,9 +475,17 @@ export class AuthoritativeWsSession {
     let rejoin: RejoinReservation | null = null;
     let claim: readonly string[] = header?.kind === 'join-request' ? header.playerIds ?? [] : [];
     let assigned: readonly string[] | null = null;
+    const replaced = takeoverFrom !== undefined && this.resumeHolders(connectionId, data).includes(takeoverFrom)
+      ? takeoverFrom : null;
     if (header?.kind === 'join-request') {
+      if (replaced !== null) {
+        const playerIds = [...this.ownership.get(replaced) as string[]];
+        // Lives only until the gateway call below: never held or expired.
+        rejoin = { connectionId: replaced, playerIds, rejoinToken: header.rejoinToken, expiresAt: 0 };
+        claim = playerIds;
+        if (header.autoSlot) assigned = playerIds;
       // An already joined connection is left for the gateway to deny.
-      if (header.autoSlot && !this.ownership.has(connectionId)) {
+      } else if (header.autoSlot && !this.ownership.has(connectionId)) {
         const choice = this.chooseSlot(header.roomConfig, header.rejoinToken);
         if ('code' in choice) return this.denyRoom(connectionId, choice.code, choice.message, header);
         ({ rejoin } = choice);
@@ -446,10 +503,11 @@ export class AuthoritativeWsSession {
       // A full lobby with bots still has seats that a human may take over.
       const botSeat = this.phaseValue === 'starting' && this.plannedBots().length > 0;
       if (this.phaseValue !== 'lobby' && !waveStarting && !botSeat && !this.resultsOpen()) {
+        const inUse = this.phaseValue === 'running' ? this.seatInUse(header.rejoinToken) : null;
         return this.denyRoom(
           connectionId,
-          this.phaseValue === 'results' ? 'match-complete' : 'match-started',
-          'Roster is frozen after the match has started',
+          inUse?.code ?? (this.phaseValue === 'results' ? 'match-complete' : 'match-started'),
+          inUse?.message ?? 'Roster is frozen after the match has started',
           header,
         );
       }
@@ -521,6 +579,10 @@ export class AuthoritativeWsSession {
       }
     }
 
+    // Detached only now, when nothing above can refuse the join any more. This
+    // drops the old connection's queued input and its sequence domain.
+    if (replaced !== null) this.gateway.reserve(replaced);
+
     const result = this.gateway.handle(this.binding(connectionId), data, {
       ...(rejoin === null ? {} : { rejoinPlayerIds: rejoin.playerIds }),
       ...(assigned === null ? {} : { assignedPlayerIds: assigned }),
@@ -545,6 +607,7 @@ export class AuthoritativeWsSession {
         // The reservation is consumed only after the reattach was accepted.
         this.reservations.delete(rejoin.connectionId);
       }
+      if (replaced !== null) this.forgetReplaced(replaced, connectionId);
       this.ownership.set(connectionId, slots);
       if (header.rejoinToken !== undefined) this.rejoinTokens.set(connectionId, header.rejoinToken);
       if (this.host === null) this.host = connectionId;
@@ -681,13 +744,8 @@ export class AuthoritativeWsSession {
       this.rejoinTokens.delete(connectionId);
       this.ownership.delete(connectionId);
       this.readys.delete(connectionId);
-      if (connectionId === this.host) {
-        // Host authority is revoked, never migrated. Terminating the session is
-        // the documented lifecycle outcome for this prototype.
-        this.close('host-lost');
-      } else {
-        this.refreshLobby();
-      }
+      if (connectionId === this.host) this.passHost();
+      if (this.phase !== 'closed') this.refreshLobby();
       return result;
     }
 
@@ -707,6 +765,18 @@ export class AuthoritativeWsSession {
 
     // Accepted input needs no direct acknowledgement; it is consumed on tick.
     return result;
+  }
+
+  /** The seat has moved on; the old connection can neither act nor release it. */
+  private forgetReplaced(replaced: string, successor: string): void {
+    this.connections.delete(replaced);
+    this.eventListeners.delete(replaced);
+    this.statsListeners.delete(replaced);
+    this.readys.delete(replaced);
+    this.rejoinTokens.delete(replaced);
+    this.ownership.delete(replaced);
+    // The same player is still the host: authority does not move to anyone else.
+    if (this.host === replaced) this.host = successor;
   }
 
   /**
@@ -951,8 +1021,9 @@ export class AuthoritativeWsSession {
   }
 
   /**
-   * Trusted socket close. A non-host mid-match drop keeps its slots reserved for
-   * the rejoin window; every other disconnection revokes immediately.
+   * Trusted socket close. A mid-match drop keeps its slots reserved for the
+   * rejoin window (the host's only with `hostSuccession`); every other
+   * disconnection revokes immediately.
    *
    * `reserve: false` is used for policy closures (rate limit, oversized
    * message, bad room code) so an abusive peer cannot come back to a held slot.
@@ -965,7 +1036,8 @@ export class AuthoritativeWsSession {
     this.readys.delete(connectionId);
     const rejoinToken = this.rejoinTokens.get(connectionId);
     this.rejoinTokens.delete(connectionId);
-    if (connectionId === this.host) {
+    const wasHost = connectionId === this.host;
+    if (wasHost && !this.hostSuccession) {
       const revoked = this.gateway.disconnect(connectionId);
       this.ownership.delete(connectionId);
       this.close('host-lost');
@@ -982,6 +1054,7 @@ export class AuthoritativeWsSession {
           rejoinToken,
           expiresAt: this.clock() + this.rejoinWindowMs,
         });
+        if (wasHost) this.passHost();
         // The roster is unchanged: the player is still claimed, just idle.
         this.emitRoster();
         return reserved;
@@ -989,8 +1062,30 @@ export class AuthoritativeWsSession {
     }
     const revoked = this.gateway.disconnect(connectionId);
     this.ownership.delete(connectionId);
+    if (wasHost) this.passHost();
     if (this.phaseValue !== 'closed') this.refreshLobby();
     return revoked;
+  }
+
+  /**
+   * The host is gone. The connected player in the lowest seat takes over. With
+   * only held seats left the role stays open for whoever returns first, and with
+   * nobody left the room closes.
+   */
+  private passHost(): void {
+    if (!this.hostSuccession) {
+      this.close('host-lost');
+      return;
+    }
+    this.host = null;
+    for (const playerId of this.playerIds) {
+      const owner = [...this.ownership].find(([, slots]) => slots.includes(playerId));
+      if (owner) {
+        this.host = owner[0];
+        return;
+      }
+    }
+    if (this.reservations.size === 0) this.close('host-lost');
   }
 
   /**
@@ -1036,7 +1131,10 @@ export class AuthoritativeWsSession {
       released.push(...this.gateway.releaseReserved(connectionId));
     }
     if (released.length > 0) {
-      if (this.phaseValue === 'lobby' || this.phaseValue === 'starting') this.refreshLobby();
+      // The last held seat of a room with nobody in it.
+      if (this.host === null && this.ownership.size === 0 && this.reservations.size === 0) {
+        this.close('host-lost');
+      } else if (this.phaseValue === 'lobby' || this.phaseValue === 'starting') this.refreshLobby();
       else this.emitRoster();
     }
     return released;
@@ -1104,13 +1202,14 @@ export class AuthoritativeWsSession {
       if (reservation) return { playerIds: reservation.playerIds, rejoin: reservation };
     }
     if (this.phaseValue === 'running') {
-      return { code: 'match-started', message: 'The match is already running; join before the next one starts' };
+      return this.seatInUse(rejoinToken) ??
+        { code: 'match-started', message: 'The match is already running; join before the next one starts' };
     }
     if (this.phaseValue === 'results' && !this.resultsOpen()) {
       return { code: 'match-complete', message: 'The match has finished; wait for the host to open a new room' };
     }
     // Without this a guest who joins first would silently become the host.
-    if (this.host === null && roomConfig === undefined) {
+    if (this.host === null && this.playerCount === 0 && roomConfig === undefined) {
       return { code: 'no-room-yet', message: 'No room has been created yet; ask the host to create one, then join' };
     }
     const roster = roomConfig === undefined ? this.playerIds : this.playerIds.slice(0, roomConfig.playerCount);
@@ -1124,6 +1223,13 @@ export class AuthoritativeWsSession {
         : 'Every player slot in this room is taken' };
     }
     return { playerIds: [free[0] as string], rejoin: null };
+  }
+
+  /** Why a running match refuses someone whose seat is still connected elsewhere. */
+  private seatInUse(rejoinToken: string | undefined): { code: string; message: string } | null {
+    if (rejoinToken === undefined || ![...this.rejoinTokens.values()].includes(rejoinToken)) return null;
+    return { code: 'seat-in-use',
+      message: 'Your seat is still connected, perhaps in another tab; close that one and join again' };
   }
 
   /**

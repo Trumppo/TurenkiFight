@@ -184,3 +184,29 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - Guard, knockdown protection, teams and the boss apply; no endlessly chainable lock. Values are data and
   moderate, bots use the moves, and no costume or type may dominate in measured bot matches.
 - Status: owner decision recorded. Values and measurements: [SPECIAL_MOVES.md](SPECIAL_MOVES.md).
+
+## Owner decision 2027-01-01: the room outlives its host
+
+- Approved: if the room host disconnects, reloads or leaves, the host role moves to another connected player and
+  the match continues. The old host may return as a normal player.
+- Implemented in RECONNECT-TAKEOVER, on the WebSocket match server. The successor is the connected player in the
+  lowest seat. Bots never hold the role.
+- Lobby: the role moves at once and everyone else stays seated and ready. The new host gets the room settings and
+  HOST START. The old host's seat is free.
+- Match: the match goes on. A dropped host's seat is held like anyone's; a host who pressed LEAVE holds none.
+- Result screen: the new host gets the back-to-lobby button and may start a rematch without missing players.
+- If only held seats remain, the role waits for whoever returns first. The room closes when no player is connected
+  or held.
+- A hung connection replaced by the same player's rejoin keeps the role, because the player is the same.
+- The WebRTC prototype, where the room lives in the host's page, still closes on host loss.
+
+## Owner decision 2027-01-01: a reload is a dropped connection
+
+- Approved: reloading the page during a match is treated as a disconnect. The seat is held for 30 s and the join
+  form comes back on JOIN ROOM with the room code, so one press returns the player.
+- The page keeps the server address, room code and slot in that tab's `sessionStorage` only, never in the URL or
+  a log. It is used only after a reload (or browser back/forward), and cleared by LEAVE and by a lobby.
+- Closing or navigating away from the page counts the same as a reload.
+- LEAVE is deliberate: the seat is free at once and there is no way back into that match. The player can join on
+  the result screen or in a lobby. The form comes back on JOIN ROOM when other players stay in the room.
+- No protocol change: the page simply closes the socket without sending a leave request.
