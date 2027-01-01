@@ -102,19 +102,29 @@
    "objects": [
     {
      "id": 3,
-     "name": "roof band",
-     "type": "fill",
+     "name": "roof cladding",
+     "type": "ribbed",
      "rotation": 0,
      "visible": true,
      "x": 16,
-     "y": 82,
+     "y": 76,
      "width": 608,
-     "height": 22,
+     "height": 20,
      "properties": [
       {
        "name": "colour",
-       "value": "#655650",
+       "value": "#6b5a52",
        "type": "string"
+      },
+      {
+       "name": "shade",
+       "value": "#4d403b",
+       "type": "string"
+      },
+      {
+       "name": "pitch",
+       "value": 4,
+       "type": "int"
       }
      ]
     },
@@ -125,13 +135,13 @@
      "rotation": 0,
      "visible": true,
      "x": 16,
-     "y": 82,
+     "y": 76,
      "width": 608,
      "height": 2,
      "properties": [
       {
        "name": "colour",
-       "value": "#8a7b72",
+       "value": "#8a7870",
        "type": "string"
       }
      ]
@@ -143,7 +153,7 @@
      "rotation": 0,
      "visible": true,
      "x": 16,
-     "y": 104,
+     "y": 96,
      "width": 608,
      "height": 3,
      "properties": [
@@ -156,14 +166,14 @@
     },
     {
      "id": 6,
-     "name": "left panels",
+     "name": "upper left wall",
      "type": "wall",
      "rotation": 0,
      "visible": true,
      "x": 16,
-     "y": 107,
+     "y": 99,
      "width": 200,
-     "height": 97,
+     "height": 37,
      "properties": [
       {
        "name": "tone",
@@ -179,14 +189,267 @@
     },
     {
      "id": 7,
+     "name": "upper right wall",
+     "type": "wall",
+     "rotation": 0,
+     "visible": true,
+     "x": 404,
+     "y": 99,
+     "width": 220,
+     "height": 37,
+     "properties": [
+      {
+       "name": "tone",
+       "value": "rose-white",
+       "type": "string"
+      },
+      {
+       "name": "light",
+       "value": 0.9,
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "upper window a",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 24,
+     "y": 106,
+     "width": 32,
+     "height": 22,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "upper window b",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 62,
+     "y": 106,
+     "width": 32,
+     "height": 22,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "upper window r1",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 412,
+     "y": 106,
+     "width": 30,
+     "height": 22,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "upper window r2",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 452,
+     "y": 106,
+     "width": 30,
+     "height": 22,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "upper window r3",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 492,
+     "y": 106,
+     "width": 30,
+     "height": 22,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "upper window r4",
+     "type": "window",
+     "rotation": 0,
+     "visible": true,
+     "x": 532,
+     "y": 106,
+     "width": 30,
+     "height": 22,
+     "properties": [
+      {
+       "name": "cols",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "white ribbed panel",
+     "type": "ribbed",
+     "rotation": 0,
+     "visible": true,
+     "x": 100,
+     "y": 100,
+     "width": 96,
+     "height": 26,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#bfbab2",
+       "type": "string"
+      },
+      {
+       "name": "shade",
+       "value": "#a6a198",
+       "type": "string"
+      },
+      {
+       "name": "pitch",
+       "value": 3,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "small MESKU sign",
+     "type": "sign",
+     "rotation": 0,
+     "visible": true,
+     "x": 148,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "properties": [
+      {
+       "name": "text",
+       "value": "MESKU",
+       "type": "string"
+      },
+      {
+       "name": "scale",
+       "value": 2,
+       "type": "int"
+      },
+      {
+       "name": "board",
+       "value": "#c9c3b8",
+       "type": "string"
+      },
+      {
+       "name": "colour",
+       "value": "#2450b0",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 16,
      "name": "door frame",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 68,
-     "y": 122,
+     "x": 104,
+     "y": 156,
      "width": 88,
-     "height": 84,
+     "height": 48,
      "properties": [
       {
        "name": "colour",
@@ -196,192 +459,174 @@
      ]
     },
     {
-     "id": 8,
+     "id": 17,
      "name": "door recess",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 72,
-     "y": 126,
-     "width": 80,
-     "height": 78,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#241f30",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 9,
-     "name": "door lintel shadow",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 72,
-     "y": 120,
-     "width": 80,
-     "height": 5,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#1a1724",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 10,
-     "name": "door leaf left",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 76,
-     "y": 130,
-     "width": 34,
-     "height": 74,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#3d3650",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 11,
-     "name": "door leaf right",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 114,
-     "y": 130,
-     "width": 34,
-     "height": 74,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#3d3650",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 12,
-     "name": "door glass left",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 80,
-     "y": 136,
-     "width": 26,
-     "height": 30,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#605f7e",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 13,
-     "name": "door glass right",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 118,
-     "y": 136,
-     "width": 26,
-     "height": 30,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#605f7e",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 14,
-     "name": "door kick left",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 80,
-     "y": 174,
-     "width": 26,
-     "height": 26,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#2f2a40",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 15,
-     "name": "door kick right",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 118,
-     "y": 174,
-     "width": 26,
-     "height": 26,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#2f2a40",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 16,
-     "name": "door handle left",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
      "x": 108,
-     "y": 150,
-     "width": 2,
-     "height": 10,
+     "y": 160,
+     "width": 80,
+     "height": 44,
      "properties": [
       {
        "name": "colour",
-       "value": "#d9bd8c",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 17,
-     "name": "door handle right",
-     "type": "fill",
-     "rotation": 0,
-     "visible": true,
-     "x": 116,
-     "y": 150,
-     "width": 2,
-     "height": 10,
-     "properties": [
-      {
-       "name": "colour",
-       "value": "#d9bd8c",
+       "value": "#2e2a3c",
        "type": "string"
       }
      ]
     },
     {
      "id": 18,
+     "name": "door leaf left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 112,
+     "y": 162,
+     "width": 34,
+     "height": 40,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#3d3650",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "door leaf right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 150,
+     "y": 162,
+     "width": 34,
+     "height": 40,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#3d3650",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "door glass left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 116,
+     "y": 166,
+     "width": 26,
+     "height": 16,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#605f7e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "door glass right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 154,
+     "y": 166,
+     "width": 26,
+     "height": 16,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#605f7e",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "door kick left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 116,
+     "y": 184,
+     "width": 26,
+     "height": 16,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#2f2a40",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "door kick right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 154,
+     "y": 184,
+     "width": 26,
+     "height": 16,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#2f2a40",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "door handle left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 144,
+     "y": 172,
+     "width": 2,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#d9bd8c",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "door handle right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 152,
+     "y": 172,
+     "width": 2,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#d9bd8c",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 26,
      "name": "door step",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 64,
+     "x": 100,
      "y": 202,
      "width": 96,
      "height": 4,
@@ -394,34 +639,151 @@
      ]
     },
     {
-     "id": 19,
-     "name": "left wall lamp",
-     "type": "lamp",
+     "id": 27,
+     "name": "left glass",
+     "type": "window",
      "rotation": 0,
      "visible": true,
-     "x": 46,
-     "y": 140,
-     "width": 0,
-     "height": 0,
-     "point": true,
+     "x": 20,
+     "y": 150,
+     "width": 72,
+     "height": 46,
      "properties": [
       {
-       "name": "radius",
-       "value": 16,
+       "name": "cols",
+       "value": 3,
        "type": "int"
+      },
+      {
+       "name": "rows",
+       "value": 1,
+       "type": "int"
+      },
+      {
+       "name": "lit",
+       "value": false,
+       "type": "bool"
       }
      ]
     },
     {
-     "id": 20,
-     "name": "brick wall",
+     "id": 28,
+     "name": "bollard left white",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 94,
+     "y": 186,
+     "width": 3,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "bollard left red",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 94,
+     "y": 192,
+     "width": 3,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#9b3c3b",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "bollard left white 2",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 94,
+     "y": 198,
+     "width": 3,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "bollard right white",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 198,
+     "y": 186,
+     "width": 3,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "bollard right red",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 198,
+     "y": 192,
+     "width": 3,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#9b3c3b",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "bollard right white 2",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 198,
+     "y": 198,
+     "width": 3,
+     "height": 6,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "brick block",
      "type": "brick",
      "rotation": 0,
      "visible": true,
-     "x": 216,
-     "y": 94,
-     "width": 184,
-     "height": 110,
+     "x": 212,
+     "y": 74,
+     "width": 188,
+     "height": 130,
      "properties": [
       {
        "name": "tone",
@@ -430,39 +792,39 @@
       },
       {
        "name": "light",
-       "value": 0.9,
+       "value": 0.6,
        "type": "string"
       }
      ]
     },
     {
-     "id": 21,
-     "name": "brick wall top",
+     "id": 35,
+     "name": "brick block top",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 216,
-     "y": 92,
-     "width": 184,
-     "height": 3,
+     "x": 212,
+     "y": 74,
+     "width": 188,
+     "height": 2,
      "properties": [
       {
        "name": "colour",
-       "value": "#c3b6bb",
+       "value": "#2c2a40",
        "type": "string"
       }
      ]
     },
     {
-     "id": 22,
+     "id": 36,
      "name": "brick plinth",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 216,
+     "x": 212,
      "y": 196,
-     "width": 184,
-     "height": 10,
+     "width": 188,
+     "height": 8,
      "properties": [
       {
        "name": "colour",
@@ -472,13 +834,13 @@
      ]
     },
     {
-     "id": 23,
+     "id": 37,
      "name": "brick corner left",
      "type": "trim",
      "rotation": 0,
      "visible": true,
-     "x": 216,
-     "y": 95,
+     "x": 212,
+     "y": 76,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -488,7 +850,7 @@
       },
       {
        "x": 0,
-       "y": 101
+       "y": 120
       }
      ],
      "properties": [
@@ -500,13 +862,13 @@
      ]
     },
     {
-     "id": 24,
+     "id": 38,
      "name": "brick corner right",
      "type": "trim",
      "rotation": 0,
      "visible": true,
      "x": 398,
-     "y": 95,
+     "y": 76,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -516,7 +878,7 @@
       },
       {
        "x": 0,
-       "y": 101
+       "y": 120
       }
      ],
      "properties": [
@@ -528,14 +890,176 @@
      ]
     },
     {
-     "id": 25,
+     "id": 39,
+     "name": "vertical sign frame left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 201,
+     "y": 99,
+     "width": 1,
+     "height": 58,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#2c2a40",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "vertical sign frame right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 210,
+     "y": 99,
+     "width": 1,
+     "height": 58,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#2c2a40",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "vertical sign band 1",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 100,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "vertical sign band 2",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 108,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#9b3c3b",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 43,
+     "name": "vertical sign band 3",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 116,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 44,
+     "name": "vertical sign band 4",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 124,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#9b3c3b",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "name": "vertical sign band 5",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 132,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 46,
+     "name": "vertical sign band 6",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 140,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#9b3c3b",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 47,
+     "name": "vertical sign band 7",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 202,
+     "y": 148,
+     "width": 8,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#c9c4bb",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 48,
      "name": "blue stripe top",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 408,
-     "y": 124,
-     "width": 136,
+     "x": 404,
+     "y": 138,
+     "width": 144,
      "height": 2,
      "properties": [
       {
@@ -546,14 +1070,14 @@
      ]
     },
     {
-     "id": 26,
+     "id": 49,
      "name": "blue stripe bottom",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 408,
-     "y": 190,
-     "width": 136,
+     "x": 404,
+     "y": 198,
+     "width": 144,
      "height": 2,
      "properties": [
       {
@@ -564,15 +1088,15 @@
      ]
     },
     {
-     "id": 27,
+     "id": 50,
      "name": "restaurant window",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "x": 412,
-     "y": 128,
-     "width": 128,
-     "height": 62,
+     "x": 404,
+     "y": 140,
+     "width": 144,
+     "height": 56,
      "properties": [
       {
        "name": "cols",
@@ -592,47 +1116,13 @@
      ]
     },
     {
-     "id": 28,
-     "name": "MESKU sign",
-     "type": "sign",
-     "rotation": 0,
-     "visible": true,
-     "x": 476,
-     "y": 146,
-     "width": 0,
-     "height": 0,
-     "point": true,
-     "properties": [
-      {
-       "name": "text",
-       "value": "MESKU",
-       "type": "string"
-      },
-      {
-       "name": "scale",
-       "value": 3,
-       "type": "int"
-      },
-      {
-       "name": "board",
-       "value": "#aab7c2",
-       "type": "string"
-      },
-      {
-       "name": "colour",
-       "value": "#2450b0",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "id": 29,
+     "id": 51,
      "name": "restaurant name",
      "type": "sign",
      "rotation": 0,
      "visible": true,
      "x": 476,
-     "y": 110,
+     "y": 154,
      "width": 0,
      "height": 0,
      "point": true,
@@ -643,32 +1133,127 @@
        "type": "string"
       },
       {
-       "name": "scale",
-       "value": 1,
-       "type": "int"
+       "name": "wrap",
+       "value": "words",
+       "type": "string"
       },
       {
-       "name": "board",
-       "value": "#2f3a44",
+       "name": "scale",
+       "value": "1,3",
        "type": "string"
       },
       {
        "name": "colour",
-       "value": "#dfe7f0",
+       "value": "#b8373a,#2450b0",
+       "type": "string"
+      },
+      {
+       "name": "board",
+       "value": "#bcb5a9",
        "type": "string"
       }
      ]
     },
     {
-     "id": 30,
+     "id": 52,
+     "name": "curtain rod",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 404,
+     "y": 139,
+     "width": 144,
+     "height": 1,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#2c2a40",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 53,
+     "name": "curtain left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 406,
+     "y": 142,
+     "width": 10,
+     "height": 52,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6e4450",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 54,
+     "name": "curtain left fold",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 410,
+     "y": 142,
+     "width": 1,
+     "height": 52,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#5a3540",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 55,
+     "name": "curtain right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 538,
+     "y": 142,
+     "width": 10,
+     "height": 52,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#6e4450",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 56,
+     "name": "curtain right fold",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 542,
+     "y": 142,
+     "width": 1,
+     "height": 52,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#5a3540",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 57,
      "name": "glass door",
      "type": "window",
      "rotation": 0,
      "visible": true,
-     "x": 556,
-     "y": 150,
-     "width": 30,
-     "height": 54,
+     "x": 552,
+     "y": 152,
+     "width": 26,
+     "height": 44,
      "properties": [
       {
        "name": "cols",
@@ -688,31 +1273,43 @@
      ]
     },
     {
-     "id": 31,
+     "id": 58,
+     "name": "bike rack",
+     "type": "bikes",
+     "rotation": 0,
+     "visible": true,
+     "x": 404,
+     "y": 176,
+     "width": 84,
+     "height": 30,
+     "properties": []
+    },
+    {
+     "id": 59,
      "name": "terrace deck",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 596,
+     "x": 582,
      "y": 196,
-     "width": 44,
-     "height": 10,
+     "width": 58,
+     "height": 8,
      "properties": [
       {
        "name": "colour",
-       "value": "#5c5a66",
+       "value": "#6f6a78",
        "type": "string"
       }
      ]
     },
     {
-     "id": 32,
+     "id": 60,
      "name": "terrace rail top",
      "type": "rail",
      "rotation": 0,
      "visible": true,
-     "x": 596,
-     "y": 184,
+     "x": 582,
+     "y": 180,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -721,7 +1318,7 @@
        "y": 0
       },
       {
-       "x": 44,
+       "x": 58,
        "y": 0
       }
      ],
@@ -733,19 +1330,19 @@
       },
       {
        "name": "width",
-       "value": 1,
+       "value": 2,
        "type": "int"
       }
      ]
     },
     {
-     "id": 33,
+     "id": 61,
      "name": "terrace rail low",
      "type": "rail",
      "rotation": 0,
      "visible": true,
-     "x": 596,
-     "y": 192,
+     "x": 582,
+     "y": 190,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -754,7 +1351,7 @@
        "y": 0
       },
       {
-       "x": 44,
+       "x": 58,
        "y": 0
       }
      ],
@@ -772,13 +1369,13 @@
      ]
     },
     {
-     "id": 34,
-     "name": "terrace post a",
+     "id": 62,
+     "name": "terrace post 1",
      "type": "rail",
      "rotation": 0,
      "visible": true,
-     "x": 596,
-     "y": 176,
+     "x": 582,
+     "y": 178,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -788,7 +1385,7 @@
       },
       {
        "x": 0,
-       "y": 20
+       "y": 18
       }
      ],
      "properties": [
@@ -805,13 +1402,13 @@
      ]
     },
     {
-     "id": 35,
-     "name": "terrace post b",
+     "id": 63,
+     "name": "terrace post 2",
      "type": "rail",
      "rotation": 0,
      "visible": true,
-     "x": 613,
-     "y": 176,
+     "x": 600,
+     "y": 178,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -821,7 +1418,7 @@
       },
       {
        "x": 0,
-       "y": 20
+       "y": 18
       }
      ],
      "properties": [
@@ -838,13 +1435,13 @@
      ]
     },
     {
-     "id": 36,
-     "name": "terrace post c",
+     "id": 64,
+     "name": "terrace post 3",
      "type": "rail",
      "rotation": 0,
      "visible": true,
-     "x": 630,
-     "y": 176,
+     "x": 618,
+     "y": 178,
      "width": 0,
      "height": 0,
      "polyline": [
@@ -854,7 +1451,7 @@
       },
       {
        "x": 0,
-       "y": 20
+       "y": 18
       }
      ],
      "properties": [
@@ -871,15 +1468,48 @@
      ]
     },
     {
-     "id": 37,
+     "id": 65,
+     "name": "terrace post 4",
+     "type": "rail",
+     "rotation": 0,
+     "visible": true,
+     "x": 636,
+     "y": 178,
+     "width": 0,
+     "height": 0,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 18
+      }
+     ],
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#d3c8c6",
+       "type": "string"
+      },
+      {
+       "name": "width",
+       "value": 1,
+       "type": "int"
+      }
+     ]
+    },
+    {
+     "id": 66,
      "name": "parasol pole",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 613,
+     "x": 611,
      "y": 158,
      "width": 2,
-     "height": 38,
+     "height": 40,
      "properties": [
       {
        "name": "colour",
@@ -889,7 +1519,7 @@
      ]
     },
     {
-     "id": 38,
+     "id": 67,
      "name": "parasol canopy",
      "type": "fill",
      "rotation": 0,
@@ -900,15 +1530,91 @@
      "height": 0,
      "polygon": [
       {
-       "x": 596,
+       "x": 590,
        "y": 158
       },
       {
-       "x": 614,
-       "y": 138
+       "x": 591,
+       "y": 154
       },
       {
-       "x": 632,
+       "x": 593,
+       "y": 150
+      },
+      {
+       "x": 596,
+       "y": 146
+      },
+      {
+       "x": 601,
+       "y": 143
+      },
+      {
+       "x": 606,
+       "y": 142
+      },
+      {
+       "x": 612,
+       "y": 141
+      },
+      {
+       "x": 618,
+       "y": 142
+      },
+      {
+       "x": 623,
+       "y": 143
+      },
+      {
+       "x": 628,
+       "y": 146
+      },
+      {
+       "x": 631,
+       "y": 150
+      },
+      {
+       "x": 633,
+       "y": 154
+      },
+      {
+       "x": 634,
+       "y": 158
+      },
+      {
+       "x": 634,
+       "y": 158
+      },
+      {
+       "x": 629,
+       "y": 163
+      },
+      {
+       "x": 623,
+       "y": 158
+      },
+      {
+       "x": 618,
+       "y": 163
+      },
+      {
+       "x": 612,
+       "y": 158
+      },
+      {
+       "x": 607,
+       "y": 163
+      },
+      {
+       "x": 601,
+       "y": 158
+      },
+      {
+       "x": 596,
+       "y": 163
+      },
+      {
+       "x": 590,
        "y": 158
       }
      ],
@@ -921,34 +1627,94 @@
      ]
     },
     {
-     "id": 39,
-     "name": "terrace table",
+     "id": 68,
+     "name": "parasol top highlight",
      "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 602,
-     "y": 190,
-     "width": 24,
+     "x": 603,
+     "y": 143,
+     "width": 10,
      "height": 3,
      "properties": [
       {
        "name": "colour",
-       "value": "#6d5560",
+       "value": "#6f9ad8",
        "type": "string"
       }
      ]
     },
     {
-     "id": 40,
-     "name": "bike rack",
-     "type": "bikes",
+     "id": 69,
+     "name": "terrace table",
+     "type": "fill",
      "rotation": 0,
      "visible": true,
-     "x": 404,
-     "y": 190,
-     "width": 120,
-     "height": 14,
-     "properties": []
+     "x": 600,
+     "y": 184,
+     "width": 24,
+     "height": 3,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#8a7080",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 70,
+     "name": "terrace table leg",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 611,
+     "y": 187,
+     "width": 2,
+     "height": 9,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#47414f",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 71,
+     "name": "terrace chair left",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 592,
+     "y": 188,
+     "width": 4,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#8a7080",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "id": 72,
+     "name": "terrace chair right",
+     "type": "fill",
+     "rotation": 0,
+     "visible": true,
+     "x": 628,
+     "y": 188,
+     "width": 4,
+     "height": 8,
+     "properties": [
+      {
+       "name": "colour",
+       "value": "#8a7080",
+       "type": "string"
+      }
+     ]
     }
    ]
   },
@@ -963,7 +1729,7 @@
    "y": 0,
    "objects": [
     {
-     "id": 41,
+     "id": 73,
      "name": "kerb light",
      "type": "fill",
      "rotation": 0,
@@ -981,7 +1747,7 @@
      ]
     },
     {
-     "id": 42,
+     "id": 74,
      "name": "kerb shade",
      "type": "fill",
      "rotation": 0,
@@ -999,7 +1765,7 @@
      ]
     },
     {
-     "id": 43,
+     "id": 75,
      "name": "seam left",
      "type": "crack",
      "rotation": 0,
@@ -1021,7 +1787,7 @@
      "properties": []
     },
     {
-     "id": 44,
+     "id": 76,
      "name": "seam right",
      "type": "crack",
      "rotation": 0,
@@ -1046,5 +1812,5 @@
   }
  ],
  "nextlayerid": 4,
- "nextobjectid": 45
+ "nextobjectid": 77
 }

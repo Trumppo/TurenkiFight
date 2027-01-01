@@ -366,5 +366,5 @@ test('supported station and Mesku backdrop content matches the pinned baseline',
     .toBe('01fcb21015ce6a8666dd15738927480d85353421bf1db59a37a45d6bba0ed4c5');
   const mesku = await readFile(resolve(process.cwd(), 'public', 'assets/mesku/backdrop.png'));
   expect(createHash('sha256').update(mesku).digest('hex'))
-    .toBe('b6debfb92a518353137c1199db2d7cd76de698758b0feea1e084c3e980df9abd');
+    .toBe('513310d4080e06613ab5d4a1cc6afef42a188b5bf111fef0e1f2636a98d995ee');
 });

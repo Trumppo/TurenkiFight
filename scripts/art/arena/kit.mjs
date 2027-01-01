@@ -116,6 +116,11 @@ function weatherboard(img, points, { tone = 'falu-red', light = 1 }, rnd) {
   fillWith(img, points, (x, y) => (y % 5 === 4 ? seam : y % 5 === 0 ? high : rnd() < 0.012 ? seam : base));
 }
 
+/** Ribbed sheet metal: vertical ribs, a darker line every `pitch` pixels. */
+function ribbed(img, points, { colour = '#6b5a52', shade = '#4d403b', pitch = 4 }) {
+  fillWith(img, points, x => (x % pitch === 0 ? shade : colour));
+}
+
 function roof(img, points, { light = 1 }) {
   const { base, dark, light: ridge } = PALETTE.roof;
   fillWith(img, points, (x, y) => shade(x % 9 === 0 ? dark : x % 9 === 1 ? ridge : base, light));
@@ -397,6 +402,7 @@ function drawObject(img, kind, points, props, rnd) {
   };
   switch (kind) {
     case 'wall': return weatherboard(img, points, props, rnd);
+    case 'ribbed': return ribbed(img, points, props);
     case 'brick': return brick(img, points, props, rnd);
     case 'flatroof': return flatroof(img, box);
     case 'clock': return clock(img, points[0], props);
@@ -417,15 +423,27 @@ function drawObject(img, kind, points, props, rnd) {
       for (let j = 0; j < box.h; j += 3) img.rect(box.x - j, box.y + j, box.w + j * 2, 3, j % 2 ? '#5f5a6c' : '#77727f');
       return;
     case 'sign': {
-      const lines = String(props.text).split('|');
-      const scale = props.scale ?? 1;
-      const width = Math.max(...lines.map(textWidth)) * scale;
+      // `wrap: 'words'` breaks the text at its spaces, one line per word; then `scale` and
+      // `colour` may be comma-separated lists, one entry per line (Tiled stores no arrays).
+      // Single values draw exactly as before.
+      const lines = props.wrap === 'words' ? String(props.text).split(' ') : String(props.text).split('|');
+      const list = value => (typeof value === 'string' && value.includes(',') ? value.split(',').map(s => s.trim()) : value);
+      const scaleList = list(props.scale), colourList = list(props.colour);
+      const scales = lines.map((_, i) => (Array.isArray(scaleList) ? Number(scaleList[i]) : scaleList ?? 1));
+      const colours = lines.map((_, i) => (Array.isArray(colourList) ? colourList[i] : colourList ?? '#efe2cf'));
+      const widths = lines.map((line, i) => textWidth(line) * scales[i]);
+      const width = Math.max(...widths);
       const x = Math.round(points[0][0] - width / 2), y = Math.round(points[0][1]);
-      const pad = 4 * scale;
-      if (props.board) img.rect(x - pad - 2, y - pad - 2, width + pad * 2 + 4, lines.length * 11 * scale + pad + 3 * scale, PALETTE.trim.dark);
-      img.rect(x - pad, y - pad, width + pad * 2, lines.length * 11 * scale + 3 * scale, props.board ?? PALETTE.ink);
-      lines.forEach((line, i) => text(img, line, x + Math.round((width - textWidth(line) * scale) / 2), y + i * 11 * scale,
-        props.colour ?? '#efe2cf', scale));
+      const maxScale = Math.max(...scales);
+      const pad = 4 * maxScale;
+      const height = scales.reduce((sum, s) => sum + 11 * s, 0) + 3 * maxScale;
+      if (props.board) img.rect(x - pad - 2, y - pad - 2, width + pad * 2 + 4, height + pad, PALETTE.trim.dark);
+      img.rect(x - pad, y - pad, width + pad * 2, height, props.board ?? PALETTE.ink);
+      let top = y;
+      lines.forEach((line, i) => {
+        text(img, line, x + Math.round((width - widths[i]) / 2), top, colours[i], scales[i]);
+        top += 11 * scales[i];
+      });
       return;
     }
     case 'birch': return birch(img, box, props, rnd);

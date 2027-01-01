@@ -2990,7 +2990,7 @@ tasks:
     priority: P2
     specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
     depends_on: [ARENA-KKAUPPA-MESKU]
-    scope: [scripts/art/stationBackground.mjs, public/assets/station/pixel, docs/visual/references/mesku, public/assets/mesku, tests/browser/kkauppaArena.spec.ts, .github/AGENT_TASKS.yaml]
+    scope: [scripts/art/stationBackground.mjs, scripts/art/arena/kit.mjs, public/assets/station/pixel, docs/visual/references/mesku, public/assets/mesku, tests/browser/kkauppaArena.spec.ts, .github/AGENT_TASKS.yaml]
     acceptance:
       - Mesku shows a recessed dark double door on the left, a brick wall with a grey plinth in the middle and the MESKU window with a terrace on the right; the asphalt in front stays free for fighters and mopeds
       - The station shows the wooden building, the platform canopy and a white TURENKI board with dark border and black capitals that the passing train does not hide
@@ -2998,7 +2998,7 @@ tasks:
       - Fighters stay readable in in-game captures with four fighters and with the hazard active
       - check.mjs passes for the Mesku backdrop; build, focused vitest, and the Mesku, station and arena-life browser specs pass
     out_of_scope: [hazard-rules, simulation-changes, new-arenas, fighter-art, photo-tracing]
-    notes: "No PR yet: the owner reviews the look first. Captures are local evidence, not committed. Name board sits at rows 111-133, above the train body (rows 138-210). Mesku PNG pin in tests/browser/kkauppaArena.spec.ts moved to the redrawn art. Hand-drawn from the owner's description; no photo traced. Known limits: the station is drawn with the pixel generator, not the photo-traced kit; the Mesku door and window are simplified."
+    notes: "No PR yet: the owner reviews the look first. Captures are local evidence, not committed. Name board sits at rows 111-133, above the train body (rows 138-210). Mesku PNG pin in tests/browser/kkauppaArena.spec.ts moved to the redrawn art. Hand-drawn from the owner's description; no photo traced. Second pass (owner asked for Mesku only, 2027-01-01): two storeys, ribbed cladding, taller brick block, red-and-white sign and bollards, curtained window with red RAVINTOLA over blue MESKU, two bicycles, parasol. The kit gained sign wrap 'words' with per-line scale and colour and a 'ribbed' object; other arenas' pixel tests still pass. Station art unchanged in this pass. Known limits: hand-placed, not traced; the bicycles and bollards are small; the station is drawn with the pixel generator, not the photo-traced kit."
     last_updated: "2027-01-01"
 
   - id: PLAN-NEXT-STAGES
