@@ -7,9 +7,16 @@ node scripts/art/arena/build.mjs docs/visual/references/kkauppa/layout.tmj publi
 node scripts/art/arena/check.mjs public/assets/kkauppa/backdrop.png
 ```
 
-There is no freely licensed photo of the shop, so this is not traced: it redraws the composition of the
-earlier art (window band, sign, stocked shelves, drinks fridge, checkout, tiled floor) with the shared
-materials. Coordinates are render pixels (640x360). The owner states that the K-kauppa name may be used.
+This is a redraw, not a trace. The interior now follows today's K-Supermarket in Turenki, as seen in the
+owner's photos of the storefront:
 
-**Your own photos would replace this.** A straight-on shot of the shelf wall or the storefront, one with
-the sign, and close-ups of the fridge and checkout are enough to trace a real version.
+- a navy sign board with plain white lettering `K-KAUPPA` over the entrance (no logo);
+- orange canopy beam and orange posts between the shop windows;
+- an orange-framed glass entrance in the centre;
+- shelving with stocked goods on both sides, a drinks fridge on the right and the checkout on the left;
+- `LEIPÄ` and `JUOMAT` signs in plain lettering, and a tiled floor.
+
+The shelf-end history pictures of the station and factory are left out: at game scale they would not stay
+legible. The falling-goods shelf zone is the floor band in front of the counter; it is kept free of objects.
+
+Coordinates are hand-placed 640x360 render pixels. The owner states that the K-kauppa name may be used.

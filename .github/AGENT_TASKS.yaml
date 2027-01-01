@@ -3001,6 +3001,28 @@ tasks:
     notes: "Owner approved the look of Mesku and the station on 2027-01-01; this records the look approval only, not milestone acceptance. PR opened for review; not merged. Captures are local evidence, not committed. Name board sits at rows 111-133, above the train body (rows 138-210). Mesku PNG pin in tests/browser/kkauppaArena.spec.ts moved to the redrawn art. Hand-drawn from the owner's description; no photo traced. Second pass (owner asked for Mesku only, 2027-01-01): two storeys, ribbed cladding, taller brick block, red-and-white sign and bollards, curtained window with red RAVINTOLA over blue MESKU, two bicycles, parasol. The kit gained sign wrap 'words' with per-line scale and colour and a 'ribbed' object; other arenas' pixel tests still pass. Station art unchanged in this pass. Known limits: hand-placed, not traced; the bicycles and bollards are small; the station is drawn with the pixel generator, not the photo-traced kit."
     last_updated: "2027-01-01"
 
+  - id: TURENKI-ARENAS-2
+    title: Koulu, kkauppa and tyovaentalo redrawn as their Turenki places (no photo tracing)
+    assigned_role: graphics-session
+    session_id: graphics-session-20270101-turenki-arenas-2
+    status: review
+    branch: graphics/turenki-arenas-2
+    pull_request: null
+    priority: P2
+    specification: docs/visual/ARENA_PIPELINE_PROPOSAL.md
+    depends_on: [TURENKI-ARENAS-1]
+    scope: [scripts/art/arena/kit.mjs, docs/visual/references/turenki-koulu, docs/visual/references/kkauppa, docs/visual/references/turenki-tyovaentalo, public/assets/koulu, public/assets/kkauppa, public/assets/tyovaentalo, .gitignore, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Koulu shows the old school: a cream three-storey wing with a red roof, a yellow middle block with a flag, a grey right wing and a bare open yard; the name sign is plain lettering
+      - K-kauppa shows the K-Supermarket look: navy K-KAUPPA board, orange posts and beam, orange-framed entrance, shelves, fridge and checkout; the falling-goods shelf zone stays clear and readable
+      - Tyovaentalo shows the red boarded house in winter: two gables in sequence, white frames, snowy roofs and yard
+      - No photo is traced or committed; the reference folder is git-ignored (/reference/)
+      - No change to logical arena data, collision, bounds or hazard bands; fighters stay readable in in-game captures with four fighters and with the hazard active
+      - check.mjs passes for all three backdrops; build and the focused arena vitest and browser specs pass
+    out_of_scope: [hazard-rules, simulation-changes, new-arenas, fighter-art, photo-tracing, removing-tyovaentalo-photo-copy]
+    notes: "Owner approved the choices on 2027-01-01. Hand-placed from reference photos that were only looked at. Kit gained window frame colours, a plain sign (lettering without border), a snow material, an overcast sky and a barn-red wall tone; existing arenas render as before. Tyovaentalo keeps photo.jpg and the VIHRULI credit line because the tests pin the credit; owner decision needed on removing the photo copy and credit. Koulu and Tyovaentalo no longer use an image layer. Known limits: desktop captures only at 1280x720 and 640x360; the school's windows are simplified; the winter house keeps a dusk-grey palette for readability."
+    last_updated: "2027-01-01"
+
   - id: PLAN-NEXT-STAGES
     title: Record the owner's acceptance of the work so far and plan stages N1-N8
     assigned_role: planning-session

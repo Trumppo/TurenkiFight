@@ -25,6 +25,8 @@ export const PALETTE = {
     // Brick tones: base, lit brick, mortar, shadow.
     'brick': ['#836a68', '#8d7470', '#978a8c', '#695459'],
     'sand': ['#948a83', '#9c938b', '#a49d9a', '#797079'],
+    // Winter house red (TURENKI-ARENAS-2): deeper than falu, with white-framed windows drawn separately.
+    'barn-red': ['#7a3b37', '#87463f', '#652e2b', '#55231f'],
   },
   door: ['#8a6660', '#75554f', '#5c423f'],
   yard: ['#8a8490', '#837e8a', '#7b7784', '#73707e', '#6b6877'],
@@ -121,21 +123,37 @@ function ribbed(img, points, { colour = '#6b5a52', shade = '#4d403b', pitch = 4 
   fillWith(img, points, x => (x % pitch === 0 ? shade : colour));
 }
 
+/** Fresh snow: a pale tone with sparse brighter dither and a faint ripple every fourth row. */
+function snow(img, points, { colour = '#cfd6df' }) {
+  const base = shade(colour, 1), ripple = shade(colour, 0.94), glint = shade(colour, 1.07);
+  fillWith(img, points, (x, y) => (bayer(x, y) < 0.08 ? glint : y % 4 === 3 ? ripple : base));
+}
+
+/** Winter sky: flat grey bands, lightest near the horizon. Shared by every arena that asks for it. */
+function overcast() {
+  const img = new Img(W, H);
+  const tones = ['#8a95a3', '#98a3b1', '#a6b0bd', '#b3bcc8', '#c0c8d2'];
+  for (let y = 0; y < H; y++) img.rect(0, y, W, 1, tones[Math.min(tones.length - 1, Math.floor(y / 40))]);
+  return img;
+}
+
 function roof(img, points, { light = 1 }) {
   const { base, dark, light: ridge } = PALETTE.roof;
   fillWith(img, points, (x, y) => shade(x % 9 === 0 ? dark : x % 9 === 1 ? ridge : base, light));
 }
 
-function window_(img, { x, y, w, h }, { cols = 2, rows = 2, lit = false }) {
+function window_(img, { x, y, w, h }, { cols = 2, rows = 2, lit = false, frame, frameLight }) {
   const { trim, glass } = PALETTE;
-  img.rect(x - 2, y - 3, w + 4, 2, trim.light);
-  img.rect(x - 2, y - 1, w + 4, h + 3, trim.base);
+  // Frame colours are optional: without them the window is drawn exactly as before.
+  const base = frame ?? trim.base, light = frameLight ?? trim.light;
+  img.rect(x - 2, y - 3, w + 4, 2, light);
+  img.rect(x - 2, y - 1, w + 4, h + 3, base);
   const tones = lit ? glass.lit : glass.cool;
   for (let j = 0; j < h - 1; j++) img.rect(x, y + j, w, 1, tones[Math.min(2, Math.floor(j / h * 3))]);
   if (!lit) for (let i = 0; i < Math.min(w, h) - 4; i += 1) img.put(x + 2 + i, y + Math.min(w, h) - 4 - i, glass.glint);
-  for (let c = 1; c < cols; c++) img.rect(x + Math.round(c * w / cols), y, 1, h - 1, trim.base);
-  for (let r = 1; r < rows; r++) img.rect(x, y + Math.round(r * h / (rows + 1)), w, 1, trim.base);
-  img.rect(x - 3, y + h + 2, w + 6, 2, trim.light);
+  for (let c = 1; c < cols; c++) img.rect(x + Math.round(c * w / cols), y, 1, h - 1, base);
+  for (let r = 1; r < rows; r++) img.rect(x, y + Math.round(r * h / (rows + 1)), w, 1, base);
+  img.rect(x - 3, y + h + 2, w + 6, 2, light);
   img.rect(x - 3, y + h + 4, w + 6, 1, PALETTE.ink);
 }
 
@@ -403,6 +421,7 @@ function drawObject(img, kind, points, props, rnd) {
   switch (kind) {
     case 'wall': return weatherboard(img, points, props, rnd);
     case 'ribbed': return ribbed(img, points, props);
+    case 'snow': return snow(img, points, props);
     case 'brick': return brick(img, points, props, rnd);
     case 'flatroof': return flatroof(img, box);
     case 'clock': return clock(img, points[0], props);
@@ -437,7 +456,8 @@ function drawObject(img, kind, points, props, rnd) {
       const maxScale = Math.max(...scales);
       const pad = 4 * maxScale;
       const height = scales.reduce((sum, s) => sum + 11 * s, 0) + 3 * maxScale;
-      if (props.board) img.rect(x - pad - 2, y - pad - 2, width + pad * 2 + 4, height + pad, PALETTE.trim.dark);
+      // `plain`: lettering on its own wall colour, no border (a sign that is only painted on).
+      if (props.board && !props.plain) img.rect(x - pad - 2, y - pad - 2, width + pad * 2 + 4, height + pad, PALETTE.trim.dark);
       img.rect(x - pad, y - pad, width + pad * 2, height, props.board ?? PALETTE.ink);
       let top = y;
       lines.forEach((line, i) => {
@@ -545,6 +565,7 @@ export function renderArena(layout, overrides) {
   const rnd = random(seed);
   // An interior has no sky; its object layers paint the whole room.
   const outdoors = map.interior ? { sky: new Img(W, H), clouds: new Img(W, H), far: new Img(W, H) }
+    : map.sky === 'overcast' ? { sky: overcast(), clouds: new Img(W, H), far: forest(seed + 1) }
     : { sky: STATION.sky(), clouds: STATION.clouds(), far: forest(seed + 1) };
   const tones = map.yard ? String(map.yard).split(',') : undefined;
   const layers = { ...outdoors, ground: yard(map.groundTop ?? 196, seed + 2, tones, !map.interior && !map.paved), building: new Img(W, H), front: new Img(W, H) };
