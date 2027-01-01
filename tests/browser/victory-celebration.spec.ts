@@ -52,11 +52,34 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
   await expect(page.locator('#victory-reveal')).toBeVisible();
 }
 
+/**
+ * Scene time (Phaser's clock, which drives the pose and the reveal) runs slower
+ * than the wall clock on a loaded machine, so waits on it get more than the
+ * default 5 s. The wait still ends on the observed state, never on a set time.
+ */
+const SETTLE_TIMEOUT_MS = 20_000;
+
+/**
+ * Waits until the reveal has laid out its podium and places: their entrance
+ * animations (CSS time) have finished, and the reveal is still running, so the
+ * skip hint is on screen. The wait is on this state, not on a set time.
+ */
+async function revealSettled(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => {
+    const panel = document.getElementById('victory-reveal')!;
+    const animations = Array.from(panel.querySelectorAll<HTMLElement>('.victory-podium, .victory-rest'))
+      .flatMap(element => element.getAnimations());
+    return panel.classList.contains('is-revealing') && animations.length > 0
+      && animations.every(animation => animation.playState === 'finished');
+  }), { message: 'reveal settled with the skip hint shown', timeout: SETTLE_TIMEOUT_MS }).toBe(true);
+}
+
 for (const viewport of [
   { width: 320, height: 568 }, { width: 390, height: 844 }, { width: 640, height: 360 },
   { width: 844, height: 390 }, { width: 1280, height: 720 },
 ]) {
   test(`the victory pose never covers result text with a 12-letter winner at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize(viewport);
     await enterLocalGame(page, '/');
     await expect(page.locator('#game canvas')).toBeVisible();
@@ -64,7 +87,8 @@ for (const viewport of [
     const pose = page.locator('#victory-pose');
     await expect(pose).toBeVisible();
     await expect.poll(() => page.evaluate(() =>
-      (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
+      (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast),
+    { message: 'pose reached its last frame', timeout: SETTLE_TIMEOUT_MS }).toBe(true);
     const readLayout = () => page.evaluate(() => {
       const panel = document.getElementById('victory-reveal')!;
       const poseBox = document.getElementById('victory-pose')!.getBoundingClientRect();
@@ -84,7 +108,7 @@ for (const viewport of [
       return { covered, overflowY: panel.scrollHeight - panel.clientHeight };
     });
     // The badge takes its size when its image loads, and the name is fitted beside it then: wait for the layout to settle.
-    await expect.poll(async () => (await readLayout()).covered).toEqual([]);
+    await expect.poll(async () => (await readLayout()).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
     const layout = await readLayout();
     expect(layout.covered).toEqual([]);
     expect(layout.overflowY).toBeLessThanOrEqual(1);
@@ -332,6 +356,8 @@ test('reduced motion shows the victory pose as one frame with no timer', async (
 });
 
 test('results screenshots fit all requested viewports with readable, non-clipped labels', async ({ page }) => {
+  // Four viewports, each waiting for its reveal to settle.
+  test.setTimeout(90_000);
   const outputDirectory = path.join(process.cwd(), 'artifacts', 'm9-victory-viewports');
   await mkdir(outputDirectory, { recursive: true });
   await enterLocalGame(page, '/?visual=retro');
@@ -344,7 +370,7 @@ test('results screenshots fit all requested viewports with readable, non-clipped
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await installResults(page, 'score-brawl');
-    await page.waitForTimeout(1250);
+    await revealSettled(page);
     await page.screenshot({ path: path.join(outputDirectory, `${viewport.label}.png`) });
     const layout = await page.evaluate(() => {
       const panel = document.getElementById('victory-reveal')!;
@@ -388,6 +414,6 @@ test('results screenshots fit all requested viewports with readable, non-clipped
   }
   await page.setViewportSize({ width: 640, height: 360 });
   await installResults(page, 'score-brawl');
-  await page.waitForTimeout(250);
+  await revealSettled(page);
   await page.screenshot({ path: path.join(outputDirectory, '640x360-native-capture.png') });
 });

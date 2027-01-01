@@ -12,8 +12,10 @@ Keep simulation headless and deterministic, separate from Phaser rendering. Keep
 
 The developer PC has 4 cores and several agents test on it at once.
 
-- Locally, run only focused tests: the specs and unit files your change touches (`npx playwright test <spec>`, `npx vitest run <file>`).
-- The full browser suite runs in CI, split into four shards with `browser-smoke` as the combined result. Do not run the whole of `npm run test:browser` locally; "run it before a PR" elsewhere in these instructions means the CI run on the PR.
+- With a CI worker configured (`TF_WORKER_SSH` is set; see [docs/CI_WORKER.md](docs/CI_WORKER.md)), push the branch and run the browser tests on the worker: a focused spec with `run.sh <branch> "npx playwright test <spec>"`, and the full suite with `run.sh <branch>`. The worker tests only pushed commits and is slower than CI, so read a failure before fixing it.
+- On the developer PC, with a worker configured, run only small focused `npx vitest run <file>` runs and `npm run build`. Do not run Playwright there.
+- Without a worker, locally run only focused tests: the specs and unit files your change touches (`npx playwright test <spec>`, `npx vitest run <file>`).
+- The full browser suite runs in CI, split into four shards with `browser-smoke` as the combined result, or on the CI worker. Do not run the whole of `npm run test:browser` locally; "run it before a PR" elsewhere in these instructions means the CI run on the PR (or the worker run).
 - Give each worktree its own `PLAYWRIGHT_PORT`. Outside CI, Playwright reuses whatever already listens on the port, so the default can test another agent's code.
 - A browser test must wait for observed state, never for a length of time: a loaded machine draws and ticks far slower than 60 Hz. For a real server match use `tests/browser/serverClock.ts` instead of sitting through the countdown or the match.
 - Do not use self-hosted runners.

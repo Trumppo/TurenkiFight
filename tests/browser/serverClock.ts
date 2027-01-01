@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { InputHold } from '../../src/game/session/inputHold';
 import type { MatchServerHandle } from '../../server/ws/matchServer';
 import type { GameState } from '../../src/game/simulation/types';
+import { TICK_RATE } from '../../src/game/simulation/step';
 
 /**
  * Drives a real match server's clock from a test. The countdown and the match
@@ -33,6 +34,29 @@ function stopClockWhen(server: MatchServerHandle, arrived: () => boolean): () =>
     ? { stepped: false, tick: room.tick, snapshotSent: false, complete: false }
     : tick();
   return () => { delete (room as { stepOnce?: unknown }).stepOnce; };
+}
+
+/** Lets the clock run on from a held countdown number, or ends the hold with `null` to run to the fight. */
+export type CountdownHold = { next(seconds: number | null): void };
+
+/**
+ * Stops the clock whenever the countdown shows the START number `seconds`. A
+ * client that renders slowly still sees every number, because the clock waits
+ * on the page: call `next` with the following number only after the page has
+ * shown this one, or with `null` to let the fight start.
+ */
+export function holdCountdownAt(server: MatchServerHandle, seconds: number): CountdownHold {
+  let hold: number | null = seconds;
+  const resume = stopClockWhen(server, () => {
+    const state = live(server);
+    return hold !== null && state.phase === 'countdown' && Math.ceil(state.countdownTicks / TICK_RATE) === hold;
+  });
+  return {
+    next(next) {
+      hold = next;
+      if (next === null) resume();
+    },
+  };
 }
 
 /** Holds the movement input in one direction; `(0, 0)` lets go. */

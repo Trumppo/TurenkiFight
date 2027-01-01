@@ -5,7 +5,7 @@
 
 ## Where we are (2027-01-01)
 
-See [current status](CURRENT_STATUS.md) for what was merged after 2026-12-30. The owner asked on 2027-01-01 for implementation to continue; the next package is the fighter introduction and victory pose from the [work packages](TURENKI_FIGHT_FUTURE_PACKAGES.md).
+See [current status](CURRENT_STATUS.md) for what was merged after 2026-12-30. The owner asked on 2027-01-01 for implementation to continue; the fighter introduction and victory pose from the [work packages](TURENKI_FIGHT_FUTURE_PACKAGES.md) are merged in PR #321 (look approved by the owner, not milestone acceptance).
 
 ## Where we were (2026-12-30)
 

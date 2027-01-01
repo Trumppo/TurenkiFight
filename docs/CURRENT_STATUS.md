@@ -1,6 +1,6 @@
 # TurenkiFight: current status
 
-**Updated:** 2027-01-01, describing `main` at `abbeec2` (PR #319).
+**Updated:** 2027-01-01, describing `main` at `8940b09` (PR #321).
 
 This page says where the project stands now. The [roadmap](ROADMAP.md), [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md)
 and task specifications keep the history. Merged, accepted by the owner and measured are three different things.
@@ -77,6 +77,7 @@ review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these 
 | Animated title screen | #315 |
 | Join refusal message, reconnect takeover, host handover, reload rejoin, online polish | #314, #316, #317 |
 | Arena redraws as Turenki places | #318, #319 |
+| Fighter introduction during the opening countdown and the victory pose on the local result card ([PR #321](https://github.com/Trumppo/TurenkiFight/pull/321)). The owner approved their look on 2027-01-01; look only, not milestone acceptance | #321 |
 
 The list is grouped from pull request titles and is not a review record for each change.
 
@@ -98,9 +99,6 @@ people over a network. This was not a network performance measurement.
 
 - Pedestrian street arena, tournament and daily challenge screens, a published release.
 - From the work packages: cosmetic weather, second costume colours, air kick, gamepad rumble.
-- The fighter introduction at match start and the victory pose are in review as
-  [PR #321](https://github.com/Trumppo/TurenkiFight/pull/321). The owner approved their look on 2027-01-01. They are not
-  merged and not accepted as a milestone.
 - Turenki localisation of fighters and new Turenki arenas.
 - Internet play has not been studied and needs an owner decision. Browser-to-browser (WebRTC) play is not scheduled
   or approved ([ADR 0001](adr/0001-network-topology.md)).
