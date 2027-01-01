@@ -3691,8 +3691,8 @@ tasks:
     title: "Match intro - names, costumes and types shown during the opening countdown"
     assigned_role: graphics
     session_id: graphics-match-intro-victory-pose
-    status: in_progress
-    pull_request: null
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/321
     priority: P2
     branch: graphics/match-intro-victory-pose
     specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
@@ -3711,8 +3711,8 @@ tasks:
     title: "Victory pose - the single-match winner strikes a short pose on the local result card"
     assigned_role: graphics
     session_id: graphics-match-intro-victory-pose
-    status: in_progress
-    pull_request: null
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/321
     priority: P2
     branch: graphics/match-intro-victory-pose
     specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md

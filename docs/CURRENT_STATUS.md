@@ -97,8 +97,10 @@ people over a network. This was not a network performance measurement.
 ## Not built or not decided
 
 - Pedestrian street arena, tournament and daily challenge screens, a published release.
-- From the work packages: cosmetic weather, fighter introduction at match start, victory pose, second costume
-  colours, air kick, gamepad rumble. The introduction and the victory pose are being built.
+- From the work packages: cosmetic weather, second costume colours, air kick, gamepad rumble.
+- The fighter introduction at match start and the victory pose are in review as
+  [PR #321](https://github.com/Trumppo/TurenkiFight/pull/321). The owner approved their look on 2027-01-01. They are not
+  merged and not accepted as a milestone.
 - Turenki localisation of fighters and new Turenki arenas.
 - Internet play has not been studied and needs an owner decision. Browser-to-browser (WebRTC) play is not scheduled
   or approved ([ADR 0001](adr/0001-network-topology.md)).
