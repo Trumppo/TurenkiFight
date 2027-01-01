@@ -23,6 +23,7 @@ import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { resultCue } from './audio/resultCue';
 import { snapshotTransitions } from './snapshotTransitions';
 import { ARENA_MANIFESTS, arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, resolveArenaVisual, type ArenaSelection } from './arenaVisuals';
+import { ArenaWeather, loadWeather, type WeatherKind } from './weather';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
@@ -115,6 +116,8 @@ export class OnlineScene extends Phaser.Scene {
   private fanfareResult: unknown = null;
   private readonly arenaSelection: ArenaSelection;
   private arenaBackdrop?: Phaser.GameObjects.Image;
+  private weather?: ArenaWeather;
+  private weatherKind: WeatherKind = 'off';
   private arenaArtError?: Phaser.GameObjects.Text;
   private activeArenaId: string;
 
@@ -155,6 +158,8 @@ export class OnlineScene extends Phaser.Scene {
     createFighterSheets(this);
     this.stationLayers = new StationLayers(this);
     if (this.stationLayers.present) this.arenaLife = new ArenaLifePresentation(this);
+    this.weather = new ArenaWeather(this);
+    this.weatherKind = loadWeather();
     this.setArenaBackdrop(this.arenaSelection.manifest.id);
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
@@ -169,6 +174,8 @@ export class OnlineScene extends Phaser.Scene {
     if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
     this.arenaTelegraph = new ArenaTelegraphPresentation(this, cue => this.playAudioCue(cue));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.weather?.destroy();
+      this.weather = undefined;
       this.introCard?.destroy();
       this.introCard = undefined;
       this.audioBridge?.reset();
@@ -195,6 +202,7 @@ export class OnlineScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const now = this.controller.now();
+    this.weather?.update(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const state = this.controller.renderState(now);
     this.arenaTelegraph?.update(state ? matchTick(state) : 0, state?.phase === 'fighting', state?.arena, state?.hazards);
     const lobby = this.controller.lobbyState;
@@ -246,6 +254,8 @@ export class OnlineScene extends Phaser.Scene {
     const visual = resolveArenaVisual(arenaId);
     const key = arenaBackdropTextureKey(arenaId);
     this.activeArenaId = arenaId;
+    // The room's arena can change while the scene runs; weather follows it.
+    this.weather?.configure(this.weatherKind, visual.manifest.outdoor);
     this.stationLayers?.setVisible(arenaId === 'station');
     if (!this.textures.exists(key)) {
       if (!this.arenaArtError) {

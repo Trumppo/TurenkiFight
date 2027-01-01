@@ -56,6 +56,7 @@ import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { resultCue } from './audio/resultCue';
 import { menuKey, menuStep, PadMenuReader, releasePointerFocus } from './menuNav';
 import { arenaBackdropTextureKey, loadArenaBackdrop, resolveArenaSelection, type ArenaSelection } from './arenaVisuals';
+import { ArenaWeather, loadWeather, parseWeather, saveWeather, type WeatherDiagnostics, type WeatherKind } from './weather';
 import { MAX_PLAYERS } from '../protocol/players';
 import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePresentation';
 import { countdownStatus } from './countdownStatus';
@@ -286,6 +287,9 @@ export class StationScene extends Phaser.Scene {
   private readonly combatFeedback = new CombatFeedbackState();
   private combatFeedbackGraphics?: Phaser.GameObjects.Graphics;
   private readonly specialCallouts = new SpecialCalloutPresentation();
+  private weather?: ArenaWeather;
+  private weatherKind: WeatherKind = 'off';
+  private weatherRow: HTMLElement | null = null;
 
   constructor(arenaSelection = resolveArenaSelection(window.location.search), mode: ModeId = 'score-brawl',
     audioPresentation?: AudioPresentation) {
@@ -330,6 +334,8 @@ export class StationScene extends Phaser.Scene {
     createLocalFighterArt(this);
     createFighterSheets(this);
     this.drawArena();
+    this.weather = new ArenaWeather(this);
+    this.bindWeatherControl();
     this.zoneGraphics = this.add.graphics().setDepth(122).setVisible(false);
     this.combatFeedbackGraphics = this.add.graphics().setDepth(500_000);
     this.itemPresentation = new ObjectPresentation(this, this.fighterArt);
@@ -397,6 +403,8 @@ export class StationScene extends Phaser.Scene {
       document.body.classList.remove('campaign-active');
       this.audioBridge?.reset();
       this.audio?.dispose();
+      this.weather?.destroy();
+      this.weather = undefined;
       this.combatFeedbackGraphics?.destroy();
       this.combatFeedbackGraphics = undefined;
       this.combatFeedback.reset();
@@ -493,6 +501,7 @@ export class StationScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.combatFeedback.advance(delta);
+    this.weather?.update(this.reducedMotionQuery?.matches ?? false);
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p): p is Gamepad => p !== null) : [];
     this.connectedGamepadIndices = pads.map(pad => pad.index).sort((a, b) => a - b);
     // Release missing gamepads and their button-edge state. The roster remains
@@ -890,6 +899,7 @@ export class StationScene extends Phaser.Scene {
     if (id === this.shownArena.manifest.id) return;
     const arena = id === this.arenaSelection.manifest.id ? this.arenaSelection : resolveArenaSelection(`?arena=${id}`);
     this.shownArena = arena;
+    this.syncWeather();
     this.backdrop?.destroy();
     this.backdrop = undefined;
     this.stationLayers?.setVisible(false);
@@ -938,6 +948,35 @@ export class StationScene extends Phaser.Scene {
     if (this.shownArena.manifest.id !== 'station') return;
     const status = document.getElementById('station-event-status');
     if (status) this.stationEvent = new StationEventPresentation(this, status, cue => this.playAudioCue(cue), true);
+  }
+
+  /** The lobby's WEATHER choice: kept in this browser, and offered only over an outdoor arena. */
+  private bindWeatherControl(): void {
+    this.weatherRow = document.getElementById('weather-control');
+    const select = document.getElementById('weather-select') as HTMLSelectElement | null;
+    this.weatherKind = loadWeather();
+    if (select) {
+      select.value = this.weatherKind;
+      select.addEventListener('change', () => {
+        this.weatherKind = parseWeather(select.value);
+        saveWeather(this.weatherKind);
+        this.syncWeather();
+        select.blur();
+      });
+    }
+    this.syncWeather();
+  }
+
+  /** The WEATHER row shows only over an outdoor arena; the weather follows the arena on show. */
+  private syncWeather(): void {
+    const outdoor = this.shownArena.manifest.outdoor;
+    if (this.weatherRow) this.weatherRow.style.display = outdoor ? '' : 'none';
+    this.weather?.configure(this.weatherKind, outdoor);
+  }
+
+  /** Read-only, for browser checks: the weather drawn over the arena now. */
+  weatherDiagnostics(): WeatherDiagnostics | null {
+    return this.weather?.diagnostics() ?? null;
   }
 
   /** Read-only, for browser checks: what is shown and where the campaign is. */

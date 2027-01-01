@@ -3765,3 +3765,23 @@ tasks:
     out_of_scope: [simulation, protocol, self-hosted-runner, worker-configuration, merge, milestone-acceptance]
     notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker. Worker at 8ba4395: the two specs with --repeat-each=5, 85 of 85 passed, no retries. Two earlier worker runs found a countdown hold that waited for a snapshot never sent, and a reveal wait that could miss its window; both fixed."
     last_updated: "2027-01-01"
+  - id: ARENA-WEATHER
+    title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
+    assigned_role: graphics
+    session_id: graphics-arena-weather
+    status: in_progress
+    pull_request: null
+    priority: P2
+    branch: graphics/arena-weather
+    specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
+    depends_on: []
+    scope: [src/game/presentation/weather.ts, src/game/presentation/arenaVisuals.ts, src/game/presentation/StationScene.ts, src/game/presentation/OnlineScene.ts, index.html, tests/weather.test.ts, tests/browser/weather.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "WEATHER off / rain / snow is offered in the local lobby over outdoor arenas only, default off, kept in this browser; OnlineScene shows the same stored choice"
+      - "K-kauppa (indoor) shows no weather and no WEATHER row; every arena declares outdoor in its manifest and the manifest validator requires it"
+      - "Weather is purely cosmetic: the same simulation trace with and without weather frames, no Math.random, no sound, no protocol or room setting"
+      - "Particles are drawn behind the fighters, hazard band and markers; with reduced motion or FX OFF they stay still; the particle count is fixed per effects level"
+      - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approves the look before any PR"
+    out_of_scope: [simulation, protocol, room-settings, online-weather-selector, fog, lightning, sound, synchronisation, arena-art]
+    notes: "Owner asked 2027-01-01 to review the look first: no PR yet, visual approval pending. The package lists Mesku and the workers hall as outdoor, but their art docs describe interiors; confirm with the owner. The sugar-factory arena must set outdoor in its manifest (required field)."
+    last_updated: "2027-01-01"
