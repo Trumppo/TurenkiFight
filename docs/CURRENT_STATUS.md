@@ -100,7 +100,7 @@ people over a network. This was not a network performance measurement.
 - Pedestrian street arena, daily challenge screen, a published release.
 - Local tournament screens (TOURNAMENT-UI-LOCAL): format and look approved 2027-01-01, but in review and not merged, so
   not yet on `main`. Not milestone acceptance, and no saving or network play.
-- From the work packages: cosmetic weather, second costume colours, air kick, gamepad rumble.
+- From the work packages: second costume colours, air kick, gamepad rumble. Cosmetic rain and snow on outdoor arenas is in review in [PR #324](https://github.com/Trumppo/TurenkiFight/pull/324); the owner approved its look on 2027-01-01, not milestone acceptance.
 - Turenki localisation of fighters and new Turenki arenas.
 - Internet play has not been studied and needs an owner decision. Browser-to-browser (WebRTC) play is not scheduled
   or approved ([ADR 0001](adr/0001-network-topology.md)).

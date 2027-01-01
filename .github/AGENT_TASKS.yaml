@@ -3786,6 +3786,26 @@ tasks:
     out_of_scope: [simulation, protocol, networking, saving, weather, new-arena, third-place-bout, byes, wave-mode, deathmatch]
     notes: "Owner asked 2027-01-01 for the local tournament UI to be built and reviewed. Owner approved the look and the existing format (4 or 8 entrants, single elimination, a drawn bout played again) on 2027-01-01; recorded in docs/GAME_DESIGN_DECISIONS.md. Approval of the format and look, not milestone acceptance. Not approved: saving, network play, byes for 3, 5, 6 or 7 entrants, withdrawals, a tie-break in place of replay. Rules unchanged from docs/TOURNAMENT.md. Worker, PR head e65ace0: tests/browser/tournament.spec.ts, match-intro.spec.ts, lobbyCharacterSelect.spec.ts and campaign.spec.ts, 20 passed. Not merged."
     last_updated: "2027-01-01"
+  - id: ARENA-WEATHER
+    title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
+    assigned_role: graphics
+    session_id: graphics-arena-weather
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/324
+    priority: P2
+    branch: graphics/arena-weather
+    specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
+    depends_on: []
+    scope: [src/game/presentation/weather.ts, src/game/presentation/arenaVisuals.ts, src/game/presentation/StationScene.ts, src/game/presentation/OnlineScene.ts, index.html, docs/CURRENT_STATUS.md, tests/weather.test.ts, tests/browser/weather.spec.ts, tests/browser/menu-navigation.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "WEATHER off / rain / snow is offered in the local lobby over outdoor arenas only, default off, kept in this browser; OnlineScene shows the same stored choice"
+      - "K-kauppa (indoor) shows no weather and no WEATHER row; every arena declares outdoor in its manifest and the manifest validator requires it"
+      - "Weather is purely cosmetic: the same simulation trace with and without weather frames, no Math.random, no sound, no protocol or room setting"
+      - "Particles are drawn behind the fighters, hazard band and markers; with reduced motion or FX OFF they stay still; the particle count is fixed per effects level"
+      - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approved the look on 2027-01-01 (look only)"
+    out_of_scope: [simulation, protocol, room-settings, online-weather-selector, fog, lightning, sound, synchronisation, arena-art]
+    notes: "Owner approved the look of the weather on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). Owner also confirmed Mesku and the workers hall are outdoor (their current art is exterior). Rain streaks were raised in width, length and alpha after the first look review, before approval. PR #324 review: tests/browser/menu-navigation.spec.ts expects the WEATHER row between ARENA and LENGTH, so that spec is in scope; the weather clock is now real-time (60 ticks per second, capped at 250 ms per frame) and holds still while the match is paused. The sugar-factory arena must set outdoor in its manifest (required field)."
+>    last_updated: "2027-01-01"
   - id: TASK-STATUS-2027-01
     title: Mark the merged tasks done and point the coder agent at the CI worker
     assigned_role: designer
