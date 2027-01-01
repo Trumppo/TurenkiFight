@@ -3769,7 +3769,8 @@ tasks:
     title: Mark the merged tasks done and point the coder agent at the CI worker
     assigned_role: designer
     session_id: designer-docs-2027-01
-    status: in_progress
+    status: done
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/323
     priority: P3
     branch: designer/task-status-2027-01
     specification: AGENTS.md
