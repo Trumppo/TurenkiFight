@@ -2355,8 +2355,8 @@
      "type": "sign",
      "rotation": 0,
      "visible": true,
-     "x": 150,
-     "y": 181,
+     "x": 140,
+     "y": 80,
      "width": 0,
      "height": 0,
      "point": true,
@@ -2372,18 +2372,13 @@
        "type": "int"
       },
       {
-       "name": "plain",
-       "value": true,
-       "type": "bool"
-      },
-      {
        "name": "board",
        "value": "#cbc6b6",
        "type": "string"
       },
       {
        "name": "colour",
-       "value": "#3b3946",
+       "value": "#2c2a40",
        "type": "string"
       }
      ]
