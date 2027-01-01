@@ -916,6 +916,10 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 .tournament-side i { flex: none; font-size: 9px; font-style: normal; letter-spacing: .06em; opacity: .75; }
 .tournament-side[data-winner] { color: #b6ffba; }
 .tournament-panel.is-champion .campaign-title { color: #ffd45e; }
+/* The bracket and champion card are the whole lobby: the seat strip, the persona line and the KEYS control go. */
+body.tournament-bracket #player-hud,
+body.tournament-bracket #keyboard-editor,
+body.tournament-bracket .lobby-persona { display: none !important; }
 .tournament-panel .campaign-status { margin: 0 0 4px; font-weight: 900; }
 .tournament-panel .lobby-go { margin: 0; }
 .tournament-panel .menu-keys { margin: 4px 0 0; }

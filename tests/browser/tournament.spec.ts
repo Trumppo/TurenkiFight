@@ -40,6 +40,13 @@ async function goOn(page: Page): Promise<void> {
   await page.keyboard.up('Enter');
 }
 
+/** The bracket and champion card are the whole lobby: the seat strip, the persona line and KEYS are not shown. */
+async function expectLobbyHidden(page: Page): Promise<void> {
+  await expect(page.locator('#player-hud')).toBeHidden();
+  await expect(page.locator('#keyboard-editor')).toBeHidden();
+  await expect(page.locator('.lobby-persona')).toBeHidden();
+}
+
 /** Fills the setup: four entrants, all bots, the names given. */
 async function fourBots(page: Page, names: string[]): Promise<void> {
   for (const [index, name] of names.entries()) {
@@ -58,6 +65,7 @@ test('eight entrants: the bracket has seven bouts in three rounds, and the first
   await page.click('#tournament-begin');
   await expect(page.locator(BRACKET)).toBeVisible();
   await expect(page.locator('#tournament-rounds .tournament-round')).toHaveCount(3);
+  await expectLobbyHidden(page);
   await expect(page.locator('#tournament-rounds .tournament-bout')).toHaveCount(7);
   await expect(page.locator('#tournament-play')).toHaveText('PELAA: NELJÄNNESVÄLIERÄ');
   await expect(page.locator('#tournament-status')).toContainText('Seuraava ottelu');
@@ -91,6 +99,7 @@ test('four bots play the bracket to a champion; Esc keeps the bout; leaving retu
   await page.click('#tournament-begin');
   await expect(page.locator(SETUP)).toBeHidden();
   await expect(page.locator(BRACKET)).toBeVisible();
+  await expectLobbyHidden(page);
   await expect(page.locator('#tournament-rounds .tournament-bout')).toHaveCount(3);
   await expect(page.locator('#tournament-rounds .tournament-bout[data-state="current"]')).toHaveCount(1);
   await expect(page.locator('#tournament-status')).toContainText('Seuraava ottelu');
@@ -105,6 +114,12 @@ test('four bots play the bracket to a champion; Esc keeps the bout; leaving retu
   expect(await fighters(page)).toEqual(['P1', 'P2']);
   expect(await scene<string[]>(page, 'return [...scene.botSlots].sort();')).toEqual(['P1', 'P2']);
   await expect.poll(() => phase(page)).toMatch(/countdown|fighting/);
+  // The intro card names the two entrants, not BOT, as the HUD does.
+  const [first, second] = await scene<Array<string | undefined>>(page, "return [scene.aliases.get('P1'), scene.aliases.get('P2')];");
+  expect(first && second).toBeTruthy();
+  await expect(page.locator('#game .intro-card .intro-row').nth(0).locator('.intro-name')).toHaveText(`P1 ${first}`);
+  await expect(page.locator('#game .intro-card .intro-row').nth(1).locator('.intro-name')).toHaveText(`P2 ${second}`);
+  await expect(page.locator('#game .intro-card')).not.toContainText('BOT');
   await page.keyboard.down('Escape');
   await expect(page.locator(PANEL)).toBeVisible();
   await page.keyboard.up('Escape');
@@ -121,12 +136,16 @@ test('four bots play the bracket to a champion; Esc keeps the bout; leaving retu
   await expect(page.locator('#tournament-champion')).toContainText('MESTARI');
   await expect(page.locator('#tournament-play')).toBeHidden();
   await expect(page.locator('#tournament-rounds .tournament-bout[data-state="played"]')).toHaveCount(3);
+  await expectLobbyHidden(page);
 
   // Quit from the champion's card: the lobby comes back as it was, with its own player and no tournament.
   await page.click('#tournament-leave');
   await expect(page.locator(PANEL)).toBeHidden();
   await expect(page.locator('#lobby-actions')).toBeVisible();
   await expect(page.locator('#display-scale')).toBeEnabled();
+  await expect(page.locator('#player-hud')).toBeVisible();
+  await expect(page.locator('#keyboard-editor')).toBeVisible();
+  await expect(page.locator('.lobby-persona')).toBeVisible();
   expect(await fighters(page)).toEqual(['P1']);
   await expect(page.locator('[data-player="P1"] .hud-alias')).toHaveValue('Testaaja');
   expect(errors).toEqual([]);

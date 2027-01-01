@@ -413,6 +413,7 @@ export class StationScene extends Phaser.Scene {
       this.tournaments.end();
       this.tournamentLobby = undefined;
       this.tournamentAliases = undefined;
+      document.body.classList.remove('tournament-bracket');
       this.backdrop = undefined;
       this.stationLayers = undefined;
       document.body.classList.remove('campaign-active');
@@ -912,6 +913,7 @@ export class StationScene extends Phaser.Scene {
     this.clearMatch();
     this.tournamentPanel.showSetup();
     this.drawFighters();
+    this.syncTournamentCardClass();
   }
 
   /** The setup card's Begin: a new tournament at its first bout, and its bracket on the card. */
@@ -936,6 +938,16 @@ export class StationScene extends Phaser.Scene {
     this.clearMatch();
     this.tournamentPanel.showBracket(tournament, this.tournaments.roster, this.tournamentNote, this.tournaments.chosenMode);
     this.drawFighters();
+    this.syncTournamentCardClass();
+  }
+
+  /**
+   * The bracket and champion cards hide the lobby's seat strip, persona line and KEYS control: the card is the
+   * whole of the lobby. Set wherever the card or its phase changes, and cleared when the scene shuts down.
+   */
+  private syncTournamentCardClass(): void {
+    const open = !!this.tournamentLobby && this.state.phase === 'lobby' && this.tournaments.tournament !== null;
+    document.body.classList.toggle('tournament-bracket', open);
   }
 
   /** Plays the next bout as a match: the two seats, the bot seats as bots, each fighter in its entrant's costume. */
@@ -958,6 +970,7 @@ export class StationScene extends Phaser.Scene {
       ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
     }));
     this.drawFighters();
+    this.syncTournamentCardClass();
   }
 
   /** Ends the bout: its result is recorded against the tournament as it is now and its note goes on the card. */
@@ -988,6 +1001,7 @@ export class StationScene extends Phaser.Scene {
     this.state = this.createLobbyState(lobby.ids);
     this.clearMatch();
     this.drawFighters();
+    this.syncTournamentCardClass();
   }
 
   /** The player's own names back on the HUD; the bouts' entrant names are only for the bouts. */
@@ -2576,7 +2590,8 @@ export class StationScene extends Phaser.Scene {
     const rows: IntroRow[] | null = this.state.phase === 'countdown' && !this.practice
       ? this.state.fighters.filter(f => !f.enemy && f.team !== 'enemies').map(f => introRow(
         f.id,
-        this.botSlots.has(f.id) ? 'BOT' : (this.aliases.get(f.id) ?? ''),
+        // A tournament bout names its bots by their entrant, as the HUD does; other bots are BOT.
+        this.botSlots.has(f.id) && !this.tournamentLobby ? 'BOT' : (this.aliases.get(f.id) ?? ''),
         this.characterFor(f.id),
         this.playerColorCss(f.id),
       ))
