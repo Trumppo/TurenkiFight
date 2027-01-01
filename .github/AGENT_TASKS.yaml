@@ -3627,7 +3627,8 @@ tasks:
     title: Online polish after the multiplayer test - timing refusals, single refusal text, window refit and takeover ordering
     assigned_role: coder-session
     session_id: coder-online-polish-1
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/317
     priority: P1
     branch: logic/online-polish-1
     specification: docs/GAME_DESIGN_DECISIONS.md
