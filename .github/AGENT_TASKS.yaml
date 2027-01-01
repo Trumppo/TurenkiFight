@@ -3605,7 +3605,7 @@ tasks:
     assigned_role: gameplay
     session_id: gameplay-reconnect-takeover
     status: review
-    pull_request: null
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/316
     priority: P1
     branch: logic/reconnect-takeover
     specification: docs/GAME_DESIGN_DECISIONS.md
