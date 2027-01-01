@@ -1,4 +1,5 @@
 import { createServer as createHttpServer, type RequestListener } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createServer as createHttpsServer } from 'node:https';
 import { createSecureContext } from 'node:tls';
@@ -26,7 +27,10 @@ import {
   roomCodeCloseAction,
   type ClientMessagePolicy,
   type PolicyCloseAction,
+  CLOSE_REASON_UNJOINED_EVICTED,
+  CLOSE_REASON_SLOW_READER,
 } from './clientMessageLimits';
+import { isAllowedOrigin } from './originPolicy';
 import { JoinThrottle, type JoinThrottlePolicy } from './joinThrottle';
 
 /**
@@ -74,7 +78,7 @@ export type WsServerEvent =
     closeCode?: number;
     reason?: string;
   }
-  | { kind: 'connection-rejected'; reason: 'connection-limit' | 'server-closed' }
+  | { kind: 'connection-rejected'; reason: 'connection-limit' | 'server-closed' | 'origin' }
   | { kind: 'phase'; phase: WsSessionPhase }
   /** A closed room was replaced by an empty lobby; see `recycleClosedRoom`. */
   | { kind: 'room-recycled' };
@@ -85,8 +89,9 @@ export type WsServerEvent =
  * The only trusted identity a socket gets is the ID allocated here; nothing in
  * a client payload can set or influence it. Supplying PEM certificate and key
  * material switches the listener to HTTPS/WSS. There is still no
- * authentication and no origin check; the room code is admission only and is
- * not an account or a secret with cryptographic guarantees.
+ * authentication; the optional origin check only keeps unrelated web pages out,
+ * and the room code is admission only, not an account or a secret with
+ * cryptographic guarantees.
  *
  * An optional {@link WsServerConfig.messagePolicy} enforces a per-connection
  * size/rate/validation budget. It is opt-in because the deterministic benchmark
@@ -162,6 +167,19 @@ export type WsServerConfig = {
    * Undefined keeps the transport unbounded as before.
    */
   maxConnections?: number;
+  /**
+   * Sockets that hold no seat have their own quota. Past it, or when the
+   * transport cap is reached, the oldest of them is closed to admit the new one,
+   * so idle sockets cannot keep players out. Undefined evicts nobody.
+   */
+  maxUnjoinedConnections?: number;
+  /**
+   * When set, an upgrade carrying a foreign `Origin` is refused; see
+   * `originPolicy.ts`. Undefined checks nothing.
+   */
+  allowedOrigins?: readonly string[];
+  /** A peer with more unsent data than this is dropped. Undefined never does. */
+  maxBufferedBytes?: number;
   /** See `WsSessionOptions.hostSuccession`; off by default. */
   hostSuccession?: boolean;
   /**
@@ -290,6 +308,15 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   if (maxConnections !== null && (!nonnegativeInteger(maxConnections) || maxConnections < 1)) {
     throw new Error('Invalid connection limit');
   }
+  const maxUnjoined = config.maxUnjoinedConnections ?? null;
+  if (maxUnjoined !== null && (!nonnegativeInteger(maxUnjoined) || maxUnjoined < 1)) {
+    throw new Error('Invalid unjoined connection limit');
+  }
+  const maxBufferedBytes = config.maxBufferedBytes ?? null;
+  if (maxBufferedBytes !== null && (!nonnegativeInteger(maxBufferedBytes) || maxBufferedBytes < 1)) {
+    throw new Error('Invalid buffered byte limit');
+  }
+  const allowedOrigins = config.allowedOrigins === undefined ? null : new Set(config.allowedOrigins);
   const messagePolicy = config.messagePolicy ?? null;
   if (messagePolicy !== null) {
     // Constructing a guard validates every policy field without allocating one
@@ -349,8 +376,10 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   };
 
   const sockets = new Map<string, WebSocket>();
-  /** Sockets of a replaced room that have not finished closing. */
+  /** Sockets no longer registered that have not finished closing. */
   const departing = new Set<WebSocket>();
+  /** Connections whose join is waiting for the throttle or a resume probe. */
+  const joinPending = new Set<string>();
   const guards = new Map<string, ClientMessageGuard>();
   let nextConnectionId = 1;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
@@ -368,21 +397,41 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   let closed = false;
   let nextTickAt = 0;
 
-  const send = (connectionId: string, message: string): void => {
-    const socket = sockets.get(connectionId);
-    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  /** Its `close` handler releases or reserves the seat, as for any lost connection. */
+  const dropSlowReader = (socket: WebSocket): boolean => {
+    if (maxBufferedBytes === null || socket.bufferedAmount <= maxBufferedBytes) return false;
+    process.stderr.write(`ws prototype: ${CLOSE_REASON_SLOW_READER}\n`);
+    socket.terminate();
+    return true;
+  };
+
+  const transmit = (socket: WebSocket, message: string): void => {
+    if (socket.readyState !== WebSocket.OPEN || dropSlowReader(socket)) return;
     socket.send(message, error => {
       if (error) socket.terminate();
     });
   };
 
+  const send = (connectionId: string, message: string): void => {
+    const socket = sockets.get(connectionId);
+    if (socket) transmit(socket, message);
+  };
+
+  /**
+   * Closes a socket that is not, or is no longer, registered. A peer that never
+   * answers the close handshake is cut off after a short flush.
+   */
+  const retire = (socket: WebSocket, closeCode: number, reason: string): void => {
+    departing.add(socket);
+    socket.once('close', () => departing.delete(socket));
+    socket.close(closeCode, reason);
+    setTimeout(() => socket.terminate(), CLOSE_FLUSH_MS).unref();
+  };
+
   const broadcast = (message: string, includeUnjoined: boolean): void => {
     for (const [connectionId, socket] of sockets) {
       if (!includeUnjoined && !room.isJoined(connectionId)) continue;
-      if (socket.readyState !== WebSocket.OPEN) continue;
-      socket.send(message, error => {
-        if (error) socket.terminate();
-      });
+      transmit(socket, message);
     }
   };
 
@@ -410,7 +459,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     });
     if (socket.readyState === WebSocket.OPEN) {
       // Any already-queued error frame is sent before this close frame.
-      socket.close(action.closeCode, action.reason);
+      retire(socket, action.closeCode, action.reason);
     } else {
       try {
         socket.terminate();
@@ -426,11 +475,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     if (!socket) return;
     sockets.delete(connectionId);
     guards.delete(connectionId);
-    departing.add(socket);
-    socket.once('close', () => departing.delete(socket));
-    socket.close(WS_CLOSE_POLICY_VIOLATION, CLOSE_REASON_SEAT_RESUMED);
-    // A hung peer never answers the close handshake.
-    setTimeout(() => socket.terminate(), CLOSE_FLUSH_MS).unref();
+    retire(socket, WS_CLOSE_POLICY_VIOLATION, CLOSE_REASON_SEAT_RESUMED);
     notifyServerEvent({
       kind: 'connection-closed',
       connectionId,
@@ -522,7 +567,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     }
     // Let the session-closed message flush before the transport closes.
     setTimeout(() => {
-      for (const socket of previous) socket.close(1000, 'session closed');
+      for (const socket of previous) retire(socket, 1000, 'session closed');
     }, CLOSE_FLUSH_MS);
     room = createRoom();
     notifyServerEvent({ kind: 'room-recycled' });
@@ -599,9 +644,21 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
   const httpServer = tls !== null
     ? createHttpsServer({ cert: tls.cert, key: tls.key }, config.httpHandler)
     : config.httpHandler !== undefined ? createHttpServer(config.httpHandler) : null;
+  const verifyClient = allowedOrigins === null ? undefined : (
+    info: { req: IncomingMessage },
+    done: (accepted: boolean, code?: number, message?: string) => void,
+  ): void => {
+    const { origin, host: hostHeader } = info.req.headers;
+    if (isAllowedOrigin(origin, hostHeader, allowedOrigins)) {
+      done(true);
+      return;
+    }
+    notifyServerEvent({ kind: 'connection-rejected', reason: 'origin' });
+    done(false, 403, 'Forbidden');
+  };
   const wss = httpServer === null
-    ? new WebSocketServer({ host, port: config.port, maxPayload })
-    : new WebSocketServer({ server: httpServer, maxPayload });
+    ? new WebSocketServer({ host, port: config.port, maxPayload, verifyClient })
+    : new WebSocketServer({ server: httpServer, maxPayload, verifyClient });
 
   // `ws` repeats an attached HTTP server's errors, and an `error` nobody listens
   // to would end the process before the rejection below reaches the caller.
@@ -665,14 +722,24 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     });
     if (closed) {
       notifyServerEvent({ kind: 'connection-rejected', reason: 'server-closed' });
-      socket.close(1001, 'server closed');
+      retire(socket, 1001, 'server closed');
       return;
+    }
+    if (maxUnjoined !== null) {
+      const unjoined = [...sockets.keys()].filter(id => !room.isJoined(id));
+      if (unjoined.length >= maxUnjoined || (maxConnections !== null && sockets.size >= maxConnections)) {
+        // The oldest that is not waiting for an answer to a join, if there is one.
+        const oldest = unjoined.find(id => !joinPending.has(id)) ?? unjoined[0];
+        if (oldest !== undefined) {
+          closePeer(oldest, { closeCode: WS_CLOSE_POLICY_VIOLATION, reason: CLOSE_REASON_UNJOINED_EVICTED });
+        }
+      }
     }
     if (maxConnections !== null && sockets.size >= maxConnections) {
       // Reject before registration so an unexpected peer cannot join, occupy a
       // slot or otherwise disturb the authoritative run.
       notifyServerEvent({ kind: 'connection-rejected', reason: 'connection-limit' });
-      socket.close(1008, 'connection limit reached');
+      retire(socket, 1008, 'connection limit reached');
       return;
     }
     const connectionId = `conn-${nextConnectionId++}`;
@@ -684,17 +751,25 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
       sockets.delete(connectionId);
       guards.delete(connectionId);
       notifyServerEvent({ kind: 'connection-rejected', reason: 'server-closed' });
-      socket.close(1008, 'registration denied');
+      retire(socket, 1008, 'registration denied');
       return;
     }
     notifyServerEvent({ kind: 'connection-opened', connectionId, connections: sockets.size });
     socket.on('pong', () => noteHeard(socket));
-    const joinTimer = joinTimeoutMs === null ? null : setTimeout(() => {
-      if (sockets.get(connectionId) !== socket || room.isJoined(connectionId)) return;
-      closePeer(connectionId, { closeCode: WS_CLOSE_POLICY_VIOLATION, reason: CLOSE_REASON_JOIN_TIMEOUT });
-    }, joinTimeoutMs);
-    (joinTimer as { unref?: () => void } | null)?.unref?.();
-    let joinWaiting = false;
+    // Pings are answered by the library, so a peer that never reads is caught here too.
+    socket.on('ping', () => dropSlowReader(socket));
+    let joinTimer: ReturnType<typeof setTimeout> | null = null;
+    const armJoinTimer = (): void => {
+      if (joinTimeoutMs === null) return;
+      joinTimer = setTimeout(() => {
+        if (sockets.get(connectionId) !== socket || room.isJoined(connectionId)) return;
+        // A paced join is answered first.
+        if (joinPending.has(connectionId)) armJoinTimer();
+        else closePeer(connectionId, { closeCode: WS_CLOSE_POLICY_VIOLATION, reason: CLOSE_REASON_JOIN_TIMEOUT });
+      }, joinTimeoutMs);
+      joinTimer.unref();
+    };
+    armJoinTimer();
     const deliver = (bytes: Uint8Array, takeoverFrom?: string): void => {
       // Trusted context is the socket's allocated ID, never a payload field.
       const result = room.handleMessage(connectionId, bytes, takeoverFrom);
@@ -728,15 +803,17 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
         if (old.readyState === WebSocket.OPEN) old.ping();
         return [{ holder, old, before }];
       });
-      joinWaiting = true;
+      joinPending.add(connectionId);
       setTimeout(() => {
-        joinWaiting = false;
+        joinPending.delete(connectionId);
         if (closed || sockets.get(connectionId) !== socket) return;
         const hung = probes.find(({ old, before }) => (heard.get(old) ?? 0) === before);
         deliver(bytes, hung?.holder);
       }, resumeProbeMs);
     };
     socket.on('message', (data: RawData) => {
+      // Frames still arriving after the server let this peer go are not read.
+      if (sockets.get(connectionId) !== socket) return;
       noteHeard(socket);
       const guard = guards.get(connectionId);
       const bytes = rawBytes(data);
@@ -750,7 +827,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
         }
       }
       // One wait per socket; a repeated join while waiting is dropped unread.
-      if (joinWaiting && isJoinRequest(bytes)) return;
+      if (joinPending.has(connectionId) && isJoinRequest(bytes)) return;
       if (joinThrottle !== null && isJoinRequest(bytes)) {
         const delayMs = joinThrottle.admit(performance.now());
         if (delayMs === null) {
@@ -758,10 +835,10 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
           return;
         }
         if (delayMs > 0) {
-          joinWaiting = true;
+          joinPending.add(connectionId);
           setTimeout(() => {
             joinThrottle.release();
-            joinWaiting = false;
+            joinPending.delete(connectionId);
             if (!closed && sockets.get(connectionId) === socket) handle(bytes);
           }, delayMs);
           return;
@@ -772,6 +849,7 @@ export async function startWsServer(config: WsServerConfig): Promise<WsServerHan
     socket.on('close', () => {
       if (joinTimer !== null) clearTimeout(joinTimer);
       if (!sockets.delete(connectionId)) return;
+      joinPending.delete(connectionId);
       guards.delete(connectionId);
       room.disconnect(connectionId);
       scheduleRejoinExpiry();

@@ -5,7 +5,7 @@ import {
   createRejoinToken, OnlineMatchController, type OnlineConnectionState,
 } from './game/networking/onlineMatchController';
 import { clearResumeHint, loadResumeHint, saveResumeHint } from './game/networking/resumeHint';
-import { defaultServerUrl, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
+import { defaultServerUrl, isPageHostServer, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
 import { isRejoinToken, type RoomConfiguration } from './game/session/sessionEnvelope';
 import { matchOptionsSetup, type BotDifficulty } from './game/simulation/matchOptions';
 import type { SeriesLength } from './game/simulation/series';
@@ -27,8 +27,9 @@ import {
 /**
  * Online entry page.
  *
- * `?server=ws://HOST:PORT&player=P1` connects immediately. Without both
- * parameters the in-page form is shown instead. The page samples the same
+ * `?server=ws://HOST:PORT&player=P1` connects immediately when the server is on
+ * the page's own host. Without both parameters, or for a server elsewhere, the
+ * in-page form is shown filled in instead. The page samples the same
  * keyboard layout as the local game, sends canonical `InputFrame`s through the
  * shared session client and renders interpolated snapshots. Only the own
  * fighter is drawn ahead from the input sent (`ownPrediction.ts`).
@@ -184,22 +185,30 @@ const tabStorage = (): Storage => window.sessionStorage;
 /** This session has reached a match, so the form should offer the way back. */
 let wasInMatch = false;
 
-/** Kept across reloads, so a dropped player gets their own seat back. */
-function storedRejoinToken(): string | undefined {
+const unstoredTokens = new Map<string, string>();
+
+/**
+ * Kept across reloads, so a dropped player gets their own seat back. One per
+ * server address: a server never sees the token another one was given.
+ */
+function storedRejoinToken(server: string): string | undefined {
   try {
-    const key = `turenkifight.online.rejoin${storageSuffix}`;
+    const key = `turenkifight.online.rejoin${storageSuffix}:${server}`;
     const stored = clientStorage().getItem(key);
     if (isRejoinToken(stored)) return stored;
     const created = createRejoinToken();
     clientStorage().setItem(key, created);
     return created;
   } catch {
-    return undefined; // Storage is optional; the token then lasts as long as the page.
+    // Storage is optional; the token then lasts as long as the page.
+    let token = unstoredTokens.get(server);
+    if (token === undefined) unstoredTokens.set(server, token = createRejoinToken());
+    return token;
   }
 }
 
 const controller = new OnlineMatchController({
-  rejoinToken: storedRejoinToken(),
+  rejoinTokenFor: storedRejoinToken,
   prediction: params.get('predict') !== 'off',
   adaptiveLead: params.get('lead') !== 'fixed',
   onStatus: () => {
@@ -983,8 +992,12 @@ updateKeyHint(autoSlot ? '' : playerSelect.value);
 updatePanel();
 
 // Server + player deep links always join; creating a room requires the setup form.
-const autoJoin = Boolean(serverParam && playerParam);
-roomAction.value = autoJoin || requestedRoomAction === 'join' ? 'join' : 'create';
+// A link to a server on another host waits for a click.
+const deepLink = Boolean(serverParam && playerParam);
+// An agent tab (development builds only) is opened by its operator's own command.
+const autoJoin = deepLink && (agentName !== null ||
+  isPageHostServer(resolveServerUrl(serverParam, window.location.protocol), window.location.hostname));
+roomAction.value = deepLink || requestedRoomAction === 'join' ? 'join' : 'create';
 syncRoomAction();
 serverInput.value = serverParam || pageServerUrl;
 // An `?arena=` link preselects the room arena, as it picks the local one.

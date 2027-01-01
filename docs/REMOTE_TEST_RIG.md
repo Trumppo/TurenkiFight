@@ -112,7 +112,10 @@ Also checked on the same day:
 
 ## Peer limits
 
-- A connection that holds no seat 15 s after connecting is closed.
+- A connection that holds no seat 5 s after connecting is closed. At most 8 may wait without a seat; a newer
+  one closes the oldest of them.
+- A peer with more than 1 MiB of unsent data is dropped.
+- A browser page from another host is refused unless its origin is allowed (`--allow-origin`).
 - After 5 wrong room codes within 60 s, every join waits its turn (one a second, at most 4 waiting)
   before the code is checked. Behind the forward all players share one address, so nobody is blocked by
   source. While the queue is full, every join is refused, a correct room code included: the browser says the
