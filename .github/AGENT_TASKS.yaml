@@ -3783,5 +3783,5 @@ tasks:
       - "Particles are drawn behind the fighters, hazard band and markers; with reduced motion or FX OFF they stay still; the particle count is fixed per effects level"
       - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approves the look before any PR"
     out_of_scope: [simulation, protocol, room-settings, online-weather-selector, fog, lightning, sound, synchronisation, arena-art]
-    notes: "Owner asked 2027-01-01 to review the look first: no PR yet, visual approval pending. The package lists Mesku and the workers hall as outdoor, but their art docs describe interiors; confirm with the owner. The sugar-factory arena must set outdoor in its manifest (required field)."
+    notes: "Owner asked 2027-01-01 to review the look first: no PR yet, visual approval pending. Mesku and the workers hall are outdoor (owner, 2027-01-01: their current art is exterior). Rain streaks were raised in width, length and alpha after the first look review. The sugar-factory arena must set outdoor in its manifest (required field)."
     last_updated: "2027-01-01"

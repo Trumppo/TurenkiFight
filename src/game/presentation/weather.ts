@@ -27,6 +27,20 @@ export const WEATHER_PARTICLES = { full: 48, light: 24 } as const;
 const RAIN_COLOUR = 0xbfd8ea;
 const SNOW_COLOUR = 0xf4f8ff;
 
+/**
+ * Rain streaks, in logical scene pixels (the render is about 1.7 times larger at
+ * 640x360). Thin and faint streaks were lost at that size, so they are wider,
+ * longer and more opaque. They stay below the fighters and the hazard band, and
+ * alpha is capped so they do not wash out the backdrop or the fighter markers.
+ */
+export const RAIN_STREAK = {
+  width: 2,
+  minLength: 7,
+  maxLength: 11,
+  minAlpha: 0.5,
+  maxAlpha: 0.75,
+} as const;
+
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const browserStorage = (): Store | undefined => {
@@ -81,8 +95,8 @@ function rainDrop(index: number, frame: number, width: number, height: number): 
   return {
     x: wrap(unit(index, 1) * width + frame * 0.4, width),
     y: wrap(unit(index, 2) * height + frame * speed, height),
-    size: 4 + unit(index, 4) * 3,
-    alpha: 0.35 + unit(index, 5) * 0.3,
+    size: RAIN_STREAK.minLength + unit(index, 4) * (RAIN_STREAK.maxLength - RAIN_STREAK.minLength),
+    alpha: RAIN_STREAK.minAlpha + unit(index, 5) * (RAIN_STREAK.maxAlpha - RAIN_STREAK.minAlpha),
   };
 }
 
@@ -164,7 +178,7 @@ export class ArenaWeather {
     const graphics = this.graphics.clear().setVisible(true);
     if (kind === 'rain') {
       for (const drop of particles) {
-        graphics.lineStyle(1, RAIN_COLOUR, drop.alpha);
+        graphics.lineStyle(RAIN_STREAK.width, RAIN_COLOUR, drop.alpha);
         graphics.lineBetween(drop.x, drop.y, drop.x - 2, drop.y + drop.size);
       }
     } else {

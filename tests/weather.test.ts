@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ARENA_MANIFESTS, validateArenaManifest } from '../src/game/presentation/arenaVisuals';
 import {
-  WEATHER_PARTICLES, WEATHER_STORAGE_KEY, effectiveWeather, loadWeather, parseWeather, saveWeather,
+  RAIN_STREAK, WEATHER_PARTICLES, WEATHER_STORAGE_KEY, effectiveWeather, loadWeather, parseWeather, saveWeather,
   weatherMotion, weatherParticles, type WeatherKind,
 } from '../src/game/presentation/weather';
 import { createState, step } from '../src/game/simulation/step';
@@ -120,6 +120,20 @@ describe('weather particles', () => {
     for (const kind of ['rain', 'snow'] as const) {
       expect(weatherParticles(kind, 0, 'full', true)).toEqual(weatherParticles(kind, 500, 'full', true));
       expect(weatherParticles(kind, 0, 'off', false)).toEqual(weatherParticles(kind, 900, 'off', false));
+    }
+  });
+
+  it('draws rain streaks wide, long and opaque enough to read at 640x360', () => {
+    expect(RAIN_STREAK.width).toBeGreaterThanOrEqual(2);
+    expect(RAIN_STREAK.minLength).toBeGreaterThanOrEqual(7);
+    expect(RAIN_STREAK.minAlpha).toBeGreaterThanOrEqual(0.5);
+    // Capped, so the streaks never wash out the backdrop or the fighter markers.
+    expect(RAIN_STREAK.maxAlpha).toBeLessThanOrEqual(0.75);
+    for (const drop of weatherParticles('rain', 33, 'full', false)) {
+      expect(drop.size).toBeGreaterThanOrEqual(RAIN_STREAK.minLength);
+      expect(drop.size).toBeLessThanOrEqual(RAIN_STREAK.maxLength);
+      expect(drop.alpha).toBeGreaterThanOrEqual(RAIN_STREAK.minAlpha);
+      expect(drop.alpha).toBeLessThanOrEqual(RAIN_STREAK.maxAlpha);
     }
   });
 
