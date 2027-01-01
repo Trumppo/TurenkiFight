@@ -218,3 +218,13 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - The art is the project's own pixel art; reference photos are not committed. Business names are plain lettering.
 - This is approval of the look only, not milestone acceptance. Permission to use the business names in a public
   release has not been asked.
+
+## Owner delegation 2027-01-01: sugar factory art (ARENA-SOKERITEHDAS)
+
+- Delegated: the owner delegated approval of the sugar factory arena's art to the graphics agent on 2027-01-01.
+  No per-PR owner approval is needed; the art merges after CI and an independent review pass, under the agent
+  merge policy.
+- Covers the backdrop and the beet wagon sprite drawn in this PR, and the fighter marker floor colour that follows
+  from the backdrop. The arena's rules are approved separately and are not changed here.
+- This is delegated approval of the art, not milestone acceptance and not a product or design acceptance of the
+  arena. The art is the project's own pixel art from a hand-placed redraw; reference photographs are not committed.

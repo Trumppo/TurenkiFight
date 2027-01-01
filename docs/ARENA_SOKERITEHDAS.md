@@ -3,9 +3,17 @@
 Task `ARENA-SOKERITEHDAS`, requested by the owner on 2027-01-01. Sixth selectable arena, id
 `sokeritehdas`; pick it in the local lobby, in the online room settings, or with `?arena=sokeritehdas`.
 
-**The art is a placeholder** (flat backdrop and wagon shapes). Recognisable details for the drawing:
-a tall chimney, a pale factory in several parts and railway tracks at the edge of the fighting area.
-Reference pictures have no usage licence and are not committed; do not trace them.
+**The art is a hand-placed redraw**, not traced from a photograph: a tall brick chimney, a pale factory in
+several parts, silos, a lattice beet hopper and the railway along the back edge of the fighting area. The
+backdrop is `public/assets/sokeritehdas/backdrop.png`, built from
+[docs/visual/references/turenki-sokeritehdas/](visual/references/turenki-sokeritehdas/README.md) (`layout.tmj`).
+The wagons are `public/assets/hazards/beet-wagons.png`, drawn by `renderBeetWagons()` in
+`scripts/art/hazards.mjs`: a shunting engine facing left and three loaded beet wagons. The rails lie on rows
+126 and 131; the wagons stand on the upper rail, and the lane (rows 124-150) stays plain yard so the marking
+reads. The reference pictures have no usage licence and are not committed; do not trace them.
+
+Art pixels scale by 0.6 onto the 384-wide logical world, so the backdrop's back track (art rows 210 and 215)
+is world rows 126 and 131, where the wagons stand.
 
 ## Rules
 

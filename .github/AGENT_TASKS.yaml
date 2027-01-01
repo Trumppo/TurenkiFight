@@ -3782,7 +3782,7 @@ tasks:
       - "Existing arenas, the version 1 daily challenge, the campaign and golden hashes are unchanged; protocol version unchanged"
       - "The backdrop and wagons are drawn by graphics in the same branch before the pull request"
     out_of_scope: [daily-challenge-v2, campaign, balance-lists, merge, milestone-acceptance]
-    notes: "Owner asked for the arena on 2027-01-01. Logic part done with placeholder art; graphics part open."
+    notes: "Owner asked for the arena on 2027-01-01. Logic part done in the first commits of this branch. Graphics part: a hand-placed backdrop from docs/visual/references/turenki-sokeritehdas (no photograph traced), the beet wagon sprite facing left, the marker floor colour and outdoor: true. The owner delegated approval of the art on 2027-01-01 (not milestone acceptance; see docs/GAME_DESIGN_DECISIONS.md)."
     last_updated: "2027-01-01"
   - id: ARENA-WEATHER
     title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
