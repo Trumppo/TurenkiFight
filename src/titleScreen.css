@@ -1,0 +1,84 @@
+/* Start-screen decoration (titleScreen.ts): a dusk train on rails behind two fighters, embers and a
+   clash spark. Presentation only. Motion sits behind prefers-reduced-motion: no-preference; with
+   reduced motion the layer shows one still frame (train on its rails, fighters at idle frame 0).
+
+   Geometry follows the background. The station-dusk art is `cover`, bottom-centred, so one unit of
+   its 640x360 artwork is --s CSS px. In portrait the art is `auto 85%`, so --s is set from that. */
+
+.start-decor {
+  --s: max(calc(100vw / 640), calc(100vh / 360)); /* background scale (cover, bottom-centred) */
+  --k: 1;                                         /* sprite scale: integer, for pixel-exact art */
+  position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+}
+/* Sprites scale up only when the screen is also tall enough for them: at 1280x600 a 2x fighter
+   (224 px) would reach up into the menu. */
+@media (min-width: 1200px) and (min-height: 680px) { .start-decor { --k: 2; } }
+@media (min-width: 1900px) and (min-height: 1000px) { .start-decor { --k: 3; } }
+@media (max-aspect-ratio: 1/1) { .start-decor { --k: 1; --s: calc(100vh * .85 / 360); } }
+
+.onboarding .onboarding-panel { position: relative; z-index: 1; }
+
+/* Portrait phones: a larger title and shorter menu cards; the title keeps the original 18vh top
+   padding, which centres the title and menu in the sky above the scenery. */
+@media (max-aspect-ratio: 1/1) {
+  .onboarding .onboarding-title { font-size: 12vw; }
+  .onboarding .onboarding-menu :is(button,a) { min-height: 16vh; }
+}
+
+/* Rails: rail rows sit 1 and 10 units from the top of a 14-unit band, 34 units above the bottom
+   of the 360-unit artwork. The band is the far track, behind the fighters' feet. */
+.start-rails {
+  position: absolute; left: 0; right: 0;
+  bottom: calc(var(--s) * 34); height: calc(var(--s) * 14);
+  background:
+    linear-gradient(#b9b2a6, #b9b2a6) 0 calc(var(--s) * 1) / 100% calc(var(--s) * 2) no-repeat,
+    linear-gradient(#b9b2a6, #b9b2a6) 0 calc(var(--s) * 10) / 100% calc(var(--s) * 2) no-repeat,
+    repeating-linear-gradient(90deg, #4a3a46 0 calc(var(--s) * 6), transparent calc(var(--s) * 6) calc(var(--s) * 16)) 0 calc(var(--s) * 3) / 100% calc(var(--s) * 6) no-repeat;
+}
+
+/* The train's wheels (SVG row 19 of 20, so one unit = 2k px above the element's bottom) rest on the
+   top rail, which lies 47 units above the bottom of the artwork. */
+.start-train {
+  position: absolute; left: 30%;
+  bottom: calc(var(--s) * 47 - var(--k) * 2px);
+  width: calc(var(--k) * 168px); height: calc(var(--k) * 40px);
+}
+
+.start-ember { display: none; position: absolute; left: var(--x); top: -8px; width: calc(var(--k) * 4px); height: calc(var(--k) * 4px); background: var(--c); }
+
+.start-fighter {
+  position: absolute; bottom: 0;
+  width: calc(var(--k) * 160px); height: calc(var(--k) * 112px);
+  background: url('/assets/fighters/p1.png') 0 0 / calc(var(--k) * 1280px) calc(var(--k) * 1008px) no-repeat;
+  image-rendering: pixelated;
+}
+.start-fighter-left { left: 0; }
+.start-fighter-right { right: 0; background-image: url('/assets/fighters/p2.png'); transform: scaleX(-1); }
+
+/* Centred at 72 % of the height, between the menu and the scenery. The box shrinks on short
+   screens (at most 12vh), so that its rays, about 0.55 of the box, stay below the menu bottom,
+   which reaches about 64 % of the height in landscape. */
+.start-spark {
+  display: none; position: absolute; left: 50%; top: 72%;
+  width: min(calc(var(--k) * 39px), 12vh); height: min(calc(var(--k) * 39px), 12vh);
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-train { left: 0; animation: start-train 18s steps(90) infinite; }
+  .start-ember { display: block; animation: start-fall 9s steps(12) infinite; animation-delay: var(--d); }
+  .start-fighter { animation: start-idle .9s steps(6) infinite; }
+  .start-spark { display: block; animation: start-clash 2.4s steps(4) infinite; }
+  .onboarding .onboarding-title span { animation: start-shimmer 3s steps(1) infinite; }
+}
+
+@keyframes start-train { from { transform: translateX(calc(-180px * var(--k))); } to { transform: translateX(calc(100vw + 10px)); } }
+@keyframes start-fall { from { transform: translateY(0); } to { transform: translateY(calc(100vh + 16px)); } }
+@keyframes start-idle { to { background-position: calc(var(--k) * -960px) 0; } }
+@keyframes start-shimmer { 0% { color: #fff0c8; } 33% { color: #ffc76d; } 66% { color: #f89770; } }
+@keyframes start-clash {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(0); opacity: 0; }
+  10% { transform: translate(-50%, -50%) rotate(15deg) scale(1.2); opacity: 1; }
+  40% { transform: translate(-50%, -50%) rotate(50deg) scale(.7); opacity: 1; }
+  60%, 100% { transform: translate(-50%, -50%) rotate(70deg) scale(0); opacity: 0; }
+}

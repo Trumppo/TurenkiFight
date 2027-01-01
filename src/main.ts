@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { StationScene } from './game/presentation/StationScene';
 import './style.css';
+import './titleScreen.css';
+import { mountTitleScreen } from './game/presentation/titleScreen';
 import { VIEWPORT } from './game/presentation/viewport';
 import { resolveArenaSelection } from './game/presentation/arenaVisuals';
 import { audioControlsHost, createAudioPresentation } from './game/presentation/audio/audioControls';
@@ -8,6 +10,7 @@ import { MENU_RETURN_KEY } from './game/presentation/menuNav';
 
 document.body.classList.add('onboarding-active');
 const onboarding = document.getElementById('onboarding');
+if (onboarding) mountTitleScreen(onboarding);
 const mainMenu = document.querySelector<HTMLElement>('#main-menu')!;
 const onlineMenu = document.querySelector<HTMLElement>('#online-menu')!;
 const audioPresentation = createAudioPresentation(null);

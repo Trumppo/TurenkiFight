@@ -36,6 +36,8 @@ test('audio stays lazy before menu selection, remains active in a local fight, a
   await expect(page.locator('#audio-mute')).toHaveCount(1);
   await expect(page.locator('#audio-volume')).toHaveCount(1);
   expect(Number.parseFloat(await page.locator('#audio-mute').evaluate(element => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(14);
+  // The canvas appears before the scene wires the lobby; a click before that is lost (as in titleFlow).
+  await expect(page.locator('#player-hud .is-lobby-slot').first()).toBeVisible({ timeout: 20_000 });
   await page.locator('#all-bots-match').click();
   await expect.poll(() => page.evaluate(() => {
     const game = (window as typeof window & { __turenkiGame?: { scene: { getScene: (key: string) => unknown } } }).__turenkiGame;

@@ -3581,3 +3581,22 @@ tasks:
     out_of_scope: [simulation, protocol, queue-policy, rate-limit-policy]
     notes: "Review finding N2 on REMOTE-TEST-RIG (PR #313). Server policy unchanged; MatchServerOptions gains an optional joinThrottle for tests."
     last_updated: "2026-12-31"
+  - id: TITLE-SCREEN-POLISH
+    title: Animated start screen with a dusk train on rails behind the two-fighter duel as the default title
+    assigned_role: graphics-session
+    session_id: graphics-title-screen
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/315
+    priority: P2
+    branch: graphics/title-screen-variants
+    specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
+    depends_on: []
+    scope: [src/game/presentation/titleScreen.ts, src/titleScreen.css, src/main.ts, tests/browser/titleScreen.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The start screen shows the dusk train on rails behind the two fighters, falling embers, the clash spark and the FIGHT shimmer, with no URL parameter needed
+      - No decoration covers the title or a menu button at 640x360, 1280x720 or 390x844; the menu works by mouse, keyboard and gamepad
+      - With prefers-reduced-motion the start screen shows one still frame with no animation
+      - npm run build and the title, menu and onboarding browser specs pass
+    out_of_scope: [menu-behaviour, routes, simulation, networking, arena-art, audio, fighter-art]
+    notes: "Owner decision 2026-12-31: prototype variants A and C combined into the default; variant B removed. Visual approval by the owner is pending; a merge does not accept it."
+    last_updated: "2026-12-31"
