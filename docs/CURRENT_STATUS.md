@@ -1,6 +1,6 @@
 # TurenkiFight: current status
 
-**Updated:** 2027-01-01, describing `main` at `4aa96a9` (PR #318).
+**Updated:** 2027-01-01, describing `main` at `abbeec2` (PR #319).
 
 This page says where the project stands now. The [roadmap](ROADMAP.md), [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md)
 and task specifications keep the history. Merged, accepted by the owner and measured are three different things.
@@ -11,7 +11,7 @@ and task specifications keep the history. Merged, accepted by the owner and meas
 | --- | --- | --- |
 | Play | Up to eight fighters with bots. Local play and practice (local only). Online/LAN play is implemented, with rejoin, host handover and reload rejoin; no session with people on separate computers is documented | [README](../README.md) |
 | Modes | Score Brawl, Last Man Standing, Deathmatch, Wave with enemy types and a boss; single match or best of 3 or 5 | [Wave enemies](WAVE_ENEMIES.md), [series](MATCH_SERIES.md) |
-| Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard; a telegraphed event in each, can be switched off. Station and Mesku redrawn as their Turenki places (#318); school yard, K-kauppa and työväentalo redraws are in review (#319) | [Arena events](ARENA_EVENTS.md) |
+| Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard; a telegraphed event in each, can be switched off. All five redrawn as their Turenki places (#318, #319) | [Arena events](ARENA_EVENTS.md) |
 | Fighters | Eight pixel-art costumes, four types, one special move per costume | [Types](FIGHTER_ARCHETYPES.md), [special moves](SPECIAL_MOVES.md) |
 | Combat | Knockdown, throws, guard, melee and throwable items | [Items](ITEM_RULES.md), [bots](BOT_BEHAVIOUR.md) |
 | Sound and effects | Own generated effects, nine match songs and a boss song, costume shouts, arena backgrounds, announcer calls, impact effects | [Audio](M7_AUDIO_PLAN.md), [effects](IMPACT_EFFECTS.md) |
@@ -76,7 +76,7 @@ review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these 
 | Private [test rig](REMOTE_TEST_RIG.md), reachable only inside the owner's tailnet | #313 |
 | Animated title screen | #315 |
 | Join refusal message, reconnect takeover, host handover, reload rejoin, online polish | #314, #316, #317 |
-| Station and Mesku redraw | #318 |
+| Arena redraws as Turenki places | #318, #319 |
 
 The list is grouped from pull request titles and is not a review record for each change.
 

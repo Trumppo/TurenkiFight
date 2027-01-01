@@ -3687,3 +3687,18 @@ tasks:
     out_of_scope: [simulation, protocol-format, queue-policy, rate-limit-policy, deployment, merge]
     notes: "Multiplayer test 2027-01-01 and review of PR #316 (LOW 1 and LOW 2). The HUD line and the status line both showed the refusal, so the HUD now names only the state for error and closed. Busy refusals no longer repeat their close reason as the detail."
     last_updated: "2027-01-01"
+  - id: DOCS-STATUS-2027-01
+    title: Bring the status documents up to 2027-01-01
+    assigned_role: designer
+    session_id: designer-docs-2027-01
+    status: in_progress
+    priority: P2
+    branch: designer/status-2027-01
+    specification: docs/CURRENT_STATUS.md
+    depends_on: []
+    scope: [docs/CURRENT_STATUS.md, docs/ROADMAP.md, docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md, docs/GAME_DESIGN_DECISIONS.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Status, roadmap, plan and decisions describe what is merged, approved and not measured as of 2027-01-01
+    out_of_scope: [code, milestone-acceptance]
+    notes: "Owner asked for the documentation update on 2027-01-01."
+    last_updated: "2027-01-01"
