@@ -210,3 +210,11 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - LEAVE is deliberate: the seat is free at once and there is no way back into that match. The player can join on
   the result screen or in a lobby. The form comes back on JOIN ROOM when other players stay in the room.
 - No protocol change: the page simply closes the socket without sending a leave request.
+
+## Owner decision 2027-01-01: Turenki arena looks
+
+- Approved: the station and Ravintola Mesku redraws (#318), and the old Turenki school, today's K-Supermarket and the
+  red workers' hall in winter (#319), including removal of the traced workers' hall photo and its in-game credit.
+- The art is the project's own pixel art; reference photos are not committed. Business names are plain lettering.
+- This is approval of the look only, not milestone acceptance. Permission to use the business names in a public
+  release has not been asked.
