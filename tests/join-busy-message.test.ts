@@ -105,7 +105,8 @@ describe('join refused while the queue is full', () => {
     expect(client.status.message).toMatch(BUSY_TEXT);
     expect(client.status.message).toContain('try again');
     expect(client.status.message).not.toContain('Could not connect');
-    expect(client.status.detail).toContain('1013');
+    // The close reason says the same refusal again, so it is not repeated as the detail.
+    expect(client.status.detail).toBeUndefined();
     expect(server.room.playerCount).toBe(0);
   });
 

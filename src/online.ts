@@ -952,6 +952,23 @@ const game = new Phaser.Game({
   scene: [onlineScene],
 });
 
+// FIT sizes the picture from the height of its container, and the picture itself
+// sets that height, so a window that shrank keeps the picture small. The container
+// is given the height its width implies: the picture then fills the width, and
+// the 16 px cover the container's border (8 px) and the centring margin (8 px),
+// so the height does not creep on every refresh. `getParentBounds` re-measures
+// before `refresh`, which otherwise applies the size measured before the resize.
+// Runs after Phaser's own resize listener, which was registered first.
+const gameFrame = document.getElementById('game') as HTMLElement;
+const refit = (): void => {
+  const picture = gameFrame.getBoundingClientRect().width * VIEWPORT.renderHeight / VIEWPORT.renderWidth;
+  gameFrame.style.minHeight = `${Math.round(picture) + 16}px`;
+  game.scale.getParentBounds();
+  game.scale.refresh();
+};
+window.addEventListener('resize', refit);
+refit();
+
 let left = false;
 const leave = (): void => {
   if (left) return;

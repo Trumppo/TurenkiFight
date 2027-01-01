@@ -3623,3 +3623,24 @@ tasks:
     out_of_scope: [simulation, protocol-format, webrtc-host-behaviour, deployment]
     notes: "Multiplayer test 2027-01-01 finding 2. Owner approved host handover and reload rejoin on 2027-01-01. Liveness probe is 1 s."
     last_updated: "2027-01-01"
+  - id: ONLINE-POLISH-1
+    title: Online polish after the multiplayer test - timing refusals, single refusal text, window refit and takeover ordering
+    assigned_role: coder-session
+    session_id: coder-online-polish-1
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/317
+    priority: P1
+    branch: logic/online-polish-1
+    specification: docs/GAME_DESIGN_DECISIONS.md
+    depends_on: [RECONNECT-TAKEOVER]
+    scope: [server/ws/authoritativeWsSession.ts, src/game/networking/onlineMatchController.ts, src/game/presentation/OnlineScene.ts, src/online.ts, tests/reconnect-takeover.test.ts, tests/online-status-once.test.ts, tests/join-busy-message.test.ts, tests/browser/online-polish.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A late or early input is counted in diagnostics and does not leave its error as the lasting status detail or HUD text until the match ends
+      - A refused join or a failed connection is written once on the status line; the HUD names only the error or closed state while the form shows the full text
+      - "The online picture follows the window both ways: a 900x500 window enlarged to 1920x947 grows the canvas, and shrinking returns it"
+      - A takeover addressed to another room is refused before the holder is detached; the holder keeps its seat and its input is still accepted
+      - addConnection expires reservations before it checks for a closed room, so no connection is registered into a room that the expiry has just closed
+      - No change to the wire protocol or the simulation; focused vitest files, the focused browser spec and npm run build pass
+    out_of_scope: [simulation, protocol-format, queue-policy, rate-limit-policy, deployment, merge]
+    notes: "Multiplayer test 2027-01-01 and review of PR #316 (LOW 1 and LOW 2). The HUD line and the status line both showed the refusal, so the HUD now names only the state for error and closed. Busy refusals no longer repeat their close reason as the detail."
+    last_updated: "2027-01-01"

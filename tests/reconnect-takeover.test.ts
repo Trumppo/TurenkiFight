@@ -26,6 +26,17 @@ const join = ({ token, code = CODE, playerIds }: JoinOptions = {}): string => en
   ...(playerIds === undefined ? { autoSlot: true, playerIds: [] } : { playerIds }),
 } as ClientSessionEnvelope);
 
+/** A join addressed to `roomId`, which may be another room. */
+const joinIn = (roomId: string, token: string, playerIds: string[]): string => encodeClientEnvelope({
+  version: 1,
+  kind: 'join-request',
+  sequence: 1,
+  roomId,
+  roomCode: CODE,
+  rejoinToken: token,
+  playerIds,
+} as ClientSessionEnvelope);
+
 const input = (playerId: string, sequence: number, tick: number): string => encodeClientEnvelope({
   version: 1,
   kind: 'input',
@@ -123,6 +134,48 @@ describe('seat takeover rules', () => {
     expect(lastError('slot')).toMatchObject({ code: 'seat-in-use' });
     open('stranger', { token: OTHER_TOKEN });
     expect(lastError('stranger')).toMatchObject({ code: 'match-started' });
+  });
+
+  it('refuses a takeover addressed to another room before the holder is detached', () => {
+    const { room, open, lastError } = session();
+    room.beginMatch();
+    room.stepOnce();
+    open('new');
+    // The token and room code are right; only the envelope's room differs. The
+    // running match refuses it as a live seat, and the holder is never detached.
+    expect(room.handleMessage('new', joinIn('other-room', TOKEN, ['P2']), 'guest')).toBeNull();
+    expect(lastError('new')).toMatchObject({ code: 'seat-in-use' });
+    expect(room.isJoined('guest')).toBe(true);
+    expect(room.isJoined('new')).toBe(false);
+    expect(room.reservationCount).toBe(0);
+    // The holder's sequence domain and seat are intact: its input still lands.
+    expect(room.handleMessage('guest', input('P2', 2, room.tick))?.accepted).toBe(true);
+  });
+});
+
+describe('connection registration after reservation expiry', () => {
+  it('does not register a connection into a room that the expiry has just closed', () => {
+    let now = 0;
+    const room = new AuthoritativeWsSession({
+      roomCode: CODE,
+      playerIds: ['P1'],
+      openingCountdown: false,
+      hostSuccession: true,
+      rejoinWindowMs: 1000,
+      now: () => now,
+      onOutgoing: () => undefined,
+    });
+    room.addConnection('host');
+    room.handleMessage('host', join({ token: HOST_TOKEN, playerIds: ['P1'] }));
+    expect(room.beginMatch()).toBe(true);
+    // The last connected player drops: the seat is held, nobody is left in the room.
+    room.disconnect('host');
+    expect(room.reservationCount).toBe(1);
+    expect(room.phase).toBe('running');
+    now = 1000;
+    expect(() => room.addConnection('late')).toThrow('Session is closed');
+    expect(room.phase).toBe('closed');
+    expect(room.connectionCount).toBe(0);
   });
 });
 
