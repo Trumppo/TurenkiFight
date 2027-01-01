@@ -2984,7 +2984,7 @@ tasks:
     title: Mesku and station backdrops redrawn so they read as the two Turenki places
     assigned_role: graphics-session
     session_id: graphics-session-20270101-turenki-arenas
-    status: review
+    status: done
     branch: graphics/turenki-arenas-1
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/318"
     priority: P2
@@ -3005,7 +3005,7 @@ tasks:
     title: Koulu, kkauppa and tyovaentalo redrawn as their Turenki places (no photo tracing)
     assigned_role: graphics-session
     session_id: graphics-session-20270101-turenki-arenas-2
-    status: review
+    status: done
     branch: graphics/turenki-arenas-2
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/319"
     priority: P2
@@ -3609,7 +3609,7 @@ tasks:
     title: Tell the player the server is busy, not unreachable, when the full room-code queue refuses a join
     assigned_role: coder-session
     session_id: coder-join-refused
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/314
     priority: P2
     branch: logic/join-refused-message
@@ -3628,7 +3628,7 @@ tasks:
     title: Animated start screen with a dusk train on rails behind the two-fighter duel as the default title
     assigned_role: graphics-session
     session_id: graphics-title-screen
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/315
     priority: P2
     branch: graphics/title-screen-variants
@@ -3647,7 +3647,7 @@ tasks:
     title: Reconnect package - takeover of a hung seat, host handover and reload rejoin
     assigned_role: gameplay
     session_id: gameplay-reconnect-takeover
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/316
     priority: P1
     branch: logic/reconnect-takeover
@@ -3670,7 +3670,7 @@ tasks:
     title: Online polish after the multiplayer test - timing refusals, single refusal text, window refit and takeover ordering
     assigned_role: coder-session
     session_id: coder-online-polish-1
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/317
     priority: P1
     branch: logic/online-polish-1
@@ -3691,7 +3691,7 @@ tasks:
     title: "Match intro - names, costumes and types shown during the opening countdown"
     assigned_role: graphics
     session_id: graphics-match-intro-victory-pose
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/321
     priority: P2
     branch: graphics/match-intro-victory-pose
@@ -3712,7 +3712,7 @@ tasks:
     title: "Victory pose - the single-match winner strikes a short pose on the local result card"
     assigned_role: graphics
     session_id: graphics-match-intro-victory-pose
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/321
     priority: P2
     branch: null
@@ -3733,7 +3733,7 @@ tasks:
     title: Bring the status documents up to 2027-01-01
     assigned_role: designer
     session_id: designer-docs-2027-01
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/320
     priority: P2
     branch: designer/status-2027-01
@@ -3749,7 +3749,7 @@ tasks:
     title: "CI worker documented in the repo, testing rules in AGENTS.md, stable browser waits and status update"
     assigned_role: coder-session
     session_id: coder-ci-worker-cleanup
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/322
     priority: P2
     branch: logic/ci-worker-cleanup
@@ -3781,7 +3781,23 @@ tasks:
       - "K-kauppa (indoor) shows no weather and no WEATHER row; every arena declares outdoor in its manifest and the manifest validator requires it"
       - "Weather is purely cosmetic: the same simulation trace with and without weather frames, no Math.random, no sound, no protocol or room setting"
       - "Particles are drawn behind the fighters, hazard band and markers; with reduced motion or FX OFF they stay still; the particle count is fixed per effects level"
-      - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approves the look before any PR"
+      - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approved the look on 2027-01-01 (look only)"
     out_of_scope: [simulation, protocol, room-settings, online-weather-selector, fog, lightning, sound, synchronisation, arena-art]
-    notes: "Owner asked 2027-01-01 to review the look first: no PR yet, visual approval pending. Mesku and the workers hall are outdoor (owner, 2027-01-01: their current art is exterior). Rain streaks were raised in width, length and alpha after the first look review. The sugar-factory arena must set outdoor in its manifest (required field)."
+    notes: "Owner approved the look of the weather on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). Owner also confirmed Mesku and the workers hall are outdoor (their current art is exterior). Rain streaks were raised in width, length and alpha after the first look review, before approval. The sugar-factory arena must set outdoor in its manifest (required field)."
+    last_updated: "2027-01-01"
+  - id: TASK-STATUS-2027-01
+    title: Mark the merged tasks done and point the coder agent at the CI worker
+    assigned_role: designer
+    session_id: designer-docs-2027-01
+    status: done
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/323
+    priority: P3
+    branch: designer/task-status-2027-01
+    specification: AGENTS.md
+    depends_on: []
+    scope: [.github/AGENT_TASKS.yaml, .opencode/agents/coder.md]
+    acceptance:
+      - Tasks whose pull requests 314-322 are merged have status done
+    out_of_scope: [older-task-statuses, milestone-acceptance]
+    notes: "done records that the work is merged, not that a milestone is accepted."
     last_updated: "2027-01-01"
