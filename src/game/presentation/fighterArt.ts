@@ -10,7 +10,7 @@ import type Phaser from 'phaser';
 import { MOVES, TICK_RATE } from '../simulation/step';
 import type { Fighter, Move, SpecialMove } from '../simulation/types';
 import type { EnemyKind } from '../simulation/waveEnemies';
-import { POSES, type FighterPose } from './fighterSprites';
+import { FRAMES_PER_POSE, POSES, type FighterPose } from './fighterSprites';
 import { KNOCKDOWN_FALLBACK_POSE, knockdownProgress, knockdownTag, progressFrame, type KnockdownTag } from './knockdownPose';
 import {
   isLocalThrowTag, localFighterHand, localFighterKey, localThrowCarry, localThrowKey, LOCAL_FIGHTER_SCALE, LOCAL_THROW_FRAMES,
@@ -187,6 +187,24 @@ export function createFighterSheets(scene: Phaser.Scene): void {
 
 export function fighterPortraitKey(scene: Phaser.Scene, look: string): string {
   return sheets.get(scene.textures)?.has(look) ? sheetPortraitKey(look) : localFighterKey(look, 'idle', 0);
+}
+
+/**
+ * The frames of a victory pose: the idle stance, then the hop, cut from the
+ * look's own sheet. Without a sheet the code-drawn idle and jump frames are used.
+ * Returns texture keys in the order to show them.
+ */
+export function victoryPoseKeys(scene: Phaser.Scene, look: string): string[] {
+  const loaded = sheets.get(scene.textures)?.get(look);
+  if (!loaded) {
+    return (['idle', 'jump'] as const).flatMap(pose =>
+      Array.from({ length: FRAMES_PER_POSE }, (_, frame) => localFighterKey(look, pose, frame)));
+  }
+  return [...tagRun(loaded.sheet, 'idle'), ...tagRun(loaded.sheet, 'jump')].map((frame, index) => {
+    const key = `sheet-fighter-${look}-victory-${index}`;
+    cutFrame(scene, loaded.source, key, frame);
+    return key;
+  });
 }
 
 /**

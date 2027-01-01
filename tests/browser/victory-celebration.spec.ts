@@ -5,11 +5,12 @@ import path from 'node:path';
 
 const EIGHT = Array.from({ length: 8 }, (_, index) => `P${index + 1}`);
 
-async function installResults(page: Page, mode: string, ids = EIGHT, draw = false): Promise<void> {
-  await page.evaluate(async ({ mode, ids, draw }) => {
+async function installResults(page: Page, mode: string, ids = EIGHT, draw = false, alias = ''): Promise<void> {
+  await page.evaluate(async ({ mode, ids, draw, alias }) => {
     const moduleUrl = '/src/game/simulation/step.ts';
     const simulation = await import(/* @vite-ignore */ moduleUrl);
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    if (alias) scene.aliases.set('P1', alias);
     scene.selectedMode = mode;
     const state = simulation.createState({ ids, phase: 'results', mode });
     if (mode === 'score-brawl') {
@@ -47,8 +48,47 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
     scene.matchEvents = [];
     scene.resultPresentationReady = false;
     scene.update(0, 0);
-  }, { mode, ids, draw });
+  }, { mode, ids, draw, alias });
   await expect(page.locator('#victory-reveal')).toBeVisible();
+}
+
+for (const viewport of [
+  { width: 320, height: 568 }, { width: 390, height: 844 }, { width: 640, height: 360 },
+  { width: 844, height: 390 }, { width: 1280, height: 720 },
+]) {
+  test(`the victory pose never covers result text with a 12-letter winner at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await enterLocalGame(page, '/');
+    await expect(page.locator('#game canvas')).toBeVisible();
+    await installResults(page, 'score-brawl', EIGHT, false, 'WWWWWWWWWWWW');
+    const pose = page.locator('#victory-pose');
+    await expect(pose).toBeVisible();
+    await expect.poll(() => page.evaluate(() =>
+      (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
+    const readLayout = () => page.evaluate(() => {
+      const panel = document.getElementById('victory-reveal')!;
+      const poseBox = document.getElementById('victory-pose')!.getBoundingClientRect();
+      // Every text line in the card, except the pose itself, as a rectangle.
+      const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+      const covered: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const line of Array.from(range.getClientRects())) {
+          const overlapX = Math.min(line.right, poseBox.right) - Math.max(line.left, poseBox.left);
+          const overlapY = Math.min(line.bottom, poseBox.bottom) - Math.max(line.top, poseBox.top);
+          if (overlapX > 1 && overlapY > 1) covered.push(node.textContent.trim());
+        }
+      }
+      return { covered, overflowY: panel.scrollHeight - panel.clientHeight };
+    });
+    // The badge takes its size when its image loads, and the name is fitted beside it then: wait for the layout to settle.
+    await expect.poll(async () => (await readLayout()).covered).toEqual([]);
+    const layout = await readLayout();
+    expect(layout.covered).toEqual([]);
+    expect(layout.overflowY).toBeLessThanOrEqual(1);
+  });
 }
 
 test('Score Brawl, Deathmatch and Last Man Standing reveal their ranked podium metrics', async ({ page }) => {
@@ -234,6 +274,61 @@ test('RESET button and Esc return to the lobby during reveal and clear timers', 
   await page.keyboard.press('Escape');
   await expect(page.locator('#victory-reveal')).toBeHidden();
   await expect(page.locator('#match-status')).toHaveAttribute('aria-label', /LOBBY/);
+});
+
+test('the single winner strikes a pose that moves, and skipping shows its final frame', async ({ page }) => {
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+  await installResults(page, 'score-brawl', ['P1', 'P2', 'P3']);
+  const pose = page.locator('#victory-pose');
+  await expect(pose).toBeVisible();
+  await expect(pose).toHaveAttribute('src', /^data:image\//);
+  const firstFrame = await pose.getAttribute('src');
+  // The frames change while the reveal runs: observed, not timed.
+  await expect.poll(() => pose.getAttribute('src')).not.toBe(firstFrame);
+  await page.keyboard.press('a');
+  await expect(page.locator('#victory-reveal')).not.toHaveClass(/is-revealing/);
+  await expect.poll(() => page.evaluate(() =>
+    (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
+  await expect(pose).toBeVisible();
+  await expect(page.locator('#victory-title')).toHaveText('P1');
+});
+
+test('a draw and a wave the enemies win show no pose', async ({ page }) => {
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+  await installResults(page, 'score-brawl', ['P1', 'P2', 'P3'], true);
+  await expect(page.locator('#victory-title')).toHaveText('DRAW');
+  await expect(page.locator('#victory-pose')).toBeHidden();
+  await page.keyboard.press('a');
+  await page.evaluate(async () => {
+    const moduleUrl = '/src/game/simulation/step.ts';
+    const simulation = await import(/* @vite-ignore */ moduleUrl);
+    const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    // A wave match ended by the enemies' win: the reason is not `waves-cleared`.
+    const state = simulation.createState({ ids: ['P1', 'P2', 'P3'], phase: 'results', mode: 'score-brawl' });
+    state.mode = 'wave';
+    state.events = [{ tick: 7200, type: 'MatchEnded', reason: 'time', winner: null }];
+    state.tick = 7200;
+    state.remainingTicks = 0;
+    scene.state = state; scene.resultPresentationReady = false; scene.matchEvents = [];
+    scene.update(0, 0);
+  });
+  await expect(page.locator('#victory-reveal')).toBeVisible();
+  await expect(page.locator('#victory-pose')).toBeHidden();
+});
+
+test('reduced motion shows the victory pose as one frame with no timer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+  await installResults(page, 'deathmatch', ['P1', 'P2', 'P3']);
+  await expect(page.locator('#victory-pose')).toBeVisible();
+  const state = await page.evaluate(() => {
+    const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    return { timer: scene.victoryPoseTimer ?? null, last: scene.victoryPose?.isLast ?? null };
+  });
+  expect(state).toEqual({ timer: null, last: true });
 });
 
 test('results screenshots fit all requested viewports with readable, non-clipped labels', async ({ page }) => {

@@ -6,7 +6,9 @@ import { VIEWPORT, cameraScale } from './viewport';
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
-import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
+import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor, victoryPoseKeys } from './fighterArt';
+import { IntroCard, introRow, type IntroRow } from './introCard';
+import { VICTORY_POSE_STEP_MS, VictoryPoseView, victoryPoseWinner } from './victoryPose';
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { ArenaLifePresentation } from './arenaLife';
 import { matchTick } from '../simulation/matchTick';
@@ -264,6 +266,11 @@ export class StationScene extends Phaser.Scene {
   private resultRanking?: MatchRanking;
   private resultPresentationReady = false;
   private revealTimer?: Phaser.Time.TimerEvent;
+  /** MATCH-INTRO: the fighters of the opening countdown, in the game frame. */
+  private introCard?: IntroCard;
+  /** VICTORY-POSE: the winner's frames on the result card, and the timer that plays them. */
+  private victoryPose?: VictoryPoseView;
+  private victoryPoseTimer?: Phaser.Time.TimerEvent;
   private revealKeyHandler?: (event: KeyboardEvent) => void;
   private revealClickHandler?: () => void;
   private audio?: AudioPresentation;
@@ -362,6 +369,10 @@ export class StationScene extends Phaser.Scene {
     this.reducedMotionQuery.addEventListener('change', this.reducedMotionListener);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.clearRevealState();
+      this.introCard?.destroy();
+      this.introCard = undefined;
+      this.victoryPose?.destroy();
+      this.victoryPose = undefined;
       if (this.revealKeyHandler) document.removeEventListener('keydown', this.revealKeyHandler);
       if (this.revealClickHandler) document.removeEventListener('click', this.revealClickHandler);
       if (this.keyboardKeyDownHandler) window.removeEventListener('keydown', this.keyboardKeyDownHandler, true);
@@ -1838,6 +1849,7 @@ export class StationScene extends Phaser.Scene {
   private renderDomHud(): void {
     const hud = this.domHud;
     if (!hud) return;
+    this.updateIntroCard();
     const keyboardEditor = document.getElementById('keyboard-editor');
     if (keyboardEditor) keyboardEditor.hidden = this.state.phase !== 'lobby';
     if (this.state.phase !== 'lobby') this.keyboardCapture = undefined;
@@ -2257,6 +2269,7 @@ export class StationScene extends Phaser.Scene {
     this.statsPanel.update(this.matchStats === null ? null
       : { match: this.matchStats, series: this.series.length > 1 ? this.seriesStats : null },
     id => this.displayIdentity(id), id => this.playerColorCss(id));
+    this.presentVictoryPose(panel, ranking);
     panel.hidden = false;
     panel.classList.remove('is-revealing');
     panel.classList.add('is-results');
@@ -2285,6 +2298,8 @@ export class StationScene extends Phaser.Scene {
     if (this.state.fighters.length > 3 && laterPlaces.length) {
       rest.textContent = `PLACES: ${laterPlaces.map(entry => `${this.ordinal(entry.rank)} ${this.displayIdentity(entry.id)}`).join('  ·  ')}`;
     }
+    // The card is visible and the name is set: keep the name clear of the pose badge now.
+    this.victoryPose?.fitTitle();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {
       panel.classList.add('is-revealing');
@@ -2348,14 +2363,79 @@ export class StationScene extends Phaser.Scene {
   }
 
   private finishReveal(): void {
+    this.finishVictoryPose();
     const panel = document.getElementById('victory-reveal');
     if (!panel || panel.hidden || !panel.classList.contains('is-revealing')) return;
     panel.classList.remove('is-revealing');
     this.clearRevealTimer();
   }
 
+  /**
+   * The winner of a decided match strikes a short pose from the frames of the
+   * costume, in the place of the series portrait. No pose on a draw, on a wave
+   * the enemies win, or for an enemy; reduced motion shows the final pose only.
+   */
+  private presentVictoryPose(panel: HTMLElement, ranking: MatchRanking): void {
+    this.stopVictoryPose();
+    const mode = this.lastResult?.mode ?? this.state.mode ?? 'score-brawl';
+    const reason = this.lastResult?.reason ?? resultReason(this.state);
+    const winner = victoryPoseWinner(ranking, matchWinnerSide(mode, reason, ranking.winners[0] ?? null));
+    const fighter = winner ? this.state.fighters.find(f => f.id === winner) : undefined;
+    this.victoryPose ??= new VictoryPoseView(panel, panel.querySelector<HTMLElement>('.victory-title'));
+    const frames = winner && fighter && !fighter.enemy && fighter.team !== 'enemies'
+      ? victoryPoseKeys(this, this.characterFor(winner)).map(key => this.textures.getBase64(key))
+      : [];
+    if (frames.length === 0) {
+      this.victoryPose.hide();
+      return;
+    }
+    const portrait = document.getElementById('victory-champion');
+    if (portrait) portrait.hidden = true;
+    this.victoryPose.show(frames);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion || frames.length < 2) {
+      this.victoryPose.showLast();
+      return;
+    }
+    this.victoryPoseTimer = this.time.addEvent({
+      delay: VICTORY_POSE_STEP_MS,
+      repeat: frames.length - 2,
+      callback: () => this.victoryPose?.advance(),
+    });
+  }
+
+  private stopVictoryPose(): void {
+    this.victoryPoseTimer?.remove(false);
+    this.victoryPoseTimer = undefined;
+  }
+
+  /** Skipping the reveal, or its end, shows the final pose at once. */
+  private finishVictoryPose(): void {
+    if (!this.victoryPoseTimer) return;
+    this.stopVictoryPose();
+    this.victoryPose?.showLast();
+  }
+
+  /** The fighters of the opening countdown, in slot order; none outside it and none in practice. */
+  private updateIntroCard(): void {
+    const host = document.getElementById('game');
+    if (!host) return;
+    this.introCard ??= new IntroCard(host, document.getElementById('fight-hud'));
+    const rows: IntroRow[] | null = this.state.phase === 'countdown' && !this.practice
+      ? this.state.fighters.filter(f => !f.enemy && f.team !== 'enemies').map(f => introRow(
+        f.id,
+        this.botSlots.has(f.id) ? 'BOT' : (this.aliases.get(f.id) ?? ''),
+        this.characterFor(f.id),
+        this.playerColorCss(f.id),
+      ))
+      : null;
+    this.introCard.update(rows, look => this.textures.getBase64(fighterPortraitKey(this, look)));
+  }
+
   private hideVictoryReveal(): void {
     this.clearRevealTimer();
+    this.stopVictoryPose();
+    this.victoryPose?.hide();
     const panel = document.getElementById('victory-reveal');
     panel?.classList.remove('is-revealing', 'is-results', 'is-champion');
     const campaignLine = document.getElementById('victory-campaign');

@@ -64,7 +64,9 @@ test('a local best of three keeps the score, crowns a champion and resets in the
   await expect(page.locator('#victory-kicker')).toHaveText('SERIES CHAMPION');
   await expect(page.locator('#victory-series')).toHaveText('P2 WINS THE SERIES · P2 2');
   await expect(page.locator('#victory-reveal')).toHaveClass(/is-champion/);
-  await expect(page.locator('#victory-champion')).toBeVisible();
+  // The champion's victory pose takes the place of the portrait on the deciding match.
+  await expect(page.locator('#victory-pose')).toBeVisible();
+  await expect(page.locator('#victory-champion')).toBeHidden();
   await expect(series).toContainText('P2 WINS THE SERIES');
   await page.keyboard.press('Shift'); // Ends the reveal animation.
   await expect(page.locator('#victory-reveal')).not.toHaveClass(/is-revealing/);
