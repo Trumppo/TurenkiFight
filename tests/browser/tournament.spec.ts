@@ -167,6 +167,25 @@ async function installPads(page: Page): Promise<void> {
 const setPad = (page: Page, index: number, button: number, pressed: boolean) => page.evaluate(({ index, button, pressed }) => {
   (window as typeof window & { __qaPads?: { buttons: { pressed: boolean }[] }[] }).__qaPads![index]!.buttons[button]!.pressed = pressed;
 }, { index, button, pressed });
+/** Plugs a pad in or pulls it out; the scene sees the change on its next frame. */
+const setPadConnected = (page: Page, index: number, connected: boolean) => page.evaluate(({ index, connected }) => {
+  (window as typeof window & { __qaPads?: { connected: boolean }[] }).__qaPads![index]!.connected = connected;
+}, { index, connected });
+/** The pads that hold a seat, as the scene has them. */
+const padSlots = (page: Page) => scene<Array<[number, string]>>(page, 'return [...scene.gamepadSlots.entries()];');
+/** On the open setup card: two human seats, pad 0 takes P1 and pad 1 takes P2 with Start. */
+async function twoHumanPads(page: Page): Promise<void> {
+  for (const index of [1, 2]) {
+    const row = page.locator(`#tournament-entrants li:nth-child(${index})`);
+    await row.locator('select').nth(0).selectOption('human');
+  }
+  await setPad(page, 0, 9, true);
+  await expect.poll(() => padSlots(page)).toEqual([[0, 'P1']]);
+  await setPad(page, 0, 9, false);
+  await setPad(page, 1, 9, true);
+  await expect.poll(() => padSlots(page)).toEqual([[0, 'P1'], [1, 'P2']]);
+  await setPad(page, 1, 9, false);
+}
 
 test('letters type into the entrant names, and the names are the ones the bracket shows', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -253,4 +272,89 @@ test('pads: the first pad takes P1, a second pad takes P2 with Start, a third pa
   await expect(page.locator(PANEL)).toBeHidden();
   // The pads the player had before the tournament are the pads after it.
   expect(await scene<Array<[number, string]>>(page, 'return [...scene.gamepadSlots.entries()];')).toEqual([]);
+});
+
+test('A: a pad unplugged during the tournament does not stay reserved in the lobby after it', async ({ page }) => {
+  await installPads(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  await page.click('#tournament-match');
+  await twoHumanPads(page);
+  await page.click('#tournament-begin');
+  await expect(page.locator('#tournament-controls')).toContainText('pad 2');
+  // Pad 1 (P2) is pulled out on the card: P2 waits to be reclaimed, and the card no longer names its pad.
+  await setPadConnected(page, 1, false);
+  await expect.poll(() => scene<string[]>(page, 'return [...scene.reclaimableGamepadSlots];')).toEqual(['P2']);
+  await expect.poll(() => padSlots(page)).toEqual([[0, 'P1']]);
+  await expect(page.locator('#tournament-controls')).not.toContainText('pad 2');
+  await page.click('#tournament-leave');
+  await expect(page.locator(PANEL)).toBeHidden();
+  // The lobby is as it was before the tournament: nothing is reserved, no pad holds a seat.
+  expect(await scene<string[]>(page, 'return [...scene.reclaimableGamepadSlots];')).toEqual([]);
+  expect(await padSlots(page)).toEqual([]);
+});
+
+test('B: the card\'s seat lines follow the pads as they are plugged in and pulled out', async ({ page }) => {
+  await installPads(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  await page.click('#tournament-match');
+  await twoHumanPads(page);
+  await page.click('#tournament-begin');
+  const controls = page.locator('#tournament-controls');
+  await expect(controls).toContainText(/P1 \S+ \(ihminen\): pad 1/);
+  await expect(controls).toContainText(/P2 \S+ \(ihminen\): pad 2/);
+  // Pad 0 (P1) is pulled out: the line says P1 is on its keys, without leaving the card.
+  await setPadConnected(page, 0, false);
+  await expect(controls).toContainText(/P1 \S+ \(ihminen\): näppäimet/);
+  await expect(controls).not.toContainText('pad 1');
+  // Plugged back in: the same pad takes P1 again, and the line names it.
+  await setPadConnected(page, 0, true);
+  await expect(controls).toContainText(/P1 \S+ \(ihminen\): pad 1/);
+  await expect.poll(() => padSlots(page)).toEqual([[0, 'P1'], [1, 'P2']]);
+  await expect(page.locator(PANEL)).toBeVisible();
+});
+
+test('C: a pad that held another seat in the lobby is released for the tournament and back on leave', async ({ page }) => {
+  await installPads(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  // A pad on P3 in the lobby, as a lobby join leaves it. Nothing else in the lobby changes.
+  await page.evaluate(() => {
+    const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    scene.gamepadSlots.set(2, 'P3');
+    scene.rememberedGamepadSlots.set(2, { id: 'QA pad 2', slot: 'P3' });
+  });
+  expect(await padSlots(page)).toEqual([[2, 'P3']]);
+  await page.click('#tournament-match');
+  // The tournament takes the P1 and P2 seats only: the P3 pad is released.
+  await expect.poll(() => padSlots(page)).toEqual([]);
+  // Two other pads take P1 and P2 first, since a free P1 would be taken by the first A or Start of any pad.
+  await twoHumanPads(page);
+  // The released pad cannot drive the card: its Start and A presses take no seat and change nothing.
+  for (const button of [9, 0]) {
+    await setPad(page, 2, button, true);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await setPad(page, 2, button, false);
+  }
+  expect(await padSlots(page)).toEqual([[0, 'P1'], [1, 'P2']]);
+  await expect(page.locator(PANEL)).toBeVisible();
+  expect(await phase(page)).toBe('lobby');
+  // Leaving gives the P3 pad its seat back, as before the tournament.
+  await page.click('#tournament-leave');
+  await expect(page.locator(PANEL)).toBeHidden();
+  expect(await padSlots(page)).toEqual([[2, 'P3']]);
+});
+
+test('a name typed in the HUD during the tournament setup stays after the tournament is left', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  await page.click('#tournament-match');
+  await page.locator('[data-player="P1"] .hud-alias').fill('Kalle');
+  await page.click('#tournament-begin');
+  await expect(page.locator(BRACKET)).toBeVisible();
+  await page.click('#tournament-leave');
+  await expect(page.locator(PANEL)).toBeHidden();
+  await expect(page.locator('[data-player="P1"] .hud-alias')).toHaveValue('Kalle');
+  expect(await scene<string>(page, "return scene.aliases.get('P1');")).toBe('Kalle');
 });

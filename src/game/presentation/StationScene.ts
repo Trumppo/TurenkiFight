@@ -255,9 +255,14 @@ export class StationScene extends Phaser.Scene {
   private tournamentPanel?: TournamentPanel;
   private readonly tournaments = new TournamentManager();
   /** The entrants' names shown on the HUD for the two seats; the player's own aliases are put back after. */
-  private tournamentAliases?: Map<string, string>;
-  /** The pads and their seats as the lobby had them; the tournament's own pad seats end with it. */
-  private tournamentPads?: { slots: Map<number, string>; remembered: Map<number, { id: string; slot: string }> };
+  /** The names of the two seats just before a bout wrote its entrants' names over them; put back after the bout. */
+  private boutAliases?: Map<string, string>;
+  /** The pads, their seats and the seats they were waiting to reclaim, as the lobby had them. */
+  private tournamentPads?: {
+    slots: Map<number, string>;
+    remembered: Map<number, { id: string; slot: string }>;
+    reclaimable: Set<string>;
+  };
   /** What the last bout's result said on the bracket card. */
   private tournamentNote = '';
   /** A practice match while one is on; state is then its state. */
@@ -423,7 +428,7 @@ export class StationScene extends Phaser.Scene {
       this.tournamentPanel = undefined;
       this.tournaments.end();
       this.tournamentLobby = undefined;
-      this.tournamentAliases = undefined;
+      this.boutAliases = undefined;
       this.tournamentPads = undefined;
       document.body.classList.remove('tournament-bracket');
       this.backdrop = undefined;
@@ -554,7 +559,12 @@ export class StationScene extends Phaser.Scene {
       const remembered = this.rememberedGamepadSlots.get(pad.index);
       if (!remembered || !pad.id || pad.id !== remembered.id || this.gamepadSlots.has(pad.index)) continue;
       if ([...this.gamepadSlots.values()].includes(remembered.slot)) continue;
-      if (!this.state.fighters.some(fighter => fighter.id === remembered.slot)) continue;
+      // In the tournament only the P1 and P2 seats can be bound, whatever the lobby had: a pad back from
+      // the unplugged must not drive the card through another seat. The seats exist before their bouts.
+      const seated = this.tournamentLobby
+        ? remembered.slot === 'P1' || remembered.slot === 'P2'
+        : this.state.fighters.some(fighter => fighter.id === remembered.slot);
+      if (!seated) continue;
       this.gamepadSlots.set(pad.index, remembered.slot);
       this.reclaimableGamepadSlots.delete(remembered.slot);
     }
@@ -564,6 +574,7 @@ export class StationScene extends Phaser.Scene {
       this.returnedPadStarts.add(index);
     }
     for (const index of this.lastJoinButtons.keys()) if (!connected.has(index)) this.lastJoinButtons.delete(index);
+    this.refreshTournamentControls();
     this.readPadMenu(pads);
     // Explicit reset (Esc / HUD button). It runs before the other edge-triggered
     // actions and re-arms their "already handled" flags, so a held Start, Join
@@ -926,8 +937,14 @@ export class StationScene extends Phaser.Scene {
       mode: this.selectedMode,
       description: document.querySelector('.page-header p')?.textContent ?? '',
     };
-    this.tournamentAliases = new Map(this.aliases);
-    this.tournamentPads = { slots: new Map(this.gamepadSlots), remembered: new Map(this.rememberedGamepadSlots) };
+    // The tournament takes the P1 and P2 seats, so only pads on those seats stay bound; the others come back on leave.
+    this.tournamentPads = {
+      slots: new Map(this.gamepadSlots),
+      remembered: new Map(this.rememberedGamepadSlots),
+      reclaimable: new Set(this.reclaimableGamepadSlots),
+    };
+    for (const [index, slot] of [...this.gamepadSlots]) if (slot !== 'P1' && slot !== 'P2') this.gamepadSlots.delete(index);
+    this.reclaimableGamepadSlots = new Set([...this.reclaimableGamepadSlots].filter(slot => slot === 'P1' || slot === 'P2'));
     this.tournamentNote = '';
     this.tournaments.end();
     this.setScaleLocked(true);
@@ -986,6 +1003,8 @@ export class StationScene extends Phaser.Scene {
     const looks: Record<string, string> = Object.fromEntries(bout.seats.map(seat => [seat.id, seat.entrant.look]));
     this.botSlots = new Set(this.tournaments.botSeats(bout));
     this.botSeed = matchBotSeed(localBotSeed(window.location.search), bout.ticket.attempt);
+    this.restoreAliases();
+    this.boutAliases = new Map(bout.seats.map((seat): [string, string] => [seat.id, this.aliases.get(seat.id) ?? '']));
     for (const seat of bout.seats) this.aliases.set(seat.id, seat.entrant.name);
     this.tournamentNote = '';
     this.tournamentPanel?.hide();
@@ -1025,10 +1044,10 @@ export class StationScene extends Phaser.Scene {
     this.tournamentNote = '';
     this.tournamentPanel?.hide();
     this.restoreAliases();
-    this.tournamentAliases = undefined;
     if (this.tournamentPads) {
       this.gamepadSlots = new Map(this.tournamentPads.slots);
       this.rememberedGamepadSlots = new Map(this.tournamentPads.remembered);
+      this.reclaimableGamepadSlots = new Set(this.tournamentPads.reclaimable);
       this.tournamentPads = undefined;
     }
     this.setScaleLocked(false);
@@ -1041,13 +1060,13 @@ export class StationScene extends Phaser.Scene {
   }
 
   /**
-   * The player's own names back on the HUD; the bouts' entrant names are only for the bouts. The copy is kept
-   * until the tournament is left, so every bout can be undone and the names come back after the last one too.
+   * The names the two seats had before the bout are back on the HUD; the entrants' names are only for the bout.
+   * Only those two seats are written back, so a name the player typed during the setup stays.
    */
   private restoreAliases(): void {
-    if (!this.tournamentAliases) return;
-    this.aliases.clear();
-    for (const [id, name] of this.tournamentAliases) this.aliases.set(id, name);
+    if (!this.boutAliases) return;
+    for (const [id, name] of this.boutAliases) this.aliases.set(id, name);
+    this.boutAliases = undefined;
   }
 
   /** A pad gets a seat and is remembered for a reconnect, as the lobby does it. */
@@ -1055,6 +1074,13 @@ export class StationScene extends Phaser.Scene {
     this.gamepadSlots.set(index, slot);
     const id = pads.find(candidate => candidate.index === index)?.id;
     if (id) this.rememberedGamepadSlots.set(index, { id, slot });
+  }
+
+  /** The bracket's seat lines follow the pads as they join and leave; the card is shown only on the bracket. */
+  private refreshTournamentControls(): void {
+    const tournament = this.tournaments.tournament;
+    if (!this.tournamentLobby || this.state.phase !== 'lobby' || !tournament || !this.tournamentPanel) return;
+    this.tournamentPanel.showControls(this.boutControls(tournament), tournament.champion !== null);
   }
 
   /** Each seat of the next bout with its keys or pad: the player sees where the controls go before the bout. */

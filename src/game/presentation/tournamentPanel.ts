@@ -359,18 +359,23 @@ export class TournamentPanel {
   }
 
   /** The bracket of the current tournament, or its champion screen once there is one. */
-  showBracket(tournament: TournamentState, roster: readonly EntrantSetup[], note: string, mode: TournamentMode,
-    controls: readonly BoutControl[]): void {
-    this.setupView.hidden = true;
-    this.bracketRoot.hidden = false;
+  /** The seat lines of the next bout. Called again whenever a pad joins or leaves; the text changes only when it must. */
+  showControls(controls: readonly BoutControl[], won: boolean): void {
     const controlText = controls.length ? `Seuraavan ottelun ohjaus: ${controls.map(controlLine).join(' · ')}` : '';
     if (this.controlsText.textContent !== controlText) this.controlsText.textContent = controlText;
     if (this.padHint.textContent !== PAD_HINT) this.padHint.textContent = PAD_HINT;
     // The champion's card has no next bout to control.
-    this.controlsText.hidden = tournament.champion !== null || !controls.length;
-    this.padHint.hidden = tournament.champion !== null;
+    this.controlsText.hidden = won || !controls.length;
+    this.padHint.hidden = won;
+  }
+
+  showBracket(tournament: TournamentState, roster: readonly EntrantSetup[], note: string, mode: TournamentMode,
+    controls: readonly BoutControl[]): void {
+    this.setupView.hidden = true;
+    this.bracketRoot.hidden = false;
     this.root.hidden = false;
     const won = tournament.champion !== null;
+    this.showControls(controls, won);
     this.root.classList.toggle('is-champion', won);
     this.champion.hidden = !won;
     if (won && this.champion.textContent !== `MESTARI: ${tournament.champion}`) {

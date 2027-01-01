@@ -119,11 +119,17 @@ reported winner won it, and a value edited or written by hand, or restored from 
 - **Pads bind to seats, not entrants.** The first pad that presses A (while P1 is free) or Start takes P1; a second
   pad that presses Start takes P2. A pad bound to a seat replaces the keys of that seat. Other pads do not drive the
   card. The card shows, for the next bout, each seat's entrant, whether it is a human or a bot, and which keys or pad
-  it uses.
+  it uses. The card's seat lines follow the pads at once: a pad pulled out shows its seat on the keys, and a pad
+  plugged back in takes its seat again.
+- **Pads from the lobby:** when the tournament opens, a pad that held a seat other than P1 or P2 in the lobby is
+  released, and it cannot drive the card. When the tournament is left, the lobby's pads and their seats come back,
+  including the seats of pads that were pulled out during the tournament. Nothing stays reserved in the lobby.
 - **Limitations:** a pad does not follow its entrant. If an entrant moves from P1 to P2 in a later bout, the pad
   stays on P1, and the card says so. The tournament offers no third pad, and it cannot be joined by a pad that has no
-  seat. The pads bound in the tournament are released when it is left, and the pads from before come back.
-- Browser tests cover bot-only bouts, the names, the series and mode, the letters, and two pads with their seats.
+  seat. A pad that a player has not bound to P1 or P2 cannot take a seat on the card.
+- Browser tests cover bot-only bouts, the names, the series and mode, the letters, the two pads with their seats, a
+  pad pulled out and plugged back in on the card, a lobby pad released for the tournament, and a HUD name kept after
+  the tournament.
   Human-versus-bot bouts with real keys and pads are not browser-tested.
 
 ## Open for the owner
