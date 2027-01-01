@@ -150,3 +150,107 @@ test('four bots play the bracket to a champion; Esc keeps the bout; leaving retu
   await expect(page.locator('[data-player="P1"] .hud-alias')).toHaveValue('Testaaja');
   expect(errors).toEqual([]);
 });
+
+/** Four pads, none pressed. The test presses their buttons: 9 is Start, 0 is A. */
+async function installPads(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pads = Array.from({ length: 4 }, (_, index) => ({
+      index, connected: true, id: 'QA pad ' + index, mapping: 'standard',
+      axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
+      timestamp: 0,
+    }));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads.map(p => p.connected ? p : null) });
+    (window as typeof window & { __qaPads?: typeof pads }).__qaPads = pads;
+  });
+}
+/** Holds or releases a pad button. The scene reads it on a frame, so a press is released only after it was seen. */
+const setPad = (page: Page, index: number, button: number, pressed: boolean) => page.evaluate(({ index, button, pressed }) => {
+  (window as typeof window & { __qaPads?: { buttons: { pressed: boolean }[] }[] }).__qaPads![index]!.buttons[button]!.pressed = pressed;
+}, { index, button, pressed });
+
+test('letters type into the entrant names, and the names are the ones the bracket shows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  await page.click('#tournament-match');
+  const name = page.locator('#tournament-entrants li:nth-child(2) input');
+  await name.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  // Letters the fight uses as keys (F, G, H, K, L, J, U) and the lobby shortcuts (B, V, O).
+  await name.pressSequentially('Fgh Vob');
+  await expect(name).toHaveValue('Fgh Vob');
+  // The shortcuts did nothing: no bot was added or removed, no bout started.
+  expect(await scene<string[]>(page, 'return scene.state.fighters.map(f => f.id);')).toEqual(['P1']);
+  expect(await phase(page)).toBe('lobby');
+  await page.click('#tournament-begin');
+  await expect(page.locator('#tournament-rounds')).toContainText('Fgh Vob');
+});
+
+test('the lobby names come back after the bouts; a bout is one match in the tournament mode', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  await page.locator('[data-player="P1"] .hud-alias').fill('Testaaja');
+  await page.selectOption('#match-series', '3');
+  const lobbyMode = await page.locator('#game-mode').inputValue();
+  const lobbyNames = await scene<Record<string, string>>(page, 'return Object.fromEntries(scene.aliases);');
+
+  await page.click('#tournament-match');
+  await page.selectOption('#tournament-mode', 'last-man-standing');
+  await page.click('#tournament-begin');
+  await page.click('#tournament-play');
+  await expect.poll(() => phase(page)).toMatch(/countdown|fighting/);
+  // The bout's own names, mode and series; the HUD shows the bout's mode, not the lobby's.
+  expect(['Ada', 'Bo', 'Cy', 'Dee']).toContain(await scene<string>(page, "return scene.aliases.get('P1');"));
+  expect(await scene<string>(page, 'return scene.state.mode;')).toBe('last-man-standing');
+  expect(await scene<number>(page, 'return scene.series.length;')).toBe(1);
+  await expect(page.locator('#game-mode')).toHaveValue('last-man-standing');
+  // Esc back to the bracket, then leave: the lobby's mode and names are what they were before.
+  await page.keyboard.down('Escape');
+  await expect(page.locator(PANEL)).toBeVisible();
+  await page.keyboard.up('Escape');
+  await expect(page.locator('#game-mode')).toHaveValue(lobbyMode);
+  await page.click('#tournament-leave');
+  await expect(page.locator(PANEL)).toBeHidden();
+  expect(await scene<Record<string, string>>(page, 'return Object.fromEntries(scene.aliases);')).toEqual(lobbyNames);
+  await expect(page.locator('#game-mode')).toHaveValue(lobbyMode);
+  await expect(page.locator('#player-hud')).toBeVisible();
+});
+
+test('pads: the first pad takes P1, a second pad takes P2 with Start, a third pad cannot drive the card', async ({ page }) => {
+  await installPads(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterLocalGame(page);
+  await page.click('#tournament-match');
+  // On the setup card: pad 0 claims P1 with Start, pad 1 claims P2 with Start. A Start here starts nothing.
+  const slots = () => scene<Array<[number, string]>>(page, 'return [...scene.gamepadSlots.entries()];');
+  await setPad(page, 0, 9, true);
+  await expect.poll(slots).toEqual([[0, 'P1']]);
+  await setPad(page, 0, 9, false);
+  await setPad(page, 1, 9, true);
+  await expect.poll(slots).toEqual([[0, 'P1'], [1, 'P2']]);
+  await setPad(page, 1, 9, false);
+  await page.click('#tournament-begin');
+  await expect(page.locator('#tournament-controls')).toContainText('pad 1');
+  await expect(page.locator('#tournament-controls')).toContainText('pad 2');
+  await expect(page.locator('#tournament-pad-hint')).toContainText('P2');
+  // A third pad's A press does nothing on the card: the panel stays and no bout starts. Nothing shows a
+  // refusal, so the press is held over two frames for the scene to see it, and then checked.
+  await setPad(page, 2, 0, true);
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await setPad(page, 2, 0, false);
+  await expect(page.locator(PANEL)).toBeVisible();
+  expect(await phase(page)).toBe('lobby');
+  expect(await slots()).toEqual([[0, 'P1'], [1, 'P2']]);
+  // The seat's pad plays: P1's Start starts the bout.
+  await setPad(page, 0, 9, true);
+  await expect.poll(() => phase(page)).toMatch(/countdown|fighting/);
+  await setPad(page, 0, 9, false);
+  await page.keyboard.down('Escape');
+  await expect(page.locator(PANEL)).toBeVisible();
+  await page.keyboard.up('Escape');
+  await page.click('#tournament-leave');
+  await expect(page.locator(PANEL)).toBeHidden();
+  // The pads the player had before the tournament are the pads after it.
+  expect(await scene<Array<[number, string]>>(page, 'return [...scene.gamepadSlots.entries()];')).toEqual([]);
+});

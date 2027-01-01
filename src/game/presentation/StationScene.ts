@@ -34,7 +34,10 @@ import { PRACTICE_BEHAVIOUR_NAMES, PracticePanel } from './practicePanel';
 import { botInput, matchBotSeed } from '../input/botPolicy';
 import { campaignCompleted, type CampaignStage, type CampaignTicket } from '../simulation/campaign';
 import { CampaignManager, CampaignPanel, currentStage, outcomeText, stageArenaId } from './campaignPanel';
-import { resultNote, TournamentManager, TournamentPanel, type TournamentSetup } from './tournamentPanel';
+import {
+  keysText, resultNote, TournamentManager, TournamentPanel, type BoutControl, type TournamentSetup,
+} from './tournamentPanel';
+import type { TournamentState } from '../simulation/tournament';
 import { localBotSeed } from './localBotSeed';
 import {
   loadMatchOptions, localMatchSetup, matchOptionsSummary, saveMatchOptions, type LocalMatchOptions,
@@ -253,6 +256,8 @@ export class StationScene extends Phaser.Scene {
   private readonly tournaments = new TournamentManager();
   /** The entrants' names shown on the HUD for the two seats; the player's own aliases are put back after. */
   private tournamentAliases?: Map<string, string>;
+  /** The pads and their seats as the lobby had them; the tournament's own pad seats end with it. */
+  private tournamentPads?: { slots: Map<number, string>; remembered: Map<number, { id: string; slot: string }> };
   /** What the last bout's result said on the bracket card. */
   private tournamentNote = '';
   /** A practice match while one is on; state is then its state. */
@@ -419,6 +424,7 @@ export class StationScene extends Phaser.Scene {
       this.tournaments.end();
       this.tournamentLobby = undefined;
       this.tournamentAliases = undefined;
+      this.tournamentPads = undefined;
       document.body.classList.remove('tournament-bracket');
       this.backdrop = undefined;
       this.stationLayers = undefined;
@@ -453,7 +459,10 @@ export class StationScene extends Phaser.Scene {
         event.stopImmediatePropagation(); // The menu has the key; Phaser shortcuts stay idle.
         return;
       }
-      if (event.target instanceof HTMLElement && (event.target.matches('.hud-alias') || (event.target.matches('.hud-ready') && ['Enter','Space'].includes(event.code)))) {
+      // Any field of the tournament card takes its letters: Phaser's shortcut keys would otherwise eat them.
+      const typing = event.target instanceof HTMLElement && !!event.target.closest('#tournament-panel')
+        && ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName);
+      if (event.target instanceof HTMLElement && (typing || event.target.matches('.hud-alias') || (event.target.matches('.hud-ready') && ['Enter','Space'].includes(event.code)))) {
         event.stopImmediatePropagation(); // Preserve native editing/button activation; keep Phaser shortcuts idle.
         return;
       }
@@ -615,6 +624,11 @@ export class StationScene extends Phaser.Scene {
       if (fresh && (this.state.fighters.length >= 2 || this.lobbyLocked) && !this.gamepadSlots.has(p.index) && ![...this.gamepadSlots.values()].includes('P1')) {
         this.gamepadSlots.set(p.index, 'P1');
         if (p.id) this.rememberedGamepadSlots.set(p.index, { id: p.id, slot: 'P1' });
+      }
+      // A tournament's second pad joins as P2 with Start; it never starts a bout.
+      if (fresh && this.tournamentLobby && this.state.phase === 'lobby' && !this.gamepadSlots.has(p.index)
+        && this.gamepadSlotFor('P1') !== undefined && this.gamepadSlotFor('P2') === undefined) {
+        this.bindPad(p.index, 'P2', pads);
       }
       if (fresh && this.gamepadSlots.get(p.index) === 'P1') {
         padHostStart = true;
@@ -913,6 +927,7 @@ export class StationScene extends Phaser.Scene {
       description: document.querySelector('.page-header p')?.textContent ?? '',
     };
     this.tournamentAliases = new Map(this.aliases);
+    this.tournamentPads = { slots: new Map(this.gamepadSlots), remembered: new Map(this.rememberedGamepadSlots) };
     this.tournamentNote = '';
     this.tournaments.end();
     this.setScaleLocked(true);
@@ -943,9 +958,12 @@ export class StationScene extends Phaser.Scene {
     this.tournaments.abandon();
     this.botSlots.clear();
     this.restoreAliases();
+    // The lobby's own mode comes back: the bout's mode was only for the bout.
+    this.selectedMode = lobby.mode;
     this.state = this.createLobbyState(['P1']);
     this.clearMatch();
-    this.tournamentPanel.showBracket(tournament, this.tournaments.roster, this.tournamentNote, this.tournaments.chosenMode);
+    this.tournamentPanel.showBracket(tournament, this.tournaments.roster, this.tournamentNote,
+      this.tournaments.chosenMode, this.boutControls(tournament));
     this.drawFighters();
     this.syncTournamentCardClass();
   }
@@ -971,6 +989,9 @@ export class StationScene extends Phaser.Scene {
     for (const seat of bout.seats) this.aliases.set(seat.id, seat.entrant.name);
     this.tournamentNote = '';
     this.tournamentPanel?.hide();
+    // A bout is one match in the tournament's mode, not a series of the lobby's, as a campaign stage is.
+    this.selectedMode = this.tournaments.chosenMode;
+    this.series = newSeries(1);
     this.beginMatch(createState({
       ids,
       mode: this.tournaments.chosenMode,
@@ -1004,6 +1025,12 @@ export class StationScene extends Phaser.Scene {
     this.tournamentNote = '';
     this.tournamentPanel?.hide();
     this.restoreAliases();
+    this.tournamentAliases = undefined;
+    if (this.tournamentPads) {
+      this.gamepadSlots = new Map(this.tournamentPads.slots);
+      this.rememberedGamepadSlots = new Map(this.tournamentPads.remembered);
+      this.tournamentPads = undefined;
+    }
     this.setScaleLocked(false);
     this.describePage(lobby.description);
     this.botSlots = lobby.bots;
@@ -1013,12 +1040,37 @@ export class StationScene extends Phaser.Scene {
     this.syncTournamentCardClass();
   }
 
-  /** The player's own names back on the HUD; the bouts' entrant names are only for the bouts. */
+  /**
+   * The player's own names back on the HUD; the bouts' entrant names are only for the bouts. The copy is kept
+   * until the tournament is left, so every bout can be undone and the names come back after the last one too.
+   */
   private restoreAliases(): void {
     if (!this.tournamentAliases) return;
     this.aliases.clear();
     for (const [id, name] of this.tournamentAliases) this.aliases.set(id, name);
-    this.tournamentAliases = undefined;
+  }
+
+  /** A pad gets a seat and is remembered for a reconnect, as the lobby does it. */
+  private bindPad(index: number, slot: 'P1' | 'P2', pads: readonly Gamepad[]): void {
+    this.gamepadSlots.set(index, slot);
+    const id = pads.find(candidate => candidate.index === index)?.id;
+    if (id) this.rememberedGamepadSlots.set(index, { id, slot });
+  }
+
+  /** Each seat of the next bout with its keys or pad: the player sees where the controls go before the bout. */
+  private boutControls(tournament: TournamentState): BoutControl[] {
+    const position = tournament.current;
+    if (!position) return [];
+    const bout = tournament.rounds[position.round]![position.match]!;
+    return (['P1', 'P2'] as const).map((seat, index): BoutControl => {
+      const name = bout.players[index] ?? null;
+      const entrant = this.tournaments.roster.find(candidate => candidate.name === name) ?? null;
+      return {
+        seat, name, kind: entrant?.kind ?? null,
+        keys: keysText(this.keyboardStore.layoutFor(seat)),
+        pad: this.gamepadSlotFor(seat),
+      };
+    });
   }
 
   /** Changing the scale reloads the page, which would lose the unsaved campaign. */
@@ -1413,6 +1465,11 @@ export class StationScene extends Phaser.Scene {
       return;
     }
     for (const { pad, action } of this.padMenu.read(pads)) {
+      // A tournament card is driven by the pads with a seat only. The first A press claims P1 when it is free.
+      if (this.tournamentLobby && !this.gamepadSlots.has(pad)) {
+        if (action === 'press' && this.gamepadSlotFor('P1') === undefined) this.bindPad(pad, 'P1', pads);
+        continue;
+      }
       // The campaign is for one player: the pad that chooses on its card plays P1.
       if (this.lobbyLocked && action === 'press' && this.gamepadSlotFor('P1') === undefined
         && !this.gamepadSlots.has(pad)) {

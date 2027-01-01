@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { botInputs } from '../src/game/input/botPolicy';
+import { KEYBOARD_LAYOUTS } from '../src/game/input/keyboardMapping';
 import {
-  bracketView, normalizeName, normalizedEntrants, resultNote, roundLabel, setupProblem, statusLine,
-  TournamentManager, type EntrantSetup, type TournamentSetup,
+  bracketView, controlLine, keysText, normalizeName, normalizedEntrants, PAD_HINT, resultNote, roundLabel,
+  setupProblem, statusLine, TournamentManager, type EntrantSetup, type TournamentSetup,
 } from '../src/game/presentation/tournamentPanel';
 import { rankedWinner, rankMatch } from '../src/game/simulation/ranking';
 import { matchWinnerSide } from '../src/game/simulation/series';
@@ -149,6 +150,26 @@ describe('bracket text', () => {
   it('normalizes the entrants in the roster, in the order given', () => {
     const setup = setupOf(['  Ada  ', 'Bo', 'Cy', 'Dee'], []);
     expect(normalizedEntrants(setup).map(e => e.name)).toEqual(['Ada', 'Bo', 'Cy', 'Dee']);
+  });
+});
+
+describe('seat controls on the bracket card', () => {
+  it('names the keys of a layout as the player reads them', () => {
+    expect(keysText(KEYBOARD_LAYOUTS.P1)).toBe('A D W S · SPACE F G H');
+    expect(keysText(KEYBOARD_LAYOUTS.P2)).toBe('LEFT RIGHT UP DOWN · K L J U');
+  });
+
+  it('says whether a human seat is driven by a pad or by its keys, and a bot seat ignores both', () => {
+    const base = { seat: 'P1' as const, name: 'Ada', keys: 'A D W S · SPACE F G H', pad: undefined };
+    expect(controlLine({ ...base, kind: 'human' })).toBe('P1 Ada (ihminen): näppäimet A D W S · SPACE F G H');
+    expect(controlLine({ ...base, kind: 'human', pad: 1 })).toBe('P1 Ada (ihminen): pad 2');
+    expect(controlLine({ ...base, kind: 'bot' })).toBe('P1 Ada (botti)');
+    expect(controlLine({ ...base, kind: 'bot', pad: 0 })).toBe('P1 Ada (botti) · pad 1 ei käytössä');
+  });
+
+  it('tells the player how each pad gets a seat', () => {
+    expect(PAD_HINT).toMatch(/P1/);
+    expect(PAD_HINT).toMatch(/P2/);
   });
 });
 

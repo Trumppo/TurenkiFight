@@ -107,6 +107,25 @@ That the reported match was the started one is the caller's responsibility.
 The checks catch a caller's mistakes, not a hostile caller. Nothing proves that a bout was played or that the
 reported winner won it, and a value edited or written by hand, or restored from storage, is not validated.
 
+## Screens: controls, names and modes (TOURNAMENT-UI-LOCAL)
+
+- **Each bout is one match** in the tournament's mode (Score Brawl or Last Man Standing), whatever the lobby has
+  chosen for its series; the HUD mode shows the bout's mode while it is played. The lobby's mode comes back on the
+  bracket card and when the tournament is left.
+- **Names:** an entrant's name is shown on the HUD and the intro card for the bout it plays. The player's own names
+  in the lobby come back when the tournament is left; none is saved.
+- **Keys:** a human seat uses its keyboard layout. P1 is A D W S, Space, F G H; P2 is the arrows, K L J U. Both can
+  be used on one keyboard. Every name field takes letters, including the ones the fight uses as keys.
+- **Pads bind to seats, not entrants.** The first pad that presses A (while P1 is free) or Start takes P1; a second
+  pad that presses Start takes P2. A pad bound to a seat replaces the keys of that seat. Other pads do not drive the
+  card. The card shows, for the next bout, each seat's entrant, whether it is a human or a bot, and which keys or pad
+  it uses.
+- **Limitations:** a pad does not follow its entrant. If an entrant moves from P1 to P2 in a later bout, the pad
+  stays on P1, and the card says so. The tournament offers no third pad, and it cannot be joined by a pad that has no
+  seat. The pads bound in the tournament are released when it is left, and the pads from before come back.
+- Browser tests cover bot-only bouts, the names, the series and mode, the letters, and two pads with their seats.
+  Human-versus-bot bouts with real keys and pads are not browser-tested.
+
 ## Open for the owner
 
 - Answered 2027-01-01: single elimination with 4 or 8 entrants is approved. Whether 3, 5, 6 and 7 entrants with byes

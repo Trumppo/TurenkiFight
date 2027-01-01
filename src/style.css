@@ -903,6 +903,8 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 .tournament-entrants select { font: inherit; }
 .tournament-message { min-height: 1.2em; margin: 2px 0; color: #ffb3a7; font-weight: 800; }
 .tournament-champion { margin: 2px 0 6px; font-size: 18px; font-weight: 900; color: #ffd45e; }
+.tournament-controls { margin: 2px 0; color: #d9d2e4; font-size: 12px; font-weight: 700; }
+.tournament-controls[hidden] { display: none; }
 .tournament-rounds { display: flex; gap: 8px; align-items: stretch; justify-content: center; margin: 0 0 4px; padding: 0; list-style: none; text-align: left; }
 .tournament-round { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
 .tournament-round h3 { margin: 0 0 3px; font-size: 11px; letter-spacing: .1em; text-align: center; }

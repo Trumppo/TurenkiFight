@@ -10,6 +10,7 @@ import {
   newTournament, recordTournamentMatch, startTournamentMatch, tournamentMatch,
   type TournamentRejection, type TournamentResult, type TournamentState, type TournamentTicket,
 } from '../simulation/tournament';
+import { displayKey, type KeyboardLayout } from '../input/keyboardMapping';
 import { isLookId, LOOK_IDS, LOOK_NAMES, type LookId } from '../session/playerIdentity';
 import type { PlayerId } from '../simulation/types';
 
@@ -227,6 +228,40 @@ export function bracketView(tournament: TournamentState, roster: readonly Entran
   }));
 }
 
+/**
+ * One seat of the next bout and what drives it. A human seat is driven by the pad bound to the seat when there is
+ * one (a pad replaces the keys of its seat), otherwise by the seat's keyboard layout. Bots ignore both.
+ */
+export type BoutControl = {
+  readonly seat: 'P1' | 'P2';
+  readonly name: string | null;
+  readonly kind: EntrantKind | null;
+  /** The seat's keyboard layout, as shown to the player. */
+  readonly keys: string;
+  /** The index of the pad bound to the seat, or undefined. */
+  readonly pad: number | undefined;
+};
+
+/** The keys of a layout as the player reads them: the moves, then the four buttons. */
+export function keysText(layout: KeyboardLayout): string {
+  const moves = [...layout.moveX, ...layout.moveY].map(displayKey).join(' ');
+  const buttons = [layout.jump, layout.punch, layout.kick, layout.jumpkick].map(displayKey).join(' ');
+  return `${moves} · ${buttons}`;
+}
+
+/** One seat of the next bout, in the card's words: who plays it and with what. */
+export function controlLine(control: BoutControl): string {
+  const who = `${control.seat} ${control.name ?? '?'}`;
+  if (control.kind === 'bot') {
+    return control.pad === undefined ? `${who} (botti)` : `${who} (botti) · pad ${control.pad + 1} ei käytössä`;
+  }
+  const how = control.pad === undefined ? `näppäimet ${control.keys}` : `pad ${control.pad + 1}`;
+  return `${who} (ihminen): ${how}`;
+}
+
+/** How a pad gets a seat on the bracket card. */
+export const PAD_HINT = 'Padi: A tai Start liittää ensimmäisen padin P1:een, Start toisen P2:een. Muut padit eivät ohjaa korttia.';
+
 /** The line under the bracket: the bout to play next, or the champion. */
 export function statusLine(tournament: TournamentState, roster: readonly EntrantSetup[]): string {
   if (tournament.champion) return `MESTARI: ${tournament.champion}`;
@@ -270,6 +305,8 @@ export class TournamentPanel {
   private readonly message: HTMLElement;
   private readonly rounds: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly controlsText: HTMLElement;
+  private readonly padHint: HTMLElement;
   private readonly champion: HTMLElement;
   private readonly play: HTMLButtonElement;
 
@@ -281,6 +318,8 @@ export class TournamentPanel {
     this.message = root.querySelector<HTMLElement>('#tournament-message')!;
     this.rounds = root.querySelector<HTMLElement>('#tournament-rounds')!;
     this.status = root.querySelector<HTMLElement>('#tournament-status')!;
+    this.controlsText = root.querySelector<HTMLElement>('#tournament-controls')!;
+    this.padHint = root.querySelector<HTMLElement>('#tournament-pad-hint')!;
     this.champion = root.querySelector<HTMLElement>('#tournament-champion')!;
     this.play = root.querySelector<HTMLButtonElement>('#tournament-play')!;
     this.rows = this.buildRows(root.querySelector<HTMLElement>('#tournament-entrants')!);
@@ -320,9 +359,16 @@ export class TournamentPanel {
   }
 
   /** The bracket of the current tournament, or its champion screen once there is one. */
-  showBracket(tournament: TournamentState, roster: readonly EntrantSetup[], note: string, mode: TournamentMode): void {
+  showBracket(tournament: TournamentState, roster: readonly EntrantSetup[], note: string, mode: TournamentMode,
+    controls: readonly BoutControl[]): void {
     this.setupView.hidden = true;
     this.bracketRoot.hidden = false;
+    const controlText = controls.length ? `Seuraavan ottelun ohjaus: ${controls.map(controlLine).join(' · ')}` : '';
+    if (this.controlsText.textContent !== controlText) this.controlsText.textContent = controlText;
+    if (this.padHint.textContent !== PAD_HINT) this.padHint.textContent = PAD_HINT;
+    // The champion's card has no next bout to control.
+    this.controlsText.hidden = tournament.champion !== null || !controls.length;
+    this.padHint.hidden = tournament.champion !== null;
     this.root.hidden = false;
     const won = tournament.champion !== null;
     this.root.classList.toggle('is-champion', won);
