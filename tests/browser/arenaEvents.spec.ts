@@ -93,7 +93,7 @@ for (const event of EVENTS) {
     expect(active).toMatchObject({ phase: 'active', bandVisible: true, label: event.active });
     expect(active.art?.startsWith(event.art)).toBe(true);
     // Only the art standing in front of the lane needs the lane's edges over it.
-    expect(active.laneEdge).toBe(event.arena !== 'station');
+    expect(active.laneEdge).toBe(event.arena !== 'station' && event.arena !== 'sokeritehdas');
     expect(active.cueCounts[event.cues[0]]).toBe(1);
     expect(active.cueCounts[event.cues[1]]).toBe(1);
     await shot(page, `${event.arena}-active`);
