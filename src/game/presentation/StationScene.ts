@@ -1759,6 +1759,7 @@ export class StationScene extends Phaser.Scene {
         body: fighterBodyBox({ x, y: y - Math.round(f.z) }, fighterLyingOnFloor(f)),
         bot: this.botSlots.has(f.id),
         own: false,
+        team: !!f.team,
         out: f.health <= 0 || f.koTimer > 0 || !!f.eliminated,
       });
       const typeTag = this.typeTags.get(f.id)!.setVisible(this.state.phase === 'lobby' && isLookId(look));

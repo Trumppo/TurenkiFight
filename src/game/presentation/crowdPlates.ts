@@ -70,11 +70,13 @@ export interface CrowdAlphaInput {
   own: boolean;
   /** Within the restore window after a respawn: shown in full. */
   restoring: boolean;
+  /** A team-mode plate: its team colour and shape are the cue, so it is never faded. */
+  team: boolean;
 }
 
 /** The alpha a plate is heading for. Smoothing is a separate step. */
-export function crowdPlateTargetAlpha({ coverage, bot, own, restoring }: CrowdAlphaInput): number {
-  if (own || restoring) return 1;
+export function crowdPlateTargetAlpha({ coverage, bot, own, restoring, team }: CrowdAlphaInput): number {
+  if (own || restoring || team) return 1;
   const floor = bot ? PLATE_FLOOR_ALPHA.bot : PLATE_FLOOR_ALPHA.human;
   const t = clamp01((clamp01(coverage) - PLATE_FADE_START) / (PLATE_FADE_FULL - PLATE_FADE_START));
   const eased = t * t * (3 - 2 * t);
@@ -94,6 +96,8 @@ export interface CrowdPlateEntry extends CrowdBox {
   bot: boolean;
   /** The online viewer's own fighter. */
   own: boolean;
+  /** Fights for a team in a team mode. */
+  team: boolean;
   /** Knocked out, waiting to respawn, or eliminated. */
   out: boolean;
 }
@@ -135,7 +139,7 @@ export class CrowdPlateFader {
       if (track.wasOut && !entry.out) track.restoreUntil = now + PLATE_RESTORE_MS;
       track.wasOut = entry.out;
       const restoring = now < track.restoreUntil;
-      const target = crowdPlateTargetAlpha({ coverage, bot: entry.bot, own: entry.own, restoring });
+      const target = crowdPlateTargetAlpha({ coverage, bot: entry.bot, own: entry.own, restoring, team: entry.team });
       track.alpha = fresh ? target : easePlateAlpha(track.alpha, target, step, reducedMotion);
       track.reading = { id: entry.id, alpha: track.alpha, coverage, bot: entry.bot, own: entry.own, restoring };
       return track.reading;

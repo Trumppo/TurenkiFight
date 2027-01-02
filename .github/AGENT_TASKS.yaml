@@ -4004,5 +4004,5 @@ tasks:
       - No simulation, protocol, balance or plate-position change; build and focused unit tests pass
       - Before/after comparison PNGs at 1280x720 and 390x844 for 2, 4 and 8 crowded fighters, and an approach frame sequence, are produced on the CI worker for the owner
     out_of_scope: [simulation, protocol, balance, plate-positions, merge, milestone-acceptance]
-    notes: "Owner's idea, 2027-01-02. The owner looks at the comparison material before any merge. Foot rings reuse local commit 7dd5cb2 (GRAPHICS: crowd readability)."
+    notes: "Owner's idea, 2027-01-02. The owner looks at the comparison material before any merge. Team-mode plates stay opaque (their team colour is the cue, and teamMarks.spec.ts measures it): owner to confirm. Foot rings reuse local commit 7dd5cb2 (GRAPHICS: crowd readability)."
     last_updated: "2027-01-02"

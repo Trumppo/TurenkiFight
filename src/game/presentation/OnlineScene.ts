@@ -506,6 +506,7 @@ export class OnlineScene extends Phaser.Scene {
           body: fighterBodyBox({ x, y: y - Math.round(fighter.z) }, fighterLyingOnFloor(fighter)),
           bot: this.controller.botPlayerIds.includes(fighter.id),
           own: fighter.id === this.controller.playerId,
+          team: !!fighter.team,
           out: fighter.health <= 0 || fighter.koTimer > 0 || !!fighter.eliminated,
         });
         const nameTag = this.nameTags.get(fighter.id)!;

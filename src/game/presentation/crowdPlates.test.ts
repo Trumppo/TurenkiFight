@@ -6,7 +6,7 @@ import {
 } from './crowdPlates';
 
 const atAlpha = (coverage: number, bot: boolean) =>
-  crowdPlateTargetAlpha({ coverage, bot, own: false, restoring: false });
+  crowdPlateTargetAlpha({ coverage, bot, own: false, restoring: false, team: false });
 
 describe('crowd plate alpha target', () => {
   it('leaves a plate fully opaque when nothing covers it', () => {
@@ -46,8 +46,14 @@ describe('crowd plate alpha target', () => {
   });
 
   it('keeps the viewer\'s own plate opaque and restored plates opaque, however crowded', () => {
-    expect(crowdPlateTargetAlpha({ coverage: 1, bot: false, own: true, restoring: false })).toBe(1);
-    expect(crowdPlateTargetAlpha({ coverage: 1, bot: true, own: false, restoring: true })).toBe(1);
+    expect(crowdPlateTargetAlpha({ coverage: 1, bot: false, own: true, restoring: false, team: false })).toBe(1);
+    expect(crowdPlateTargetAlpha({ coverage: 1, bot: true, own: false, restoring: true, team: false })).toBe(1);
+  });
+
+  it('never fades a team-mode plate, whose team colour and shape are its cue', () => {
+    for (const bot of [false, true]) {
+      expect(crowdPlateTargetAlpha({ coverage: 1, bot, own: false, restoring: false, team: true })).toBe(1);
+    }
   });
 
   it('treats an invalid coverage as uncovered, and clamps an overfull one', () => {
@@ -123,7 +129,7 @@ describe('crowd plate coverage', () => {
 function entry(id: string, x: number, y: number, extra: Partial<CrowdPlateEntry> = {}): CrowdPlateEntry {
   return {
     id, plate: plateBox(x, y - 64), body: fighterBodyBox({ x, y }, false),
-    bot: false, own: false, out: false, ...extra,
+    bot: false, own: false, team: false, out: false, ...extra,
   };
 }
 
@@ -132,7 +138,7 @@ describe('CrowdPlateFader', () => {
     const fader = new CrowdPlateFader();
     const crowded = [entry('P1', 200, 170), entry('P2', 204, 170)];
     const first = fader.update(0, crowded, false);
-    expect(first[0]!.alpha).toBeCloseTo(crowdPlateTargetAlpha({ coverage: first[0]!.coverage, bot: false, own: false, restoring: false }), 9);
+    expect(first[0]!.alpha).toBeCloseTo(crowdPlateTargetAlpha({ coverage: first[0]!.coverage, bot: false, own: false, restoring: false, team: false }), 9);
     expect(first[0]!.alpha).toBeLessThan(1);
 
     const apart = [entry('P1', 200, 170), entry('P2', 400, 170)];
@@ -175,7 +181,7 @@ describe('CrowdPlateFader', () => {
     const crowded = [entry('P1', 200, 170), entry('P2', 204, 170)];
     fader.update(0, apart, true);
     const reading = fader.update(16, crowded, true)[0]!;
-    expect(reading.alpha).toBeCloseTo(crowdPlateTargetAlpha({ coverage: reading.coverage, bot: false, own: false, restoring: false }), 9);
+    expect(reading.alpha).toBeCloseTo(crowdPlateTargetAlpha({ coverage: reading.coverage, bot: false, own: false, restoring: false, team: false }), 9);
   });
 
   it('keeps the viewer\'s own plate opaque when crowded, while a bot beside it fades', () => {

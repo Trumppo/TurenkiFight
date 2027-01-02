@@ -13,8 +13,8 @@ type Spot = { x: number; y: number };
 
 /** Eight fighters in a tight pile: each plate sits partly under a neighbour's plate. */
 const pile: Spot[] = ids.map((_, index) => ({ x: 300 + (index % 4) * 12, y: 170 + Math.floor(index / 4) * 12 }));
-/** Eight fighters well apart: no plate is covered. */
-const spread: Spot[] = ids.map((_, index) => ({ x: 60 + index * 70, y: 170 }));
+/** Eight fighters well apart, inside the 384 px logical width (positions clamp at its edges): no plate is covered. */
+const spread: Spot[] = ids.map((_, index) => ({ x: 30 + index * 40, y: 170 }));
 
 async function addBots(page: Page): Promise<void> {
   for (const id of ids.slice(1)) await page.locator(`[data-player="${id}"] .hud-slot-action`).click();
@@ -66,7 +66,7 @@ test('a crowded local pile fades every plate toward its floor, bots lower than t
     expect(reading.coverage, `${reading.id} coverage`).toBeGreaterThan(0.2);
     expect(reading.alpha, `${reading.id} alpha`).toBeGreaterThanOrEqual(floor - 1e-6);
     expect(reading.alpha, `${reading.id} faded`).toBeLessThan(0.95);
-    expect(reading.alpha).toBeCloseTo(crowdPlateTargetAlpha({ coverage: reading.coverage, bot: reading.bot, own: false, restoring: false }), 6);
+    expect(reading.alpha).toBeCloseTo(crowdPlateTargetAlpha({ coverage: reading.coverage, bot: reading.bot, own: false, restoring: false, team: false }), 6);
   }
 
   // The number is still drawn: the alpha reaches the label, and every plate stays visible.
@@ -100,7 +100,7 @@ test('under reduced motion a plate takes its new alpha at once, without easing',
   await placeLocal(page, pile);
   for (const reading of await localReadings(page)) {
     expect(reading.alpha, `${reading.id} alpha after one redraw`).toBeCloseTo(
-      crowdPlateTargetAlpha({ coverage: reading.coverage, bot: reading.bot, own: false, restoring: false }), 6);
+      crowdPlateTargetAlpha({ coverage: reading.coverage, bot: reading.bot, own: false, restoring: false, team: false }), 6);
     expect(reading.alpha).toBeLessThan(1);
   }
 });
