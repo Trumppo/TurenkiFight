@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession, type NodeSession } from '../../server/ws/nodeWsClient';
 import type { GameState } from '../../src/game/simulation/types';
-import { coveredTextLines } from './victoryPoseLayout';
+import { coveredTextLines, recordResizeObserverErrors } from './victoryPoseLayout';
 
 /**
  * VICTORY-POSE on the online result card (ONLINE-VICTORY-POSE). The pose is
@@ -184,11 +184,13 @@ test('the pose stays clear of the name when the card is shown again after a resi
     await expect(toggle).toBeVisible({ timeout: 20_000 });
     await toggle.click();
     await expect(page.locator('#online-result')).toHaveClass(/is-stats/);
+    await recordResizeObserverErrors(page);
     await page.setViewportSize({ width: 844, height: 390 });
     await toggle.click();
     await expect(page.locator('#online-result')).not.toHaveClass(/is-stats/);
     await expect(page.locator('#online-result-winner')).toBeVisible();
     await expect.poll(async () => (await readCoverage(page)).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
+    expect(await page.evaluate(() => (window as any).__resizeObserverErrors)).toEqual([]);
   } finally {
     peer.close();
     await context.close();

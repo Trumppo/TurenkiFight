@@ -24,3 +24,18 @@ export async function coveredTextLines(page: Page, cardId: string): Promise<{ co
     return { covered, overflowY: panel.scrollHeight - panel.clientHeight };
   }, cardId);
 }
+
+/**
+ * Collects the "ResizeObserver loop" error events from now on, in
+ * `window.__resizeObserverErrors`. A refit that changes the size it observes
+ * during the observer callback raises them; the refit runs in a frame instead.
+ */
+export async function recordResizeObserverErrors(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const errors: string[] = [];
+    (window as unknown as { __resizeObserverErrors: string[] }).__resizeObserverErrors = errors;
+    window.addEventListener('error', event => {
+      if (/ResizeObserver/.test(event.message)) errors.push(event.message);
+    });
+  });
+}

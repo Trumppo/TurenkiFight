@@ -161,6 +161,10 @@
       </section>
       <section id="lobby-actions" class="lobby-actions menu-panel" aria-label="Local match actions">
         <p id="lobby-summary" class="lobby-summary" aria-live="polite"></p>
+        <div id="game-load" class="game-load" role="status" hidden>
+          <p id="game-load-message">Ladataan…</p>
+          <button id="game-load-retry" type="button" hidden>YRITÄ UUDELLEEN</button>
+        </div>
         <div class="lobby-go">
           <button id="start-match" class="lobby-start" type="button">START MATCH</button>
           <button id="all-bots-match" type="button" aria-label="Start an all-bot match. P1 is bot-driven. Keyboard shortcut O.">ALL BOTS · P1 BOT <kbd>O</kbd></button>
