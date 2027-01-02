@@ -137,8 +137,17 @@ test('local: a crowd fades toward its floors, spread plates stay opaque, and the
       expect(plate.y - 7, `${layout} ${plate.id} top`).toBeGreaterThanOrEqual(HUD_BAND);
       expect(plate.y + 7, `${layout} ${plate.id} bottom`).toBeLessThanOrEqual(LOGICAL.height);
     }
+    // Each plate stays within one row pitch (16 px) of its fighter.
     for (const plate of plates.slice(0, spots.length)) {
-      expect(Math.hypot(plate.x - plate.anchorX, plate.y - plate.anchorY), `${layout} ${plate.id} offset`).toBeLessThanOrEqual(28);
+      expect(Math.hypot(plate.x - plate.anchorX, plate.y - plate.anchorY), `${layout} ${plate.id} offset`).toBeLessThanOrEqual(16);
+    }
+    // The number is drawn at the plate's computed position, not at an older one.
+    const labels = await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').debugPlayerMarkers()) as
+      Array<{ id: string; x: number; y: number }>;
+    for (const plate of plates) {
+      const label = labels.find(entry => entry.id === plate.id)!;
+      expect(label.x, `${layout} ${plate.id} number x`).toBeCloseTo(plate.x, 3);
+      expect(label.y, `${layout} ${plate.id} number y`).toBeCloseTo(plate.y, 3);
     }
   }
 });

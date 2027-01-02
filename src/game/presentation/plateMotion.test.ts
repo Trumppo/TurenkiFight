@@ -112,6 +112,25 @@ function playMatch(seed: number): MatchStats {
   return stats;
 }
 
+describe('hysteresis through the fader', () => {
+  const at = (id: string, x: number, y: number): CrowdPlateEntry => ({
+    id, plate: plateBox(x, y - 64), body: fighterBodyBox({ x, y }, false),
+    bot: true, own: false, team: false, out: false, lying: false,
+  });
+
+  it('a covered plate keeps its side on the next frame after its cover walks away', () => {
+    const fader = new CrowdPlateFader();
+    // P3 stands one row above P1 and P2, which share a spot: P2 is covered and must go to a free spot.
+    const first = fader.update(0, [at('P1', 200, 170), at('P2', 200, 170), at('P3', 200, 155)], false)[1]!;
+    expect(first.x === first.anchorX && first.y === first.anchorY, 'P2 starts displaced').toBe(false);
+    // P3 walks off. P2's spot is free now, but P1 still covers its anchor, so P2 keeps the side it had.
+    // Without the offsets carried between frames, P2 would jump back to the spot above P1.
+    const second = fader.update(16, [at('P1', 200, 170), at('P2', 200, 170), at('P3', 300, 170)], false)[1]!;
+    expect(second.x).toBe(first.x);
+    expect(second.y).toBe(first.y);
+  });
+});
+
 describe('plates of moving fighters (headless bot match)', () => {
   const matches = SEEDS.map(seed => ({ seed, stats: playMatch(seed) }));
   const total = matches.reduce((sum, match) => {
