@@ -2,6 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
 import { openNodeSession, type NodeSession } from '../../server/ws/nodeWsClient';
 import type { GameState } from '../../src/game/simulation/types';
+import { coveredTextLines } from './victoryPoseLayout';
 
 /**
  * VICTORY-POSE on the online result card (ONLINE-VICTORY-POSE). The pose is
@@ -67,29 +68,8 @@ function finishAtTime(server: MatchServerHandle, scores: readonly number[]): voi
   });
 }
 
-/**
- * Every text line in the result card, except the pose itself, must stay clear of
- * the pose's box. Checked in the page on the layout as it is.
- */
-const readCoverage = (page: Page) => page.evaluate(() => {
-  const card = document.getElementById('online-result')!;
-  const pose = document.getElementById('victory-pose');
-  const poseBox = pose && !pose.hidden ? pose.getBoundingClientRect() : null;
-  const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-  const covered: string[] = [];
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.textContent?.trim()) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    for (const line of Array.from(range.getClientRects())) {
-      if (!poseBox) break;
-      const overlapX = Math.min(line.right, poseBox.right) - Math.max(line.left, poseBox.left);
-      const overlapY = Math.min(line.bottom, poseBox.bottom) - Math.max(line.top, poseBox.top);
-      if (overlapX > 1 && overlapY > 1) covered.push(node.textContent.trim());
-    }
-  }
-  return { covered, overflowY: card.scrollHeight - card.clientHeight };
-});
+/** Every text line in the result card, except the pose itself, must stay clear of the pose's box. */
+const readCoverage = (page: Page) => coveredTextLines(page, 'online-result');
 
 test('the single winner strikes the victory pose on the online result card and holds its last frame', async ({ browser }) => {
   test.setTimeout(60_000);
@@ -184,3 +164,49 @@ for (const viewport of [
     }
   });
 }
+
+const CJK_TWELVE = '一二三四五六七八九十百千';
+
+/**
+ * Refit: the name and the badge are laid out again when the card is shown after
+ * the statistics view, at a new window size (ONLINE-VICTORY-POSE review finding).
+ */
+test('the pose stays clear of the name when the card is shown again after a resize with the stats open', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { server, context, page, peer } = await startMatch(browser, 'WWWWWWWWWWWW', { width: 1280, height: 720 });
+  try {
+    finishAtTime(server, [80, 10]);
+    await expect(page.locator('#online-result-winner')).toHaveText('WWWWWWWWWWWW · P1', { timeout: 10_000 });
+    await expect(page.locator('#victory-pose')).toBeVisible();
+    await expect.poll(async () => (await bridge(page))?.last ?? false, { timeout: SETTLE_TIMEOUT_MS }).toBe(true);
+    const toggle = page.locator('#online-result .stats-toggle');
+    await expect(toggle).toBeVisible({ timeout: 20_000 });
+    await toggle.click();
+    await expect(page.locator('#online-result')).toHaveClass(/is-stats/);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await toggle.click();
+    await expect(page.locator('#online-result')).not.toHaveClass(/is-stats/);
+    await expect(page.locator('#online-result-winner')).toBeVisible();
+    await expect.poll(async () => (await readCoverage(page)).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
+  } finally {
+    peer.close();
+    await context.close();
+    await server.close();
+  }
+});
+
+test('a 12-character CJK winner at 844x390 is not covered by the pose', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const { server, context, page, peer } = await startMatch(browser, CJK_TWELVE, { width: 844, height: 390 });
+  try {
+    finishAtTime(server, [80, 10]);
+    await expect(page.locator('#online-result-winner')).toHaveText(${CJK_TWELVE} · P1, { timeout: 10_000 });
+    await expect(page.locator('#victory-pose')).toBeVisible();
+    await expect.poll(async () => (await bridge(page))?.last ?? false, { timeout: SETTLE_TIMEOUT_MS }).toBe(true);
+    await expect.poll(async () => (await readCoverage(page)).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
+  } finally {
+    peer.close();
+    await context.close();
+    await server.close();
+  }
+});
