@@ -3866,6 +3866,7 @@ tasks:
     assigned_role: gameplay
     session_id: gameplay-bot-item-drop
     status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/330
     priority: P2
     branch: logic/drop-held-on-ko
     specification: docs/BOT_STRESS_2027-01-01.md
