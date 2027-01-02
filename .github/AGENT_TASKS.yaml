@@ -3751,6 +3751,28 @@ tasks:
     out_of_scope: [simulation, protocol, online-result-card, new-art, audio, series-rules]
     notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the victory pose on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before. Branch is null because MATCH-INTRO owns graphics/match-intro-victory-pose (one task per branch for check_agent_pr); the PR is the same."
     last_updated: "2027-01-01"
+  - id: ONLINE-VICTORY-POSE
+    title: "Victory pose on the online result card - the same rules as the local card"
+    assigned_role: graphics
+    session_id: graphics-online-victory-pose
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/331
+    priority: P2
+    branch: graphics/online-victory-pose
+    specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
+    depends_on: [VICTORY-POSE]
+    scope: [src/online.ts, src/game/presentation/OnlineScene.ts, src/game/presentation/victoryPose.ts, src/style.css, tests/browser/online-victory-pose.spec.ts, tests/browser/victory-celebration.spec.ts, tests/browser/victoryPoseLayout.ts, tests/browser/match-series.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The winner of a decided online match strikes the same pose as the local card, from the winner's own costume frames, ending on a held final frame
+      - No pose on a draw or a wave the enemies win, as locally; the pose takes the series portrait's place on the deciding match only
+      - Skipping the reveal (key or pointer) shows the final frame at once; reduced motion shows one frame and starts no timer
+      - The pose never covers result text at 320x568, 390x844, 640x360, 844x390 and 1280x720, also with a 12-letter name
+      - After a resize with the statistics open, the card shown again has its name refitted, on the online and the local card (1280x720 to 844x390; 640x360 to 1280x720)
+      - A 12-character CJK winner at 844x390 is not covered by the pose, online (the badge takes its own line above the name when the name still reaches it at its smallest size)
+      - No change to the wire protocol, the result payload or the simulation; npm run build, vitest on victoryPose.test.ts and the browser specs pass on the CI worker
+    out_of_scope: [simulation, protocol, local-result-card, new-art, audio, series-rules, merge]
+    notes: "Requested 2027-01-01 by the owner, who approved the look of the victory pose on the same day (look only; not milestone acceptance). Branch graphics/online-victory-pose is its own; VICTORY-POSE (PR #321) stays as merged. Review fix 2027-01-02: refit after the stats view (ResizeObserver) and the CJK stacking; the new tests were first run on the worker against the old code and failed there (online refit, online CJK, local refit), then passed with the fix. Worker runs on the final commits: online-victory-pose and victory-celebration 29/29, online-results and the series tests 9/9 (the listed -g subset)."
+    last_updated: "2027-01-02"
   - id: LOAD-TIME
     title: "First load - the title screen no longer waits for the game bundle"
     assigned_role: coder

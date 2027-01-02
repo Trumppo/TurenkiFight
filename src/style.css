@@ -860,7 +860,7 @@ body.practice-active #game { width: min(100%, max(480px, calc((100dvh - 250px) *
 .stats-awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin: 3px 0 0; padding: 0; list-style: none; color: #fff1c9; font-size: 14px; line-height: 16px; }
 .stats-awards strong { color: #ffd45e; }
 .victory-reveal.is-stats { top: 50%; width: min(96%, 760px); max-height: calc(100% - 8px); gap: 3px; padding: 4px 6px; }
-.victory-reveal.is-stats > :not(.match-stats, .stats-toggle), .online-result.is-stats > :is(.online-result-winner, .online-result-reason, .online-result-ties, .online-result-podium, .online-result-rest, .online-result-kicker, .online-result-next, .victory-series, .series-champion) { display: none; }
+.victory-reveal.is-stats > :not(.match-stats, .stats-toggle), .online-result.is-stats > :is(.online-result-winner, .online-result-reason, .online-result-ties, .online-result-podium, .online-result-rest, .online-result-kicker, .online-result-next, .victory-series, .series-champion, .victory-pose) { display: none; }
 @media (max-width: 600px) {
   .match-stats table { font-size: 10px; }
   .match-stats th, .match-stats td { padding: 0 1px; }
@@ -938,6 +938,8 @@ body.tournament-bracket .lobby-persona { display: none !important; }
 @media (max-width: 600px) {
   .victory-pose { position: static; align-self: center; height: clamp(36px, 10vh, 56px); max-width: 100%; }
 }
+/* A name too long for the corner, even at its smallest size: the badge takes its own line above it (fitTitle). */
+.victory-pose[data-stacked] { position: static; align-self: center; flex: none; max-width: 100%; }
 /* Match intro (MATCH-INTRO): the fighters of the opening countdown, over the top of the arena. Never takes a pointer. */
 .intro-card {
   position: absolute;

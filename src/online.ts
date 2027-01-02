@@ -8,8 +8,9 @@ import { clearResumeHint, loadResumeHint, saveResumeHint } from './game/networki
 import { defaultServerUrl, isPageHostServer, resolveServerUrl, sessionScheme } from './game/networking/wsEndpoint';
 import { isRejoinToken, type RoomConfiguration } from './game/session/sessionEnvelope';
 import { matchOptionsSetup, type BotDifficulty } from './game/simulation/matchOptions';
-import type { SeriesLength } from './game/simulation/series';
+import { matchWinnerSide, type SeriesLength } from './game/simulation/series';
 import { seriesKicker, seriesResultText } from './game/presentation/seriesText';
+import { VICTORY_POSE_STEP_MS, VictoryPoseView, victoryPoseWinner } from './game/presentation/victoryPose';
 import { OnlineScene } from './game/presentation/OnlineScene';
 import { createNetOverlay } from './game/presentation/netOverlay';
 import type { GameState } from './game/simulation/types';
@@ -428,6 +429,9 @@ function clearResultRows(): void {
 function hideResultCard(): void {
   if (!resultCard.hidden) {
     resultCard.hidden = true;
+    stopVictoryPose();
+    victoryPose?.hide();
+    victoryPoseShown = false;
     clearResultRows();
     setText(resultWinner, '');
     setText(resultReason, '');
@@ -443,16 +447,34 @@ function hideResultCard(): void {
 /** The same flourish as on the local result card, once per finished match. */
 let revealedResult = '';
 let revealTimer: number | undefined;
+/** The victory pose of the finished match (VICTORY-POSE), as on the local card. */
+let victoryPose: VictoryPoseView | undefined;
+let victoryPoseTimer: number | undefined;
+/** Whether the pose replaces the series portrait on this card. */
+let victoryPoseShown = false;
+function stopVictoryPose(): void {
+  window.clearInterval(victoryPoseTimer);
+  victoryPoseTimer = undefined;
+}
+/** Skipping the reveal, or its end, shows the final pose at once. */
+function finishVictoryPose(): void {
+  if (victoryPoseTimer === undefined) return;
+  stopVictoryPose();
+  victoryPose?.showLast();
+}
 function finishReveal(): void {
   window.clearTimeout(revealTimer);
   resultCard.classList.remove('is-revealing');
+  finishVictoryPose();
 }
-function reveal(key: string): void {
+function reveal(key: string, startPose: () => void): void {
   if (key === revealedResult) return;
   revealedResult = key;
   // On a short screen the card may lie below the fold.
   requestAnimationFrame(() => resultCard.scrollIntoView({ block: 'nearest' }));
   finishReveal();
+  // Before the reduced-motion return: that case still shows the final pose, with no timer.
+  startPose();
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   void resultCard.offsetWidth; // Restart the animation.
   resultCard.classList.add('is-revealing');
@@ -465,6 +487,37 @@ document.addEventListener('click', finishReveal);
 const resultStats = new StatsPanel(resultCard, document.getElementById('online-rematch-status'),
   resultCard.querySelector('.online-result-actions'));
 const playerColorCss = (id: string): string => `#${playerColor(id).toString(16).padStart(6, '0')}`;
+
+/**
+ * The winner of a decided match strikes the victory pose, in place of the series
+ * portrait. The same rules as the local card: no pose on a draw or a wave the
+ * enemies win, and reduced motion shows the final pose only. Presentation only;
+ * the winner comes from the server's result.
+ */
+function presentVictoryPose(result: NonNullable<OnlineMatchController['matchResult']>, mode: NonNullable<GameState['mode']>): void {
+  stopVictoryPose();
+  victoryPoseShown = false;
+  const top = result.ranking.filter(entry => entry.rank === 1).map(entry => entry.id);
+  const side = matchWinnerSide(mode, result.reason, result.winner);
+  const winner = victoryPoseWinner({ draw: result.winner === null, winners: top }, side);
+  const look = winner === null ? null : (controller.resultIdentities.get(winner)?.look ?? winner);
+  const frames = look !== null && isLookId(look) ? onlineScene.victoryPoseUrls(look) : [];
+  victoryPose ??= new VictoryPoseView(resultCard, resultWinner);
+  if (frames.length === 0) {
+    victoryPose.hide();
+    return;
+  }
+  victoryPoseShown = true;
+  victoryPose.show(frames);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || frames.length < 2) {
+    victoryPose.showLast();
+    return;
+  }
+  victoryPoseTimer = window.setInterval(() => {
+    victoryPose?.advance();
+    if (victoryPose?.isLast) stopVictoryPose();
+  }, VICTORY_POSE_STEP_MS);
+}
 
 /** Displays only server-authored match-end fields. No ranking is reconstructed here. */
 function updateResultCard(): void {
@@ -517,7 +570,7 @@ function updateResultCard(): void {
 
   const mode = controller.latestState()?.mode ?? 'score-brawl';
   const cardKey = JSON.stringify({ result, mode, rematchWaiting, rematchRefusal, series, identities: [...controller.resultIdentities] });
-  if (result) reveal(JSON.stringify([controller.matchStart?.matchId ?? null, result]));
+  if (result) reveal(JSON.stringify([controller.matchStart?.matchId ?? null, result]), () => presentVictoryPose(result, mode));
   resultStats.update(controller.matchStats, playerLabel, playerColorCss);
   if (renderedResultKey === cardKey) return;
   renderedResultKey = cardKey;
@@ -582,7 +635,8 @@ function presentSeries(series: NonNullable<OnlineMatchController['series']>): vo
   const look = controller.resultIdentities.get(winner)?.look ?? winner;
   if (!isLookId(look)) return;
   resultChampion.src = onlineScene.portraitUrl(look);
-  resultChampion.hidden = false;
+  // The pose takes the portrait's place on the deciding match.
+  resultChampion.hidden = victoryPoseShown;
 }
 
 lobbyButton.addEventListener('click', () => {
@@ -1075,6 +1129,10 @@ if (import.meta.env.DEV && !agentName) {
       };
     },
     resultPayload() { return controller.matchResult; },
+    victoryPoseState(): { frames: number; last: boolean; running: boolean } | null {
+      if (!victoryPose) return null;
+      return { frames: victoryPose.frameCount, last: victoryPose.isLast, running: victoryPoseTimer !== undefined };
+    },
     renderedFighters(): Array<{ id: string; x: number; y: number; pose: string; alpha: number }> {
       const scene = game.scene.getScene('OnlineScene') as OnlineScene | null;
       return (scene?.debugFighters() ?? []).map(fighter => ({
