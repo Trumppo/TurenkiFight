@@ -82,7 +82,7 @@ test('the pose stays clear of the name when the card is shown again after a resi
   await page.setViewportSize({ width: 1280, height: 720 });
   await toggle.click();
   await expect(page.locator('#victory-reveal')).not.toHaveClass(/is-stats/);
-  await expect(page.locator('#victory-title')).toHaveText('P1');
+  await expect(page.locator('#victory-title')).toHaveText('WWWWWWWWWWWW \u00b7 P1');
   await expect.poll(async () => (await coveredTextLines(page, 'victory-reveal')).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
 });
 
