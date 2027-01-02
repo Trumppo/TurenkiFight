@@ -3802,15 +3802,16 @@ tasks:
     branch: logic/loading-feedback
     specification: docs/ARCHITECTURE.md
     depends_on: [LOAD-TIME]
-    scope: [src/main.ts, index.html, src/style.css, tests/browser/loading-feedback.spec.ts, .github/AGENT_TASKS.yaml]
+    scope: [src/main.ts, index.html, src/style.css, src/game/presentation/victoryPose.ts, tests/browser/loading-feedback.spec.ts, tests/browser/victoryPoseLayout.ts, tests/browser/victory-celebration.spec.ts, tests/browser/online-victory-pose.spec.ts, .github/AGENT_TASKS.yaml]
     acceptance:
-      - "While the game chunk loads after LOCAL is chosen, the lobby shows Ladataan… and START MATCH is disabled"
-      - "A failed load shows an error with a retry button instead of a silent reload or a hang; START MATCH stays disabled"
-      - "The retry reloads the page and enters the local lobby again, because a failed module stays failed for the page's life"
-      - "The browser spec delays the chunk (loading state) and aborts it (error, then retry works) on the CI worker"
+      - "While the game chunk loads after LOCAL is chosen, the lobby shows Ladataan… and START MATCH, ALL BOTS, PRACTICE, campaign and tournament are disabled"
+      - "A failed load shows an error with a retry button, focused, instead of a silent reload or a hang; the match buttons stay disabled"
+      - "On a gamepad, A or Start on the error view takes the retry; the retry reloads the page and enters the local lobby again, because a failed module stays failed for the page's life"
+      - "The browser spec delays the chunk (loading state), aborts it (error, then retry works) and retries with a virtual pad, on the CI worker"
+      - "The victory pose refit runs in an animation frame, and the refit specs record no ResizeObserver loop error"
       - "npm run build passes; no simulation or protocol change"
     out_of_scope: [simulation, protocol, online-page, new-copy-review, merge]
-    notes: "The retry reloads the page on purpose: the HTML module map keeps a failed module for the page's life (the fetch spec), so an in-page retry would fail again without a network request. The retry is an explicit click, not the silent reload this replaces. Copy is Finnish for the status and error, as the task asked; the HUD labels stay in English."
+    notes: "The retry reloads the page on purpose: the HTML module map keeps a failed module for the page's life (the fetch spec), so an in-page retry would fail again without a network request. The retry is an explicit click, not the silent reload this replaces. Copy is Finnish for the status and error, as the task asked; the HUD labels stay in English. The victory pose refit change (frame, not observer callback) is a follow-up from ONLINE-VICTORY-POSE review, carried on this branch at the owner's request."
     last_updated: "2027-01-02"
   - id: DOCS-STATUS-2027-01
     title: Bring the status documents up to 2027-01-01

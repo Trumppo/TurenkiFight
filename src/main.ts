@@ -62,25 +62,41 @@ window.addEventListener('load', () => {
 }, { once: true });
 
 const RETRY_LOCAL_KEY = 'turenki-retry-local';
-const startButton = document.getElementById('start-match') as HTMLButtonElement | null;
 const loadStatus = document.getElementById('game-load');
 const loadMessage = document.getElementById('game-load-message');
 const loadRetry = document.getElementById('game-load-retry') as HTMLButtonElement | null;
+/**
+ * Every lobby button that starts a match. None works before the game is loaded.
+ * The station scene owns the disabled state of START MATCH and ALL BOTS from its
+ * first frame; the others it never disables, so they are enabled again here.
+ */
+const MATCH_BUTTON_IDS = ['start-match', 'all-bots-match', 'practice-match', 'campaign-match', 'tournament-match'];
+const matchButtons = MATCH_BUTTON_IDS
+  .map(id => document.getElementById(id) as HTMLButtonElement | null)
+  .filter((button): button is HTMLButtonElement => button !== null);
+const sceneOwnedButtons = new Set<string>(['start-match', 'all-bots-match']);
+let gameLoadFailed = false;
 
 /**
- * While the game loads, START MATCH is disabled and the lobby says so. The
- * station scene sets the button again from its first frame (renderDomHud).
+ * While the game loads, the lobby's match buttons are disabled and the lobby says
+ * so. A failed load keeps them disabled and moves focus to the retry.
  */
 function showGameLoad(state: 'loading' | 'failed'): void {
   if (!loadStatus || !loadMessage || !loadRetry) return;
+  gameLoadFailed = state === 'failed';
   loadStatus.hidden = false;
-  if (startButton) startButton.disabled = true;
+  for (const button of matchButtons) button.disabled = true;
   loadMessage.textContent = state === 'loading' ? 'Ladataan…' : 'Pelin lataaminen epäonnistui.';
   loadRetry.hidden = state !== 'failed';
+  if (gameLoadFailed) loadRetry.focus();
 }
 
 function hideGameLoad(): void {
+  gameLoadFailed = false;
   if (loadStatus) loadStatus.hidden = true;
+  for (const button of matchButtons) {
+    if (!sceneOwnedButtons.has(button.id)) button.disabled = false;
+  }
 }
 
 let starting = false;
@@ -159,7 +175,9 @@ document.addEventListener('keydown', event => {
 
 let previousPadButtons = new Map<number, boolean>();
 function pollGamepadActivation(): void {
-  if (entered) return;
+  // The game reads the pad itself once it is running; until then this loop keeps
+  // watching, because a failed load needs A or Start to reach its retry.
+  if (game) return;
   const current = new Map<number, boolean>();
   let edge = -1;
   for (const pad of navigator.getGamepads?.() ?? []) {
@@ -170,14 +188,19 @@ function pollGamepadActivation(): void {
     });
   }
   previousPadButtons = current;
-  if (edge === 12 || edge === 14) moveFocus(-1);
-  else if (edge === 13 || edge === 15) moveFocus(1);
-  else if (edge === 1 && !onlineMenu.hidden) showMenu(false);
-  else if (edge === 0 || edge === 9) {
-    const choices = items();
-    (choices.find(choice => choice === document.activeElement) ?? choices[0])?.click();
+  if (gameLoadFailed) {
+    // The error view has one action: its retry, on A or Start.
+    if (edge === 0 || edge === 9) loadRetry?.click();
+  } else if (!entered) {
+    if (edge === 12 || edge === 14) moveFocus(-1);
+    else if (edge === 13 || edge === 15) moveFocus(1);
+    else if (edge === 1 && !onlineMenu.hidden) showMenu(false);
+    else if (edge === 0 || edge === 9) {
+      const choices = items();
+      (choices.find(choice => choice === document.activeElement) ?? choices[0])?.click();
+    }
   }
-  if (!entered) requestAnimationFrame(pollGamepadActivation);
+  requestAnimationFrame(pollGamepadActivation);
 }
 requestAnimationFrame(pollGamepadActivation);
 
