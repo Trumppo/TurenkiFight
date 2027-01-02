@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createState } from '../../src/game/simulation/step';
 import { crowdPlateTargetAlpha, PLATE_FLOOR_ALPHA } from '../../src/game/presentation/crowdPlates';
+import { PLATE_HUD_BAND, platesClear } from '../../src/game/presentation/plateSeparation';
+import { VIEWPORT } from '../../src/game/presentation/viewport';
 import { enterLocalGame } from './titleFlow';
 
 /**
  * CROWD-READABILITY: numberplates fade as other plates and bodies cover them,
- * never below their floor, and the fade is presentation only.
+ * never below their floor, and are moved apart so no two numbers overlap.
+ * The fade and the separation are presentation only.
  */
 
 const ids = Array.from({ length: 8 }, (_, index) => `P${index + 1}`);
@@ -15,6 +18,15 @@ type Spot = { x: number; y: number };
 const pile: Spot[] = ids.map((_, index) => ({ x: 300 + (index % 4) * 12, y: 170 + Math.floor(index / 4) * 12 }));
 /** Eight fighters well apart, inside the 384 px logical width (positions clamp at its edges): no plate is covered. */
 const spread: Spot[] = ids.map((_, index) => ({ x: 30 + index * 40, y: 170 }));
+
+/** The smaller crowds of the separation unit tests. The rest of the eight stand far off, where their plates cannot reach. */
+const separationLayouts: Record<string, Spot[]> = {
+  crowd2: [{ x: 300, y: 170 }, { x: 282, y: 170 }],
+  crowd4: [{ x: 300, y: 170 }, { x: 276, y: 170 }, { x: 288, y: 158 }, { x: 270, y: 158 }],
+  crowd8: pile,
+};
+const farSpot = (index: number): Spot => ({ x: 20 + index * 40, y: 200 });
+const padToEight = (spots: Spot[]): Spot[] => [...spots, ...ids.slice(spots.length).map((_, index) => farSpot(index))];
 
 async function addBots(page: Page): Promise<void> {
   for (const id of ids.slice(1)) await page.locator(`[data-player="${id}"] .hud-slot-action`).click();
@@ -35,17 +47,25 @@ async function placeLocal(page: Page, spots: Spot[]): Promise<void> {
   }, spots);
 }
 
-/** Redraws until every plate's alpha stops moving: the fade eases on the game clock. */
+/** Redraws until every plate's alpha and position stop moving: both ease on the game clock. */
 async function settleLocal(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => {
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
     scene.drawFighters();
-    const alphas: number[] = scene.debugCrowdPlates().map((reading: { alpha: number }) => reading.alpha);
-    const previous = (window as any).__plateAlphas as number[] | undefined;
-    (window as any).__plateAlphas = alphas;
-    return previous !== undefined && previous.length === alphas.length && alphas.every((value, index) => value === previous[index]);
+    const state: string[] = scene.debugCrowdPlates().map((reading: { alpha: number; x: number; y: number }) =>
+      `${reading.alpha},${reading.x},${reading.y}`);
+    const previous = (window as any).__plateAlphas as string[] | undefined;
+    (window as any).__plateAlphas = state;
+    return previous !== undefined && previous.length === state.length && state.every((value, index) => value === previous[index]);
   }), { timeout: 10_000 }).toBe(true);
 }
+
+/** Plate centres as the scene draws them, with each plate's anchor (the spot above its fighter). */
+const drawnPlates = (page: Page) => page.evaluate(() => {
+  const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+  return (scene.debugCrowdPlates() as Array<{ id: string; x: number; y: number; anchorX: number; anchorY: number }>)
+    .map(reading => ({ ...reading }));
+});
 
 const localReadings = (page: Page) => page.evaluate(() =>
   (window as any).__turenkiGame.scene.getScene('StationScene').debugCrowdPlates() as
@@ -184,4 +204,66 @@ test('online: the viewer\'s own plate stays opaque and on top while the crowd fa
   expect(depths.own.face).toBeGreaterThan(depths.other.face);
   expect(depths.own.label).toBeGreaterThan(depths.other.label);
   expect(depths.own.name).toBe(1);
+});
+
+/**
+ * Separation: the numberplates never overlap, stay inside the arena and below
+ * the HUD band, and stay close to their fighters. Run at desktop and phone sizes.
+ */
+for (const [name, viewport] of Object.entries({ desktop: { width: 1280, height: 720 }, phone: { width: 390, height: 844 } })) {
+  test.describe(`separation at the ${name} viewport`, () => {
+    test.use({ viewport });
+
+    for (const [layout, spots] of Object.entries(separationLayouts)) {
+      test(`${layout}: no two numberplates overlap, all inside the arena below the HUD`, async ({ page }) => {
+        await enterLocalGame(page, '/');
+        await expect(page.locator('#game canvas')).toBeVisible();
+        await addBots(page);
+        await placeLocal(page, padToEight(spots));
+        await settleLocal(page);
+
+        const plates = await drawnPlates(page);
+        expect(plates).toHaveLength(8);
+        for (let i = 0; i < plates.length; i++) {
+          for (let j = i + 1; j < plates.length; j++) {
+            expect(platesClear(plates[i]!, plates[j]!), `${plates[i]!.id} and ${plates[j]!.id} overlap`).toBe(true);
+          }
+        }
+        const half = { w: 9, h: 7 };
+        for (const plate of plates) {
+          expect(plate.x - half.w, `${plate.id} left edge`).toBeGreaterThanOrEqual(0);
+          expect(plate.x + half.w, `${plate.id} right edge`).toBeLessThanOrEqual(VIEWPORT.logicalWidth);
+          expect(plate.y - half.h, `${plate.id} top edge`).toBeGreaterThanOrEqual(PLATE_HUD_BAND);
+          expect(plate.y + half.h, `${plate.id} bottom edge`).toBeLessThanOrEqual(VIEWPORT.logicalHeight);
+        }
+        // The plates of the crowd stay tied to their fighters: a row pitch at most.
+        for (const plate of plates.slice(0, spots.length)) {
+          expect(Math.hypot(plate.x - plate.anchorX, plate.y - plate.anchorY), `${plate.id} offset from its fighter`).toBeLessThanOrEqual(16);
+        }
+      });
+    }
+  });
+}
+
+test('separated plates: the label is drawn where its plate is, and a human plate sits above bot plates', async ({ page }) => {
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+  await addBots(page);
+  await placeLocal(page, pile);
+  await settleLocal(page);
+
+  const plates = await drawnPlates(page);
+  const markers = await page.evaluate(() => (window as any).__turenkiGame.scene.getScene('StationScene').debugPlayerMarkers()) as
+    Array<{ id: string; x: number; y: number }>;
+  for (const plate of plates) {
+    const marker = markers.find(entry => entry.id === plate.id)!;
+    expect(marker.x, `${plate.id} label x`).toBeCloseTo(plate.x, 3);
+    expect(marker.y, `${plate.id} label y`).toBeCloseTo(plate.y, 3);
+  }
+  const depths = await page.evaluate(() => {
+    const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
+    const marker = (id: string) => scene.fighterMarkers.get(id);
+    return { human: marker('P1').face.depth, bot: marker('P2').face.depth };
+  });
+  expect(depths.human).toBeGreaterThan(depths.bot);
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fighterMarkerOffset } from './fighterMarker';
 import {
-  CrowdPlateFader, crowdPlateTargetAlpha, type CrowdPlateEntry, easePlateAlpha, fighterBodyBox, overlapArea,
+  CrowdPlateFader, crowdPlateTargetAlpha, type CrowdPlateEntry, easeTowards, fighterBodyBox, overlapArea,
   PLATE_EASE_MS, PLATE_FADE_START, PLATE_FLOOR_ALPHA, PLATE_RESTORE_MS, plateBox, plateCoverage,
 } from './crowdPlates';
 
@@ -65,22 +65,22 @@ describe('crowd plate alpha target', () => {
 
 describe('crowd plate smoothing', () => {
   it('eases toward the target over time instead of jumping', () => {
-    const once = easePlateAlpha(1, 0.6, PLATE_EASE_MS, false);
+    const once = easeTowards(1, 0.6, PLATE_EASE_MS, false);
     expect(once).toBeGreaterThan(0.6);
     expect(once).toBeLessThan(1);
-    expect(easePlateAlpha(once, 0.6, PLATE_EASE_MS, false)).toBeLessThan(once);
+    expect(easeTowards(once, 0.6, PLATE_EASE_MS, false)).toBeLessThan(once);
   });
 
   it('does not move on a zero-length frame and converges on the target', () => {
-    expect(easePlateAlpha(0.8, 0.5, 0, false)).toBe(0.8);
+    expect(easeTowards(0.8, 0.5, 0, false)).toBe(0.8);
     let value = 1;
-    for (let frame = 0; frame < 200; frame++) value = easePlateAlpha(value, 0.5, 50, false);
+    for (let frame = 0; frame < 200; frame++) value = easeTowards(value, 0.5, 50, false);
     expect(value).toBe(0.5);
   });
 
   it('sets the value at once under reduced motion', () => {
-    expect(easePlateAlpha(1, 0.5, 0, true)).toBe(0.5);
-    expect(easePlateAlpha(0.5, 1, 16, true)).toBe(1);
+    expect(easeTowards(1, 0.5, 0, true)).toBe(0.5);
+    expect(easeTowards(0.5, 1, 16, true)).toBe(1);
   });
 });
 
@@ -218,6 +218,27 @@ describe('CrowdPlateFader', () => {
     const later = fader.update(restoreEnds + 1, crowded(false), false)[0]!;
     expect(later.restoring).toBe(false);
     expect(later.alpha).toBeLessThan(1); // the crowd pulls the plate back down
+  });
+
+  it('moves a plate apart from a plate it would overlap, easing there; reduced motion sets it at once', () => {
+    const apart = [entry('P1', 200, 170), entry('P2', 400, 170)];
+    // P2 stands on P1's spot: its plate must move a row up (P2 sits at anchor y 106, P1 too).
+    const stacked = [entry('P1', 200, 170), entry('P2', 200, 170)];
+
+    const eased = new CrowdPlateFader();
+    eased.update(0, apart, false);
+    const first = eased.update(16, stacked, false)[1]!;
+    expect(first.anchorY).toBe(106);
+    expect(first.y).toBeLessThan(106);
+    expect(first.y).toBeGreaterThan(91);
+    let last = first;
+    for (let frame = 2; frame < 120; frame++) last = eased.update(frame * 50, stacked, false)[1]!;
+    expect(last.y).toBe(91);
+    expect(last.x).toBe(200);
+
+    const sharp = new CrowdPlateFader();
+    sharp.update(0, apart, true);
+    expect(sharp.update(16, stacked, true)[1]!.y).toBe(91);
   });
 
   it('forgets plates that leave the match', () => {

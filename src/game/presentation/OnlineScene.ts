@@ -28,9 +28,7 @@ import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePrese
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
-import {
-  createFighterMarker, FIGHTER_PLATE_DEPTH, fighterMarkerDiagnostics, OWN_FIGHTER_PLATE_DEPTH, type FighterMarker,
-} from './fighterMarker';
+import { createFighterMarker, fighterMarkerDiagnostics, fighterPlateDepth, type FighterMarker } from './fighterMarker';
 import { fighterLyingOnFloor, TeamFieldMarks } from './teamMarker';
 import { CrowdPlateFader, fighterBodyBox, plateBox, type CrowdPlateEntry, type CrowdPlateReading } from './crowdPlates';
 import { CombatFeedbackState } from './combatFeedback';
@@ -381,14 +379,22 @@ export class OnlineScene extends Phaser.Scene {
   private applyCrowdPlates(entries: CrowdPlateEntry[], reducedMotion: boolean): void {
     for (const reading of this.crowdPlates.update(this.game.loop.now, entries, reducedMotion)) {
       const marker = this.fighterMarkers.get(reading.id);
-      const depth = reading.own ? OWN_FIGHTER_PLATE_DEPTH : FIGHTER_PLATE_DEPTH;
       if (marker) {
-        marker.face.setAlpha(reading.alpha);
-        marker.label.setAlpha(reading.alpha);
+        marker.face.setPosition(reading.x, reading.y).setAlpha(reading.alpha);
+        marker.label.setPosition(reading.x, reading.y).setAlpha(reading.alpha);
+        const depth = fighterPlateDepth(reading);
         if (marker.face.depth !== depth.face) marker.face.setDepth(depth.face);
         if (marker.label.depth !== depth.label) marker.label.setDepth(depth.label);
       }
-      this.nameTags.get(reading.id)?.setAlpha(reading.alpha);
+      const nameTag = this.nameTags.get(reading.id);
+      if (nameTag) {
+        // Above its own plate, kept inside the arena at its edges.
+        const half = nameTag.width / 2;
+        nameTag.setPosition(
+          Math.round(Math.min(VIEWPORT.logicalWidth - half, Math.max(half, reading.x))),
+          Math.max(8, reading.y - 14));
+        nameTag.setAlpha(reading.alpha);
+      }
     }
   }
 
@@ -496,9 +502,8 @@ export class OnlineScene extends Phaser.Scene {
           .setFlipX(drawn.facing < 0)
           .setDepth(y);
         const markerPosition = localFighterMarkerPosition(fighter, look, sheetKoAnchor(this, look));
+        // Where the plate is drawn is decided once every fighter is known: applyCrowdPlates.
         const marker = this.fighterMarkers.get(fighter.id)!;
-        marker.face.setPosition(markerPosition.x, markerPosition.y);
-        marker.label.setPosition(markerPosition.x, markerPosition.y);
         this.teamMarks.update(fighter, marker);
         plateEntries.push({
           id: fighter.id,
@@ -512,11 +517,6 @@ export class OnlineScene extends Phaser.Scene {
         const nameTag = this.nameTags.get(fighter.id)!;
         const name = this.controller.botPlayerIds.includes(fighter.id) ? 'BOT' : identity?.name ?? '';
         if (nameTag.text !== name) nameTag.setText(name);
-        // Above the slot tag, kept inside the arena at its edges.
-        const half = nameTag.width / 2;
-        nameTag.setPosition(
-          Math.round(Math.min(VIEWPORT.logicalWidth - half, Math.max(half, x))),
-          Math.max(8, markerPosition.y - 14));
         applyLocalFighterTint(sprite, fighter,
           !reducedMotion && (this.hitUntil.get(fighter.id) ?? 0) > state.tick, state.tick);
         this.previous.set(fighter.id, { x: fighter.x, y: fighter.y, z: fighter.z });

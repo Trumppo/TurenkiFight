@@ -53,7 +53,7 @@ import { StatsPanel, STATS_KEY, STATS_PAD_BUTTON } from './statsPanel';
 import { PlaytestPanel, playtestEnabled } from './playtestExport';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
-import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
+import { createFighterMarker, fighterMarkerDiagnostics, fighterPlateDepth, type FighterMarker } from './fighterMarker';
 import { fighterLyingOnFloor, TeamFieldMarks } from './teamMarker';
 import { CrowdPlateFader, fighterBodyBox, plateBox, type CrowdPlateEntry, type CrowdPlateReading } from './crowdPlates';
 import { FootRings } from './fighterFootRing';
@@ -1748,9 +1748,8 @@ export class StationScene extends Phaser.Scene {
       // Keep the slot tag visible in every pose, including KO and respawn.
       // Per-ID offsets fan the tags out when several fighters crowd together.
       const markerPosition = localFighterMarkerPosition(f, f.id, sheetKoAnchor(this, look));
+      // Where the plate is drawn is decided once every fighter is known: applyCrowdPlates.
       const marker = this.fighterMarkers.get(f.id)!;
-      marker.face.setPosition(markerPosition.x, markerPosition.y);
-      marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.teamMarks.update(f, marker);
       this.footRings.update(f);
       plateEntries.push({
@@ -1782,12 +1781,19 @@ export class StationScene extends Phaser.Scene {
     this.renderDomHud();
   }
 
-  /** Fades crowded numberplates. Presentation only: the fader decides the alpha, nothing else. */
+  /**
+   * Places, fades and layers the numberplates. Presentation only: the fader decides
+   * where each plate is drawn and how opaque it is, nothing else.
+   */
   private applyCrowdPlates(entries: CrowdPlateEntry[], reducedMotion: boolean): void {
     for (const reading of this.crowdPlates.update(this.game.loop.now, entries, reducedMotion)) {
       const marker = this.fighterMarkers.get(reading.id);
-      marker?.face.setAlpha(reading.alpha);
-      marker?.label.setAlpha(reading.alpha);
+      if (!marker) continue;
+      marker.face.setPosition(reading.x, reading.y).setAlpha(reading.alpha);
+      marker.label.setPosition(reading.x, reading.y).setAlpha(reading.alpha);
+      const depth = fighterPlateDepth(reading);
+      if (marker.face.depth !== depth.face) marker.face.setDepth(depth.face);
+      if (marker.label.depth !== depth.label) marker.label.setDepth(depth.label);
     }
   }
 

@@ -1,10 +1,11 @@
 import { FIGHTER_PLATE_SIZE } from './fighterMarker';
+import { separatePlates } from './plateSeparation';
 
 /**
  * Crowd readability: a numberplate fades as other plates and other fighters'
- * bodies cover it, so an eight-fighter pile stays legible. Presentation only:
- * no simulation, protocol or balance input. No Phaser import here, so the rules
- * are unit-tested without a scene.
+ * bodies cover it, and is moved apart from the plates it would overlap, so an
+ * eight-fighter pile stays legible. Presentation only: no simulation, protocol or
+ * balance input. No Phaser import here, so the rules are unit-tested without a scene.
  */
 
 /** A box in logical pixels. `x` and `y` are the centre. */
@@ -15,7 +16,7 @@ export const PLATE_FLOOR_ALPHA = { human: 0.6, bot: 0.4 } as const;
 /** Coverage (0..1 of the plate area) where fading begins and where the floor is reached. */
 export const PLATE_FADE_START = 0.2;
 export const PLATE_FADE_FULL = 0.8;
-/** Time constant of the fade, so a plate eases rather than flickers. */
+/** Time constant of the fade and of a plate's move, so a plate eases rather than flickers. */
 export const PLATE_EASE_MS = 120;
 /** A fighter that has just come back from being out is shown fully for this long. */
 export const PLATE_RESTORE_MS = 1500;
@@ -49,7 +50,8 @@ export interface CrowdBox { plate: Rect; body: Rect }
 /**
  * Share (0..1) of fighter `index`'s plate covered by the other plates and the
  * other fighters' bodies. Summed and clamped, so a plate under two neighbours
- * reads more covered than one under a single neighbour.
+ * reads more covered than one under a single neighbour. Measured on the anchors,
+ * so the fade reports how crowded a fighter is even after its plate is moved.
  */
 export function plateCoverage(index: number, boxes: readonly CrowdBox[]): number {
   const plate = boxes[index]!.plate;
@@ -84,7 +86,7 @@ export function crowdPlateTargetAlpha({ coverage, bot, own, restoring, team }: C
 }
 
 /** Moves `current` toward `target` over time. Reduced motion sets the value at once. */
-export function easePlateAlpha(current: number, target: number, elapsedMs: number, reducedMotion: boolean): number {
+export function easeTowards(current: number, target: number, elapsedMs: number, reducedMotion: boolean): number {
   if (reducedMotion) return target;
   const k = 1 - Math.exp(-Math.max(0, elapsedMs) / PLATE_EASE_MS);
   const next = current + (target - current) * k;
@@ -104,19 +106,33 @@ export interface CrowdPlateEntry extends CrowdBox {
 
 export interface CrowdPlateReading {
   id: string;
+  /** Where the plate is drawn now: its anchor, moved apart from the plates it would overlap. */
+  x: number;
+  y: number;
+  /** The anchor: the spot above its fighter's head. */
+  anchorX: number;
+  anchorY: number;
   alpha: number;
   coverage: number;
   bot: boolean;
   own: boolean;
+  team: boolean;
   restoring: boolean;
 }
 
-interface Track { alpha: number; wasOut: boolean; restoreUntil: number; reading: CrowdPlateReading }
+interface Track {
+  x: number;
+  y: number;
+  alpha: number;
+  wasOut: boolean;
+  restoreUntil: number;
+  reading: CrowdPlateReading;
+}
 
 /**
- * Keeps each plate's alpha between frames. A plate seen for the first time
- * starts at its target; later frames ease toward it. Coming back from being
- * out restores the plate for `PLATE_RESTORE_MS`.
+ * Keeps each plate's position and alpha between frames. A plate seen for the
+ * first time starts where it belongs; later frames ease toward the target. Coming
+ * back from being out restores the plate for `PLATE_RESTORE_MS`.
  */
 export class CrowdPlateFader {
   private readonly tracks = new Map<string, Track>();
@@ -128,20 +144,30 @@ export class CrowdPlateFader {
     this.lastNow = now;
     const live = new Set(entries.map(entry => entry.id));
     for (const id of [...this.tracks.keys()]) if (!live.has(id)) this.tracks.delete(id);
+    const placed = separatePlates(entries.map(entry => ({ id: entry.id, x: entry.plate.x, y: entry.plate.y })));
     return entries.map((entry, index) => {
       const coverage = plateCoverage(index, entries);
+      const spot = placed.get(entry.id)!;
       let track = this.tracks.get(entry.id);
       const fresh = track === undefined;
       if (!track) {
-        track = { alpha: 1, wasOut: entry.out, restoreUntil: -Infinity, reading: { id: entry.id, alpha: 1, coverage, bot: entry.bot, own: entry.own, restoring: false } };
+        track = {
+          x: spot.x, y: spot.y, alpha: 1, wasOut: entry.out, restoreUntil: -Infinity,
+          reading: this.blankReading(entry, spot, coverage),
+        };
         this.tracks.set(entry.id, track);
       }
       if (track.wasOut && !entry.out) track.restoreUntil = now + PLATE_RESTORE_MS;
       track.wasOut = entry.out;
       const restoring = now < track.restoreUntil;
       const target = crowdPlateTargetAlpha({ coverage, bot: entry.bot, own: entry.own, restoring, team: entry.team });
-      track.alpha = fresh ? target : easePlateAlpha(track.alpha, target, step, reducedMotion);
-      track.reading = { id: entry.id, alpha: track.alpha, coverage, bot: entry.bot, own: entry.own, restoring };
+      track.alpha = fresh ? target : easeTowards(track.alpha, target, step, reducedMotion);
+      track.x = fresh ? spot.x : easeTowards(track.x, spot.x, step, reducedMotion);
+      track.y = fresh ? spot.y : easeTowards(track.y, spot.y, step, reducedMotion);
+      track.reading = {
+        id: entry.id, x: track.x, y: track.y, anchorX: entry.plate.x, anchorY: entry.plate.y,
+        alpha: track.alpha, coverage, bot: entry.bot, own: entry.own, team: entry.team, restoring,
+      };
       return track.reading;
     });
   }
@@ -153,5 +179,12 @@ export class CrowdPlateFader {
   /** Read-only diagnostics for browser checks. */
   diagnostics(): CrowdPlateReading[] {
     return Array.from(this.tracks.values(), track => track.reading);
+  }
+
+  private blankReading(entry: CrowdPlateEntry, spot: { x: number; y: number }, coverage: number): CrowdPlateReading {
+    return {
+      id: entry.id, x: spot.x, y: spot.y, anchorX: entry.plate.x, anchorY: entry.plate.y, alpha: 1, coverage,
+      bot: entry.bot, own: entry.own, team: entry.team, restoring: false,
+    };
   }
 }

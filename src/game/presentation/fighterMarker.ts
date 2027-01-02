@@ -87,7 +87,14 @@ export const TEAM_MARKS = {
 export const FIGHTER_PLATE_SIZE = { width: 18, height: 14 } as const;
 /** Depths of a plate's face and its number. The viewer's own plate sits above the others. */
 export const FIGHTER_PLATE_DEPTH = { face: 999_999, label: 1_000_000 } as const;
+export const HUMAN_FIGHTER_PLATE_DEPTH = { face: 1_000_002, label: 1_000_003 } as const;
 export const OWN_FIGHTER_PLATE_DEPTH = { face: 1_000_010, label: 1_000_011 } as const;
+
+/** Bot plates lowest, human plates above them, the viewer's own plate topmost. */
+export function fighterPlateDepth(plate: { bot: boolean; own: boolean }): { face: number; label: number } {
+  if (plate.own) return OWN_FIGHTER_PLATE_DEPTH;
+  return plate.bot ? FIGHTER_PLATE_DEPTH : HUMAN_FIGHTER_PLATE_DEPTH;
+}
 
 export function paintFighterMarkerFace(
   face: Phaser.GameObjects.Graphics, team?: Team, x = 0, y = 0,
