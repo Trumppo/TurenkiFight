@@ -932,14 +932,14 @@ body.tournament-bracket .lobby-persona { display: none !important; }
 }
 /* Victory pose (VICTORY-POSE): the winner's frames as a badge in the card's top-left corner. It is out of the flow,
    so the card keeps its height in short windows (the visible-arena limit of the results layout). */
-.victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; flex: none; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
+.victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
 .victory-pose[hidden] { display: none; }
 /* Narrow portrait screens: the pose takes its own line above the title, so it never sits over a name. */
 @media (max-width: 600px) {
   .victory-pose { position: static; align-self: center; height: clamp(36px, 10vh, 56px); max-width: 100%; }
 }
 /* A name too long for the corner, even at its smallest size: the badge takes its own line above it (fitTitle). */
-.victory-pose[data-stacked] { position: static; align-self: center; max-width: 100%; }
+.victory-pose[data-stacked] { position: static; align-self: center; flex: none; max-width: 100%; }
 /* Match intro (MATCH-INTRO): the fighters of the opening countdown, over the top of the arena. Never takes a pointer. */
 .intro-card {
   position: absolute;
