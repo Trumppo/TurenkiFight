@@ -22,7 +22,8 @@ In an eight-fighter pile the floating numberplates (P1 to P8) sit on top of each
 
 Plates that would overlap are moved apart (`plateSeparation.ts`, pure, unit-tested):
 
-- Plates are placed one at a time in slot order (P1 first, whatever order they arrive in). Each takes the nearest whole-pixel spot, searched within 28 px of its anchor, that is clear of the plates already placed and inside the field. A denser crowd falls back to the nearest clear spot in the whole field.
+- A lying plate (its fighter knocked down, KO, eliminated or out) is placed first and keeps its anchor whenever that spot is clear. Standing plates move around it. When a fighter goes down its plate eases to its new place on the game clock, so it does not jump.
+- Standing plates are placed one at a time in slot order (P1 first, whatever order they arrive in). Each takes the nearest whole-pixel spot, searched within 28 px of its anchor, that is clear of the plates already placed and inside the field. A denser crowd falls back to the nearest clear spot in the whole field.
 - The field is the canvas (384x216 logical) below the 35 px HUD band, with a 1 px margin. A plate needs a 1 px gap to its neighbours.
 - Stable: a fighter's plate moves in whole-pixel steps, and a plate that is already clear stays on its anchor. The fixed slot order means plates do not swap sides as fighters pass.
 - The fade is still measured on the anchors (where each fighter's plate belongs), so it reports crowding even after a plate has moved.
@@ -45,3 +46,4 @@ Both the local scene (`StationScene`) and the online scene (`OnlineScene`) use t
 - The eight-plate pile from the comparison: before, P1 to P4 are hidden under P5 to P8; with separation all eight are legible in two rows (P5 to P8 above P1 to P4).
 - The browser spec cannot import `viewport.ts` or `plateSeparation.ts` (the browser runner has no Vite environment), so it mirrors the constants it needs.
 - Known limitation: no browser test of team-mode separation with two crowded teams; the team numberplate tests check colour only.
+- `onlineFighterArt.spec.ts` pins a KO plate to its sheet anchor. The anchor still holds under separation, because the KO plate is a priority plate. The assertion now waits for the plate to settle (it eases on the game clock) before checking the same equality.
