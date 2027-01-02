@@ -220,25 +220,31 @@ describe('CrowdPlateFader', () => {
     expect(later.alpha).toBeLessThan(1); // the crowd pulls the plate back down
   });
 
-  it('moves a plate apart from a plate it would overlap, easing there; reduced motion sets it at once', () => {
+  it('moves a plate apart at once, with no position easing, and keeps it there frame to frame', () => {
     const apart = [entry('P1', 200, 170), entry('P2', 400, 170)];
-    // P2 stands on P1's spot: its plate must move a row up (P2 sits at anchor y 106, P1 too).
+    // P2 stands on P1's spot: its plate moves a row up (P2's anchor is y 106, P1's too).
     const stacked = [entry('P1', 200, 170), entry('P2', 200, 170)];
 
-    const eased = new CrowdPlateFader();
-    eased.update(0, apart, false);
-    const first = eased.update(16, stacked, false)[1]!;
-    expect(first.anchorY).toBe(106);
-    expect(first.y).toBeLessThan(106);
-    expect(first.y).toBeGreaterThan(91);
-    let last = first;
-    for (let frame = 2; frame < 120; frame++) last = eased.update(frame * 50, stacked, false)[1]!;
-    expect(last.y).toBe(91);
-    expect(last.x).toBe(200);
+    const fader = new CrowdPlateFader();
+    fader.update(0, apart, false);
+    const moved = fader.update(16, stacked, false)[1]!;
+    expect(moved.anchorY).toBe(106);
+    expect(moved.y).toBe(91);
+    expect(moved.x).toBe(200);
+    for (let frame = 2; frame < 20; frame++) {
+      const again = fader.update(frame * 16, stacked, false)[1]!;
+      expect(again.y).toBe(91);
+    }
+  });
 
-    const sharp = new CrowdPlateFader();
-    sharp.update(0, apart, true);
-    expect(sharp.update(16, stacked, true)[1]!.y).toBe(91);
+  it('never trails its anchor: an uncovered plate is drawn on it, even right after a fighter moved', () => {
+    const fader = new CrowdPlateFader();
+    const fromHere = [entry('P1', 200, 170), entry('P2', 400, 170)];
+    const moved = [entry('P1', 240, 170), entry('P2', 400, 170)];
+    fader.update(0, fromHere, false);
+    const reading = fader.update(16, moved, false)[0]!;
+    expect(reading.x).toBe(reading.anchorX);
+    expect(reading.y).toBe(reading.anchorY);
   });
 
   it('forgets plates that leave the match', () => {

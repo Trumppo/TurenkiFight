@@ -114,20 +114,6 @@ const presentCarry = (page: Page, hook: 'local' | 'online', states: GameState[])
         scene.update(performance.now(), 16);
       }
     }
-    // Plates ease to their places on the game clock: read them once they stop moving, not mid-transit.
-    const drawOnce = (): string => {
-      if (hook === 'local') scene.drawFighters();
-      else scene.update(performance.now(), 16);
-      return (scene.debugPlayerMarkers() as Array<{ id: string; x: number; y: number }>)
-        .map(plate => `${plate.id}:${plate.x},${plate.y}`).join('|');
-    };
-    let previous = '';
-    for (let frame = 0; frame < 600; frame++) {
-      const current = drawOnce();
-      if (current === previous) break;
-      previous = current;
-      await new Promise(resolve => requestAnimationFrame(resolve));
-    }
     const marks = scene.debugTeamMarks() as Mark[];
     const plates = scene.debugPlayerMarkers() as Array<{ id: string; visible: boolean; x: number; y: number }>;
     const image = await new Promise<HTMLImageElement>(resolve =>

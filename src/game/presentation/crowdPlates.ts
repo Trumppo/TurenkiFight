@@ -1,5 +1,5 @@
 import { FIGHTER_PLATE_SIZE } from './fighterMarker';
-import { separatePlates } from './plateSeparation';
+import { clampPlatePoint, separatePlates, type PlatePoint } from './plateSeparation';
 
 /**
  * Crowd readability: a numberplate fades as other plates and other fighters'
@@ -123,8 +123,6 @@ export interface CrowdPlateReading {
 }
 
 interface Track {
-  x: number;
-  y: number;
   alpha: number;
   wasOut: boolean;
   restoreUntil: number;
@@ -132,12 +130,16 @@ interface Track {
 }
 
 /**
- * Keeps each plate's position and alpha between frames. A plate seen for the
- * first time starts where it belongs; later frames ease toward the target. Coming
- * back from being out restores the plate for `PLATE_RESTORE_MS`.
+ * Keeps each plate's alpha and its offset from its anchor between frames. Positions
+ * are not eased: a plate is drawn where this frame's separation puts it, so it never
+ * trails its fighter or overlaps another plate. Only the alpha eases. The offset is
+ * remembered, so a plate keeps its side while that spot stays clear (hysteresis).
+ * Coming back from being out restores the plate for `PLATE_RESTORE_MS`.
  */
 export class CrowdPlateFader {
   private readonly tracks = new Map<string, Track>();
+  /** Each plate's offset from its anchor on the last frame: the hysteresis memory. */
+  private readonly offsets = new Map<string, PlatePoint>();
   private lastNow: number | null = null;
 
   /** Updates every listed plate and returns the readings in the same order. */
@@ -145,20 +147,19 @@ export class CrowdPlateFader {
     const step = this.lastNow === null ? 0 : Math.min(MAX_STEP_MS, Math.max(0, now - this.lastNow));
     this.lastNow = now;
     const live = new Set(entries.map(entry => entry.id));
-    for (const id of [...this.tracks.keys()]) if (!live.has(id)) this.tracks.delete(id);
+    for (const id of [...this.tracks.keys()]) if (!live.has(id)) this.forget(id);
     const placed = separatePlates(entries.map(entry => ({
       id: entry.id, x: entry.plate.x, y: entry.plate.y, priority: entry.lying || entry.out,
-    })));
+    })), this.offsets);
     return entries.map((entry, index) => {
       const coverage = plateCoverage(index, entries);
       const spot = placed.get(entry.id)!;
+      const home = clampPlatePoint({ x: entry.plate.x, y: entry.plate.y });
+      this.offsets.set(entry.id, { x: spot.x - home.x, y: spot.y - home.y });
       let track = this.tracks.get(entry.id);
       const fresh = track === undefined;
       if (!track) {
-        track = {
-          x: spot.x, y: spot.y, alpha: 1, wasOut: entry.out, restoreUntil: -Infinity,
-          reading: this.blankReading(entry, spot, coverage),
-        };
+        track = { alpha: 1, wasOut: entry.out, restoreUntil: -Infinity, reading: this.blankReading(entry, spot, coverage) };
         this.tracks.set(entry.id, track);
       }
       if (track.wasOut && !entry.out) track.restoreUntil = now + PLATE_RESTORE_MS;
@@ -166,10 +167,8 @@ export class CrowdPlateFader {
       const restoring = now < track.restoreUntil;
       const target = crowdPlateTargetAlpha({ coverage, bot: entry.bot, own: entry.own, restoring, team: entry.team });
       track.alpha = fresh ? target : easeTowards(track.alpha, target, step, reducedMotion);
-      track.x = fresh ? spot.x : easeTowards(track.x, spot.x, step, reducedMotion);
-      track.y = fresh ? spot.y : easeTowards(track.y, spot.y, step, reducedMotion);
       track.reading = {
-        id: entry.id, x: track.x, y: track.y, anchorX: entry.plate.x, anchorY: entry.plate.y,
+        id: entry.id, x: spot.x, y: spot.y, anchorX: entry.plate.x, anchorY: entry.plate.y,
         alpha: track.alpha, coverage, bot: entry.bot, own: entry.own, team: entry.team, restoring,
       };
       return track.reading;
@@ -178,6 +177,7 @@ export class CrowdPlateFader {
 
   forget(id: string): void {
     this.tracks.delete(id);
+    this.offsets.delete(id);
   }
 
   /** Read-only diagnostics for browser checks. */

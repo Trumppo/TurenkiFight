@@ -89,11 +89,7 @@ test('online match draws all eight dedicated fighters from authoritative state',
     const knockedOut = after.find(f => f.id === 'P6')!;
     expect(knockedOut.texture).toMatch(/^sheet-fighter-P6-ko-/);
     // The numberplate sits on the sheet's own anchor, above the lying body.
-    // The plate eases onto its anchor on the game clock; wait until it has arrived, then check the same equality.
-    await expect.poll(async () => {
-      const fresh = (await drawn(page)).find(f => f.id === 'P6')!;
-      return fresh.markerY - (fresh.y + koMarkerOffset('P6').y);
-    }, { timeout: 10_000 }).toBe(0);
+    expect(knockedOut.markerY).toBe(knockedOut.y + koMarkerOffset('P6').y);
     expect(errors).toEqual([]);
   } finally {
     for (const peer of peers) peer.close();

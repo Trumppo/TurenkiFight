@@ -12,10 +12,10 @@ const LOGICAL_HEIGHT = 216;
  * Separation of numberplates: a plate that would overlap another is moved to the
  * nearest free spot, so every number stays readable in a crowd. Presentation only.
  *
- * Deterministic and stable: plates are placed in slot order (P1 first, whatever
- * order the anchors arrive in), and each takes the nearest free whole-pixel offset
- * in a fixed order. The same anchors always give the same positions, and a
- * fighter's plate moves in one-pixel steps, so it does not jump or jitter.
+ * Deterministic: standing plates are placed in slot order (P1 first, whatever order
+ * the anchors arrive in), each taking the first clear spot in a fixed order. A plate
+ * that has to move keeps its previous side while that spot stays clear, so it does
+ * not flip between sides from frame to frame.
  */
 
 /**
@@ -88,22 +88,52 @@ function searchField(home: PlatePoint, placed: readonly PlatePoint[]): PlatePoin
 }
 
 /**
- * Returns a non-overlapping position for every plate, keyed by id. A plate that
- * is already clear of the others stays on its anchor.
+ * Returns a non-overlapping position for every plate, keyed by id, for this frame.
+ *
+ * Order of preference for each plate (hysteresis, so a plate does not flip sides):
+ * 1. its anchor, if that spot is clear;
+ * 2. its offset from the previous frame, if that spot is still clear (`previousOffsets`,
+ *    keyed by id, relative to the anchor);
+ * 3. the nearest free spot in the search radius, then in the whole field.
+ *
+ * Pure: the same inputs always give the same positions. Nothing is eased here, so the
+ * drawn positions never trail a fighter and never overlap in a frame.
  */
-export function separatePlates(anchors: readonly PlateAnchor[]): Map<string, PlatePoint> {
-  // Priority plates first, then slot order: a knocked-down fighter's plate does not give way to a standing one.
-  const ordered = [...anchors].sort((a, b) => Number(!!b.priority) - Number(!!a.priority) || slotOf(a.id) - slotOf(b.id));
+export function separatePlates(
+  anchors: readonly PlateAnchor[],
+  previousOffsets?: ReadonlyMap<string, PlatePoint>,
+): Map<string, PlatePoint> {
+  const homes = new Map(anchors.map(anchor => [anchor.id, clampPlatePoint({ x: anchor.x, y: anchor.y })]));
+  // An uncovered plate is clear of every other anchor. It is placed first, so a covered plate
+  // can never take its spot. Then priority plates (lying, KO, out), then slot order: a knocked-down
+  // fighter's plate does not give way to a standing one.
+  const coveredIds = new Set(anchors
+    .filter(anchor => anchors.some(other => other.id !== anchor.id && !platesClear(homes.get(anchor.id)!, homes.get(other.id)!)))
+    .map(anchor => anchor.id));
+  const ordered = [...anchors].sort((a, b) =>
+    Number(coveredIds.has(a.id)) - Number(coveredIds.has(b.id)) || Number(!!b.priority) - Number(!!a.priority) || slotOf(a.id) - slotOf(b.id));
   const placed: PlatePoint[] = [];
   const result = new Map<string, PlatePoint>();
   for (const anchor of ordered) {
-    const home = clampPlatePoint({ x: anchor.x, y: anchor.y });
+    const home = homes.get(anchor.id)!;
+    const clearAt = (point: PlatePoint): boolean => inField(point) && placed.every(other => platesClear(point, other));
     let spot: PlatePoint | undefined;
-    for (const [dx, dy] of CANDIDATES) {
-      const candidate = { x: home.x + dx, y: home.y + dy };
-      if (inField(candidate) && placed.every(other => platesClear(candidate, other))) {
-        spot = candidate;
-        break;
+    if (clearAt(home)) {
+      spot = home;
+    } else {
+      const before = previousOffsets?.get(anchor.id);
+      if (before) {
+        const kept = { x: home.x + before.x, y: home.y + before.y };
+        if (clearAt(kept)) spot = kept;
+      }
+    }
+    if (!spot) {
+      for (const [dx, dy] of CANDIDATES) {
+        const candidate = { x: home.x + dx, y: home.y + dy };
+        if (clearAt(candidate)) {
+          spot = candidate;
+          break;
+        }
       }
     }
     spot ??= searchField(home, placed) ?? home;

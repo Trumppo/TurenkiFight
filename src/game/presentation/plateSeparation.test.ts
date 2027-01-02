@@ -97,6 +97,24 @@ describe('plate separation', () => {
     expect(platesClear(lyingFirst.get('P1')!, lyingFirst.get('P2')!)).toBe(true);
   });
 
+  it('an uncovered plate keeps its anchor even when covered plates come before it in slot order', () => {
+    // P1 and P2 share a spot; P4 stands clear of both, one row above. P2 must not take P4's spot.
+    const anchors = [{ id: 'P1', x: 200, y: 106 }, { id: 'P2', x: 200, y: 106 }, { id: 'P4', x: 200, y: 91 }];
+    expect(separatePlates(anchors).get('P4')).toEqual({ x: 200, y: 91 });
+  });
+
+  it('a covered plate keeps its previous side while that spot is still clear (no flip)', () => {
+    const stacked = [{ id: 'P1', x: 200, y: 106 }, { id: 'P2', x: 200, y: 106 }];
+    // With no memory P2 goes up; with its last offset (one plate width to the right) it stays on the right.
+    expect(separatePlates(stacked).get('P2')).toEqual({ x: 200, y: 91 });
+    expect(separatePlates(stacked, new Map([['P2', { x: 19, y: 0 }]])).get('P2')).toEqual({ x: 219, y: 106 });
+  });
+
+  it('an uncovered plate goes back to its anchor, even if it had been displaced last frame', () => {
+    const apart = [{ id: 'P1', x: 200, y: 106 }, { id: 'P2', x: 300, y: 106 }];
+    expect(separatePlates(apart, new Map([['P2', { x: -19, y: 0 }]])).get('P2')).toEqual({ x: 300, y: 106 });
+  });
+
   it('gives the same positions whatever order the anchors arrive in', () => {
     const anchors = anchorsOf(crowd8);
     const forward = separatePlates(anchors);
