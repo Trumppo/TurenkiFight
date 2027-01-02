@@ -322,7 +322,9 @@ test.describe('online series', () => {
       for (const page of [host, guest]) {
         await expect(page.locator('#online-result-kicker')).toHaveText('SERIES CHAMPION', LINK);
         await expect(page.locator('#online-result-series')).toHaveText('P2 WINS THE SERIES · P2 2');
-        await expect(page.locator('#online-result-champion')).toBeVisible();
+        // The champion's victory pose takes the place of the portrait on the deciding match (as locally).
+        await expect(page.locator('#victory-pose')).toBeVisible();
+        await expect(page.locator('#online-result-champion')).toBeHidden();
         await expect(page.locator('#online-rematch')).toHaveText('UUSI SARJA');
         await expect(page.locator('#series-status')).not.toContainText('MATCH POINT');
       }

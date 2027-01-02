@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
+import { coveredTextLines } from './victoryPoseLayout';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const EIGHT = Array.from({ length: 8 }, (_, index) => `P${index + 1}`);
 
-async function installResults(page: Page, mode: string, ids = EIGHT, draw = false, alias = ''): Promise<void> {
-  await page.evaluate(async ({ mode, ids, draw, alias }) => {
+async function installResults(page: Page, mode: string, ids = EIGHT, draw = false, alias = '', stats = false): Promise<void> {
+  await page.evaluate(async ({ mode, ids, draw, alias, stats }) => {
     const moduleUrl = '/src/game/simulation/step.ts';
     const simulation = await import(/* @vite-ignore */ moduleUrl);
     const scene = (window as any).__turenkiGame.scene.getScene('StationScene');
@@ -48,9 +49,56 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
     scene.matchEvents = [];
     scene.resultPresentationReady = false;
     scene.update(0, 0);
-  }, { mode, ids, draw, alias });
+    // The statistics toggle shows only for a match that had figures: give this one some, on the card.
+    if (stats) {
+      const moduleUrl = '/src/game/simulation/matchStats.ts';
+      const match = (await import(/* @vite-ignore */ moduleUrl)).createMatchStats(state);
+      scene.matchStats = match;
+      scene.statsPanel.update({ match, series: null }, (id: string) => id, () => '');
+    }
+  }, { mode, ids, draw, alias, stats });
   await expect(page.locator('#victory-reveal')).toBeVisible();
 }
+
+// Twelve CJK characters (written as escapes).
+const CJK_TWELVE = '\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343';
+
+/**
+ * Refit: the name and the badge are laid out again when the card is shown after
+ * the statistics view, at a new window size. Before the fix, the name kept the
+ * size it had when the card was hidden and reached the badge.
+ */
+test('the pose stays clear of the name when the card is shown again after a resize with the stats open', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+  await installResults(page, 'score-brawl', ['P1', 'P2', 'P3'], false, 'WWWWWWWWWWWW', true);
+  await expect(page.locator('#victory-pose')).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
+  const toggle = page.locator('#victory-reveal .stats-toggle');
+  await toggle.click();
+  await expect(page.locator('#victory-reveal')).toHaveClass(/is-stats/);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await toggle.click();
+  await expect(page.locator('#victory-reveal')).not.toHaveClass(/is-stats/);
+  await expect(page.locator('#victory-title')).toHaveText('WWWWWWWWWWWW \u00b7 P1');
+  await expect.poll(async () => (await coveredTextLines(page, 'victory-reveal')).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
+});
+
+test('a 12-character CJK winner at 844x390 is not covered by the pose', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await enterLocalGame(page, '/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+  await installResults(page, 'score-brawl', ['P1', 'P2', 'P3'], false, CJK_TWELVE);
+  await expect(page.locator('#victory-title')).toHaveText(`${CJK_TWELVE} \u00b7 P1`);
+  await expect(page.locator('#victory-pose')).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
+  await expect.poll(async () => (await coveredTextLines(page, 'victory-reveal')).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
+});
 
 /**
  * Scene time (Phaser's clock, which drives the pose and the reveal) runs slower
