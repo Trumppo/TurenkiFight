@@ -3754,7 +3754,8 @@ tasks:
     title: "Victory pose on the online result card - the same rules as the local card"
     assigned_role: graphics
     session_id: graphics-online-victory-pose
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/331
     priority: P2
     branch: graphics/online-victory-pose
     specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
