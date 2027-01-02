@@ -3860,3 +3860,21 @@ tasks:
     out_of_scope: [authentication, protocol, simulation, deployment, merge]
     notes: "Requested by the owner on 2027-01-01."
     last_updated: "2027-01-01"
+
+  - id: BOT-ITEM-DROP
+    title: "Drop the held item the moment a fighter is knocked down or out (BS-1)"
+    assigned_role: gameplay
+    session_id: gameplay-bot-item-drop
+    status: review
+    priority: P2
+    branch: logic/drop-held-on-ko
+    specification: docs/BOT_STRESS_2027-01-01.md
+    depends_on: []
+    scope: [src/game/simulation/step.ts, tests/item-drop-on-fall.test.ts, benchmarks/stress/botStress.ts, src/game/presentation/arenaTelegraph.test.ts, README.md, docs/, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A knocked down or knocked out fighter never holds an item at the end of a tick, also during hit stop and after zone and arena event knockouts
+      - The stress matches 356 and 5390 of the report run without item findings
+      - No protocol change; build, vitest and browser tests pass
+    out_of_scope: [protocol, game-values, balance, merge, milestone-acceptance]
+    notes: "Also carries the small review notes of PR 328."
+    last_updated: "2027-01-02"

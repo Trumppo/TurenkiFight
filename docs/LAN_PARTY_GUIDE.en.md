@@ -61,7 +61,7 @@ The browser only notices a gamepad after you press a button on it in the game wi
 
 A guard stops a special move, it does not hurt a downed fighter or a teammate, and the boss is neither floored nor stopped. A hit before the move ends cancels it, and the charge is spent.
 
-**Arena hazards:** a train passes at the station, a dance line crosses the work hall yard, mopeds ride past Mesku, the recess rush runs across the school yard beet wagons are shunted across the back of the sugar factory yard and the K-kauppa shelf collapses. A warning band lights up on the floor before it hurts: step out of it. To play without them, set the room option **Arena events** to Off.
+**Arena hazards:** a train passes at the station, a dance line crosses the work hall yard, mopeds ride past Mesku, the recess rush runs across the school yard, beet wagons are shunted across the back of the sugar factory yard and the K-kauppa shelf collapses. A warning band lights up on the floor before it hurts: step out of it. To play without them, set the room option **Arena events** to Off.
 
 ## The next match
 

@@ -193,8 +193,8 @@ export function stateViolations(previous: GameState, next: GameState, players: n
     if (object.state !== 'held') continue;
     const holder = next.fighters.find(f => f.id === object.holder);
     if (!holder || isFelled(holder)) {
-      // The object stage is skipped while hit stop runs, and the zone and arena events come after it,
-      // so both can leave the drop to a later tick. Anything else is a holder that should not exist.
+      // A fighter going down drops the item in the same tick, so each of these is a fault. The kinds
+      // keep the two former causes (BS-1, hit stop and zone/arena knockouts) apart.
       const detail = `${object.id} holder=${object.holder} koTimer=${holder?.koTimer} down=${holder?.downTicks} out=${holder?.eliminated}`;
       const byEvent = !!holder && (holder.koTimer > 0 || !!holder.eliminated) &&
         !next.events.some(e => e.type === 'Knockout' && e.target === holder.id);
