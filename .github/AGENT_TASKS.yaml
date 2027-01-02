@@ -3984,3 +3984,25 @@ tasks:
     out_of_scope: [protocol, game-values, balance, merge, milestone-acceptance]
     notes: "Also carries the small review notes of PR 328."
     last_updated: "2027-01-02"
+  - id: CROWD-READABILITY
+    title: "Fade crowded name plates so a fighter in a pile stays findable (owner idea)"
+    assigned_role: graphics
+    session_id: graphics-crowd-readability
+    status: review
+    pull_request: null
+    priority: P2
+    branch: graphics/crowd-readability-fade
+    specification: docs/CROWD_READABILITY.md
+    depends_on: []
+    scope: [src/game/presentation/crowdPlates.ts, src/game/presentation/crowdPlates.test.ts, src/game/presentation/fighterMarker.ts, src/game/presentation/fighterFootRing.ts, src/game/presentation/fighterFootRing.test.ts, src/game/presentation/StationScene.ts, src/game/presentation/OnlineScene.ts, tests/browser/crowd-fade.spec.ts, docs/CROWD_READABILITY.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - A plate's alpha falls continuously with how much other plates and other fighters' bodies cover it, and never below a floor (human 0.6, bot 0.4)
+      - The fade is smoothed over time, and reduced motion sets the value at once
+      - Online, the viewer's own plate stays opaque and above the others; a fighter that comes back from being out is shown in full for a while
+      - Foot rings stay unfaded; local and online scenes behave the same
+      - The alpha rule is a pure function with unit tests; a focused browser spec covers local and online
+      - No simulation, protocol, balance or plate-position change; build and focused unit tests pass
+      - Before/after comparison PNGs at 1280x720 and 390x844 for 2, 4 and 8 crowded fighters, and an approach frame sequence, are produced on the CI worker for the owner
+    out_of_scope: [simulation, protocol, balance, plate-positions, merge, milestone-acceptance]
+    notes: "Owner's idea, 2027-01-02. The owner looks at the comparison material before any merge. Foot rings reuse local commit 7dd5cb2 (GRAPHICS: crowd readability)."
+    last_updated: "2027-01-02"

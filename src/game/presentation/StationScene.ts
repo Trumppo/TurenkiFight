@@ -54,7 +54,8 @@ import { PlaytestPanel, playtestEnabled } from './playtestExport';
 import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
-import { TeamFieldMarks } from './teamMarker';
+import { fighterLyingOnFloor, TeamFieldMarks } from './teamMarker';
+import { CrowdPlateFader, fighterBodyBox, plateBox, type CrowdPlateEntry, type CrowdPlateReading } from './crowdPlates';
 import { FootRings } from './fighterFootRing';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
@@ -192,6 +193,7 @@ export class StationScene extends Phaser.Scene {
   private typeTags = new Map<string, Phaser.GameObjects.Text>();
   private readonly teamMarks = new TeamFieldMarks(this);
   private readonly footRings = new FootRings(this);
+  private readonly crowdPlates = new CrowdPlateFader();
   /** Kept as the existing presentation diagnostic interface; now always visible. */
   private koMarkers = new Map<string, Phaser.GameObjects.Text>();
   private readonly bossBanner = new BossBanner();
@@ -1691,6 +1693,7 @@ export class StationScene extends Phaser.Scene {
     this.stationEvent?.update(this.state.tick, this.state.phase === 'fighting' && this.state.hazards === false);
     drawZoneGraphics(this.zoneGraphics!, zonePresentation(this.state, reducedMotion), this.state.tick);
     const liveIds = new Set(this.state.fighters.map(fighter => fighter.id));
+    const plateEntries: CrowdPlateEntry[] = [];
     for (const [id, sprite] of this.fighterSprites) {
       if (liveIds.has(id)) continue;
       sprite.destroy();
@@ -1705,6 +1708,7 @@ export class StationScene extends Phaser.Scene {
       this.typeTags.delete(id);
       this.teamMarks.forget(id);
       this.footRings.forget(id);
+      this.crowdPlates.forget(id);
       this.koMarkers.delete(id);
       this.fighterArt.forget(id);
       this.previous.delete(id);
@@ -1749,10 +1753,19 @@ export class StationScene extends Phaser.Scene {
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.teamMarks.update(f, marker);
       this.footRings.update(f);
+      plateEntries.push({
+        id: f.id,
+        plate: plateBox(markerPosition.x, markerPosition.y),
+        body: fighterBodyBox({ x, y: y - Math.round(f.z) }, fighterLyingOnFloor(f)),
+        bot: this.botSlots.has(f.id),
+        own: false,
+        out: f.health <= 0 || f.koTimer > 0 || !!f.eliminated,
+      });
       const typeTag = this.typeTags.get(f.id)!.setVisible(this.state.phase === 'lobby' && isLookId(look));
       if (typeTag.visible && isLookId(look)) typeTag.setText(lookTypeLabel(look)).setPosition(x, y + 2);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });
     }
+    this.applyCrowdPlates(plateEntries, reducedMotion);
     this.fighterArt.placeCarried(this.state.fighters);
     this.fighterArt.drawStars(this.state.tick, reducedMotion);
     this.drawSpecialEffects(reducedMotion);
@@ -1766,6 +1779,20 @@ export class StationScene extends Phaser.Scene {
     this.applyPunch(reducedMotion);
     this.combatFeedback.draw(this.combatFeedbackGraphics!, reducedMotion, effectsLevel());
     this.renderDomHud();
+  }
+
+  /** Fades crowded numberplates. Presentation only: the fader decides the alpha, nothing else. */
+  private applyCrowdPlates(entries: CrowdPlateEntry[], reducedMotion: boolean): void {
+    for (const reading of this.crowdPlates.update(this.game.loop.now, entries, reducedMotion)) {
+      const marker = this.fighterMarkers.get(reading.id);
+      marker?.face.setAlpha(reading.alpha);
+      marker?.label.setAlpha(reading.alpha);
+    }
+  }
+
+  /** Read-only crowd fade diagnostics for browser checks. */
+  debugCrowdPlates(): CrowdPlateReading[] {
+    return this.crowdPlates.diagnostics();
   }
 
   private drawSpecialEffects(reducedMotion: boolean): void {
