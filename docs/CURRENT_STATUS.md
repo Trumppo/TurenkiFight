@@ -71,7 +71,7 @@ review. The [task queue](../.github/AGENT_TASKS.yaml) still lists many of these 
 | Work | Pull requests |
 | --- | --- |
 | Feel, controls, reports and tools from the [work packages](TURENKI_FIGHT_FUTURE_PACKAGES.md): block feedback, gamepad D-pad and pause, special move callout, match point, personas, arena life and sounds, playtest export, bot and LAN reports | #278-#304 |
-| Tournament rules and daily challenge (rules only, no UI), three-match campaign trial | #291, #294, #295, #297 |
+| Tournament rules (no UI on `main` until the local tournament screens are merged) and daily challenge (rules only, no UI), three-match campaign trial | #291, #294, #295, #297 |
 | Agents playing the game, bot batch and WebSocket smoke tools | #281, #289, #290, #293, #299, #303, #306, #307, #309, #311, #312 |
 | Private [test rig](REMOTE_TEST_RIG.md), reachable only inside the owner's tailnet | #313 |
 | Animated title screen | #315 |
@@ -97,7 +97,9 @@ people over a network. This was not a network performance measurement.
 
 ## Not built or not decided
 
-- Pedestrian street arena, tournament and daily challenge screens, a published release.
+- Pedestrian street arena, daily challenge screen, a published release.
+- Local tournament screens (TOURNAMENT-UI-LOCAL): format and look approved 2027-01-01, but in review and not merged, so
+  not yet on `main`. Not milestone acceptance, and no saving or network play.
 - From the work packages: second costume colours, air kick, gamepad rumble. Cosmetic rain and snow on outdoor arenas is in review in [PR #324](https://github.com/Trumppo/TurenkiFight/pull/324); the owner approved its look on 2027-01-01, not milestone acceptance.
 - Turenki localisation of fighters and new Turenki arenas.
 - Internet play has not been studied and needs an owner decision. Browser-to-browser (WebRTC) play is not scheduled

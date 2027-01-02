@@ -1,5 +1,4 @@
-import Phaser from 'phaser';
-import { StationScene } from './game/presentation/StationScene';
+import type Phaser from 'phaser';
 import './style.css';
 import './titleScreen.css';
 import { mountTitleScreen } from './game/presentation/titleScreen';
@@ -34,20 +33,56 @@ function showMenu(online: boolean): void {
   (online ? items()[0] : mainMenu.querySelector<HTMLElement>('[data-route="online"]'))?.focus();
 }
 
-function startLocalGame(): void {
-  if (game) return;
-  game = new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: 'game',
-    width: VIEWPORT.renderWidth,
-    height: VIEWPORT.renderHeight,
-    backgroundColor: '#172536',
-    pixelArt: true,
-    antialias: false,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [new StationScene(arenaSelection, 'score-brawl', audioPresentation)],
-  });
-  if (import.meta.env.DEV) (window as typeof window & { __turenkiGame?: Phaser.Game }).__turenkiGame = game;
+type GameModules = { Phaser: typeof Phaser; StationScene: typeof import('./game/presentation/StationScene').StationScene };
+let gameModules: Promise<GameModules> | undefined;
+/**
+ * Phaser and the station scene are not needed to show the title screen, so they
+ * are not loaded with it. They load once, in the background after the page has
+ * loaded, or when a local match starts if that has not happened yet. A failed
+ * load is retried on the next attempt.
+ */
+function loadGameModules(): Promise<GameModules> {
+  gameModules ??= Promise.all([import('phaser'), import('./game/presentation/StationScene')])
+    .then(([phaser, scene]) => ({
+      // The package's default export, as `import Phaser from 'phaser'` gives it.
+      Phaser: (phaser as unknown as { default: typeof Phaser }).default,
+      StationScene: scene.StationScene,
+    }))
+    .catch((error: unknown) => {
+      gameModules = undefined;
+      throw error;
+    });
+  return gameModules;
+}
+window.addEventListener('load', () => {
+  const prefetch = (): void => { loadGameModules().catch(() => undefined); };
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(prefetch);
+  else window.setTimeout(prefetch, 200);
+}, { once: true });
+
+let starting = false;
+/** A failed load of the game reloads the page. */
+async function startLocalGame(): Promise<void> {
+  if (game || starting) return;
+  starting = true;
+  try {
+    const { Phaser: PhaserLib, StationScene } = await loadGameModules();
+    game = new PhaserLib.Game({
+      type: PhaserLib.AUTO,
+      parent: 'game',
+      width: VIEWPORT.renderWidth,
+      height: VIEWPORT.renderHeight,
+      backgroundColor: '#172536',
+      pixelArt: true,
+      antialias: false,
+      scale: { mode: PhaserLib.Scale.FIT, autoCenter: PhaserLib.Scale.CENTER_BOTH },
+      scene: [new StationScene(arenaSelection, 'score-brawl', audioPresentation)],
+    });
+    if (import.meta.env.DEV) (window as typeof window & { __turenkiGame?: Phaser.Game }).__turenkiGame = game;
+  } catch (error) {
+    console.error('The local game could not be loaded; reloading.', error);
+    window.location.reload();
+  }
 }
 
 function enterLocal(): void {
@@ -57,7 +92,7 @@ function enterLocal(): void {
   document.querySelector('main')?.removeAttribute('inert');
   document.body.classList.remove('onboarding-active');
   audioPresentation.mountControls(audioControlsHost());
-  startLocalGame();
+  void startLocalGame();
 }
 
 onboarding?.addEventListener('click', event => {

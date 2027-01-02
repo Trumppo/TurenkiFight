@@ -327,7 +327,7 @@ Hahmot ovat keksittyjä; oikeita henkilöitä tai muiden pelien hahmoja ei tehd�
 
 ## 7. Vaihe 4: sarjojen viimeistely ja ehdotetut uudet pelimuodot
 
-Turnaus, aaltoyhteistyön laajennus ja päivän haaste ovat **ehdotuksia**; niiden sääntöjä ei ole päätetty.
+Turnauksen muoto (4 tai 8 osallistujaa, pudotuspeli, tasapeli uusitaan) on omistajan hyväksymä 2027-01-01; sen sääntöjä ja paikallisia näyttöjä koskee kohta TOURNAMENT-RULES. Aaltoyhteistyön laajennus ja päivän haaste ovat **ehdotuksia**; niiden sääntöjä ei ole päätetty.
 
 ### SERIES-MATCH-POINT
 
@@ -351,7 +351,8 @@ Turnaus, aaltoyhteistyön laajennus ja päivän haaste ovat **ehdotuksia**; niid
   `docs/TOURNAMENT.md` (uusi).
 - **Rajaus pois:** UI, verkko, tallennus, `step.ts`. **Testit:** deterministinen kaavio siemenestä; jokainen
   päättyy yhteen voittajaan; vapaakierrokset. **Riskit:** muoto ei vastaa omistajan ajatusta.
-- **TOURNAMENT-UI-LOCAL:** portti C, kunnes muoto on hyväksytty.
+- **TOURNAMENT-UI-LOCAL:** muoto ja paikalliset näytöt hyväksytty omistajan toimesta 2027-01-01 (ei milestone-hyväksyntä);
+  PR odottaa katselmointia, ei ole yhdistetty.
 
 ### WAVE-LINEUP-STUDY
 
