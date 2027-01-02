@@ -3750,6 +3750,25 @@ tasks:
     out_of_scope: [simulation, protocol, online-result-card, new-art, audio, series-rules]
     notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the victory pose on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before. Branch is null because MATCH-INTRO owns graphics/match-intro-victory-pose (one task per branch for check_agent_pr); the PR is the same."
     last_updated: "2027-01-01"
+  - id: LOAD-TIME
+    title: "First load - the title screen no longer waits for the game bundle"
+    assigned_role: coder
+    session_id: coder-load-time
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/332
+    priority: P2
+    branch: logic/load-time
+    specification: docs/ARCHITECTURE.md
+    depends_on: []
+    scope: [src/main.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "The title page's first load (the requests before its load event) drops from 638.7 KB to 217.6 KB gzip, from the production build, with Phaser and the station scene left out"
+      - "The game bundle then loads in the background after the load event, or when LOCAL FIGHT starts; a failed load reloads the page"
+      - "The online page's bytes stay the same (1,857,335 bytes raw); its requests rise from 5 to 7 because the shared chunks split"
+      - "npm run build, and the title, menu and game browser specs pass; no simulation or protocol change"
+    out_of_scope: [simulation, protocol, online-page-lazy-phaser, tree-shaking-phaser, merge]
+    notes: "Measured by reading the production build's static imports, not in a browser: no CI worker is configured here (TF_WORKER_SSH unset), so load time in seconds is not measured. Eventual total with the background load is 640.4 KB gzip against 638.7 KB before."
+    last_updated: "2027-01-02"
   - id: DOCS-STATUS-2027-01
     title: Bring the status documents up to 2027-01-01
     assigned_role: designer
