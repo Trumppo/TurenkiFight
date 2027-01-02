@@ -219,6 +219,17 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - This is approval of the look only, not milestone acceptance. Permission to use the business names in a public
   release has not been asked.
 
+## Owner approval 2027-01-01: local tournament screens and format
+
+- Approved: the local tournament screens (TOURNAMENT-UI-LOCAL) and the existing format: single elimination for 4 or 8
+  entrants, one bout at a time in bracket order, a drawn bout played again, no third-place bout, and any mix of humans
+  and bots. Bouts are ordinary matches, and the champion is shown on a card.
+- Not part of the approval: saving, network play, byes for 3, 5, 6 or 7 entrants (the screens offer only 4 and 8),
+  withdrawals and forfeits, and a tie-break in place of replay. Whether draws are replayed without limit or give way
+  to a tie-break after some number of draws is still open.
+- Status: implemented in the local lobby, in review (PR to `main`, not merged). Rules: [TOURNAMENT.md](TOURNAMENT.md).
+- This is approval of the format and the look, not milestone acceptance.
+
 ## Owner delegation 2027-01-01: three costume looks (TURENKI-FIGHTER-SKETCHES)
 
 - Delegated: on 2027-01-01 the owner delegated approval of this costume swap to the agents. The PR is opened for

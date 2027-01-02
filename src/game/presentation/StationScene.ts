@@ -34,6 +34,10 @@ import { PRACTICE_BEHAVIOUR_NAMES, PracticePanel } from './practicePanel';
 import { botInput, matchBotSeed } from '../input/botPolicy';
 import { campaignCompleted, type CampaignStage, type CampaignTicket } from '../simulation/campaign';
 import { CampaignManager, CampaignPanel, currentStage, outcomeText, stageArenaId } from './campaignPanel';
+import {
+  keysText, resultNote, TournamentManager, TournamentPanel, type BoutControl, type TournamentSetup,
+} from './tournamentPanel';
+import type { TournamentState } from '../simulation/tournament';
 import { localBotSeed } from './localBotSeed';
 import {
   loadMatchOptions, localMatchSetup, matchOptionsSummary, saveMatchOptions, type LocalMatchOptions,
@@ -95,6 +99,8 @@ const ALL_BOT_RESET_LABEL = 'Reset (Esc). In the all-bot match, return to the lo
 
 const CAMPAIGN_CARD_RESET_LABEL = 'Reset (Esc). Leave the campaign for the lobby. Its progress is not saved.';
 const CAMPAIGN_MATCH_RESET_LABEL = 'Reset (Esc). Leave this match for the campaign card. The stage stays.';
+const TOURNAMENT_CARD_RESET_LABEL = 'Reset (Esc). Leave the tournament for the lobby. Nothing is saved.';
+const TOURNAMENT_MATCH_RESET_LABEL = 'Reset (Esc). Leave this bout for the bracket. The bout is played again.';
 
 function resultReason(state: GameState): EndReason {
   const event = [...state.events].reverse().find(item => item.type === 'MatchEnded');
@@ -132,7 +138,7 @@ function groupByType(select: HTMLSelectElement): void {
 }
 
 /** What the arrow keys and a gamepad can move between in the lobby. */
-const LOBBY_MENU = ['#campaign-panel', '#lobby-actions', '#player-hud'];
+const LOBBY_MENU = ['#campaign-panel', '#tournament-panel', '#lobby-actions', '#player-hud'];
 
 export class StationScene extends Phaser.Scene {
   /** The arena the player chose; a campaign stage shows its own without changing it. */
@@ -244,6 +250,21 @@ export class StationScene extends Phaser.Scene {
   private campaignLobby?: { ids: string[]; bots: Set<string>; mode: ModeId; description: string };
   /** The running or just ended campaign match: its stage and what its result is reported with. */
   private campaignMatchOn?: { stage: CampaignStage; ticket: CampaignTicket };
+  /** TOURNAMENT-UI-LOCAL: the lobby to come back to while a tournament is on; its bouts play as matches. */
+  private tournamentLobby?: { ids: string[]; bots: Set<string>; mode: ModeId; description: string };
+  private tournamentPanel?: TournamentPanel;
+  private readonly tournaments = new TournamentManager();
+  /** The entrants' names shown on the HUD for the two seats; the player's own aliases are put back after. */
+  /** The names of the two seats just before a bout wrote its entrants' names over them; put back after the bout. */
+  private boutAliases?: Map<string, string>;
+  /** The pads, their seats and the seats they were waiting to reclaim, as the lobby had them. */
+  private tournamentPads?: {
+    slots: Map<number, string>;
+    remembered: Map<number, { id: string; slot: string }>;
+    reclaimable: Set<string>;
+  };
+  /** What the last bout's result said on the bracket card. */
+  private tournamentNote = '';
   /** A practice match while one is on; state is then its state. */
   private practice?: PracticeSession;
   /** The lobby seats to come back to. */
@@ -358,6 +379,11 @@ export class StationScene extends Phaser.Scene {
       play: () => this.startCampaignStage(),
       leave: () => this.leaveCampaign(),
     });
+    this.tournamentPanel = TournamentPanel.find({
+      begin: setup => this.beginTournament(setup),
+      play: () => this.startTournamentBout(),
+      leave: () => this.leaveTournament(),
+    });
     this.audio ??= createAudioPresentation(audioControlsHost());
     this.audioBridge = new CueBridge(cue => this.playAudioCue(cue), false, false,
       (id, kind) => {
@@ -398,6 +424,13 @@ export class StationScene extends Phaser.Scene {
       this.campaigns.end();
       this.campaignLobby = undefined;
       this.campaignMatchOn = undefined;
+      this.tournamentPanel?.hide();
+      this.tournamentPanel = undefined;
+      this.tournaments.end();
+      this.tournamentLobby = undefined;
+      this.boutAliases = undefined;
+      this.tournamentPads = undefined;
+      document.body.classList.remove('tournament-bracket');
       this.backdrop = undefined;
       this.stationLayers = undefined;
       document.body.classList.remove('campaign-active');
@@ -431,7 +464,10 @@ export class StationScene extends Phaser.Scene {
         event.stopImmediatePropagation(); // The menu has the key; Phaser shortcuts stay idle.
         return;
       }
-      if (event.target instanceof HTMLElement && (event.target.matches('.hud-alias') || (event.target.matches('.hud-ready') && ['Enter','Space'].includes(event.code)))) {
+      // Any field of the tournament card takes its letters: Phaser's shortcut keys would otherwise eat them.
+      const typing = event.target instanceof HTMLElement && !!event.target.closest('#tournament-panel')
+        && ['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName);
+      if (event.target instanceof HTMLElement && (typing || event.target.matches('.hud-alias') || (event.target.matches('.hud-ready') && ['Enter','Space'].includes(event.code)))) {
         event.stopImmediatePropagation(); // Preserve native editing/button activation; keep Phaser shortcuts idle.
         return;
       }
@@ -523,7 +559,12 @@ export class StationScene extends Phaser.Scene {
       const remembered = this.rememberedGamepadSlots.get(pad.index);
       if (!remembered || !pad.id || pad.id !== remembered.id || this.gamepadSlots.has(pad.index)) continue;
       if ([...this.gamepadSlots.values()].includes(remembered.slot)) continue;
-      if (!this.state.fighters.some(fighter => fighter.id === remembered.slot)) continue;
+      // In the tournament only the P1 and P2 seats can be bound, whatever the lobby had: a pad back from
+      // the unplugged must not drive the card through another seat. The seats exist before their bouts.
+      const seated = this.tournamentLobby
+        ? remembered.slot === 'P1' || remembered.slot === 'P2'
+        : this.state.fighters.some(fighter => fighter.id === remembered.slot);
+      if (!seated) continue;
       this.gamepadSlots.set(pad.index, remembered.slot);
       this.reclaimableGamepadSlots.delete(remembered.slot);
     }
@@ -533,6 +574,7 @@ export class StationScene extends Phaser.Scene {
       this.returnedPadStarts.add(index);
     }
     for (const index of this.lastJoinButtons.keys()) if (!connected.has(index)) this.lastJoinButtons.delete(index);
+    this.refreshTournamentControls();
     this.readPadMenu(pads);
     // Explicit reset (Esc / HUD button). It runs before the other edge-triggered
     // actions and re-arms their "already handled" flags, so a held Start, Join
@@ -543,7 +585,7 @@ export class StationScene extends Phaser.Scene {
     this.lastResetKey = resetKey;
     // The host occupies P1; every additional player must explicitly join.
     const keyboardJoin = this.keys.SHIFT.isDown;
-    if (this.state.phase === 'lobby' && !this.campaignLobby && keyboardJoin && !this.lastKeyboardJoin && !this.state.fighters.some(f => f.id === 'P2') && ![...this.gamepadSlots.values()].includes('P2')) {
+    if (this.state.phase === 'lobby' && !this.lobbyLocked && keyboardJoin && !this.lastKeyboardJoin && !this.state.fighters.some(f => f.id === 'P2') && ![...this.gamepadSlots.values()].includes('P2')) {
       this.state = this.createLobbyState([...this.state.fighters.map(f => f.id), 'P2']);
     }
     this.lastKeyboardJoin = keyboardJoin;
@@ -565,7 +607,7 @@ export class StationScene extends Phaser.Scene {
     this.lastAllBots = allBots;
     // Only a deliberate Start press by the host begins, pauses or resumes a match.
     // Gamepad button 9 is Start; button 8 is the dedicated Join button.
-    if (this.state.phase === 'lobby' && !this.campaignLobby) {
+    if (this.state.phase === 'lobby' && !this.lobbyLocked) {
       for (const pad of pads) {
         const join = !!pad.buttons[GAMEPAD_BUTTONS.join]?.pressed;
         if (join && !this.lastJoinButtons.get(pad.index) && !this.gamepadSlots.has(pad.index)) {
@@ -590,9 +632,14 @@ export class StationScene extends Phaser.Scene {
     for (const p of pads) {
       const pressed = !!p.buttons[GAMEPAD_BUTTONS.start]?.pressed;
       const fresh = pressed && !this.lastPadStart.get(p.index);
-      if (fresh && (this.state.fighters.length >= 2 || this.campaignLobby) && !this.gamepadSlots.has(p.index) && ![...this.gamepadSlots.values()].includes('P1')) {
+      if (fresh && (this.state.fighters.length >= 2 || this.lobbyLocked) && !this.gamepadSlots.has(p.index) && ![...this.gamepadSlots.values()].includes('P1')) {
         this.gamepadSlots.set(p.index, 'P1');
         if (p.id) this.rememberedGamepadSlots.set(p.index, { id: p.id, slot: 'P1' });
+      }
+      // A tournament's second pad joins as P2 with Start; it never starts a bout.
+      if (fresh && this.tournamentLobby && this.state.phase === 'lobby' && !this.gamepadSlots.has(p.index)
+        && this.gamepadSlotFor('P1') !== undefined && this.gamepadSlotFor('P2') === undefined) {
+        this.bindPad(p.index, 'P2', pads);
       }
       if (fresh && this.gamepadSlots.get(p.index) === 'P1') {
         padHostStart = true;
@@ -607,6 +654,8 @@ export class StationScene extends Phaser.Scene {
     // In a campaign Start goes on: from the result to the card, from the card to the match.
     if (this.campaignLobby && startPressed && this.state.phase === 'results') this.showCampaignStage();
     else if (this.campaignLobby && startPressed && this.state.phase === 'lobby') this.startCampaignStage();
+    else if (this.tournamentLobby && startPressed && this.state.phase === 'results') this.showTournamentCard();
+    else if (this.tournamentLobby && startPressed && this.state.phase === 'lobby') this.startTournamentBout();
     else if (startPressed && (this.state.phase === 'results' || this.canStartLocalMatch())) this.startLocalMatch();
     // One press does one thing: the Start that began this match does not also pause it.
     else if (padHostPause && !this.practice) this.togglePause();
@@ -662,12 +711,17 @@ export class StationScene extends Phaser.Scene {
     this.drawFighters();
   }
 
+  /** A campaign or a tournament owns the lobby: no joins, bots, ready marks or mode changes. */
+  private get lobbyLocked(): boolean {
+    return !!this.campaignLobby || !!this.tournamentLobby;
+  }
+
   /**
    * True when reset would change something: every non-lobby phase, and a lobby
    * that has more than the host in it. The HUD button is disabled otherwise.
    */
   private canResetLocal(): boolean {
-    return !!this.campaignLobby || this.state.phase !== 'lobby' || this.state.fighters.length > 1;
+    return !!this.lobbyLocked || this.state.phase !== 'lobby' || this.state.fighters.length > 1;
   }
 
   private canPauseLocal(): boolean {
@@ -704,6 +758,12 @@ export class StationScene extends Phaser.Scene {
       // From a match back to the card, the stage kept; from the card out of the campaign.
       if (this.state.phase === 'lobby') this.leaveCampaign();
       else this.showCampaignStage();
+      return;
+    }
+    if (this.tournamentLobby) {
+      // From a bout back to the bracket, which stays to be played; from the bracket out of the tournament.
+      if (this.state.phase === 'lobby') this.leaveTournament();
+      else this.showTournamentCard();
       return;
     }
     const clearingLobby = this.state.phase === 'lobby';
@@ -758,7 +818,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Start a normal match or rematch without repeating its presentation reset. */
   private startLocalMatch(): void {
-    if (this.campaignLobby || (this.state.phase === 'lobby' && !this.canStartLocalMatch())) return;
+    if (this.lobbyLocked || (this.state.phase === 'lobby' && !this.canStartLocalMatch())) return;
     const ids = this.state.fighters.map(f => f.id);
     // A rematch carries the score on; a match from the lobby or after a decided series opens a new one.
     if (this.state.phase === 'lobby' || this.series.winner !== null) {
@@ -802,7 +862,7 @@ export class StationScene extends Phaser.Scene {
 
   /** From the lobby to the first stage of a new campaign; the lobby is remembered. */
   private beginCampaign(): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby || this.practice) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked || this.practice) return;
     this.campaignLobby = {
       ids: this.state.fighters.map(fighter => fighter.id),
       bots: new Set(this.botSlots),
@@ -866,6 +926,177 @@ export class StationScene extends Phaser.Scene {
     this.useArena(this.arenaSelection.manifest.id);
     this.state = this.createLobbyState(lobby.ids);
     this.clearMatch();
+  }
+
+  /** TOURNAMENT-UI-LOCAL: from the lobby to the setup card; the lobby and the names it had are remembered. */
+  private openTournament(): void {
+    if (!this.tournamentPanel || this.state.phase !== 'lobby' || this.lobbyLocked || this.practice) return;
+    this.tournamentLobby = {
+      ids: this.state.fighters.map(fighter => fighter.id),
+      bots: new Set(this.botSlots),
+      mode: this.selectedMode,
+      description: document.querySelector('.page-header p')?.textContent ?? '',
+    };
+    // The tournament takes the P1 and P2 seats, so only pads on those seats stay bound; the others come back on leave.
+    this.tournamentPads = {
+      slots: new Map(this.gamepadSlots),
+      remembered: new Map(this.rememberedGamepadSlots),
+      reclaimable: new Set(this.reclaimableGamepadSlots),
+    };
+    for (const [index, slot] of [...this.gamepadSlots]) if (slot !== 'P1' && slot !== 'P2') this.gamepadSlots.delete(index);
+    this.reclaimableGamepadSlots = new Set([...this.reclaimableGamepadSlots].filter(slot => slot === 'P1' || slot === 'P2'));
+    this.tournamentNote = '';
+    this.tournaments.end();
+    this.setScaleLocked(true);
+    this.describePage(`TURNAUS · KOKEILU · ${this.shownArena.manifest.displayName}`);
+    this.botSlots.clear();
+    this.state = this.createLobbyState(['P1']);
+    this.clearMatch();
+    this.tournamentPanel.showSetup();
+    this.drawFighters();
+    this.syncTournamentCardClass();
+  }
+
+  /** The setup card's Begin: a new tournament at its first bout, and its bracket on the card. */
+  private beginTournament(setup: TournamentSetup): void {
+    if (!this.tournamentLobby || this.state.phase !== 'lobby') return;
+    this.tournaments.begin(setup);
+    // The Enter that may have pressed Begin is not also a press that starts a bout.
+    this.lastStart = true;
+    this.showTournamentCard();
+  }
+
+  /** The bracket card between bouts, or the champion's card; the lobby stays a one-player lobby under it. */
+  private showTournamentCard(): void {
+    const lobby = this.tournamentLobby;
+    if (!lobby || !this.tournamentPanel) return;
+    const tournament = this.tournaments.tournament;
+    if (!tournament) { this.tournamentPanel.showSetup(); return; }
+    this.tournaments.abandon();
+    this.botSlots.clear();
+    this.restoreAliases();
+    // The lobby's own mode comes back: the bout's mode was only for the bout.
+    this.selectedMode = lobby.mode;
+    this.state = this.createLobbyState(['P1']);
+    this.clearMatch();
+    this.tournamentPanel.showBracket(tournament, this.tournaments.roster, this.tournamentNote,
+      this.tournaments.chosenMode, this.boutControls(tournament));
+    this.drawFighters();
+    this.syncTournamentCardClass();
+  }
+
+  /**
+   * The bracket and champion cards hide the lobby's seat strip, persona line and KEYS control: the card is the
+   * whole of the lobby. Set wherever the card or its phase changes, and cleared when the scene shuts down.
+   */
+  private syncTournamentCardClass(): void {
+    const open = !!this.tournamentLobby && this.state.phase === 'lobby' && this.tournaments.tournament !== null;
+    document.body.classList.toggle('tournament-bracket', open);
+  }
+
+  /** Plays the next bout as a match: the two seats, the bot seats as bots, each fighter in its entrant's costume. */
+  private startTournamentBout(): void {
+    if (!this.tournamentLobby || this.state.phase !== 'lobby') return;
+    const bout = this.tournaments.start();
+    if (!bout) return;
+    const ids = bout.seats.map(seat => seat.id);
+    const looks: Record<string, string> = Object.fromEntries(bout.seats.map(seat => [seat.id, seat.entrant.look]));
+    this.botSlots = new Set(this.tournaments.botSeats(bout));
+    this.botSeed = matchBotSeed(localBotSeed(window.location.search), bout.ticket.attempt);
+    this.restoreAliases();
+    this.boutAliases = new Map(bout.seats.map((seat): [string, string] => [seat.id, this.aliases.get(seat.id) ?? '']));
+    for (const seat of bout.seats) this.aliases.set(seat.id, seat.entrant.name);
+    this.tournamentNote = '';
+    this.tournamentPanel?.hide();
+    // A bout is one match in the tournament's mode, not a series of the lobby's, as a campaign stage is.
+    this.selectedMode = this.tournaments.chosenMode;
+    this.series = newSeries(1);
+    this.beginMatch(createState({
+      ids,
+      mode: this.tournaments.chosenMode,
+      archetypes: lookArchetypes(ids, id => looks[id]!),
+      specials: lookSpecials(ids, id => looks[id]!),
+      ...(this.simulationArenaId() ? { arena: this.simulationArenaId() } : {}),
+    }));
+    this.drawFighters();
+    this.syncTournamentCardClass();
+  }
+
+  /** Ends the bout: its result is recorded against the tournament as it is now and its note goes on the card. */
+  private recordTournamentResult(events: readonly GameEvent[]): void {
+    if (!this.tournamentLobby || !this.tournaments.running || !this.lastResult || !this.resultRanking) return;
+    const side = matchWinnerSide(this.lastResult.mode, this.lastResult.reason, rankedWinner(this.resultRanking, events));
+    const outcome = this.tournaments.record(side);
+    if (!outcome) return;
+    this.tournamentNote = resultNote(outcome);
+    const line = document.getElementById('victory-campaign');
+    if (!line) return;
+    line.textContent = `TURNAUS · KOKEILU · ${this.tournamentNote} · ENTER / START: JATKA`;
+    line.hidden = false;
+  }
+
+  /** Leaves the tournament for the lobby it was begun from. Nothing is kept. */
+  private leaveTournament(): void {
+    const lobby = this.tournamentLobby;
+    if (!lobby) return;
+    this.tournamentLobby = undefined;
+    this.tournaments.end();
+    this.tournamentNote = '';
+    this.tournamentPanel?.hide();
+    this.restoreAliases();
+    if (this.tournamentPads) {
+      this.gamepadSlots = new Map(this.tournamentPads.slots);
+      this.rememberedGamepadSlots = new Map(this.tournamentPads.remembered);
+      this.reclaimableGamepadSlots = new Set(this.tournamentPads.reclaimable);
+      this.tournamentPads = undefined;
+    }
+    this.setScaleLocked(false);
+    this.describePage(lobby.description);
+    this.botSlots = lobby.bots;
+    this.state = this.createLobbyState(lobby.ids);
+    this.clearMatch();
+    this.drawFighters();
+    this.syncTournamentCardClass();
+  }
+
+  /**
+   * The names the two seats had before the bout are back on the HUD; the entrants' names are only for the bout.
+   * Only those two seats are written back, so a name the player typed during the setup stays.
+   */
+  private restoreAliases(): void {
+    if (!this.boutAliases) return;
+    for (const [id, name] of this.boutAliases) this.aliases.set(id, name);
+    this.boutAliases = undefined;
+  }
+
+  /** A pad gets a seat and is remembered for a reconnect, as the lobby does it. */
+  private bindPad(index: number, slot: 'P1' | 'P2', pads: readonly Gamepad[]): void {
+    this.gamepadSlots.set(index, slot);
+    const id = pads.find(candidate => candidate.index === index)?.id;
+    if (id) this.rememberedGamepadSlots.set(index, { id, slot });
+  }
+
+  /** The bracket's seat lines follow the pads as they join and leave; the card is shown only on the bracket. */
+  private refreshTournamentControls(): void {
+    const tournament = this.tournaments.tournament;
+    if (!this.tournamentLobby || this.state.phase !== 'lobby' || !tournament || !this.tournamentPanel) return;
+    this.tournamentPanel.showControls(this.boutControls(tournament), tournament.champion !== null);
+  }
+
+  /** Each seat of the next bout with its keys or pad: the player sees where the controls go before the bout. */
+  private boutControls(tournament: TournamentState): BoutControl[] {
+    const position = tournament.current;
+    if (!position) return [];
+    const bout = tournament.rounds[position.round]![position.match]!;
+    return (['P1', 'P2'] as const).map((seat, index): BoutControl => {
+      const name = bout.players[index] ?? null;
+      const entrant = this.tournaments.roster.find(candidate => candidate.name === name) ?? null;
+      return {
+        seat, name, kind: entrant?.kind ?? null,
+        keys: keysText(this.keyboardStore.layoutFor(seat)),
+        pad: this.gamepadSlotFor(seat),
+      };
+    });
   }
 
   /** Changing the scale reloads the page, which would lose the unsaved campaign. */
@@ -993,7 +1224,7 @@ export class StationScene extends Phaser.Scene {
 
   /** From the lobby: the host against one opponent, with the fighters chosen for P1 and P2. */
   private startPractice(behaviour: PracticeBehaviour = 'stand'): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return;
     this.practiceReturnIds = this.state.fighters.map(fighter => fighter.id);
     this.botSeed = localBotSeed(window.location.search);
     this.practice = createPracticeSession(this.practiceSetup(), behaviour);
@@ -1114,7 +1345,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Fill P1-P8 with bots and immediately begin the countdown. */
   private startAllBotMatch(): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby || this.selectedMode === 'wave') return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked || this.selectedMode === 'wave') return;
     const ids = this.activePlayerIds();
     this.botSlots = new Set(ids);
     this.gamepadSlots.clear();
@@ -1132,7 +1363,7 @@ export class StationScene extends Phaser.Scene {
    * Fill the requested (or next free) non-host slot with a bot.
    */
   private addBotSlot(requestedId?: string): string | null {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return null;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return null;
     const id = requestedId
       ? this.activePlayerIds().slice(1).includes(requestedId) && !this.state.fighters.some(fighter => fighter.id === requestedId) ? requestedId : undefined
       : this.activePlayerIds().slice(1).find(candidate => !this.state.fighters.some(fighter => fighter.id === candidate));
@@ -1144,7 +1375,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Removes the requested bot, or highest-numbered bot; never touches humans. */
   private removeBotSlot(requestedId?: string): string | null {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return null;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return null;
     const id = requestedId
       ? this.botSlots.has(requestedId) ? requestedId : undefined
       : [...this.activePlayerIds()].reverse().find(candidate => this.botSlots.has(candidate));
@@ -1157,7 +1388,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Adds or removes bots until there are this many; the humans keep their slots. */
   private setBotCount(count: number): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return;
     const bots = () => this.state.fighters.map(fighter => fighter.id).filter(id => this.botSlots.has(id)).sort();
     while (bots().length < count) {
       // The highest free slot, as online, so P2 and the pads keep theirs.
@@ -1174,7 +1405,7 @@ export class StationScene extends Phaser.Scene {
 
   /** A changed option is a different match: the humans confirm READY again. */
   private setMatchOptions(change: Partial<LocalMatchOptions>): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return;
     this.matchOptions = { ...this.matchOptions, ...change };
     saveMatchOptions(this.matchOptions);
     this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id));
@@ -1260,8 +1491,13 @@ export class StationScene extends Phaser.Scene {
       return;
     }
     for (const { pad, action } of this.padMenu.read(pads)) {
+      // A tournament card is driven by the pads with a seat only. The first A press claims P1 when it is free.
+      if (this.tournamentLobby && !this.gamepadSlots.has(pad)) {
+        if (action === 'press' && this.gamepadSlotFor('P1') === undefined) this.bindPad(pad, 'P1', pads);
+        continue;
+      }
       // The campaign is for one player: the pad that chooses on its card plays P1.
-      if (this.campaignLobby && action === 'press' && this.gamepadSlotFor('P1') === undefined
+      if (this.lobbyLocked && action === 'press' && this.gamepadSlotFor('P1') === undefined
         && !this.gamepadSlots.has(pad)) {
         this.gamepadSlots.set(pad, 'P1');
         const id = pads.find(candidate => candidate.index === pad)?.id;
@@ -1281,7 +1517,7 @@ export class StationScene extends Phaser.Scene {
   }
 
   private setPlayerCount(count: number): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return;
     const next = Math.max(1, Math.min(MAX_PLAYERS, Math.trunc(count)));
     this.selectedPlayerCount = next;
     const allowed = new Set(this.activePlayerIds());
@@ -1316,7 +1552,7 @@ export class StationScene extends Phaser.Scene {
 
   /** Lobby Start requires two fighters normally, and both control sides in Wave. */
   private canStartLocalMatch(): boolean {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return false;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return false;
     if (!this.activePlayerIds().every(id => this.state.fighters.some(f => f.id === id) && (this.botSlots.has(id) || (this.readyHumans.has(id) && !this.reclaimableGamepadSlots.has(id))))) return false;
     return this.selectedMode === 'wave'
       ? this.waveRosterReady()
@@ -1436,7 +1672,7 @@ export class StationScene extends Phaser.Scene {
   }
 
   private ensureKeyboardSlotJoined(slot: KeyboardSlot): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked) return;
     if (this.botSlots.has(slot)) this.removeBotSlot(slot);
     if (!this.state.fighters.some(fighter => fighter.id === slot)) {
       this.state = this.createLobbyState([...this.state.fighters.map(fighter => fighter.id), slot]);
@@ -1761,6 +1997,11 @@ export class StationScene extends Phaser.Scene {
       campaignButton.blur();
       this.beginCampaign();
     });
+    const tournamentButton = document.getElementById('tournament-match') as HTMLButtonElement | null;
+    tournamentButton?.addEventListener('click', () => {
+      tournamentButton.blur();
+      this.openTournament();
+    });
     allBotsButton?.addEventListener('click', () => {
       this.startAllBotMatch();
       allBotsButton.blur();
@@ -1881,7 +2122,7 @@ export class StationScene extends Phaser.Scene {
   }
 
   private removeKeyboardOnlySlot(slot: 'P3' | 'P4'): void {
-    if (this.state.phase !== 'lobby' || this.campaignLobby || !this.state.fighters.some(fighter => fighter.id === slot)) return;
+    if (this.state.phase !== 'lobby' || this.lobbyLocked || !this.state.fighters.some(fighter => fighter.id === slot)) return;
     this.state = this.createLobbyState(this.state.fighters.map(fighter => fighter.id).filter(id => id !== slot));
   }
 
@@ -1956,7 +2197,9 @@ export class StationScene extends Phaser.Scene {
       if (hud.resetButton.disabled !== !resetEnabled) hud.resetButton.disabled = !resetEnabled;
       const resetLabel = this.campaignLobby
         ? this.state.phase === 'lobby' ? CAMPAIGN_CARD_RESET_LABEL : CAMPAIGN_MATCH_RESET_LABEL
-        : this.allBotMatch ? ALL_BOT_RESET_LABEL : RESET_LABEL;
+        : this.tournamentLobby
+          ? this.state.phase === 'lobby' ? TOURNAMENT_CARD_RESET_LABEL : TOURNAMENT_MATCH_RESET_LABEL
+          : this.allBotMatch ? ALL_BOT_RESET_LABEL : RESET_LABEL;
       if (hud.resetButton.title !== resetLabel) hud.resetButton.title = resetLabel;
       if (hud.resetButton.getAttribute('aria-label') !== resetLabel) hud.resetButton.setAttribute('aria-label', resetLabel);
     }
@@ -1972,17 +2215,17 @@ export class StationScene extends Phaser.Scene {
     }
     const campaign = this.campaignLobby ? this.campaigns.campaign : null;
     document.body.classList.toggle('campaign-active', !!campaign);
-    if (hud.allBotsPanel) hud.allBotsPanel.hidden = this.state.phase !== 'lobby' || !!campaign;
+    if (hud.allBotsPanel) hud.allBotsPanel.hidden = this.state.phase !== 'lobby' || this.lobbyLocked;
     this.placeModeControl();
     if (hud.lobbySummary) {
-      hud.lobbySummary.hidden = this.state.phase !== 'lobby' || !!campaign;
+      hud.lobbySummary.hidden = this.state.phase !== 'lobby' || this.lobbyLocked;
       const humans = this.state.fighters.filter(fighter => !this.botSlots.has(fighter.id)).length;
       const bots = this.state.fighters.filter(fighter => this.botSlots.has(fighter.id)).length;
       hud.lobbySummary.textContent = `ARENA ${this.arenaSelection.manifest.displayName.toUpperCase()} · MODE ${MODE_NAMES[this.selectedMode].toUpperCase()} · PLAYERS ${this.selectedPlayerCount} · HUMANS ${humans} · BOTS ${bots}${matchOptionsSummary(this.matchOptions)}`;
       hud.lobbySummary.setAttribute('aria-label', `Arena ${this.arenaSelection.manifest.displayName}, mode ${MODE_NAMES[this.selectedMode]}, ${this.selectedPlayerCount} player slots, ${humans} humans, ${bots} bots`);
     }
     if (hud.waveHelp) {
-      hud.waveHelp.hidden = this.selectedMode !== 'wave' || this.state.phase !== 'lobby' || !!campaign;
+      hud.waveHelp.hidden = this.selectedMode !== 'wave' || this.state.phase !== 'lobby' || this.lobbyLocked;
       hud.waveHelp.textContent = this.selectedPlayerCount === 1
         ? 'Wave needs at least 2 active slots: one human player and one bot enemy.'
         : 'Wave requires at least one human and one bot. Humans are allies; bots are enemies.';
@@ -2001,7 +2244,7 @@ export class StationScene extends Phaser.Scene {
     for (const [id, nodes] of hud.players) {
       const fighter = this.state.fighters.find(f => f.id === id);
       // A campaign brings its own roster, whatever the lobby's player count is.
-      const slotActive = campaign ? !!fighter : Number(id.slice(1)) <= this.selectedPlayerCount;
+      const slotActive = this.lobbyLocked ? !!fighter : Number(id.slice(1)) <= this.selectedPlayerCount;
       const characterId = this.characterFor(id);
       const isBot = this.botSlots.has(id) && !!fighter;
       nodes.root.classList.toggle('is-empty', !fighter);
@@ -2040,12 +2283,12 @@ export class StationScene extends Phaser.Scene {
       const waiting = this.state.phase === 'lobby';
       nodes.alias.hidden = !waiting;
       nodes.alias.disabled = !fighter;
-      nodes.ready.hidden = !waiting || !!campaign;
+      nodes.ready.hidden = !waiting || this.lobbyLocked;
       nodes.ready.disabled = !fighter || isBot || this.reclaimableGamepadSlots.has(id);
       const confirmed = isBot || this.readyHumans.has(id);
       nodes.ready.textContent = isBot ? 'AUTO READY' : confirmed ? 'READY ✓' : fighter ? 'READY?' : 'EMPTY';
       nodes.ready.setAttribute('aria-pressed', String(confirmed));
-      const canEditBot = !campaign && this.state.phase === 'lobby' && id !== 'P1' && (!fighter || isBot);
+      const canEditBot = !this.lobbyLocked && this.state.phase === 'lobby' && id !== 'P1' && (!fighter || isBot);
       nodes.action.hidden = !canEditBot;
       nodes.action.textContent = isBot ? '−BOT' : 'BOT';
       nodes.action.setAttribute('aria-label', `${isBot ? 'Remove bot from' : 'Add bot to'} ${id}`);
@@ -2125,6 +2368,11 @@ export class StationScene extends Phaser.Scene {
         statusText = campaignCompleted(campaign) ? 'KAMPANJA · KOKEILU · LÄPÄISTY'
           : `KAMPANJA · KOKEILU · VAIHE ${campaign.stage + 1}/${campaign.stages.length}`;
         fullStatusText = `${statusText} · ENTER / PAD START: ALOITA · ESC: AULAAN`;
+      } else if (this.tournamentLobby) {
+        const tournament = this.tournaments.tournament;
+        statusText = !tournament ? 'TURNAUS · KOKEILU · ASETUKSET'
+          : tournament.champion ? 'TURNAUS · KOKEILU · MESTARI' : 'TURNAUS · KOKEILU · LOHKO';
+        fullStatusText = `${statusText} · ESC: AULAAN`;
       }
     }
     else if (this.paused && this.canPauseLocal()) {
@@ -2132,7 +2380,7 @@ export class StationScene extends Phaser.Scene {
       statusText = compactDesktopHud ? 'PAUSED · P / START / RESUME' : fullStatusText;
     }
     else if (this.state.phase === 'results') {
-      const again = campaign ? 'ENTER: JATKA KAMPANJAA' : this.series.length === 1 ? 'ENTER: REMATCH'
+      const again = campaign ? 'ENTER: JATKA KAMPANJAA' : this.tournamentLobby ? 'ENTER: JATKA TURNAUSTA' : this.series.length === 1 ? 'ENTER: REMATCH'
         : this.series.winner === null ? 'ENTER: NEXT MATCH' : 'ENTER: NEW SERIES';
       const winner = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.winner : resultWinner(this.state);
       const reason = this.lastResult?.mode === (this.state.mode ?? 'score-brawl') ? this.lastResult.reason : resultReason(this.state);
@@ -2247,6 +2495,7 @@ export class StationScene extends Phaser.Scene {
     }
     this.populateVictoryReveal(this.resultRanking, end);
     this.recordCampaignResult(events);
+    this.recordTournamentResult(events);
     if (this.playtestOptIn) this.presentPlaytest(this.resultRanking, events);
   }
 
@@ -2463,7 +2712,8 @@ export class StationScene extends Phaser.Scene {
     const rows: IntroRow[] | null = this.state.phase === 'countdown' && !this.practice
       ? this.state.fighters.filter(f => !f.enemy && f.team !== 'enemies').map(f => introRow(
         f.id,
-        this.botSlots.has(f.id) ? 'BOT' : (this.aliases.get(f.id) ?? ''),
+        // A tournament bout names its bots by their entrant, as the HUD does; other bots are BOT.
+        this.botSlots.has(f.id) && !this.tournamentLobby ? 'BOT' : (this.aliases.get(f.id) ?? ''),
         this.characterFor(f.id),
         this.playerColorCss(f.id),
       ))

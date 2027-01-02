@@ -3786,6 +3786,27 @@ tasks:
     out_of_scope: [simulation, protocol, self-hosted-runner, worker-configuration, merge, milestone-acceptance]
     notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker. Worker at 8ba4395: the two specs with --repeat-each=5, 85 of 85 passed, no retries. Two earlier worker runs found a countdown hold that waited for a snapshot never sent, and a reveal wait that could miss its window; both fixed."
     last_updated: "2027-01-01"
+  - id: TOURNAMENT-UI-LOCAL
+    title: "Tournament in the local lobby - 4 or 8 entrants, single elimination, bracket and champion (KOKEILU)"
+    assigned_role: graphics
+    session_id: graphics-tournament-ui
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/325
+    priority: P2
+    branch: graphics/tournament-ui
+    specification: docs/TOURNAMENT.md
+    depends_on: []
+    scope: [src/game/presentation/tournamentPanel.ts, src/game/presentation/StationScene.ts, src/style.css, index.html, tests/tournament-ui.test.ts, tests/browser/tournament.spec.ts, .github/AGENT_TASKS.yaml, docs/TOURNAMENT.md, docs/GAME_DESIGN_DECISIONS.md, docs/CURRENT_STATUS.md, docs/TURENKI_FIGHT_FUTURE_PACKAGES.md]
+    acceptance:
+      - "The local lobby has a tournament card (TURNAUS · KOKEILU) for 4 or 8 entrants; each entrant has a unique name, a human or bot kind and a costume, and an invalid setup is refused with a message"
+      - "The bracket shows every round and bout, the bout to play, draws played again and the champion; a bout is started from the card by keyboard, pointer or pad menu"
+      - "A bout is an ordinary match through the scene; humans and bots may be mixed, and a bot-only bout reaches its result"
+      - "Esc in a bout returns to the bracket; Esc or the leave button on the card returns to the lobby at any time; nothing is saved"
+      - "Normal match, series, campaign and practice are unchanged; no simulation, protocol, save or network change"
+      - "npm run build and vitest tests/tournament-ui.test.ts pass locally; tests/browser/tournament.spec.ts passes on the CI worker"
+    out_of_scope: [simulation, protocol, networking, saving, weather, new-arena, third-place-bout, byes, wave-mode, deathmatch]
+    notes: "Owner asked 2027-01-01 for the local tournament UI to be built and reviewed. Owner approved the look and the existing format (4 or 8 entrants, single elimination, a drawn bout played again) on 2027-01-01; recorded in docs/GAME_DESIGN_DECISIONS.md. Approval of the format and look, not milestone acceptance. Not approved: saving, network play, byes for 3, 5, 6 or 7 entrants, withdrawals, a tie-break in place of replay. Rules unchanged from docs/TOURNAMENT.md. Worker, PR head e65ace0: tests/browser/tournament.spec.ts, match-intro.spec.ts, lobbyCharacterSelect.spec.ts and campaign.spec.ts, 20 passed. Review fixes on c1a8f0e (names restored after bouts, letters typed in name fields, bout series and mode, pads bound to seats with a second pad on Start): worker tournament.spec, p1-gamepad-start.spec, match-series.spec, campaign.spec and match-intro.spec, 23 passed, exit 0. Not merged."
+    last_updated: "2027-01-02"
   - id: ARENA-SOKERITEHDAS
     title: Turenki sugar factory as a sixth arena with shunted beet wagons
     assigned_role: gameplay

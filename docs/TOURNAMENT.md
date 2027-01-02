@@ -1,8 +1,12 @@
 # Tournament rules (TOURNAMENT-RULES)
 
-**EHDOTUS / PROTOTYYPPI.** The owner approved the direction and trying it, not the format or any value below.
-The module is `src/game/simulation/tournament.ts`. **A tournament cannot be played in the game:** there is no UI,
-saving, network play or match runner, and nothing calls the module yet. Merging is not acceptance.
+**Approved format, prototype.** On 2027-01-01 the owner approved the format (4 or 8 entrants, single elimination,
+a drawn bout played again) and the local tournament screens. This is not milestone acceptance, and the values below
+(including the byes table) are still prototype values.
+The module is `src/game/simulation/tournament.ts`. The local lobby has a tournament card (TOURNAMENT-UI-LOCAL,
+`src/game/presentation/tournamentPanel.ts`): 4 or 8 entrants, the bracket, each bout played as an ordinary match,
+and a champion card. There is no saving, no network play and no tournament record outside the page. The card offers
+only 4 and 8 entrants, so the byes of other sizes are reachable through the module alone. Merging is not acceptance.
 
 ## Proposed format
 
@@ -103,9 +107,38 @@ That the reported match was the started one is the caller's responsibility.
 The checks catch a caller's mistakes, not a hostile caller. Nothing proves that a bout was played or that the
 reported winner won it, and a value edited or written by hand, or restored from storage, is not validated.
 
+## Screens: controls, names and modes (TOURNAMENT-UI-LOCAL)
+
+- **Each bout is one match** in the tournament's mode (Score Brawl or Last Man Standing), whatever the lobby has
+  chosen for its series; the HUD mode shows the bout's mode while it is played. The lobby's mode comes back on the
+  bracket card and when the tournament is left.
+- **Names:** an entrant's name is shown on the HUD and the intro card for the bout it plays. The player's own names
+  in the lobby come back when the tournament is left; none is saved.
+- **Keys:** a human seat uses its keyboard layout. P1 is A D W S, Space, F G H; P2 is the arrows, K L J U. Both can
+  be used on one keyboard. Every name field takes letters, including the ones the fight uses as keys.
+- **Pads bind to seats, not entrants.** The first pad that presses A (while P1 is free) or Start takes P1; a second
+  pad that presses Start takes P2. A pad bound to a seat replaces the keys of that seat. Other pads do not drive the
+  card. The card shows, for the next bout, each seat's entrant, whether it is a human or a bot, and which keys or pad
+  it uses. The card's seat lines follow the pads at once: a pad pulled out shows its seat on the keys, and a pad
+  plugged back in takes its seat again.
+- **Pads from the lobby:** when the tournament opens, a pad that held a seat other than P1 or P2 in the lobby is
+  released, and it drives the card only once it takes a free seat, as below. When the tournament is left, the lobby's
+  pads and their seats come back. A pad that was bound in the lobby and is still unplugged on leave stays reserved
+  for its seat, as in the normal lobby. A pad that was bound only during the tournament reserves nothing after it.
+- **Limitations:** a pad does not follow its entrant. If an entrant moves from P1 to P2 in a later bout, the pad
+  stays on P1, and the card says so. The tournament offers no third pad, and it cannot be joined by a pad that has no
+  seat. A pad with no seat can take a free P1 with A or Start, and a free P2 with Start once P1 is bound. When both seats are bound, it cannot take a seat.
+- Browser tests cover bot-only bouts, the names, the series and mode, the letters, the two pads with their seats, a
+  pad pulled out and plugged back in on the card, a lobby pad released for the tournament, and a HUD name kept after
+  the tournament.
+  Human-versus-bot bouts with real keys and pads are not browser-tested.
+
 ## Open for the owner
 
-- Whether single elimination is the wanted format, and whether 3-8 entrants with byes is.
-- Endless replay of a draw, or a tie-break after some number of draws.
-- The mode, arena and match length of a bout, and whether bots can enter.
+- Answered 2027-01-01: single elimination with 4 or 8 entrants is approved. Whether 3, 5, 6 and 7 entrants with byes
+  are wanted is still open; the card does not offer them.
+- The approval covers a drawn bout being played again. Endless replay, or a tie-break after some number of draws, is
+  still open.
+- Mode and arena: the card takes the mode (Score Brawl or Last Man Standing) and the lobby's arena. Match length and
+  the other match options are the defaults of a new match. Bots may enter.
 - Withdrawals and forfeits: there are none. A UI would need a rule before offering one.
