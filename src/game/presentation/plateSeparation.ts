@@ -1,5 +1,12 @@
 import { FIGHTER_PLATE_SIZE, playerMarkerLabel } from './fighterMarker';
-import { VIEWPORT } from './viewport';
+
+/**
+ * The logical canvas, as VIEWPORT.logicalWidth and logicalHeight in viewport.ts.
+ * Kept here because viewport.ts reads the Vite environment at load, which the
+ * browser test runner (and this pure module's callers) do not have.
+ */
+const LOGICAL_WIDTH = 384;
+const LOGICAL_HEIGHT = 216;
 
 /**
  * Separation of numberplates: a plate that would overlap another is moved to the
@@ -24,9 +31,9 @@ const EDGE_MARGIN = 1;
 /** Usable centres for a plate: inside the canvas, clear of the HUD band. */
 export const PLATE_FIELD = {
   minX: EDGE_MARGIN + PLATE_W / 2,
-  maxX: VIEWPORT.logicalWidth - EDGE_MARGIN - PLATE_W / 2,
+  maxX: LOGICAL_WIDTH - EDGE_MARGIN - PLATE_W / 2,
   minY: PLATE_HUD_BAND + EDGE_MARGIN + PLATE_H / 2,
-  maxY: VIEWPORT.logicalHeight - EDGE_MARGIN - PLATE_H / 2,
+  maxY: LOGICAL_HEIGHT - EDGE_MARGIN - PLATE_H / 2,
 } as const;
 
 /** Offsets tried before the whole field is searched: a plate stays within about this many px of its fighter. */
