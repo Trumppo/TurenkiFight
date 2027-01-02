@@ -28,8 +28,9 @@ import { drawZoneGraphics, zonePresentation, zoneSummaryText } from './zonePrese
 import { ObjectPresentation, preloadItemSheet } from './objectPresentation';
 import { ArenaTelegraphPresentation, hazardDamagePreemptedByKnockout, observedHazardDamage } from './arenaTelegraph';
 import { StationEventPresentation } from './stationEvent';
-import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
-import { TeamFieldMarks } from './teamMarker';
+import { createFighterMarker, fighterMarkerDiagnostics, fighterPlateDepth, type FighterMarker } from './fighterMarker';
+import { fighterLyingOnFloor, TeamFieldMarks } from './teamMarker';
+import { CrowdPlateFader, fighterBodyBox, plateBox, type CrowdPlateEntry, type CrowdPlateReading } from './crowdPlates';
 import { CombatFeedbackState } from './combatFeedback';
 import { effectsLevel } from './effectsSettings';
 import { drawSpecials, SpecialCalloutPresentation, type CalloutShown, type SpecialDrawn } from './specialEffects';
@@ -71,6 +72,7 @@ export class OnlineScene extends Phaser.Scene {
   private fighterSprites = new Map<string, Phaser.GameObjects.Image>();
   private fighterMarkers = new Map<string, FighterMarker>();
   private readonly teamMarks = new TeamFieldMarks(this);
+  private readonly crowdPlates = new CrowdPlateFader();
   private shadows = new Map<string, Phaser.GameObjects.Ellipse>();
   private nameTags = new Map<string, Phaser.GameObjects.Text>();
   private zoneGraphics?: Phaser.GameObjects.Graphics;
@@ -365,6 +367,37 @@ export class OnlineScene extends Phaser.Scene {
     return fighterMarkerDiagnostics(this.fighterMarkers);
   }
 
+  /** Read-only crowd fade diagnostics for browser checks. */
+  debugCrowdPlates(): CrowdPlateReading[] {
+    return this.crowdPlates.diagnostics();
+  }
+
+  /**
+   * Fades crowded numberplates and their name tags. The viewer's own plate stays
+   * opaque and on top. Presentation only: the fader decides the alpha.
+   */
+  private applyCrowdPlates(entries: CrowdPlateEntry[], reducedMotion: boolean): void {
+    for (const reading of this.crowdPlates.update(this.game.loop.now, entries, reducedMotion)) {
+      const marker = this.fighterMarkers.get(reading.id);
+      if (marker) {
+        marker.face.setPosition(reading.x, reading.y).setAlpha(reading.alpha);
+        marker.label.setPosition(reading.x, reading.y).setAlpha(reading.alpha);
+        const depth = fighterPlateDepth(reading);
+        if (marker.face.depth !== depth.face) marker.face.setDepth(depth.face);
+        if (marker.label.depth !== depth.label) marker.label.setDepth(depth.label);
+      }
+      const nameTag = this.nameTags.get(reading.id);
+      if (nameTag) {
+        // Above its own plate, kept inside the arena at its edges.
+        const half = nameTag.width / 2;
+        nameTag.setPosition(
+          Math.round(Math.min(VIEWPORT.logicalWidth - half, Math.max(half, reading.x))),
+          Math.max(8, reading.y - 14));
+        nameTag.setAlpha(reading.alpha);
+      }
+    }
+  }
+
   /** Read-only impact-effect counters used by semantic browser checks. */
   combatFeedbackDiagnostics(): ReturnType<CombatFeedbackState['diagnostics']> {
     return this.combatFeedback.diagnostics();
@@ -415,6 +448,7 @@ export class OnlineScene extends Phaser.Scene {
     this.itemPresentation?.observe(state);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ids = new Set<string>();
+    const plateEntries: CrowdPlateEntry[] = [];
     if (state) {
       for (const fighter of state.fighters) {
         ids.add(fighter.id);
@@ -468,18 +502,22 @@ export class OnlineScene extends Phaser.Scene {
           .setFlipX(drawn.facing < 0)
           .setDepth(y);
         const markerPosition = localFighterMarkerPosition(fighter, look, sheetKoAnchor(this, look));
+        // Where the plate is drawn is decided once every fighter is known: applyCrowdPlates.
         const marker = this.fighterMarkers.get(fighter.id)!;
-        marker.face.setPosition(markerPosition.x, markerPosition.y);
-        marker.label.setPosition(markerPosition.x, markerPosition.y);
         this.teamMarks.update(fighter, marker);
+        plateEntries.push({
+          id: fighter.id,
+          plate: plateBox(markerPosition.x, markerPosition.y),
+          body: fighterBodyBox({ x, y: y - Math.round(fighter.z) }, fighterLyingOnFloor(fighter)),
+          bot: this.controller.botPlayerIds.includes(fighter.id),
+          own: fighter.id === this.controller.playerId,
+          team: !!fighter.team,
+          out: fighter.health <= 0 || fighter.koTimer > 0 || !!fighter.eliminated,
+          lying: fighterLyingOnFloor(fighter),
+        });
         const nameTag = this.nameTags.get(fighter.id)!;
         const name = this.controller.botPlayerIds.includes(fighter.id) ? 'BOT' : identity?.name ?? '';
         if (nameTag.text !== name) nameTag.setText(name);
-        // Above the slot tag, kept inside the arena at its edges.
-        const half = nameTag.width / 2;
-        nameTag.setPosition(
-          Math.round(Math.min(VIEWPORT.logicalWidth - half, Math.max(half, x))),
-          Math.max(8, markerPosition.y - 14));
         applyLocalFighterTint(sprite, fighter,
           !reducedMotion && (this.hitUntil.get(fighter.id) ?? 0) > state.tick, state.tick);
         this.previous.set(fighter.id, { x: fighter.x, y: fighter.y, z: fighter.z });
@@ -506,6 +544,7 @@ export class OnlineScene extends Phaser.Scene {
       marker?.label.destroy();
       this.fighterMarkers.delete(id);
       this.teamMarks.forget(id);
+      this.crowdPlates.forget(id);
       this.nameTags.get(id)?.destroy();
       this.nameTags.delete(id);
       this.poses.delete(id);
@@ -514,6 +553,7 @@ export class OnlineScene extends Phaser.Scene {
       this.hitUntil.delete(id);
       this.fighterArt.forget(id);
     }
+    this.applyCrowdPlates(plateEntries, reducedMotion);
     if (state) this.fighterArt.placeCarried(state.fighters);
     this.fighterArt.drawStars(state?.tick ?? 0, reducedMotion);
     this.specialGround ??= this.add.graphics().setDepth(120);

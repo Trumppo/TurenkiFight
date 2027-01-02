@@ -19,13 +19,17 @@ export interface TeamRingState {
   grounded: boolean;
 }
 
+/** A fighter lying on the floor: knocked down, knocked out or thrown. */
+export function fighterLyingOnFloor(fighter: Fighter): boolean {
+  const tag = knockdownTag(fighter);
+  return !!fighter.eliminated || fighter.koTimer > 0 ||
+    tag === 'knockdown' || tag === 'down' || tag === 'getup' || tag === 'thrown';
+}
+
 /** What the floor mark of a fighter shows; undefined outside team modes. */
 export function teamRingState(fighter: Fighter): TeamRingState | undefined {
   if (!fighter.team) return undefined;
-  const tag = knockdownTag(fighter);
-  const lying = !!fighter.eliminated || fighter.koTimer > 0 ||
-    tag === 'knockdown' || tag === 'down' || tag === 'getup' || tag === 'thrown';
-  return { team: fighter.team, lying, grounded: !fighter.carriedBy };
+  return { team: fighter.team, lying: fighterLyingOnFloor(fighter), grounded: !fighter.carriedBy };
 }
 
 interface TeamMark {

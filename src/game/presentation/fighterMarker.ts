@@ -59,7 +59,8 @@ export function fighterMarkerOffset(playerId: string): { x: number; y: number } 
   const index = Number(playerMarkerLabel(playerId)) - 1;
   const column = index % 4;
   const row = Math.floor(index / 4);
-  return { x: [-27, -9, 9, 27][column], y: row === 0 ? -64 : -78 };
+  // The second row clears the first by 3 px, so P1/P5 through P4/P8 no longer fuse into one plate.
+  return { x: [-27, -9, 9, 27][column], y: row === 0 ? -64 : -81 };
 }
 
 export interface FighterMarker {
@@ -82,8 +83,22 @@ export const TEAM_MARKS = {
  * pointed ends for the enemies, cream and rounded without a team. Both team
  * shapes stay inside the same box, so the eight-player fan never overlaps more.
  */
+/** Size of one numberplate in logical pixels. */
+export const FIGHTER_PLATE_SIZE = { width: 18, height: 14 } as const;
+/** Depths of a plate's face and its number. The viewer's own plate sits above the others. */
+export const FIGHTER_PLATE_DEPTH = { face: 999_999, label: 1_000_000 } as const;
+export const HUMAN_FIGHTER_PLATE_DEPTH = { face: 1_000_002, label: 1_000_003 } as const;
+export const OWN_FIGHTER_PLATE_DEPTH = { face: 1_000_010, label: 1_000_011 } as const;
+
+/** Bot plates lowest, human plates above them, the viewer's own plate topmost. */
+export function fighterPlateDepth(plate: { bot: boolean; own: boolean }): { face: number; label: number } {
+  if (plate.own) return OWN_FIGHTER_PLATE_DEPTH;
+  return plate.bot ? FIGHTER_PLATE_DEPTH : HUMAN_FIGHTER_PLATE_DEPTH;
+}
+
 export function paintFighterMarkerFace(
-  face: Phaser.GameObjects.Graphics, team?: Team, x = 0, y = 0, width = 18, height = 14,
+  face: Phaser.GameObjects.Graphics, team?: Team, x = 0, y = 0,
+  width: number = FIGHTER_PLATE_SIZE.width, height: number = FIGHTER_PLATE_SIZE.height,
 ): void {
   const mark = team && TEAM_MARKS[team];
   const left = x - width / 2, top = y - height / 2;
@@ -116,8 +131,8 @@ export function createFighterMarker(scene: Phaser.Scene, playerId: string): Figh
     fontStyle: 'bold',
     color: '#101820',
     align: 'center',
-  }).setOrigin(0.5).setName(`fighter-marker-${playerId}`).setDepth(1_000_000);
-  face.setName(`fighter-marker-face-${playerId}`).setDepth(999_999);
+  }).setOrigin(0.5).setName(`fighter-marker-${playerId}`).setDepth(FIGHTER_PLATE_DEPTH.label);
+  face.setName(`fighter-marker-face-${playerId}`).setDepth(FIGHTER_PLATE_DEPTH.face);
   return { face, label };
 }
 
@@ -126,6 +141,7 @@ export function fighterMarkerDiagnostics(markers: ReadonlyMap<string, FighterMar
   id: string;
   label: string;
   visible: boolean;
+  alpha: number;
   fontSize: number;
   x: number;
   y: number;
@@ -136,6 +152,7 @@ export function fighterMarkerDiagnostics(markers: ReadonlyMap<string, FighterMar
       id,
       label: label.text,
       visible: marker.face.visible && label.visible,
+      alpha: label.alpha,
       fontSize: Number.parseFloat(String(label.style.fontSize)),
       x: label.x,
       y: label.y,

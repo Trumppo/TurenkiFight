@@ -29,7 +29,8 @@ jobs:
       - name: Install Chromium
         timeout-minutes: 5
         run: npx playwright install chromium
-      - run: npm run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # The crowd-fade spec checks plate positions and alpha, not retro art; the browser job runs it.
+      - run: npm run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --grep-invert "crowd-fade"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
