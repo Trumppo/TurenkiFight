@@ -3765,6 +3765,26 @@ tasks:
     out_of_scope: [simulation, protocol, self-hosted-runner, worker-configuration, merge, milestone-acceptance]
     notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker. Worker at 8ba4395: the two specs with --repeat-each=5, 85 of 85 passed, no retries. Two earlier worker runs found a countdown hold that waited for a snapshot never sent, and a reveal wait that could miss its window; both fixed."
     last_updated: "2027-01-01"
+  - id: ARENA-WEATHER
+    title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
+    assigned_role: graphics
+    session_id: graphics-arena-weather
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/324
+    priority: P2
+    branch: graphics/arena-weather
+    specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
+    depends_on: []
+    scope: [src/game/presentation/weather.ts, src/game/presentation/arenaVisuals.ts, src/game/presentation/StationScene.ts, src/game/presentation/OnlineScene.ts, index.html, docs/CURRENT_STATUS.md, tests/weather.test.ts, tests/browser/weather.spec.ts, tests/browser/menu-navigation.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "WEATHER off / rain / snow is offered in the local lobby over outdoor arenas only, default off, kept in this browser; OnlineScene shows the same stored choice"
+      - "K-kauppa (indoor) shows no weather and no WEATHER row; every arena declares outdoor in its manifest and the manifest validator requires it"
+      - "Weather is purely cosmetic: the same simulation trace with and without weather frames, no Math.random, no sound, no protocol or room setting"
+      - "Particles are drawn behind the fighters, hazard band and markers; with reduced motion or FX OFF they stay still; the particle count is fixed per effects level"
+      - "npm run build, vitest on tests/weather.test.ts and arenaVisuals.test.ts, and tests/browser/weather.spec.ts pass; owner approved the look on 2027-01-01 (look only)"
+    out_of_scope: [simulation, protocol, room-settings, online-weather-selector, fog, lightning, sound, synchronisation, arena-art]
+    notes: "Owner approved the look of the weather on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). Owner also confirmed Mesku and the workers hall are outdoor (their current art is exterior). Rain streaks were raised in width, length and alpha after the first look review, before approval. PR #324 review: tests/browser/menu-navigation.spec.ts expects the WEATHER row between ARENA and LENGTH, so that spec is in scope; the weather clock is now real-time (60 ticks per second, capped at 250 ms per frame) and holds still while the match is paused. The sugar-factory arena must set outdoor in its manifest (required field)."
+    last_updated: "2027-01-01"
   - id: TASK-STATUS-2027-01
     title: Mark the merged tasks done and point the coder agent at the CI worker
     assigned_role: designer
@@ -3780,4 +3800,25 @@ tasks:
       - Tasks whose pull requests 314-322 are merged have status done
     out_of_scope: [older-task-statuses, milestone-acceptance]
     notes: "done records that the work is merged, not that a milestone is accepted."
+    last_updated: "2027-01-01"
+  - id: SERVER-HARDENING
+    title: Harden match server connection handling
+    assigned_role: gameplay
+    session_id: gameplay-server-hardening
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/326
+    priority: P1
+    branch: logic/server-hardening
+    specification: docs/M14_ONLINE_SECURITY.md
+    depends_on: []
+    scope: [server/ws/, server/lan/, src/online.ts, src/game/networking/, tests/, docs/M14_ONLINE_SECURITY.md, docs/GATE_F_HOSTING_GUIDE.md, docs/REMOTE_TEST_RIG.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Connections without a seat cannot keep a player from joining or returning to a held seat
+      - A closed or refused connection is not read and does not linger; a peer that stops reading is dropped
+      - A foreign page origin is refused, with an allow list; LAN host, dev server and published client keep working
+      - The browser stores one rejoin token per server and does not connect to another host from a link alone
+      - Hidden files are not served through links
+      - No protocol or simulation change; build, vitest and browser tests pass
+    out_of_scope: [authentication, protocol, simulation, deployment, merge]
+    notes: "Requested by the owner on 2027-01-01."
     last_updated: "2027-01-01"

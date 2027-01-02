@@ -70,6 +70,22 @@ This is an operator-run deployment, not a managed service. A DNS name must resol
 
 If a TLS-terminating reverse proxy is used, configure it to pass WebSocket upgrades and proxy to the private match-server listener. In that topology the proxy owns the public certificate; keep the backend port inaccessible from the public internet. Do not use a self-signed or expired certificate for ordinary browser sessions.
 
+## Which pages may connect
+
+The match server refuses a browser page from an unrelated host. It accepts a page served by the same host it is
+reached at (any port, so `npm run dev` works), a page on the player's own computer, and this project's published
+page (`https://trumppo.github.io`). For a client published anywhere else, name its origin, once per origin:
+
+```sh
+npm run serve:match -- --allow-origin=https://game.example
+```
+
+The same applies behind a reverse proxy that replaces the `Host` header: keep the original header or list the page's
+origin. Bots and other non-browser clients send no origin and are not affected. This is not authentication.
+
+A `?server=` link connects by itself only when the server is on the page's own host; otherwise the page shows the form
+filled in and waits for **Join room**.
+
 ## Security and operational limits
 
 - `wss` encrypts traffic but does not authenticate players. The room code is an admission secret, not an identity or anti-cheat mechanism; share it only with the intended group.

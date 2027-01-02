@@ -2,6 +2,7 @@ import type { BotDifficulty } from '../simulation/matchOptions';
 import type { SeriesLength, SeriesState } from '../simulation/series';
 import type { StateSnapshot } from '../protocol/stateSnapshot';
 import { isRejoinToken, isRoomCode, normalizeRoomCode, type RoomConfiguration } from '../session/sessionEnvelope';
+import { serverAddressKey } from './wsEndpoint';
 import { cleanDisplayName, isLookId, type LookId, type PlayerIdentity } from '../session/playerIdentity';
 import { TICK_RATE } from '../simulation/step';
 import type { GameEvent, GameState, PlayerInput } from '../simulation/types';
@@ -90,6 +91,11 @@ export type OnlineMatchOptions = {
   readonly onStatus?: (status: OnlineStatus) => void;
   /** The token this browser stored earlier; a new one is made otherwise. */
   readonly rejoinToken?: string;
+  /**
+   * The token for one server address (`serverAddressKey`), so that no server
+   * learns another's. Takes precedence over `rejoinToken`.
+   */
+  readonly rejoinTokenFor?: (server: string) => string | undefined;
   /** Draw the own fighter where the sent input puts it. Default true. */
   readonly prediction?: boolean;
   /** Send input further ahead on a slower link. Default true. */
@@ -182,6 +188,7 @@ export class OnlineMatchController {
   private readonly pingIntervalMs: number;
   private readonly connectTimeoutMs: number;
   private readonly rejoinToken: string;
+  private readonly rejoinTokenFor: (server: string) => string | undefined;
   private readonly adaptiveLead: boolean;
   private readonly prediction: OwnFighterPrediction | null;
   /** What this page saw of each match; it observes and changes nothing. */
@@ -243,6 +250,7 @@ export class OnlineMatchController {
       : new OwnFighterPrediction((px, snapped) => this.diagnostics.correction(px, snapped));
     this.socketFactory = options.socketFactory;
     this.rejoinToken = isRejoinToken(options.rejoinToken) ? options.rejoinToken : createRejoinToken();
+    this.rejoinTokenFor = options.rejoinTokenFor ?? (() => undefined);
     this.clock = options.now ?? (() => performance.now());
     this.pingIntervalMs = options.pingIntervalMs ?? ONLINE_PING_INTERVAL_MS;
     this.connectTimeoutMs = options.connectTimeoutMs ?? ONLINE_CONNECT_TIMEOUT_MS;
@@ -619,6 +627,7 @@ export class OnlineMatchController {
       },
     };
 
+    const rejoinToken = this.rejoinTokenFor(serverAddressKey(this.urlValue)) ?? this.rejoinToken;
     const open = (): void => {
       try {
         const session = openBrowserSession({
@@ -630,9 +639,9 @@ export class OnlineMatchController {
         this.session = session;
         // The adapter queues this until the WebSocket handshake completes.
         if (requestedPlayerId === undefined) {
-          session.client.joinAnySlot(roomCode, options.roomConfig, this.rejoinToken);
+          session.client.joinAnySlot(roomCode, options.roomConfig, rejoinToken);
         } else {
-          session.client.join([requestedPlayerId], roomCode, options.roomConfig, this.rejoinToken);
+          session.client.join([requestedPlayerId], roomCode, options.roomConfig, rejoinToken);
         }
       } catch (error) {
         this.fail(`Could not open the connection: ${error instanceof Error ? error.message : String(error)}`);

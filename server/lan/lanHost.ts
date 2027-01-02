@@ -66,6 +66,7 @@ export function serveLanUsage(): string {
     '  --room=<code>        Require this room code (default: TF_ROOM_CODE, else no code)',
     '  --input-hold=<ticks> Repeat late input (default 6; 0 switches it off)',
     '  --cert=<pem> --key=<pem>   Serve https/wss with your own certificate',
+    '  --allow-origin=<url> Also accept an online page served elsewhere (repeatable)',
     '  --help               Show this text',
     '',
     'Type "quit" and press Enter, or press Ctrl+C, to stop.',
