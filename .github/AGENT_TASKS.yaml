@@ -4001,8 +4001,8 @@ tasks:
       - Online, the viewer's own plate stays opaque and above the others; a fighter that comes back from being out is shown in full for a while
       - Foot rings stay unfaded; local and online scenes behave the same
       - The alpha rule is a pure function with unit tests; a focused browser spec covers local and online
-      - Numberplates that would overlap are moved apart (owner-approved addition): no two plates overlap at 1280x720 or 390x844 for 2, 4 and 8 fighters, plates stay inside the canvas below the HUD band, and each stays within one row pitch (16 px) of its fighter
-      - Plate order is fixed by slot, so plates do not swap or jump as fighters move; positions ease like the alpha; human plates sit above bot plates, and the online viewer's plate is topmost
+      - "Numberplates that would overlap are moved apart (owner-approved addition). No two plates overlap at 1280x720 or 390x844 for 2, 4 and 8 fighters, plates stay inside the canvas below the HUD band, and each stays within one row pitch (16 px) of its fighter"
+      - "Plate order is fixed by slot, so plates do not swap or jump as fighters move. Positions ease like the alpha. Human plates sit above bot plates, and the online viewer's plate is topmost"
       - No simulation, protocol or balance change; build and focused unit tests pass
       - Before/after comparison PNGs at 1280x720 and 390x844 for 2, 4 and 8 crowded fighters, and an approach frame sequence, are produced on the CI worker for the owner
     out_of_scope: [simulation, protocol, balance, merge, milestone-acceptance]
