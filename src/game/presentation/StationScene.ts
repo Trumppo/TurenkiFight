@@ -55,6 +55,7 @@ import type { MatchRanking, RankedEntry } from '../simulation/ranking';
 import { playerColor } from './visualTheme';
 import { createFighterMarker, fighterMarkerDiagnostics, type FighterMarker } from './fighterMarker';
 import { TeamFieldMarks } from './teamMarker';
+import { FootRings } from './fighterFootRing';
 import { audioControlsHost, createAudioPresentation, type AudioPresentation } from './audio/audioControls';
 import { CueBridge, type AudioCue } from './audio/cueBridge';
 import { resultCue } from './audio/resultCue';
@@ -190,6 +191,7 @@ export class StationScene extends Phaser.Scene {
   /** The type of each fighter, written under its feet while choosing in the lobby. */
   private typeTags = new Map<string, Phaser.GameObjects.Text>();
   private readonly teamMarks = new TeamFieldMarks(this);
+  private readonly footRings = new FootRings(this);
   /** Kept as the existing presentation diagnostic interface; now always visible. */
   private koMarkers = new Map<string, Phaser.GameObjects.Text>();
   private readonly bossBanner = new BossBanner();
@@ -1702,6 +1704,7 @@ export class StationScene extends Phaser.Scene {
       this.typeTags.get(id)?.destroy();
       this.typeTags.delete(id);
       this.teamMarks.forget(id);
+      this.footRings.forget(id);
       this.koMarkers.delete(id);
       this.fighterArt.forget(id);
       this.previous.delete(id);
@@ -1745,6 +1748,7 @@ export class StationScene extends Phaser.Scene {
       marker.face.setPosition(markerPosition.x, markerPosition.y);
       marker.label.setPosition(markerPosition.x, markerPosition.y);
       this.teamMarks.update(f, marker);
+      this.footRings.update(f);
       const typeTag = this.typeTags.get(f.id)!.setVisible(this.state.phase === 'lobby' && isLookId(look));
       if (typeTag.visible && isLookId(look)) typeTag.setText(lookTypeLabel(look)).setPosition(x, y + 2);
       this.previous.set(f.id, { x: f.x, y: f.y, health: f.health });

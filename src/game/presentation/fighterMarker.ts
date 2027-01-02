@@ -59,7 +59,8 @@ export function fighterMarkerOffset(playerId: string): { x: number; y: number } 
   const index = Number(playerMarkerLabel(playerId)) - 1;
   const column = index % 4;
   const row = Math.floor(index / 4);
-  return { x: [-27, -9, 9, 27][column], y: row === 0 ? -64 : -78 };
+  // The second row clears the first by 3 px, so P1/P5 through P4/P8 no longer fuse into one plate.
+  return { x: [-27, -9, 9, 27][column], y: row === 0 ? -64 : -81 };
 }
 
 export interface FighterMarker {
