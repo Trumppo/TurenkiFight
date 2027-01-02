@@ -3801,3 +3801,24 @@ tasks:
     out_of_scope: [older-task-statuses, milestone-acceptance]
     notes: "done records that the work is merged, not that a milestone is accepted."
     last_updated: "2027-01-01"
+  - id: SERVER-HARDENING
+    title: Harden match server connection handling
+    assigned_role: gameplay
+    session_id: gameplay-server-hardening
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/326
+    priority: P1
+    branch: logic/server-hardening
+    specification: docs/M14_ONLINE_SECURITY.md
+    depends_on: []
+    scope: [server/ws/, server/lan/, src/online.ts, src/game/networking/, tests/, docs/M14_ONLINE_SECURITY.md, docs/GATE_F_HOSTING_GUIDE.md, docs/REMOTE_TEST_RIG.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Connections without a seat cannot keep a player from joining or returning to a held seat
+      - A closed or refused connection is not read and does not linger; a peer that stops reading is dropped
+      - A foreign page origin is refused, with an allow list; LAN host, dev server and published client keep working
+      - The browser stores one rejoin token per server and does not connect to another host from a link alone
+      - Hidden files are not served through links
+      - No protocol or simulation change; build, vitest and browser tests pass
+    out_of_scope: [authentication, protocol, simulation, deployment, merge]
+    notes: "Requested by the owner on 2027-01-01."
+    last_updated: "2027-01-01"

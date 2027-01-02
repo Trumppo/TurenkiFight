@@ -357,7 +357,7 @@ describe('M14 room code admission over real sockets', () => {
     expect(server.room.playerCount).toBe(2);
   });
 
-  it('closes the socket beyond the documented connection cap', async (ctx: TestContext) => {
+  it('makes room beyond the connection cap by closing the oldest socket without a seat', async (ctx: TestContext) => {
     const server = await start(ctx);
     expect(server.ready.maxConnections).toBe(3);
     const url = server.url!;
@@ -368,9 +368,10 @@ describe('M14 room code admission over real sockets', () => {
       }
       await waitFor('the accepted sockets to register', () => server.room.connectionCount === 3);
       const extra = new WebSocket(url);
-      const closed = await closeCode(extra);
+      sockets.push(extra);
+      const closed = await closeCode(sockets[0]!);
       expect(closed.code).toBe(1008);
-      expect(closed.reason).toContain('connection limit');
+      expect(closed.reason).toContain('newer connection');
       expect(server.room.connectionCount).toBe(3);
     } finally {
       for (const socket of sockets) socket.close();

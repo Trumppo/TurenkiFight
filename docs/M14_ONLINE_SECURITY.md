@@ -183,3 +183,13 @@ Owner approved. This replaces the "Host" rule of §8 on the WebSocket match serv
   connection takes the seat and the old one is closed (`1008`). A holder that answers keeps its seat.
 - A host disconnect or leave passes the host role to the connected player in the lowest seat instead of ending the
   session. The server keeps simulation authority; only the room controls move.
+
+## Amendment 2027-01-01: connection handling (`SERVER-HARDENING`)
+
+- Sockets without a seat have a quota of 8. Past it, or at the connection cap, the oldest of them is closed (`1008`)
+  for the new one. A socket beyond the cap is refused only when every other one holds a seat.
+- The join deadline is 5 s. A socket the server closes is no longer read and is terminated shortly after.
+- A peer with more than 1 MiB of unsent data is dropped like any lost connection.
+- A browser `Origin` is checked against `Host`, with `--allow-origin` for other pages
+  ([hosting guide](GATE_F_HOSTING_GUIDE.md#which-pages-may-connect)). There is still no authentication.
+- The browser keeps one rejoin token per server address, and a `?server=` link to another host waits for a click.
