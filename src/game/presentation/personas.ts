@@ -17,7 +17,7 @@ export const PERSONAS: Readonly<Record<LookId, string>> = {
   P5: 'Pilli soi ja kaikki pysähtyy. Juna ehkä myös.',
   P6: 'Käsilaukussa on kaikkea. Varsinkin painoa.',
   P7: 'Tossut liukuvat kuin jäällä. Löylyt tekevät loput.',
-  P8: 'Mopolla perille ennen muita. Kypärä on vain koriste.',
+  P8: 'Mopolla perille ennen muita. Bussi jäi taas taakse.',
 };
 
 /** For an id with no costume, such as a stale stored value. */

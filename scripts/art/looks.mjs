@@ -124,7 +124,7 @@ const P1 = fighter('P1', {
 });
 
 // P2 SUGAR SHIFT: sugar-factory shift worker in a blue work smock and a cream flat cap, sturdy and bow-legged.
-// Owner-approved costume swap (2027-01-01): same slot, type (balanced) and special (pounce) as the old blue jacket.
+// Costume swap under delegated approval (2027-01-01, TURENKI-FIGHTER-SKETCHES): same slot, type (balanced) and special (pounce) as the old blue jacket.
 // Flat cap: a low, wide crown and a peak over the brow. Letters: C lit, B base, A shade (gear ramp).
 const FLAT_CAP = [
   '.......kkkkkkkkk',
@@ -453,15 +453,17 @@ const P6 = fighter('P6', {
 });
 
 // P7 SAUNA REGULAR: a towel turban and a pale bathrobe, sandals on the slide back from the sauna.
-// Owner-approved costume swap (2027-01-01): same slot, type (fast) and special (slide) as the hooded student.
+// Costume swap under delegated approval (2027-01-01, TURENKI-FIGHTER-SKETCHES): same slot, type (fast) and special (slide) as the hooded student.
 const TURBAN = [
-  '.....kkkkkkkkk',
-  '...kkCCCCCCCCCkk',
+  '......kkkkkkk',
+  '....kkCCCCCCCkk',
+  '...kCCCCCCCCCCCk',
   '..kCCCBBBBBBBBBCk',
-  '.kCCBBBBBBBBBBBBCk',
-  '.kCBBBBBBBBBBBBBBCk',
+  '..kCCBBBBBBBBBBBCk',
+  '.kCCBBBBBBBBBBBBBCk',
+  '.kCBBBBBBBBBBBBBBBCk',
   '.kkkkkkkkkkkkkkkkkkk',
-  '.kCCBBBBBBBBBBBBBBBCk',
+  '.kCCBBBBBBBBBBBBBBBBCk',
   '..kkkkkkkkkkkkkkkkkkkk',
 ];
 const P7 = fighter('P7', {
@@ -495,7 +497,7 @@ const P7 = fighter('P7', {
 });
 
 // P8 MOPED YOUTH: a pink windbreaker, dyed blue spiky hair and white sneakers; arms out on the bars.
-// Owner-approved costume swap (2027-01-01): same slot, type (fast) and special (rush) as the commuter.
+// Costume swap under delegated approval (2027-01-01, TURENKI-FIGHTER-SKETCHES): same slot, type (fast) and special (rush) as the commuter.
 // Spikes: triangular tufts of the light hair ramp; the outline pass draws the ink around them.
 const SPIKES = [
   '.J.....J.....J.',

@@ -96,7 +96,7 @@ and posture are drawing only: reach and hitboxes belong to the rules and are the
 | P5 | station master | tallest, chest out, walrus moustache | red-crowned cap, cream tunic, navy striped trousers | hand behind back, stiff march |
 | P6 | kiosk vendor | shortest and round, grey bun, glasses | yellow cardigan, striped apron, red slippers | open palms, waddles |
 | P7 | sauna regular | round-shouldered, towel turban | pale bathrobe, towel over the shoulder, slippers | hands hang loose, slow saunter |
-| P8 | moped youth | lanky, spiky dyed-blue hair | pink windbreaker, white sneakers, helmet in hand | arms out on the handlebars, bouncy steps |
+| P8 | moped youth | lanky, spiky dyed-blue hair | pink windbreaker, white sneakers | arms out on the handlebars, bouncy steps |
 
 Costume swap of TURENKI-FIGHTER-SKETCHES (P2, P7, P8; before and after, 4x, nearest neighbour, rows in pairs, columns idle, walk, punch):
 
