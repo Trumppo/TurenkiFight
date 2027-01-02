@@ -40,7 +40,8 @@ test('the arrow keys and Enter set up and start a match', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#game-mode')).toHaveValue('last-man-standing');
   await expect(page.locator('#game-mode')).toBeFocused();
-  for (const id of ['#arena-select', '#match-length', '#match-series']) {
+  // The station is outdoors, so the WEATHER row sits between ARENA and LENGTH.
+  for (const id of ['#arena-select', '#weather-select', '#match-length', '#match-series']) {
     await page.keyboard.press('ArrowDown');
     await expect(page.locator(id)).toBeFocused();
   }

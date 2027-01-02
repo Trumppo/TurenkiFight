@@ -72,7 +72,16 @@ export const CLOSE_REASON_JOIN_TIMEOUT = 'no seat was taken in time';
 /** Shared with the browser, which tells this refusal from a failed connection. */
 export const CLOSE_REASON_JOINS_BUSY = JOIN_BUSY_CLOSE_REASON;
 /** How long the operator-facing server keeps a socket that holds no seat. */
-export const DEFAULT_JOIN_TIMEOUT_MS = 15_000;
+export const DEFAULT_JOIN_TIMEOUT_MS = 5_000;
+export const CLOSE_REASON_UNJOINED_EVICTED = 'closed to admit a newer connection';
+/**
+ * Sockets that may be connected without a seat, enough for a whole roster to
+ * connect at once. Policy, not a measured ceiling.
+ */
+export const DEFAULT_MAX_UNJOINED_CONNECTIONS = 8;
+/** Unsent data one peer may accumulate, many seconds of snapshots, before it is dropped. */
+export const DEFAULT_MAX_BUFFERED_BYTES = 1024 * 1024;
+export const CLOSE_REASON_SLOW_READER = 'dropped a peer that stopped reading';
 export const CLOSE_REASON_VALIDATION_FAILURES =
   `too many consecutive invalid client messages (${MAX_CLIENT_VALIDATION_FAILURES})`;
 

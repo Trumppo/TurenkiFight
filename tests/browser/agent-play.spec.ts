@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import { startLanHost } from '../../server/lan/lanHost';
 import { startMatchServer, type MatchServerHandle } from '../../server/ws/matchServer';
+import { serverAddressKey } from '../../src/game/networking/wsEndpoint';
 import { ONLINE_CONNECT_TIMEOUT_MS } from '../../src/game/networking/onlineMatchController';
 import type { GameState } from '../../src/game/simulation/types';
 import { endCountdown, endMatch } from './serverClock';
@@ -171,7 +172,8 @@ test('two agent processes play their own tabs of one browser in one real match',
     expect((await alpha.observe()).you).toBe('P1');
     expect((await beta.observe()).you).toBe('P2');
     const token = (tab: Tab, name: string) =>
-      tab.evaluate<string>(`sessionStorage.getItem('turenkifight.online.rejoin.agent.${name}')`);
+      tab.evaluate<string>(
+      `sessionStorage.getItem('turenkifight.online.rejoin.agent.${name}:${serverAddressKey(server.url!)}')`);
     expect(await token(alpha, 'alpha')).toBeTruthy();
     expect(await token(alpha, 'alpha')).not.toBe(await token(beta, 'beta'));
     expect(await alpha.evaluate('typeof window.__turenkiOnline')).toBe('undefined');

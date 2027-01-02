@@ -86,9 +86,14 @@ async function serve(
   let file: string;
   let size: number;
   try {
-    // Resolve links on both sides so a link inside the build cannot lead out.
+    // Resolve links on both sides so a link inside the build cannot lead out,
+    // and check the resolved name too: it may differ from the requested one.
     file = await realpath(requested);
-    if (!isInside(await realpath(root), file)) throw new Error('outside root');
+    const realRoot = await realpath(root);
+    if (!isInside(realRoot, file)) throw new Error('outside root');
+    if (relative(realRoot, file).split(sep).some(segment => segment.startsWith('.'))) {
+      throw new Error('hidden file');
+    }
     const info = await stat(file);
     if (!info.isFile()) throw new Error('not a file');
     size = info.size;
