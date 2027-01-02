@@ -1,6 +1,6 @@
 # Crowd readability: fading numberplates (CROWD-READABILITY)
 
-**Status:** implemented on `graphics/crowd-readability-fade` for owner review. Owner idea, 2027-01-02. Presentation only: no simulation, protocol, balance or plate-position change. Not accepted as a milestone; the owner decides after looking at the comparison material.
+**Status:** implemented on `graphics/crowd-readability-fade` for owner review. Owner idea, 2027-01-02, with plate separation added on owner request. Presentation only: no simulation, protocol or balance change. Not accepted as a milestone; the owner decides after looking at the comparison material.
 
 ## Problem
 
@@ -18,7 +18,21 @@ In an eight-fighter pile the floating numberplates (P1 to P8) sit on top of each
 - **Foot rings** (`fighterFootRing.ts`) are not faded, so a fighter stays identifiable when its plate fades.
 - **Online name tags** follow the alpha of their plate.
 
-Both the local scene (`StationScene`) and the online scene (`OnlineScene`) use the same `CrowdPlateFader` in `crowdPlates.ts`, which has no Phaser import.
+## Separation
+
+Plates that would overlap are moved apart (`plateSeparation.ts`, pure, unit-tested):
+
+- Plates are placed one at a time in slot order (P1 first, whatever order they arrive in). Each takes the nearest whole-pixel spot, searched within 28 px of its anchor, that is clear of the plates already placed and inside the field. A denser crowd falls back to the nearest clear spot in the whole field.
+- The field is the canvas (384x216 logical) below the 35 px HUD band, with a 1 px margin. A plate needs a 1 px gap to its neighbours.
+- Stable: a fighter's plate moves in whole-pixel steps, and a plate that is already clear stays on its anchor. The fixed slot order means plates do not swap sides as fighters pass.
+- The fade is still measured on the anchors (where each fighter's plate belongs), so it reports crowding even after a plate has moved.
+- Positions ease on the same 120 ms game-clock time constant as the alpha; reduced motion sets them at once.
+- Depth: bot plates lowest, human plates above them (1000002/1000003), the online viewer's plate topmost (1000010/1000011).
+- Team-mode plates move apart too; only their alpha stays at 1.
+
+Measured in unit tests (random crowds of eight, feet in the arena's band): no overlap in 300 trials; 90th percentile offset at most 16 px. Fixed layouts: 2, 4 and 8 fighters at most 15 px (two plates on one spot).
+
+Both the local scene (`StationScene`) and the online scene (`OnlineScene`) use the same `CrowdPlateFader` in `crowdPlates.ts`, which has no Phaser import. Both place the plates in `applyCrowdPlates`, after every fighter is known.
 
 ## Limits and evidence
 
@@ -27,4 +41,7 @@ Both the local scene (`StationScene`) and the online scene (`OnlineScene`) use t
 - The online browser test sets the viewer id on the controller (`playerIdValue`) because no server runs in the test. The real seat path is covered by the existing online specs, not by this one.
 - The logical width is 384 px and positions clamp at its edges, so plates there pile up. A test layout must keep fighters inside that width.
 - Humans have not playtested the result. No measurement has been made.
-- Comparison PNGs and the approach frame sequence were captured on the CI worker (not in the repository) and kept in the owner's local evidence folder. The worker runs against pushed commits only.
+- Comparison PNGs and the approach frame sequence were captured on the CI worker (not in the repository) and kept in the owner's local evidence folder. The worker runs against pushed commits only. Evidence: `before-*` (origin/main 8fbdcf8, no fade, no separation), `after-*` and `nofade-*` (fade only, before separation), `sep-after-*` (fade and separation) and `sep-nofade-*` (separation only; the fade is switched off by wrapping `applyCrowdPlates`, so positions stay as they are).
+- The eight-plate pile from the comparison: before, P1 to P4 are hidden under P5 to P8; with separation all eight are legible in two rows (P5 to P8 above P1 to P4).
+- The browser spec cannot import `viewport.ts` or `plateSeparation.ts` (the browser runner has no Vite environment), so it mirrors the constants it needs.
+- Known limitation: no browser test of team-mode separation with two crowded teams; the team numberplate tests check colour only.
