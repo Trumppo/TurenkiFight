@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enterLocalGame } from './titleFlow';
-import { coveredTextLines } from './victoryPoseLayout';
+import { coveredTextLines, recordResizeObserverErrors } from './victoryPoseLayout';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -80,11 +80,13 @@ test('the pose stays clear of the name when the card is shown again after a resi
   const toggle = page.locator('#victory-reveal .stats-toggle');
   await toggle.click();
   await expect(page.locator('#victory-reveal')).toHaveClass(/is-stats/);
+  await recordResizeObserverErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await toggle.click();
   await expect(page.locator('#victory-reveal')).not.toHaveClass(/is-stats/);
   await expect(page.locator('#victory-title')).toHaveText('WWWWWWWWWWWW \u00b7 P1');
   await expect.poll(async () => (await coveredTextLines(page, 'victory-reveal')).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
+  expect(await page.evaluate(() => (window as any).__resizeObserverErrors)).toEqual([]);
 });
 
 test('a 12-character CJK winner at 844x390 is not covered by the pose', async ({ page }) => {

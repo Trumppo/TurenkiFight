@@ -38,7 +38,20 @@ export class VictoryPoseView {
   private readonly title: HTMLElement | null;
   private frames: readonly string[] = [];
   private index = 0;
-  private readonly onLayout = (): void => this.fitTitle();
+  private fitFrame = 0;
+  /**
+   * Refits in the next animation frame, not inside the observer callback: a refit
+   * changes the size the observer is watching, and changing it during the callback
+   * is what raises "ResizeObserver loop" errors. Several layout events in one frame
+   * make one refit.
+   */
+  private readonly onLayout = (): void => {
+    if (this.fitFrame) return;
+    this.fitFrame = requestAnimationFrame(() => {
+      this.fitFrame = 0;
+      this.fitTitle();
+    });
+  };
   /**
    * Refits when the name's box or the badge changes size. That is the card being
    * shown again after stats (the name goes from hidden to laid out), a badge that
@@ -102,6 +115,8 @@ export class VictoryPoseView {
     window.removeEventListener('resize', this.onLayout);
     this.image.removeEventListener('load', this.onLayout);
     this.observer?.disconnect();
+    if (this.fitFrame) cancelAnimationFrame(this.fitFrame);
+    this.fitFrame = 0;
     this.image.remove();
     this.resetTitle();
   }
