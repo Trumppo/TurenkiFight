@@ -742,6 +742,8 @@ body.integer-scale-2 .credits { display: none; }
 .lobby-actions .lobby-summary[hidden] { display: none; }
 .menu-panel kbd { display: inline-block; min-width: 1.4em; padding: 0 4px; border: 1px solid #cfba86; background: #172536; color: #fff0c8; font: inherit; font-weight: 800; text-align: center; }
 .lobby-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 6px; }
+.game-load { margin: 0 0 6px; text-align: center; color: #ffc76d; }
+.game-load p { margin: 0 0 4px; }
 .menu-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; align-items: stretch; }
 .menu-groups[hidden] { display: none; }
 .menu-group { min-width: 0; margin: 0; padding: 4px 8px 8px; border: 2px solid #5d4d74; border-radius: 0; background: #221f31; }

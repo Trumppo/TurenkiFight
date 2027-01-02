@@ -3770,6 +3770,26 @@ tasks:
     out_of_scope: [simulation, protocol, online-page-lazy-phaser, tree-shaking-phaser, merge]
     notes: "Measured by reading the production build's static imports, not in a browser: no CI worker is configured here (TF_WORKER_SSH unset), so load time in seconds is not measured. Eventual total with the background load is 640.4 KB gzip against 638.7 KB before."
     last_updated: "2027-01-02"
+  - id: LOADING-FEEDBACK
+    title: "Show loading and load failure - LOCAL FIGHT says Ladataan while the game loads, and a failed load offers a retry"
+    assigned_role: coder
+    session_id: coder-loading-feedback
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/334
+    priority: P2
+    branch: logic/loading-feedback
+    specification: docs/ARCHITECTURE.md
+    depends_on: [LOAD-TIME]
+    scope: [src/main.ts, index.html, src/style.css, tests/browser/loading-feedback.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "While the game chunk loads after LOCAL is chosen, the lobby shows Ladataan… and START MATCH is disabled"
+      - "A failed load shows an error with a retry button instead of a silent reload or a hang; START MATCH stays disabled"
+      - "The retry reloads the page and enters the local lobby again, because a failed module stays failed for the page's life"
+      - "The browser spec delays the chunk (loading state) and aborts it (error, then retry works) on the CI worker"
+      - "npm run build passes; no simulation or protocol change"
+    out_of_scope: [simulation, protocol, online-page, new-copy-review, merge]
+    notes: "The retry reloads the page on purpose: the HTML module map keeps a failed module for the page's life (the fetch spec), so an in-page retry would fail again without a network request. The retry is an explicit click, not the silent reload this replaces. Copy is Finnish for the status and error, as the task asked; the HUD labels stay in English."
+    last_updated: "2027-01-02"
   - id: DOCS-STATUS-2027-01
     title: Bring the status documents up to 2027-01-01
     assigned_role: designer

@@ -39,7 +39,8 @@ let gameModules: Promise<GameModules> | undefined;
  * Phaser and the station scene are not needed to show the title screen, so they
  * are not loaded with it. They load once, in the background after the page has
  * loaded, or when a local match starts if that has not happened yet. A failed
- * load is retried on the next attempt.
+ * load is not retried within the page: the browser keeps the failed module, so
+ * the retry in the lobby reloads the page (see showGameLoad).
  */
 function loadGameModules(): Promise<GameModules> {
   gameModules ??= Promise.all([import('phaser'), import('./game/presentation/StationScene')])
@@ -60,11 +61,34 @@ window.addEventListener('load', () => {
   else window.setTimeout(prefetch, 200);
 }, { once: true });
 
+const RETRY_LOCAL_KEY = 'turenki-retry-local';
+const startButton = document.getElementById('start-match') as HTMLButtonElement | null;
+const loadStatus = document.getElementById('game-load');
+const loadMessage = document.getElementById('game-load-message');
+const loadRetry = document.getElementById('game-load-retry') as HTMLButtonElement | null;
+
+/**
+ * While the game loads, START MATCH is disabled and the lobby says so. The
+ * station scene sets the button again from its first frame (renderDomHud).
+ */
+function showGameLoad(state: 'loading' | 'failed'): void {
+  if (!loadStatus || !loadMessage || !loadRetry) return;
+  loadStatus.hidden = false;
+  if (startButton) startButton.disabled = true;
+  loadMessage.textContent = state === 'loading' ? 'Ladataan…' : 'Pelin lataaminen epäonnistui.';
+  loadRetry.hidden = state !== 'failed';
+}
+
+function hideGameLoad(): void {
+  if (loadStatus) loadStatus.hidden = true;
+}
+
 let starting = false;
-/** A failed load of the game reloads the page. */
+/** A failed load shows an error with a retry, rather than a silent reload. */
 async function startLocalGame(): Promise<void> {
   if (game || starting) return;
   starting = true;
+  showGameLoad('loading');
   try {
     const { Phaser: PhaserLib, StationScene } = await loadGameModules();
     game = new PhaserLib.Game({
@@ -79,11 +103,20 @@ async function startLocalGame(): Promise<void> {
       scene: [new StationScene(arenaSelection, 'score-brawl', audioPresentation)],
     });
     if (import.meta.env.DEV) (window as typeof window & { __turenkiGame?: Phaser.Game }).__turenkiGame = game;
+    hideGameLoad();
   } catch (error) {
-    console.error('The local game could not be loaded; reloading.', error);
-    window.location.reload();
+    starting = false;
+    console.error('The local game could not be loaded.', error);
+    showGameLoad('failed');
   }
 }
+
+// A module that failed to load stays failed for the life of the page, so the retry
+// reloads the page and goes straight back into the local lobby.
+loadRetry?.addEventListener('click', () => {
+  try { window.sessionStorage.setItem(RETRY_LOCAL_KEY, '1'); } catch { /* Storage is optional. */ }
+  window.location.reload();
+});
 
 function enterLocal(): void {
   if (entered || !onboarding) return;
@@ -196,3 +229,11 @@ if (returnTo) {
   };
   requestAnimationFrame(refocus);
 }
+
+// The retry of a failed game load comes back here: enter the local lobby again.
+let retryLocal = false;
+try {
+  retryLocal = window.sessionStorage.getItem(RETRY_LOCAL_KEY) === '1';
+  window.sessionStorage.removeItem(RETRY_LOCAL_KEY);
+} catch { /* Storage is optional. */ }
+if (retryLocal) enterLocal();
