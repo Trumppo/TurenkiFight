@@ -19,12 +19,11 @@ Translation into design rules:
 - **Beat-em-up feel.** Punchy hits, fast movement, short rounds, immediate rematch. Camera and presentation support
   that feel; simulation stays deterministic.
 
-## 2. Where the game is (2026-12-24)
+## 2. Where the game is (2027-01-02)
 
-Playable locally and over a LAN with up to eight fighters and bots, four modes, four arenas, eight distinct
-pixel-art fighters, knockdown, throws, guard, items with one melee weapon, and one command to host. The owner
-accepted the work so far ([decision](GAME_DESIGN_DECISIONS.md)). Network performance over two machines is
-`NOT_MEASURED`.
+Playable locally and over a LAN with up to eight fighters and bots, four modes, six arenas, eight pixel-art fighters
+with a special move each, items, best-of series, a local tournament and practice mode. What is merged, accepted and
+measured is listed in [current status](CURRENT_STATUS.md). Network performance over two machines is `NOT_MEASURED`.
 
 ## 3. Long-term goals
 
@@ -59,14 +58,37 @@ photograph. The pedestrian street is not made.
 
 Order of work: WP1, WP2 and WP6 first because they touch different files; then WP3 and WP4; then WP5 and WP7.
 
-## 5. What we deliberately do not do
+## 5. Phases from here
+
+Added 2027-01-02. Order and contents are designer suggestions; none of it is approved by being listed.
+
+| Phase | Aim | Contents | Done when | Owner decision needed |
+| --- | --- | --- | --- | --- |
+| P1 Real play | Replace guesses with evidence | An evening with friends on two or more computers with gamepads and sound; record the version tested, faults and verdicts | Results are written down, including what failed | Arranging the session |
+| P2 Read the chaos | Eight fighters stay readable | Name plates that avoid each other; larger plates on small screens; balance changes only from P1 | Players find their fighter in a crowd | Look of the plates |
+| P3 More Turenki | Reasons to return | Pedestrian street, daily challenge screen, second costume colours, longer campaign | Each item merged and played | Which items, and reference photos |
+| P4 Feel | Each action is felt | Gamepad rumble, air kick, listening round on sound and music | The owner has listened and played | Air kick changes the rules |
+| P5 First release | Someone outside the group can play | Version number, release package, licence and name check, player guide | A stranger starts a match from the guide | Publishing; business names |
+
+## 6. Farther goals (proposals only)
+
+| Goal | Meaning | First small step | Main risk |
+| --- | --- | --- | --- |
+| G7 Phone as gamepad | Eight people join without eight controllers | A touch controller page for a LAN room, then measure delay | Input delay on home Wi-Fi |
+| G8 Party screen | One TV shows the match; players and spectators join from their own devices | A spectator seat that only receives snapshots | Server load and room rules |
+| G9 Turenki story | A co-op journey through the places, each with its own boss | Link the existing arenas in the campaign | Art and writing volume |
+| G10 Content without code | New arenas and events from data files | Describe one existing arena fully as data | Determinism and versioning |
+| G11 Play from anywhere | Friends outside the home network | A written study of hosting and cost | Security, upkeep; needs an owner decision (ADR 0001) |
+| G12 Playable for more people | Finnish or English throughout, colour-safe team marks, adjustable text size | One language switch for menus | Layout on small screens |
+
+## 7. What we deliberately do not do
 
 - No side-scrolling camera or scrolling stages: the fixed arena is the identity and keeps netcode simple.
 - No matchmaking service, accounts or progression while the game is a local/LAN product.
 - No physics engine, no rollback netcode. Deterministic fixed-step plus interpolation is enough at this scale.
 - No procedurally generated levels. Turenki locations are hand-made.
 
-## 6. How this plan is kept honest
+## 8. How this plan is kept honest
 
 - Every work package lists what it does **not** include.
 - Every claim about performance or networks is either measured and linked, or marked `NOT_MEASURED`.

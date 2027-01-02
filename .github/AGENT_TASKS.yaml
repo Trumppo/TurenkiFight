@@ -3027,7 +3027,7 @@ tasks:
     title: Three generic costumes redrawn as Turenki looks (SUGAR SHIFT, SAUNA REGULAR, MOPED YOUTH)
     assigned_role: graphics-session
     session_id: graphics-session-20270101-turenki-fighter-sketches
-    status: review
+    status: done
     branch: graphics/turenki-fighter-sketches
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/327"
     priority: P2
@@ -3063,7 +3063,7 @@ tasks:
     title: Bot count and difficulty, items on or off and match length in the lobby
     assigned_role: coder-session
     session_id: ses_d5758a4ddffeVMinfE50pvNEAw
-    status: review
+    status: done
     branch: logic/match-options-n3
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/258"
     priority: P2
@@ -3077,7 +3077,7 @@ tasks:
     title: One telegraphed event each for the station, the workers' hall and Mesku
     assigned_role: coder-session
     session_id: ses_d57589602ffeKKfXHUmL19gtYI
-    status: review
+    status: done
     branch: logic/arena-events-n4
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/257
     priority: P2
@@ -3094,7 +3094,7 @@ tasks:
     title: Further melee and throwable items as data plus art
     assigned_role: coder-session
     session_id: ses_d571dac91ffe5ajmElh9HoYNit
-    status: review
+    status: done
     branch: logic/more-items-n5
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/259"
     priority: P2
@@ -3113,7 +3113,8 @@ tasks:
   - id: SOUND-N6
     title: Own synthesized sounds for throws, guard, hits by weight and results, with a mix pass
     assigned_role: coder-session
-    status: backlog
+    status: done
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/254
     priority: P2
     specification: docs/DEVELOPMENT_PLAN_SHORT_MID_TERM.md
     depends_on: []
@@ -3125,7 +3126,7 @@ tasks:
     title: Enemy types and a boss on the last wave
     assigned_role: coder-session
     session_id: ses_d56c2f489ffePk7fVEoHe6Xvp2
-    status: review
+    status: done
     branch: logic/wave-depth-n7
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/262"
     priority: P2
@@ -3141,7 +3142,7 @@ tasks:
     title: Own-fighter prediction and tolerance for delayed input
     assigned_role: coder-session
     session_id: ses_d56c2e90fffe7niUVlF4OFupWs
-    status: review
+    status: done
     branch: logic/online-feel-n8
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/266"
     priority: P2
@@ -3192,7 +3193,7 @@ tasks:
     title: Stop slow runner downloads and the long harness match from failing CI
     assigned_role: coder-session
     session_id: coder-session-20261224-ci-stall
-    status: review
+    status: done
     priority: P1
     specification: AGENTS.md
     branch: coder/ci-harness-stall
@@ -3210,7 +3211,7 @@ tasks:
     title: Explain a busy port and deliver every game event online
     assigned_role: coder-session
     session_id: coder-session-20261224-lan-robustness
-    status: review
+    status: done
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/252"
     branch: logic/lan-robustness-n1
     priority: P2
@@ -3229,7 +3230,7 @@ tasks:
     title: Give the eight fighters the approved balanced, fast, heavy and reach types (stage N2)
     assigned_role: coder-session
     session_id: ses_d57f80bf8ffexrzNQ94TwyJPcE
-    status: review
+    status: done
     branch: logic/fighter-archetypes-n2
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/256"
     priority: P2
@@ -3249,7 +3250,7 @@ tasks:
     title: Downloadable Windows package of the LAN host (WP7, package only)
     assigned_role: coder-session
     session_id: coder-session-20261225-lan-package
-    status: review
+    status: done
     branch: logic/lan-package
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/263"
     priority: P2
@@ -3269,7 +3270,7 @@ tasks:
     title: Listening comparison of current, CC0 and new generated sounds and music
     assigned_role: coder-session
     session_id: coder-session-20261225-audio-candidates
-    status: review
+    status: done
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/261"
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
@@ -3288,7 +3289,7 @@ tasks:
     title: Play a series of matches with a running score (WP3)
     assigned_role: coder-session
     session_id: coder-session-20261225-match-series
-    status: review
+    status: done
     priority: P2
     specification: docs/MATCH_SERIES.md
     branch: logic/match-series
@@ -3307,7 +3308,7 @@ tasks:
     title: Turenki school yard as a fifth playable arena (WP4)
     assigned_role: coder-session
     session_id: coder-session-20261225-arena-schoolyard
-    status: review
+    status: done
     branch: graphics/arena-schoolyard
     pull_request: "https://github.com/Trumppo/TurenkiFight/pull/265"
     priority: P2
@@ -3327,7 +3328,7 @@ tasks:
     title: Grouped lobbies in the game's pixel style and the online result celebration (WP6)
     assigned_role: coder-session
     session_id: coder-session-20261225-ui-polish
-    status: review
+    status: done
     priority: P2
     specification: docs/UI_POLISH.md
     branch: graphics/ui-polish
@@ -3346,7 +3347,7 @@ tasks:
     title: Network diagnostics and match summary for the first two-computer test
     assigned_role: coder-session
     session_id: coder-session-20261225-lan-diagnostics
-    status: review
+    status: done
     priority: P1
     specification: docs/LAN_DIAGNOSTICS.fi.md
     branch: logic/lan-diagnostics
@@ -3366,7 +3367,7 @@ tasks:
     title: Heavier impact effects for hits, knockdowns, throws and the boss
     assigned_role: coder-session
     session_id: coder-session-20261225-impact-effects
-    status: review
+    status: done
     priority: P2
     specification: docs/IMPACT_EFFECTS.md
     branch: graphics/impact-effects
@@ -3387,7 +3388,7 @@ tasks:
     title: Unit tests stay well inside the 5 s limit on CI
     assigned_role: coder-session
     session_id: coder-session-20261225-test-timeouts
-    status: review
+    status: done
     priority: P2
     specification: docs/OPENCODE_HANDOFF.md
     branch: logic/test-timeouts
@@ -3405,7 +3406,7 @@ tasks:
     title: Take the owner's chosen generated sounds and three songs into the game
     assigned_role: coder-session
     session_id: coder-session-20261225-audio-adopt
-    status: review
+    status: done
     priority: P1
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/audio-adopt
@@ -3426,7 +3427,7 @@ tasks:
     title: Six more songs like the chosen three and a boss fight song
     assigned_role: coder-session
     session_id: coder-session-20261226-music-more
-    status: review
+    status: done
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/music-more
@@ -3447,7 +3448,7 @@ tasks:
     title: Local practice mode with a chosen opponent, items and a move list
     assigned_role: coder-session
     session_id: coder-session-20261226-practice-mode
-    status: review
+    status: done
     priority: P1
     specification: docs/PRACTICE_MODE.md
     branch: logic/practice-mode
@@ -3469,7 +3470,7 @@ tasks:
     title: One special move per costume (kick and jump)
     assigned_role: coder-session
     session_id: coder-session-20261226-special-moves
-    status: review
+    status: done
     priority: P1
     specification: docs/SPECIAL_MOVES.md
     branch: logic/special-moves
@@ -3491,7 +3492,7 @@ tasks:
     title: Costume shouts, arena background sounds and announcer calls
     assigned_role: coder-session
     session_id: coder-session-20261226-ambience-voices
-    status: review
+    status: done
     priority: P2
     specification: docs/M7_AUDIO_PLAN.md
     branch: graphics/ambience-voices
@@ -3513,7 +3514,7 @@ tasks:
     title: Statistics and fun prizes on the result card, summed over a series
     assigned_role: coder-session
     session_id: coder-session-20261226-match-stats
-    status: review
+    status: done
     priority: P2
     specification: docs/MATCH_STATS.md
     branch: logic/match-stats
@@ -3533,7 +3534,7 @@ tasks:
     title: Optional recorder that limits and logs both agents' actions
     assigned_role: coder-session
     session_id: ses_d3622b1c0ffeN1pPWlIeUX9mHo
-    status: review
+    status: done
     priority: P2
     branch: logic/agent-match-recorder
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/293
@@ -3552,7 +3553,7 @@ tasks:
   - id: CLAUDE-MODEL-TIERS
     title: Move all project agents to Claude models in cost tiers
     assigned_role: designer
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/308
     session_id: ses_d37c8679effetEc9YdshcG21dY
     priority: P1
@@ -3571,7 +3572,7 @@ tasks:
     title: Let an agent hand its fighter to the built-in bot, with its frames counted apart in the match report
     assigned_role: coder-session
     session_id: ses_d34bb8abcffej0ipV38rFqZ9I1
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/311
     priority: P2
     branch: logic/agent-autopilot
@@ -3611,7 +3612,7 @@ tasks:
     title: Persistent Tailscale-only multiplayer test rig on the remote test server
     assigned_role: coder-session
     session_id: ses_d33b45495ffeko6gaMN40Lli6x
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/313
     priority: P2
     branch: logic/remote-test-rig
@@ -3754,7 +3755,7 @@ tasks:
     title: "First load - the title screen no longer waits for the game bundle"
     assigned_role: coder
     session_id: coder-load-time
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/332
     priority: P2
     branch: logic/load-time
@@ -3809,7 +3810,7 @@ tasks:
     title: "Tournament in the local lobby - 4 or 8 entrants, single elimination, bracket and champion (KOKEILU)"
     assigned_role: graphics
     session_id: graphics-tournament-ui
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/325
     priority: P2
     branch: graphics/tournament-ui
@@ -3830,7 +3831,7 @@ tasks:
     title: Turenki sugar factory as a sixth arena with shunted beet wagons
     assigned_role: gameplay
     session_id: gameplay-arena-sokeritehdas
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/328
     priority: P2
     branch: logic/arena-sokeritehdas
@@ -3849,7 +3850,7 @@ tasks:
     title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
     assigned_role: graphics
     session_id: graphics-arena-weather
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/324
     priority: P2
     branch: graphics/arena-weather
@@ -3885,7 +3886,7 @@ tasks:
     title: "Overnight headless bot stress run: invariants, determinism and bot-versus-bot win rates"
     assigned_role: tester
     session_id: tester-bot-stress-2027-01-01
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/329
     priority: P2
     branch: tester/bot-stress
@@ -3904,7 +3905,7 @@ tasks:
     title: Harden match server connection handling
     assigned_role: gameplay
     session_id: gameplay-server-hardening
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/326
     priority: P1
     branch: logic/server-hardening
@@ -3926,7 +3927,7 @@ tasks:
     title: "Drop the held item the moment a fighter is knocked down or out (BS-1)"
     assigned_role: gameplay
     session_id: gameplay-bot-item-drop
-    status: review
+    status: done
     pull_request: https://github.com/Trumppo/TurenkiFight/pull/330
     priority: P2
     branch: logic/drop-held-on-ko

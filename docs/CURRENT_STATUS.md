@@ -1,6 +1,6 @@
 # TurenkiFight: current status
 
-**Updated:** 2027-01-01, describing `main` at `8940b09` (PR #321).
+**Updated:** 2027-01-02, describing `main` at `f3ce8af` (PR #332).
 
 This page says where the project stands now. The [roadmap](ROADMAP.md), [development plan](DEVELOPMENT_PLAN_SHORT_MID_TERM.md)
 and task specifications keep the history. Merged, accepted by the owner and measured are three different things.
@@ -10,9 +10,9 @@ and task specifications keep the history. Merged, accepted by the owner and meas
 | Area | State in `main` | Details |
 | --- | --- | --- |
 | Play | Up to eight fighters with bots. Local play and practice (local only). Online/LAN play is implemented, with rejoin, host handover and reload rejoin; no session with people on separate computers is documented | [README](../README.md) |
-| Modes | Score Brawl, Last Man Standing, Deathmatch, Wave with enemy types and a boss; single match or best of 3 or 5 | [Wave enemies](WAVE_ENEMIES.md), [series](MATCH_SERIES.md) |
-| Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard; a telegraphed event in each, can be switched off. All five redrawn as their Turenki places (#318, #319) | [Arena events](ARENA_EVENTS.md) |
-| Fighters | Eight pixel-art costumes, four types, one special move per costume | [Types](FIGHTER_ARCHETYPES.md), [special moves](SPECIAL_MOVES.md) |
+| Modes | Score Brawl, Last Man Standing, Deathmatch, Wave with enemy types and a boss; single match, best of 3 or 5, or a local knockout tournament for 4 or 8 | [Wave enemies](WAVE_ENEMIES.md), [series](MATCH_SERIES.md) |
+| Arenas | Station, K-kauppa, Ravintola Mesku, työväentalo, school yard, sugar factory (#328); a telegraphed event in each, can be switched off. Cosmetic rain and snow on outdoor arenas, off by default (#324) | [Arena events](ARENA_EVENTS.md) |
+| Fighters | Eight pixel-art costumes (three redrawn as Turenki characters, #327), four types, one special move per costume | [Types](FIGHTER_ARCHETYPES.md), [special moves](SPECIAL_MOVES.md) |
 | Combat | Knockdown, throws, guard, melee and throwable items | [Items](ITEM_RULES.md), [bots](BOT_BEHAVIOUR.md) |
 | Sound and effects | Own generated effects, nine match songs and a boss song, costume shouts, arena backgrounds, announcer calls, impact effects | [Audio](M7_AUDIO_PLAN.md), [effects](IMPACT_EFFECTS.md) |
 | Results | Celebration, match statistics and prizes, series totals | [Statistics](MATCH_STATS.md) |
@@ -85,6 +85,19 @@ On 2027-01-01 agents ran matches with 2, 4 and 8 players against the test rig. M
 worked; the problems found were fixed in #316 and #317, which were then tested locally and in CI but not again with
 people over a network. This was not a network performance measurement.
 
+### Merged on the night of 2027-01-01 to 2027-01-02
+
+The owner delegated approval for this night's work to the agents, with CI and an independent review still required
+([decision](GAME_DESIGN_DECISIONS.md#owner-delegation-2027-01-02-overnight-queue)). The owner has not yet looked at
+or played these.
+
+| Work | Pull requests |
+| --- | --- |
+| Rain and snow, sugar factory arena, three Turenki fighter looks, local tournament screens | #324, #328, #327, #325 |
+| Online server hardening (connection limits, send buffer limit, origin check) | #326 |
+| Bot stress report (6,824 matches, no crashes) and the held-item fix it found | #329, #330 |
+| Game code loaded after the title screen: the menu responds sooner; the lobby is not reached sooner | #332 |
+
 ## Not measured or not verified
 
 - **Network performance is `NOT_MEASURED`.** No two-computer session is recorded. The [online feel](ONLINE_FEEL.md)
@@ -93,23 +106,23 @@ people over a network. This was not a network performance measurement.
 - The owner chose the sound direction from candidates on 2026-12-25. No listening verdict is recorded for the other
   effects and the in-game mix, the songs added later, or the shouts, arena sounds and announcer calls.
 - Balance of fighter types, special moves, items and waves is measured with bots, not with people.
-- Eight fighters were recorded as hard to read in a crowd at M8. The art has changed since; there is no new verdict.
+- Eight fighters were recorded as hard to read in a crowd at M8. Captures on 2027-01-02 show that name plates of
+  neighbouring fighters overlap and cover arena signs, and that plate numbers are illegible on a 390 px wide screen.
+  A foot ring and a wider row gap were tried and not clearly better, so neither was merged.
+- Bot stress figures are bots against bots. The one clear outlier (RED COAT wins Score Brawl 1.33 times the equal
+  share) has not been checked with people, and no balance value was changed.
 
 ## Not built or not decided
 
 - Pedestrian street arena, daily challenge screen, a published release.
-- Local tournament screens (TOURNAMENT-UI-LOCAL): format and look approved 2027-01-01, but in review and not merged, so
-  not yet on `main`. Not milestone acceptance, and no saving or network play.
-- From the work packages: second costume colours, air kick, gamepad rumble. Cosmetic rain and snow on outdoor arenas is in review in [PR #324](https://github.com/Trumppo/TurenkiFight/pull/324); the owner approved its look on 2027-01-01, not milestone acceptance.
-- Turenki localisation of fighters and new Turenki arenas.
+- From the work packages: second costume colours, air kick, gamepad rumble.
+- Tournament: saving, network play, byes for other entrant counts, and a limit on replayed draws.
+- Permission to use the business names in a public release has not been asked.
 - Internet play has not been studied and needs an owner decision. Browser-to-browser (WebRTC) play is not scheduled
   or approved ([ADR 0001](adr/0001-network-topology.md)).
 
 ## Possible next steps
 
-Designer suggestions, not approved work:
-
-1. A real online match with friends on the test rig, including a dropped connection and a page reload.
-2. The [two-computer test](LAN_DIAGNOSTICS.fi.md), which would give the first network figures.
-3. A listening and playtest round on what arrived from 2026-12-24 onwards, with the tested version noted.
-4. Bring the task queue's statuses up to date.
+The phases are in the [long-term plan](LONG_TERM_PLAN.md). They are designer suggestions, not approved work. The
+most useful next step is a real session with people: it would give the first evidence on network, gamepads, sound,
+readability and balance.
