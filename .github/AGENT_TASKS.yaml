@@ -3805,7 +3805,8 @@ tasks:
     title: "Overnight headless bot stress run: invariants, determinism and bot-versus-bot win rates"
     assigned_role: tester
     session_id: tester-bot-stress-2027-01-01
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/329
     priority: P2
     branch: tester/bot-stress
     specification: docs/BOT_STRESS_2027-01-01.md
