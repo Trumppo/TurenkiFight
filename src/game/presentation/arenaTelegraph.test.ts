@@ -8,8 +8,9 @@ import {
   observedHazardDamage,
 } from './arenaTelegraph';
 import type { AudioCue } from './audio/cueBridge';
+import { cueSeconds } from './audio/voiceLimiter';
 import { matchTick } from '../simulation/matchTick';
-import { createState } from '../simulation/step';
+import { TICK_RATE, createState } from '../simulation/step';
 
 const hazard = arenaRules('kkauppa').hazard;
 
@@ -53,7 +54,7 @@ describe('K-kauppa simulation-tick telegraph', () => {
 });
 
 /** Arenas whose event drives in and out; the shelf has no art and only its bell. */
-const MOVING = ['station', 'tyovaentalo', 'mesku', 'koulu'] as const;
+const MOVING = ['station', 'tyovaentalo', 'mesku', 'koulu', 'sokeritehdas'] as const;
 type Heard = [number, AudioCue];
 
 /** A telegraph of one arena that notes the match tick of every sound. */
@@ -148,8 +149,11 @@ describe('arena event sounds on the match tick', () => {
       const all = [skin.warningCue, skin.activeCue, skin.leaveCue];
       expect(joined(warning + 60), arena).toEqual(all);
       expect(joined(arrival), arena).toEqual(all.slice(1));
-      // A pass joined in the danger is still sounding when the art leaves, so nothing is put on top of it.
-      expect(joined(danger + 40), arena).toEqual([skin.activeCue]);
+      // A pass joined in the danger that is still sounding when the art leaves has nothing put on top of it;
+      // in the longer danger of the sugar factory it is over by then.
+      const stillSounding = danger + 40 + Math.ceil(cueSeconds(skin.activeCue!) * TICK_RATE) > departure;
+      expect(stillSounding, arena).toBe(arena !== 'sokeritehdas');
+      expect(joined(danger + 40), arena).toEqual(stillSounding ? [skin.activeCue] : [skin.activeCue, skin.leaveCue]);
       expect(joined(departure + 5), arena).toEqual([skin.leaveCue]);
       expect(joined(departure + EVENT_DEPARTURE_TICKS / 2), arena).toEqual([]);
     }

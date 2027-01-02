@@ -792,8 +792,9 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
    *   drop -> expiry -> spawn -> pickup -> release -> flight -> impact/break -> cleanup
    *
    * Drop comes first so a knocked down or KO'd holder releases the item before
-   * anyone else can pick it up. Expiry and spawn are tick schedules and run even
-   * during hit stop; an item that spawns can be picked up on the same tick.
+   * anyone else can pick it up. It runs even during hit stop, when a hit can still
+   * fell the holder. Expiry and spawn are tick schedules and run then too; an
+   * item that spawns can be picked up on the same tick.
    * While hit stop is active the rest of the stage is frozen exactly like
    * fighter movement.
    */
@@ -810,7 +811,7 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
   };
   // Drop first: an object held by a fighter knocked out in the combat stage
   // must not stay attached or keep a spawn slot occupied.
-  if (!frozen) dropInvalidHeld();
+  dropInvalidHeld();
   // A timer that ran out removes the item without a break. A swing or a throw
   // already started keeps it until the move ends; a flight ends on impact.
   for (let index = objects.length - 1; index >= 0; index--) {
@@ -991,6 +992,8 @@ export function step(state: GameState, inputs: PlayerInput[]): GameState {
       next.hitStopTicks = Math.max(next.hitStopTicks ?? 0, KO_HIT_STOP_TICKS);
     }
   }
+  // The zone and the arena event knock out after the object stage.
+  dropInvalidHeld();
   if (wave) {
     const progress = next.wave;
     if (!progress) throw new Error('Wave mode state is missing wave progress');

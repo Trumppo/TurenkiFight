@@ -48,6 +48,10 @@ jaksoa eikä kokonaan osumatonta ottelua.
 
 ## BS-1: kaatunut tai tyrmätty pitää esineen vielä hetken
 
+**Korjattu tehtävässä BOT-ITEM-DROP:** esine putoaa samalla tikillä kuin haltija kaatuu tai tyrmätään. Alla on
+alkuperäinen löydös. Toistonumerot viittaavat viiden areenan harnessiin (`d7848c2`); sokeritehtaan lisääminen
+muutti numerointia, joten tapaukset 356 ja 5390 on kiinnitetty testiin `tests/item-drop-on-fall.test.ts`.
+
 **Vakavuus: vähäinen.** Tila on ohimenevä (pisimmillään 6 tikkiä = 0,1 s), se korjautuu itsestään, koodekki
 hyväksyy sen eikä toisto eroa. Vaikutusta pelin kulkuun ei havaittu. Näkyykö se ruudulla, ei tarkistettu.
 

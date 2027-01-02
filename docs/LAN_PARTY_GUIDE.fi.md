@@ -61,7 +61,7 @@ Selain huomaa ohjaimen vasta, kun painat siitä jotain nappia peli-ikkunassa. Oh
 
 Torjunta pysäyttää erikoisliikkeen, kaatunutta se ei satuta, joukkuetoveriin se ei osu eikä pomo kaadu tai pysähdy. Osuma ennen loppua katkaisee liikkeen, ja lataus kuluu silti.
 
-**Areenan vaarat:** asemalla ohittaa juna, työväentalon pihan poikki tanssii letka, Meskun kadulla ajaa mopoletka, koulun pihan poikki ryntää välitunnille lähtevä porukka sokeritehtaalla vaihdetaan juurikasvaunuja takaraiteella ja K-kaupassa hylly romahtaa. Lattiaan syttyy varoituskaista ennen kuin vaara satuttaa: siirry pois siitä. Vaarat saa pois huoneen asetuksesta **Arena events**: Off.
+**Areenan vaarat:** asemalla ohittaa juna, työväentalon pihan poikki tanssii letka, Meskun kadulla ajaa mopoletka, koulun pihan poikki ryntää välitunnille lähtevä porukka, sokeritehtaalla vaihdetaan juurikasvaunuja takaraiteella ja K-kaupassa hylly romahtaa. Lattiaan syttyy varoituskaista ennen kuin vaara satuttaa: siirry pois siitä. Vaarat saa pois huoneen asetuksesta **Arena events**: Off.
 
 ## Verkon diagnostiikka
 
