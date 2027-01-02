@@ -78,3 +78,9 @@ each failing test once, the same as in the GitHub CI.
 On the worker, run `~/turenki-worker/cleanup.sh`. It removes the containers labelled `project=turenki`, the
 `turenki-work` volume, the image and the worker directory. It does not remove Podman; remove that separately with the
 package manager if it is no longer wanted.
+
+## Long runs
+
+On the worker the whole browser suite takes longer than Playwright's overall time limit. Run it in parts, for
+example `run.sh <ref> "npx playwright test --shard=1/8"`, and prefer the CI run on the PR. The run lock does not
+keep order, so a queued run can wait behind later ones; keep runs short.

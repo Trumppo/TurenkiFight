@@ -227,7 +227,7 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - Not part of the approval: saving, network play, byes for 3, 5, 6 or 7 entrants (the screens offer only 4 and 8),
   withdrawals and forfeits, and a tie-break in place of replay. Whether draws are replayed without limit or give way
   to a tie-break after some number of draws is still open.
-- Status: implemented in the local lobby, in review (PR to `main`, not merged). Rules: [TOURNAMENT.md](TOURNAMENT.md).
+- Status: implemented in the local lobby and merged in #325. Rules: [TOURNAMENT.md](TOURNAMENT.md).
 - This is approval of the format and the look, not milestone acceptance.
 
 ## Owner delegation 2027-01-01: three costume looks (TURENKI-FIGHTER-SKETCHES)
@@ -251,3 +251,11 @@ Do not bundle all of this into one PR. First define input/state transitions and 
   from the backdrop. The arena's rules are approved separately and are not changed here.
 - This is delegated approval of the art, not milestone acceptance and not a product or design acceptance of the
   arena. The art is the project's own pixel art from a hand-placed redraw; reference photographs are not committed.
+
+## Owner delegation 2027-01-02: overnight queue
+
+- The owner said, the night of 2027-01-01: nothing needs the owner's approval, merge everything, and run jobs on the
+  second computer on the local network to spare the main one.
+- Applied as: agents merge without the owner's look or design sign-off, including new looks. Required CI and an
+  independent review stay as conditions.
+- This is not milestone or product acceptance. It covers that night's queue, not later work.
