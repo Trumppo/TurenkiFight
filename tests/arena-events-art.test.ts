@@ -48,8 +48,8 @@ describe('arena event presentation', () => {
   });
   const screen = VIEWPORT.logicalWidth;
 
-  it('moves art in the four arenas that have a vehicle or a crowd', () => {
-    expect(moving.map(event => event.id)).toEqual(['station', 'mesku', 'tyovaentalo', 'koulu']);
+  it('moves art in the five arenas that have a vehicle or a crowd', () => {
+    expect(moving.map(event => event.id)).toEqual(['station', 'mesku', 'tyovaentalo', 'koulu', 'sokeritehdas']);
   });
 
   for (const { id, hazard, width } of moving) {

@@ -18,7 +18,7 @@ import { matchOptionsSetup } from '../src/game/simulation/matchOptions';
 import type { ArenaId, GameState } from '../src/game/simulation/types';
 import { AuthoritativeWsSession } from '../server/ws/authoritativeWsSession';
 
-const EVENT_ARENAS = ['station', 'tyovaentalo', 'mesku', 'koulu'] as const;
+const EVENT_ARENAS = ['station', 'tyovaentalo', 'mesku', 'koulu', 'sokeritehdas'] as const;
 const arenaSetup = (arena: ArenaRuleId): { arena?: ArenaId } => arena === 'station' ? {} : { arena };
 const hazardOf = (arena: ArenaRuleId): ArenaHazard => ARENA_RULES[arena].hazard!;
 const middle = (hazard: ArenaHazard): number => (hazard.band.minY + hazard.band.maxY) / 2;

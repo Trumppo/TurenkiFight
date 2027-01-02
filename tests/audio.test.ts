@@ -16,7 +16,7 @@ describe('audio cue bridge', () => {
       'item-break', 'item-expire', 'item-pickup', 'item-throw', 'racket-hit', 'shop-bell', 'station-train',
       'heavy-hit', 'grab', 'body-throw', 'body-land', 'knockdown', 'guard', 'block', 'defeat',
       'train-horn', 'train-pass', 'letka-call', 'letka-stomp', 'moped-buzz', 'moped-pass',
-      'school-bell', 'rush-feet', 'train-leave', 'letka-leave', 'moped-leave', 'rush-leave',
+      'school-bell', 'rush-feet', 'shunt-whistle', 'train-leave', 'letka-leave', 'moped-leave', 'rush-leave',
       'umbrella-hit', 'broom-hit', 'chair-crash', 'crate-clatter',
       'special-spin', 'special-pounce', 'special-quake', 'special-staff', 'special-whistle', 'special-handbag',
       'special-slide', 'special-rush',

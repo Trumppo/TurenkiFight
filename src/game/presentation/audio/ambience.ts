@@ -101,6 +101,18 @@ export const AMBIENCE: Readonly<Record<AmbienceId, Ambience>> = {
       [10.1, 0.06, [call(260, 200, 820)]], [13.6, 0.05, [ping(880, 0.6), ping(1174.66, 0.8, 0.25)]],
     ],
   },
+  // The sugar factory yard: machine hum, steam letting off and wagon buffers.
+  sokeritehdas: {
+    beds: [
+      { filter: lowpass(260), gain: 0.9, seed: 587, swell: [3, 0.3] },
+      { filter: bandpass(2600, 0.8), gain: 0.07, seed: 593, swell: [2, 0.8] },
+    ],
+    hum: [[65, 0.08], [130, 0.04]],
+    events: [
+      [1.4, 0.1, [knock(260, 661), knock(230, 663, 0.22)]], [5.1, 0.06, [call(210, 205, 500)]],
+      [8.3, 0.18, rails], [12.2, 0.08, [ping(1480, 0.4)]],
+    ],
+  },
   // The school yard: a breeze, birds, children calling far off and a ball.
   koulu: {
     beds: [

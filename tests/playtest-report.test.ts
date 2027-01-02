@@ -61,7 +61,7 @@ describe('bot report', () => {
   });
 
   it('measures the small sample and says what it did not run', () => {
-    expect(report.coverage).toEqual({ matches: 2, finished: 2, modesNotRun: ['score-brawl', 'deathmatch'], arenasNotRun: ['mesku', 'tyovaentalo', 'koulu'] });
+    expect(report.coverage).toEqual({ matches: 2, finished: 2, modesNotRun: ['score-brawl', 'deathmatch'], arenasNotRun: ['mesku', 'tyovaentalo', 'koulu', 'sokeritehdas'] });
     expect(report.totals.hits).toBeGreaterThan(0);
     expect(report.totals.kos! + report.totals.unattributedDeaths!).toBe(14);
     expect(report.totals.firstHitSeconds!.min).toBeGreaterThan(0);

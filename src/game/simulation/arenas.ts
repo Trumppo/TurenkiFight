@@ -68,10 +68,11 @@ export type ArenaRules = {
 
 /**
  * Closed union of arena rule ids, in the same order as the presentation arena
- * list (`station`, `mesku`, `kkauppa`, `tyovaentalo`, `koulu`). Unknown ids fail fast instead of
+ * list (`station`, `mesku`, `kkauppa`, `tyovaentalo`, `koulu`,
+ * `sokeritehdas`). Unknown ids fail fast instead of
  * silently behaving like the station.
  */
-export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo', 'koulu'];
+export const ARENA_RULE_IDS: readonly ArenaRuleId[] = ['station', 'mesku', 'kkauppa', 'tyovaentalo', 'koulu', 'sokeritehdas'];
 
 /** The station's item places. The work hall has the station's floor plan, so it shares the points. */
 const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 138 }, { x: 192, y: 176 }];
@@ -87,6 +88,8 @@ const STATION_POINTS: readonly ItemPlace[] = [{ x: 110, y: 190 }, { x: 274, y: 1
  * - Work hall: a dance line crosses the middle of the yard (35 s, 3.5 s, 2.5 s).
  * - Mesku: a moped convoy rides along the front of the street (30 s, 3 s, 2 s).
  * - School yard: the recess rush runs across the front middle (37.5 s, 3.5 s, 2.5 s).
+ * - Sugar factory: a shunting engine pushes sugar beet wagons along the back
+ *   track (32.5 s, 4 s, 3 s).
  * - K-kauppa shelf: a 45 s cycle whose final 3 s are the warning and whose final
  *   2 s are the collapse, hurting the strip in front of the back-wall shelf.
  */
@@ -149,6 +152,22 @@ export const ARENA_RULES: Readonly<Record<ArenaRuleId, ArenaRules>> = {
     // All of them outside the rush lane.
     spawnPoints: [{ x: 110, y: 196 }, { x: 274, y: 144 }, { x: 192, y: 150 }],
     stageItems: [{ kind: 'racket', x: 150, y: 132 }, { kind: 'chair', x: 234, y: 132 }],
+  },
+  sokeritehdas: {
+    id: 'sokeritehdas',
+    // A heavy, slow shunt: longer warning than the crowds and a longer pass than the express.
+    hazard: {
+      periodTicks: 1950,
+      warningTicks: 240,
+      activeTicks: 180,
+      band: { minY: 124, maxY: 150 },
+      damagePerTick: 2,
+      damageEveryTicks: 18,
+    },
+    items: ['crate', 'broom', 'bottle'],
+    // All of them clear of the wagon's track.
+    spawnPoints: [{ x: 110, y: 190 }, { x: 274, y: 160 }, { x: 192, y: 196 }],
+    stageItems: [{ kind: 'crate', x: 192, y: 170 }],
   },
   kkauppa: {
     id: 'kkauppa',

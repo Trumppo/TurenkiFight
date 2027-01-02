@@ -15,7 +15,7 @@ import type { EndReason, ModeId } from '../simulation/types';
 export const PLAYTEST_FILE_NAME = 'turenkifight-playtest.json';
 
 const MODES: readonly ModeId[] = ['score-brawl', 'last-man-standing', 'deathmatch', 'wave'];
-const ARENAS = ['station', 'kkauppa', 'mesku', 'tyovaentalo', 'koulu'] as const;
+const ARENAS = ['station', 'kkauppa', 'mesku', 'tyovaentalo', 'koulu', 'sokeritehdas'] as const;
 const END_REASONS: readonly EndReason[] = ['elimination', 'frag-limit', 'time', 'waves-cleared'];
 const SLOT = /^P[1-8]$/;
 export const RATINGS = [1, 2, 3, 4, 5] as const;
