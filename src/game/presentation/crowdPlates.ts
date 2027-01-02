@@ -12,7 +12,7 @@ import { separatePlates } from './plateSeparation';
 export interface Rect { x: number; y: number; width: number; height: number }
 
 /** Lowest alpha a plate can reach. Bot plates fade further than human plates. */
-export const PLATE_FLOOR_ALPHA = { human: 0.6, bot: 0.4 } as const;
+export const PLATE_FLOOR_ALPHA = { human: 0.85, bot: 0.4 } as const;
 /** Coverage (0..1 of the plate area) where fading begins and where the floor is reached. */
 export const PLATE_FADE_START = 0.2;
 export const PLATE_FADE_FULL = 0.8;

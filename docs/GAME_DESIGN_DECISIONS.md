@@ -259,3 +259,11 @@ Do not bundle all of this into one PR. First define input/state transitions and 
 - Applied as: agents merge without the owner's look or design sign-off, including new looks. Required CI and an
   independent review stay as conditions.
 - This is not milestone or product acceptance. It covers that night's queue, not later work.
+
+## Owner approval 2027-01-02: crowd numberplate fade and separation (CROWD-READABILITY)
+
+- Approved: the look of the fade and separation of crowded fighter numberplates, as in [CROWD_READABILITY.md](CROWD_READABILITY.md) and PR #335. Crowded plates fade toward a floor, plates that would overlap are moved apart, and a lying or KO plate keeps its anchor.
+- One change approved with it: the human plate floor is 0.85 (was 0.6). The bot plate floor stays at 0.4.
+- Not covered by this approval: whether team-mode plates should fade (they stay at alpha 1 in the PR). That question is still open for the owner.
+- Status: implemented on `graphics/crowd-readability-fade` in PR #335, not merged.
+- This is approval of the look, not milestone acceptance.
