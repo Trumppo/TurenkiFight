@@ -1760,6 +1760,7 @@ export class StationScene extends Phaser.Scene {
         own: false,
         team: !!f.team,
         out: f.health <= 0 || f.koTimer > 0 || !!f.eliminated,
+        lying: fighterLyingOnFloor(f),
       });
       const typeTag = this.typeTags.get(f.id)!.setVisible(this.state.phase === 'lobby' && isLookId(look));
       if (typeTag.visible && isLookId(look)) typeTag.setText(lookTypeLabel(look)).setPosition(x, y + 2);

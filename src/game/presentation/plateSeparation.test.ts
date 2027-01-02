@@ -84,6 +84,19 @@ describe('plate separation', () => {
     }
   });
 
+  it('a priority (lying) plate keeps its anchor, whichever slot it is in; the standing plate moves around it', () => {
+    // Both on one spot. P1 stands, P2 lies: P2 keeps its anchor even though P1 is placed first by slot.
+    const standingFirst = separatePlates([{ id: 'P1', x: 200, y: 106 }, { id: 'P2', x: 200, y: 106, priority: true }]);
+    expect(standingFirst.get('P2')).toEqual({ x: 200, y: 106 });
+    expect(platesClear(standingFirst.get('P1')!, standingFirst.get('P2')!)).toBe(true);
+    expect(standingFirst.get('P1')).not.toEqual({ x: 200, y: 106 });
+
+    // Same, with the lying plate in the lower slot: the result does not depend on slot order here.
+    const lyingFirst = separatePlates([{ id: 'P1', x: 200, y: 106, priority: true }, { id: 'P2', x: 200, y: 106 }]);
+    expect(lyingFirst.get('P1')).toEqual({ x: 200, y: 106 });
+    expect(platesClear(lyingFirst.get('P1')!, lyingFirst.get('P2')!)).toBe(true);
+  });
+
   it('gives the same positions whatever order the anchors arrive in', () => {
     const anchors = anchorsOf(crowd8);
     const forward = separatePlates(anchors);

@@ -18,7 +18,11 @@ const LOGICAL_HEIGHT = 216;
  * fighter's plate moves in one-pixel steps, so it does not jump or jitter.
  */
 
-export interface PlateAnchor { id: string; x: number; y: number }
+/**
+ * A priority plate (its fighter lying down, knocked out or out) is placed first
+ * and keeps its anchor whenever it is clear; standing plates move around it.
+ */
+export interface PlateAnchor { id: string; x: number; y: number; priority?: boolean }
 export interface PlatePoint { x: number; y: number }
 
 const PLATE_W = FIGHTER_PLATE_SIZE.width;
@@ -88,7 +92,8 @@ function searchField(home: PlatePoint, placed: readonly PlatePoint[]): PlatePoin
  * is already clear of the others stays on its anchor.
  */
 export function separatePlates(anchors: readonly PlateAnchor[]): Map<string, PlatePoint> {
-  const ordered = [...anchors].sort((a, b) => slotOf(a.id) - slotOf(b.id));
+  // Priority plates first, then slot order: a knocked-down fighter's plate does not give way to a standing one.
+  const ordered = [...anchors].sort((a, b) => Number(!!b.priority) - Number(!!a.priority) || slotOf(a.id) - slotOf(b.id));
   const placed: PlatePoint[] = [];
   const result = new Map<string, PlatePoint>();
   for (const anchor of ordered) {

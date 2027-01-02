@@ -129,7 +129,7 @@ describe('crowd plate coverage', () => {
 function entry(id: string, x: number, y: number, extra: Partial<CrowdPlateEntry> = {}): CrowdPlateEntry {
   return {
     id, plate: plateBox(x, y - 64), body: fighterBodyBox({ x, y }, false),
-    bot: false, own: false, team: false, out: false, ...extra,
+    bot: false, own: false, team: false, out: false, lying: false, ...extra,
   };
 }
 

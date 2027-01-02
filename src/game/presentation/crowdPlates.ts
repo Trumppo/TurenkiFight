@@ -102,6 +102,8 @@ export interface CrowdPlateEntry extends CrowdBox {
   team: boolean;
   /** Knocked out, waiting to respawn, or eliminated. */
   out: boolean;
+  /** Lying on the floor (knocked down, KO or out): its plate keeps its anchor and the standing plates move around it. */
+  lying: boolean;
 }
 
 export interface CrowdPlateReading {
@@ -144,7 +146,9 @@ export class CrowdPlateFader {
     this.lastNow = now;
     const live = new Set(entries.map(entry => entry.id));
     for (const id of [...this.tracks.keys()]) if (!live.has(id)) this.tracks.delete(id);
-    const placed = separatePlates(entries.map(entry => ({ id: entry.id, x: entry.plate.x, y: entry.plate.y })));
+    const placed = separatePlates(entries.map(entry => ({
+      id: entry.id, x: entry.plate.x, y: entry.plate.y, priority: entry.lying || entry.out,
+    })));
     return entries.map((entry, index) => {
       const coverage = plateCoverage(index, entries);
       const spot = placed.get(entry.id)!;
