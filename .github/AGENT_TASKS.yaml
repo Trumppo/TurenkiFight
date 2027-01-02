@@ -3820,6 +3820,25 @@ tasks:
     out_of_scope: [older-task-statuses, milestone-acceptance]
     notes: "done records that the work is merged, not that a milestone is accepted."
     last_updated: "2027-01-01"
+  - id: BOT-STRESS
+    title: "Overnight headless bot stress run: invariants, determinism and bot-versus-bot win rates"
+    assigned_role: tester
+    session_id: tester-bot-stress-2027-01-01
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/329
+    priority: P2
+    branch: tester/bot-stress
+    specification: docs/BOT_STRESS_2027-01-01.md
+    depends_on: []
+    scope: [benchmarks/stress/botStress.ts, benchmarks/stress/botStressCli.ts, benchmarks/stress/botStressReport.ts, tests/bot-stress.test.ts, docs/BOT_STRESS_2027-01-01.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Thousands of headless bot matches over all arenas, modes, 2-8 fighters and items and arena events on and off are run on the CI worker, in runs of at most 15 minutes
+      - Crashes, invariant violations, unfinished matches and replay differences are reported with the match number that reproduces them
+      - Win rates per costume and fighter type per mode are reported as bot-versus-bot numbers, not human balance
+      - No game value, rule or protocol changes
+    out_of_scope: [game-values, simulation, protocol, balance-decisions, merge, milestone-acceptance]
+    notes: "Owner approved the run on 2027-01-01."
+    last_updated: "2027-01-01"
   - id: SERVER-HARDENING
     title: Harden match server connection handling
     assigned_role: gameplay
