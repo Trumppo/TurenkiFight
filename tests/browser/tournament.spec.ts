@@ -174,9 +174,12 @@ const setPadConnected = (page: Page, index: number, connected: boolean) => page.
 /** The pads that hold a seat, as the scene has them, by pad index: the order a pad was bound in is not the point. */
 const padSlots = (page: Page) => scene<Array<[number, string]>>(page,
   'return [...scene.gamepadSlots.entries()].sort((a, b) => a[0] - b[0]);');
-/** On the open setup card: two human seats, pad 0 takes P1 and pad 1 takes P2 with Start. */
+/**
+ * On the open setup card: all four entrants are human, so whichever two the seeded draw pairs for the first bout
+ * sit in human seats. Pad 0 takes P1 and pad 1 takes P2 with Start.
+ */
 async function twoHumanPads(page: Page): Promise<void> {
-  for (const index of [1, 2]) {
+  for (const index of [1, 2, 3, 4]) {
     const row = page.locator(`#tournament-entrants li:nth-child(${index})`);
     await row.locator('select').nth(0).selectOption('human');
   }
