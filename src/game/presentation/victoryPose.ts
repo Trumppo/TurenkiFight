@@ -39,6 +39,13 @@ export class VictoryPoseView {
   private frames: readonly string[] = [];
   private index = 0;
   private readonly onLayout = (): void => this.fitTitle();
+  /**
+   * Refits when the name's box or the badge changes size. That is the card being
+   * shown again after stats (the name goes from hidden to laid out), a badge that
+   * has loaded, or a window change. Refitting is idempotent, so it settles.
+   */
+  private readonly observer: ResizeObserver | null = typeof ResizeObserver === 'undefined'
+    ? null : new ResizeObserver(this.onLayout);
 
   /** The image is placed before `title` in the card and starts hidden. */
   constructor(panel: HTMLElement, title: HTMLElement | null) {
@@ -52,6 +59,8 @@ export class VictoryPoseView {
     // The image's size is known once it loads; the window can change the card's layout at any time.
     this.image.addEventListener('load', this.onLayout);
     window.addEventListener('resize', this.onLayout);
+    if (title) this.observer?.observe(title);
+    this.observer?.observe(this.image);
   }
 
   get frameCount(): number {
@@ -84,6 +93,7 @@ export class VictoryPoseView {
     this.index = 0;
     this.image.hidden = true;
     this.image.removeAttribute('src');
+    this.image.removeAttribute('data-stacked');
     this.resetTitle();
   }
 
@@ -91,6 +101,7 @@ export class VictoryPoseView {
   destroy(): void {
     window.removeEventListener('resize', this.onLayout);
     this.image.removeEventListener('load', this.onLayout);
+    this.observer?.disconnect();
     this.image.remove();
     this.resetTitle();
   }
@@ -98,14 +109,17 @@ export class VictoryPoseView {
   /**
    * Keeps the name clear of the badge. The name keeps its size unless its box
    * would reach the badge in the same rows; then it is set smaller, in steps,
-   * down to MIN_TITLE_PX. Does nothing while the card is hidden: it is called
-   * again once the card is shown.
+   * down to MIN_TITLE_PX. If it still reaches the badge at that size (a long
+   * name, such as CJK), the badge takes its own line above the name instead.
+   * Does nothing while the card is hidden: it is called again once the card is
+   * shown (see `observer`).
    */
   fitTitle(): void {
     const title = this.title;
     if (!title) return;
     title.style.fontSize = '';
     const badge = this.image;
+    badge.removeAttribute('data-stacked');
     if (badge.hidden || badge.offsetParent === null || title.offsetParent === null) return;
     title.style.width = 'max-content';
     try {
@@ -113,6 +127,10 @@ export class VictoryPoseView {
       while (size > MIN_TITLE_PX && collidesWithBadge(badge, title)) {
         size = Math.max(MIN_TITLE_PX, size - 2);
         title.style.fontSize = `${size}px`;
+      }
+      if (collidesWithBadge(badge, title)) {
+        title.style.fontSize = '';
+        badge.setAttribute('data-stacked', '');
       }
     } finally {
       title.style.width = '';

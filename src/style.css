@@ -938,6 +938,8 @@ body.tournament-bracket .lobby-persona { display: none !important; }
 @media (max-width: 600px) {
   .victory-pose { position: static; align-self: center; height: clamp(36px, 10vh, 56px); max-width: 100%; }
 }
+/* A name too long for the corner, even at its smallest size: the badge takes its own line above it (fitTitle). */
+.victory-pose[data-stacked] { position: static; align-self: center; max-width: 100%; }
 /* Match intro (MATCH-INTRO): the fighters of the opening countdown, over the top of the arena. Never takes a pointer. */
 .intro-card {
   position: absolute;
