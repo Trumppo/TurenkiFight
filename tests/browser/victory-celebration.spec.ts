@@ -51,7 +51,8 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
     scene.update(0, 0);
     // The statistics toggle shows only for a match that had figures: give this one some, on the card.
     if (stats) {
-      const match = (await import(/* @vite-ignore */ '/src/game/simulation/matchStats.ts')).createMatchStats(state);
+      const moduleUrl = '/src/game/simulation/matchStats.ts';
+      const match = (await import(/* @vite-ignore */ moduleUrl)).createMatchStats(state);
       scene.matchStats = match;
       scene.statsPanel.update({ match, series: null }, (id: string) => id, () => '');
     }
