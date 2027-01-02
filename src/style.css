@@ -932,7 +932,7 @@ body.tournament-bracket .lobby-persona { display: none !important; }
 }
 /* Victory pose (VICTORY-POSE): the winner's frames as a badge in the card's top-left corner. It is out of the flow,
    so the card keeps its height in short windows (the visible-arena limit of the results layout). */
-.victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
+.victory-pose { position: absolute; top: 6px; left: 8px; z-index: 1; height: clamp(36px, 12vh, 80px); min-height: 0; flex: none; width: auto; max-width: 30%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 6px #ffd45e); }
 .victory-pose[hidden] { display: none; }
 /* Narrow portrait screens: the pose takes its own line above the title, so it never sits over a name. */
 @media (max-width: 600px) {
