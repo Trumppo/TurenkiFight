@@ -48,9 +48,13 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
     scene.state = state;
     scene.matchEvents = [];
     scene.resultPresentationReady = false;
-    // The statistics view exists only for a match that had figures: give this one some.
-    if (stats) scene.matchStats = (await import(/* @vite-ignore */ '/src/game/simulation/matchStats.ts')).createMatchStats(state);
     scene.update(0, 0);
+    // The statistics toggle shows only for a match that had figures: give this one some, on the card.
+    if (stats) {
+      const match = (await import(/* @vite-ignore */ '/src/game/simulation/matchStats.ts')).createMatchStats(state);
+      scene.matchStats = match;
+      scene.statsPanel.update({ match, series: null }, (id: string) => id, () => '');
+    }
   }, { mode, ids, draw, alias, stats });
   await expect(page.locator('#victory-reveal')).toBeVisible();
 }
@@ -88,7 +92,7 @@ test('a 12-character CJK winner at 844x390 is not covered by the pose', async ({
   await enterLocalGame(page, '/');
   await expect(page.locator('#game canvas')).toBeVisible();
   await installResults(page, 'score-brawl', ['P1', 'P2', 'P3'], false, CJK_TWELVE);
-  await expect(page.locator('#victory-title')).toHaveText(`${CJK_TWELVE}`);
+  await expect(page.locator('#victory-title')).toHaveText(`${CJK_TWELVE} \u00b7 P1`);
   await expect(page.locator('#victory-pose')).toBeVisible();
   await expect.poll(() => page.evaluate(() =>
     (window as any).__turenkiGame.scene.getScene('StationScene').victoryPose?.isLast)).toBe(true);
