@@ -171,8 +171,9 @@ const setPad = (page: Page, index: number, button: number, pressed: boolean) => 
 const setPadConnected = (page: Page, index: number, connected: boolean) => page.evaluate(({ index, connected }) => {
   (window as typeof window & { __qaPads?: { connected: boolean }[] }).__qaPads![index]!.connected = connected;
 }, { index, connected });
-/** The pads that hold a seat, as the scene has them. */
-const padSlots = (page: Page) => scene<Array<[number, string]>>(page, 'return [...scene.gamepadSlots.entries()];');
+/** The pads that hold a seat, as the scene has them, by pad index: the order a pad was bound in is not the point. */
+const padSlots = (page: Page) => scene<Array<[number, string]>>(page,
+  'return [...scene.gamepadSlots.entries()].sort((a, b) => a[0] - b[0]);');
 /** On the open setup card: two human seats, pad 0 takes P1 and pad 1 takes P2 with Start. */
 async function twoHumanPads(page: Page): Promise<void> {
   for (const index of [1, 2]) {
@@ -331,6 +332,9 @@ test('C: a pad that held another seat in the lobby is released for the tournamen
   await expect.poll(() => padSlots(page)).toEqual([]);
   // Two other pads take P1 and P2 first, since a free P1 would be taken by the first A or Start of any pad.
   await twoHumanPads(page);
+  // Begin the tournament: the bracket card has the leave button, and the released pad is checked there.
+  await page.click('#tournament-begin');
+  await expect(page.locator(BRACKET)).toBeVisible();
   // The released pad cannot drive the card: its Start and A presses take no seat and change nothing.
   for (const button of [9, 0]) {
     await setPad(page, 2, button, true);

@@ -42,6 +42,7 @@ async function main(argv: readonly string[]): Promise<void> {
       snapshotHz: options.snapshotHz,
       startMode: options.startMode,
       inputHoldTicks: options.inputHoldTicks,
+      allowedOrigins: options.allowedOrigins,
       ...(options.roomCode === null ? {} : { roomCode: options.roomCode }),
       ...(tls === null ? {} : { tls }),
       log: status,

@@ -107,6 +107,7 @@ export async function runServeMatch(argv: readonly string[]): Promise<void> {
       startMode: options.startMode,
       allowRematch: options.rematch,
       inputHoldTicks: options.inputHoldTicks,
+      allowedOrigins: options.allowedOrigins,
       roomCode,
       connectionMargin: DEFAULT_MATCH_CONNECTION_MARGIN,
       ...(tls === null ? {} : { tls }),

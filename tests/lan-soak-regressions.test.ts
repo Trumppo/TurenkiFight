@@ -109,10 +109,10 @@ describe('LAN soak regressions', () => {
 
   it('survives a malformed frame from a socket it is turning away', async () => {
     await host({ playerIds: ['P1'], connectionMargin: 0 });
-    // This socket takes the whole connection limit.
-    const seated = new WebSocket(server!.url as string);
-    sockets.push(seated);
-    await waitFor('the only seat', () => server!.room.connectionCount === 1);
+    // This player's seat takes the whole connection limit.
+    const seated = client();
+    seated.controller.connect({ url: server!.url as string, playerId: 'P1' });
+    await waitFor('the only seat', () => server!.room.playerCount === 1);
 
     const crashes: unknown[] = [];
     const record = (error: unknown) => crashes.push(error);

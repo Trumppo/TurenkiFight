@@ -167,10 +167,10 @@ const settled = (context: Context): number[] => context.music().map(source => so
 describe('arena ambience', () => {
   const rendered = new Map(AMBIENCE_IDS.map(id => [id, renderAmbience(id)]));
 
-  it('has a loop of its own for the five arenas', () => {
-    expect([...AMBIENCE_IDS].sort()).toEqual(['kkauppa', 'koulu', 'mesku', 'station', 'tyovaentalo']);
+  it('has a loop of its own for the six arenas', () => {
+    expect([...AMBIENCE_IDS].sort()).toEqual(['kkauppa', 'koulu', 'mesku', 'sokeritehdas', 'station', 'tyovaentalo']);
     const prints = AMBIENCE_IDS.map(id => rendered.get(id)!.slice(0, 4000).join());
-    expect(new Set(prints).size).toBe(5);
+    expect(new Set(prints).size).toBe(6);
     // Byte for byte; a deep comparison of 700 000 samples takes seconds on a loaded machine.
     const bytes = (samples: Float32Array) => Buffer.from(samples.buffer);
     expect(bytes(renderAmbience('koulu')).equals(bytes(rendered.get('koulu')!))).toBe(true);

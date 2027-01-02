@@ -3786,6 +3786,24 @@ tasks:
     out_of_scope: [simulation, protocol, networking, saving, weather, new-arena, third-place-bout, byes, wave-mode, deathmatch]
     notes: "Owner asked 2027-01-01 for the local tournament UI to be built and reviewed. Owner approved the look and the existing format (4 or 8 entrants, single elimination, a drawn bout played again) on 2027-01-01; recorded in docs/GAME_DESIGN_DECISIONS.md. Approval of the format and look, not milestone acceptance. Not approved: saving, network play, byes for 3, 5, 6 or 7 entrants, withdrawals, a tie-break in place of replay. Rules unchanged from docs/TOURNAMENT.md. Worker, PR head e65ace0: tests/browser/tournament.spec.ts, match-intro.spec.ts, lobbyCharacterSelect.spec.ts and campaign.spec.ts, 20 passed. Review fixes on c1a8f0e (names restored after bouts, letters typed in name fields, bout series and mode, pads bound to seats with a second pad on Start): worker tournament.spec, p1-gamepad-start.spec, match-series.spec, campaign.spec and match-intro.spec, 23 passed, exit 0. Not merged."
     last_updated: "2027-01-02"
+  - id: ARENA-SOKERITEHDAS
+    title: Turenki sugar factory as a sixth arena with shunted beet wagons
+    assigned_role: gameplay
+    session_id: gameplay-arena-sokeritehdas
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/328
+    priority: P2
+    branch: logic/arena-sokeritehdas
+    specification: docs/ARENA_SOKERITEHDAS.md
+    depends_on: []
+    scope: [src/game/simulation, src/game/presentation, src/game/agent/cli/recorderView.mjs, src/sounds.ts, index.html, online.html, public/assets/sokeritehdas, public/assets/hazards, scripts/art, scripts/visualMatrix.mjs, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "sokeritehdas can be picked locally and online, and is accepted by snapshot, room and lobby messages"
+      - "One telegraphed wagon event on the back track costs a fighter who never leaves 20 HP and follows the events switch"
+      - "Existing arenas, the version 1 daily challenge, the campaign and golden hashes are unchanged; protocol version unchanged"
+      - "The backdrop and wagons are drawn by graphics in the same branch before the pull request"
+    out_of_scope: [daily-challenge-v2, campaign, balance-lists, merge, milestone-acceptance]
+    notes: "Owner asked for the arena on 2027-01-01. Logic part done in the first commits of this branch. Graphics part: a hand-placed backdrop from docs/visual/references/turenki-sokeritehdas (no photograph traced), the beet wagon sprite facing left, the marker floor colour and outdoor: true. The owner delegated approval of the art on 2027-01-01 (not milestone acceptance; see docs/GAME_DESIGN_DECISIONS.md)."
     last_updated: "2027-01-01"
   - id: ARENA-WEATHER
     title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
@@ -3822,4 +3840,25 @@ tasks:
       - Tasks whose pull requests 314-322 are merged have status done
     out_of_scope: [older-task-statuses, milestone-acceptance]
     notes: "done records that the work is merged, not that a milestone is accepted."
+    last_updated: "2027-01-01"
+  - id: SERVER-HARDENING
+    title: Harden match server connection handling
+    assigned_role: gameplay
+    session_id: gameplay-server-hardening
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/326
+    priority: P1
+    branch: logic/server-hardening
+    specification: docs/M14_ONLINE_SECURITY.md
+    depends_on: []
+    scope: [server/ws/, server/lan/, src/online.ts, src/game/networking/, tests/, docs/M14_ONLINE_SECURITY.md, docs/GATE_F_HOSTING_GUIDE.md, docs/REMOTE_TEST_RIG.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Connections without a seat cannot keep a player from joining or returning to a held seat
+      - A closed or refused connection is not read and does not linger; a peer that stops reading is dropped
+      - A foreign page origin is refused, with an allow list; LAN host, dev server and published client keep working
+      - The browser stores one rejoin token per server and does not connect to another host from a link alone
+      - Hidden files are not served through links
+      - No protocol or simulation change; build, vitest and browser tests pass
+    out_of_scope: [authentication, protocol, simulation, deployment, merge]
+    notes: "Requested by the owner on 2027-01-01."
     last_updated: "2027-01-01"

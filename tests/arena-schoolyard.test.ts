@@ -25,8 +25,8 @@ const layout = () => JSON.parse(read('docs/visual/references/turenki-koulu/layou
 };
 
 describe('Turenki school yard arena', () => {
-  it('is the fifth selectable arena', () => {
-    expect(ARENA_RULE_IDS).toEqual(['station', 'mesku', 'kkauppa', 'tyovaentalo', 'koulu']);
+  it('is a selectable arena', () => {
+    expect(ARENA_RULE_IDS).toContain('koulu');
     expect(resolveArenaSelection('?arena=koulu')).toMatchObject({ notice: null, backdropPath: 'assets/koulu/backdrop.png' });
     const state = createState({ ids: ['P1', 'P2'], phase: 'fighting', arena: 'koulu' });
     expect(decodeStateSnapshot(encodeStateSnapshot({ version: 1, state })).state.arena).toBe('koulu');

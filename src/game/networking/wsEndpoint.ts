@@ -14,6 +14,36 @@ export function sessionScheme(pageProtocol: string): 'ws' | 'wss' {
   return pageProtocol === 'https:' ? 'wss' : 'ws';
 }
 
+export function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' ||
+    /^127(\.\d{1,3}){3}$/.test(hostname);
+}
+
+/**
+ * Whether a server address taken from a link belongs to the page's own host
+ * (any port), so the page may connect without being asked. An address that
+ * does not parse is left to the connect attempt, which reports it.
+ */
+export function isPageHostServer(serverUrl: string, pageHostname: string): boolean {
+  let hostname: string;
+  try {
+    hostname = new URL(serverUrl).hostname;
+  } catch {
+    return true;
+  }
+  return hostname === pageHostname || (isLoopbackHost(hostname) && isLoopbackHost(pageHostname));
+}
+
+/** One key per server address, so what is stored for one server is never sent to another. */
+export function serverAddressKey(serverUrl: string): string {
+  try {
+    const url = new URL(serverUrl);
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return serverUrl;
+  }
+}
+
 /** Default field value for a fresh page. */
 export function defaultServerUrl(pageProtocol: string): string {
   return `${sessionScheme(pageProtocol)}://${DEFAULT_HOST}`;

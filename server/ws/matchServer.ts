@@ -23,10 +23,13 @@ import {
   CLIENT_MESSAGE_POLICY,
   CLIENT_MESSAGE_WINDOW_MS,
   DEFAULT_JOIN_TIMEOUT_MS,
+  DEFAULT_MAX_BUFFERED_BYTES,
+  DEFAULT_MAX_UNJOINED_CONNECTIONS,
   MAX_CLIENT_MESSAGE_BYTES,
   MAX_CLIENT_MESSAGES_PER_WINDOW,
   MAX_CLIENT_VALIDATION_FAILURES,
 } from './clientMessageLimits';
+import { parseAllowedOrigin, PUBLISHED_CLIENT_ORIGIN } from './originPolicy';
 import { JOIN_THROTTLE_POLICY, type JoinThrottlePolicy } from './joinThrottle';
 import {
   startWsServer,
@@ -46,8 +49,8 @@ import {
  *
  * Honest scope:
  * - plain `ws://` by default; `tls` PEM material switches the listener to
- *   `https`/`wss`. There is still no authentication, origin check or rate
- *   limiting;
+ *   `https`/`wss`. There is still no authentication. A browser page from another
+ *   host is refused unless its origin is allowed (`originPolicy.ts`);
  * - an optional short room code is required on join when configured; it is
  *   admission, not authentication;
  * - the room has a hard socket cap (roster plus a documented margin) printed in
@@ -61,8 +64,9 @@ import {
  * - a match starts when every configured slot is claimed (auto) or when an
  *   operator explicitly requests it once the roster is full (manual). Explicit
  *   start never relaxes the session rule that requires a full roster;
- * - extra connections are closed before registration, so they cannot join,
- *   take a slot or delay a running match.
+ * - connections without a seat are closed oldest first when a newer one needs
+ *   room; when every socket holds a seat, a surplus one is closed before
+ *   registration. Neither can take a slot or delay a running match.
  */
 
 export const DEFAULT_MATCH_HOST = '127.0.0.1';
@@ -185,10 +189,12 @@ export type MatchServerOptions = {
   rejoinWindowMs?: number;
   /** Ping interval for dropping vanished peers; defaults to 15 s. */
   heartbeatMs?: number;
-  /** Closes a socket that holds no seat this long; defaults to 15 s. */
+  /** Closes a socket that holds no seat this long; defaults to 5 s. */
   joinTimeoutMs?: number;
   /** Room-code pacing; defaults to `JOIN_THROTTLE_POLICY`. Tests use it to fill the queue at once. */
   joinThrottle?: JoinThrottlePolicy;
+  /** Further browser page origins to accept, besides those `originPolicy.ts` always does. */
+  allowedOrigins?: readonly string[];
   /** Human-readable lifecycle status. Never contains a client's remote address. */
   log?: (line: string) => void;
   /** Called once after the socket binds, with the advertised connection info. */
@@ -224,6 +230,8 @@ export type ServeMatchCliOptions = {
   rematch: boolean;
   /** Present only when `--input-hold` was given. */
   inputHoldTicks?: number;
+  /** Present only when `--allow-origin` was given. */
+  allowedOrigins?: readonly string[];
   help: boolean;
 };
 
@@ -355,6 +363,7 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
   let rematch = false;
   let inputHoldTicks: number | undefined;
   let help = false;
+  const allowedOrigins: string[] = [];
 
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index] as string;
@@ -406,6 +415,9 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
       case 'mode':
         mode = parseMode(value);
         break;
+      case 'allow-origin':
+        allowedOrigins.push(parseAllowedOrigin(value));
+        break;
       case 'room':
         roomCode = parseRoomCode(value);
         break;
@@ -438,6 +450,7 @@ export function parseServeMatchArgs(argv: readonly string[]): ServeMatchCliOptio
     key,
     rematch,
     ...(inputHoldTicks === undefined ? {} : { inputHoldTicks }),
+    ...(allowedOrigins.length === 0 ? {} : { allowedOrigins }),
     help,
   };
 }
@@ -459,6 +472,9 @@ export function serveMatchUsage(): string {
     '                       A wave match needs at least one human and leaves every',
     '                       unclaimed slot to the deterministic enemy bots.',
     '  --room=<code>        Fixed 4-12 character room code (default: generated)',
+    '  --allow-origin=<url> Also accept the online page served from this origin',
+    '                       (repeatable). Always accepted: this host on any port,',
+    `                       the player's own computer and ${PUBLISHED_CLIENT_ORIGIN}`,
     '  --cert=<pem>         TLS certificate chain (PEM) for https/wss',
     '  --key=<pem>          TLS private key (PEM); must be paired with --cert',
     `  --input-hold=<ticks> Repeat a player's last input while theirs is late (0-${MAX_INPUT_HOLD_TICKS};`,
@@ -669,7 +685,9 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
       case 'connection-rejected':
         peerLog(event.reason === 'connection-limit'
           ? `connection rejected before registration: ${maxConnections}/${maxConnections} sockets in use`
-          : 'connection rejected before registration: server is closing');
+          : event.reason === 'origin'
+            ? 'connection rejected: page origin not allowed (see --allow-origin)'
+            : 'connection rejected before registration: server is closing');
         return;
       case 'phase':
         log(phaseMessage(event.phase, startMode, mode));
@@ -705,6 +723,9 @@ export async function startMatchServer(options: MatchServerOptions = {}): Promis
     // Roster plus the documented margin: surplus sockets are closed before
     // registration, so they cannot join, take a slot or delay the match.
     maxConnections,
+    maxUnjoinedConnections: DEFAULT_MAX_UNJOINED_CONNECTIONS,
+    maxBufferedBytes: DEFAULT_MAX_BUFFERED_BYTES,
+    allowedOrigins: [PUBLISHED_CLIENT_ORIGIN, ...(options.allowedOrigins ?? []).map(parseAllowedOrigin)],
     // The operator-facing server always enforces the abuse policy; the
     // synthetic benchmark harness calls `startWsServer` without it.
     messagePolicy: CLIENT_MESSAGE_POLICY,

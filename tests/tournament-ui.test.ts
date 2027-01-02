@@ -175,7 +175,7 @@ describe('seat controls on the bracket card', () => {
 
 describe('bot-only bouts finish and reach a champion', () => {
   const MODES: ModeId[] = ['score-brawl', 'last-man-standing'];
-  const ARENAS: Array<ArenaId | undefined> = [undefined, 'mesku', 'kkauppa', 'tyovaentalo', 'koulu'];
+  const ARENAS: Array<ArenaId | undefined> = [undefined, 'mesku', 'kkauppa', 'tyovaentalo', 'koulu', 'sokeritehdas'];
 
   /** One bout as the scene plays it: bots in both seats, a result read as the scene reads it. */
   function playBotBout(mode: ModeId, arena: ArenaId | undefined, seed: number): { state: GameState; side: string | null } {

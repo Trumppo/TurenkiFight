@@ -96,6 +96,19 @@ export const ARENA_MANIFESTS = {
     layers: [],
     hudContrast: 'dark',
   },
+  sokeritehdas: {
+    id: 'sokeritehdas',
+    outdoor: true,
+    displayName: 'Turengin sokeritehdas',
+    logicalSize: { width: 640, height: 360 },
+    artSize: { width: 640, height: 360 },
+    variants: {
+      // Hand-placed redraw, no photograph traced; see docs/ARENA_SOKERITEHDAS.md.
+      retro: { backdropPath: 'assets/sokeritehdas/backdrop.png' },
+    },
+    layers: [],
+    hudContrast: 'dark',
+  },
 } as const satisfies Readonly<Record<string, ArenaVisualManifest>>;
 
 export type ArenaId = keyof typeof ARENA_MANIFESTS;
