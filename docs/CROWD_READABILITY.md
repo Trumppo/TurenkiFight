@@ -13,7 +13,7 @@ In an eight-fighter pile the floating numberplates (P1 to P8) sit on top of each
 - **Floors:** human plates 0.85, bot plates 0.4, so bots fade further. The floor keeps the number findable. The human floor was 0.6 in the first version; the owner approved the look on 2027-01-02 with 0.85 ([decision record](GAME_DESIGN_DECISIONS.md)).
 - **Own plate (online only):** always 1 and drawn above the other plates (depth 1000010/1000011).
 - **Team-mode plates:** always 1. A team's colour and shape are its only cue, and the team numberplate tests (`teamMarks.spec.ts`) measure that colour. Team plates still count as cover for the others. Owner decision to confirm: this leaves team modes without the fade.
-- **Smoothing:** exponential with a 120 ms time constant on the game clock, so a plate eases rather than flickers. Reduced motion sets the value at once, with no tween.
+- **Smoothing:** only the alpha eases: exponential with a 120 ms time constant on the game clock, so a plate fades rather than flickers. Reduced motion sets the alpha at once, with no tween. Positions are not eased (see Separation).
 - **Respawn:** a fighter that comes back from a knock-out or from waiting to respawn is shown in full for 1.5 s, then the crowd rule applies again.
 - **Foot rings** (`fighterFootRing.ts`) are not faded, so a fighter stays identifiable when its plate fades.
 - **Online name tags** follow the alpha of their plate.
@@ -22,12 +22,12 @@ In an eight-fighter pile the floating numberplates (P1 to P8) sit on top of each
 
 Plates that would overlap are moved apart (`plateSeparation.ts`, pure, unit-tested):
 
-- A lying plate (its fighter knocked down, KO, eliminated or out) is placed first and keeps its anchor whenever that spot is clear. Standing plates move around it. When a fighter goes down its plate eases to its new place on the game clock, so it does not jump.
+- A lying plate (its fighter knocked down, KO, eliminated or out) is placed first and keeps its anchor whenever that spot is clear. Standing plates move around it. When a fighter goes down, the plates around it change at once; there is no position easing.
 - Standing plates are placed one at a time in slot order (P1 first, whatever order they arrive in). Each takes the nearest whole-pixel spot, searched within 28 px of its anchor, that is clear of the plates already placed and inside the field. A denser crowd falls back to the nearest clear spot in the whole field.
 - The field is the canvas (384x216 logical) below the 35 px HUD band, with a 1 px margin. A plate needs a 1 px gap to its neighbours.
 - Stable: a fighter's plate moves in whole-pixel steps, and a plate that is already clear stays on its anchor. The fixed slot order means plates do not swap sides as fighters pass.
 - The fade is still measured on the anchors (where each fighter's plate belongs), so it reports crowding even after a plate has moved.
-- Positions ease on the same 120 ms game-clock time constant as the alpha; reduced motion sets them at once.
+- Positions are not eased. A plate is drawn where this frame's separation puts it, so it never trails its fighter and never overlaps another plate in a frame. A covered plate keeps its previous side while that spot is still clear (hysteresis), and an uncovered plate sits on its anchor. Plates do change at once when a fighter's cover changes; smoothing that without overlap is a possible follow-up.
 - Depth: bot plates lowest, human plates above them (1000002/1000003), the online viewer's plate topmost (1000010/1000011).
 - Team-mode plates move apart too; only their alpha stays at 1.
 
@@ -46,4 +46,4 @@ Both the local scene (`StationScene`) and the online scene (`OnlineScene`) use t
 - The eight-plate pile from the comparison: before, P1 to P4 are hidden under P5 to P8; with separation all eight are legible in two rows (P5 to P8 above P1 to P4).
 - The browser spec cannot import `viewport.ts` or `plateSeparation.ts` (the browser runner has no Vite environment), so it mirrors the constants it needs.
 - Known limitation: no browser test of team-mode separation with two crowded teams; the team numberplate tests check colour only.
-- `onlineFighterArt.spec.ts` pins a KO plate to its sheet anchor. The anchor still holds under separation, because the KO plate is a priority plate. The assertion now waits for the plate to settle (it eases on the game clock) before checking the same equality.
+- `onlineFighterArt.spec.ts` pins a KO plate to its sheet anchor. The anchor still holds under separation, because the KO plate is a priority plate. The assertion is the original one again: positions are no longer eased, so the plate is already on its anchor when it is read.
