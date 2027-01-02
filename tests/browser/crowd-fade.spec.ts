@@ -1,9 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createState } from '../../src/game/simulation/step';
 import { crowdPlateTargetAlpha, PLATE_FLOOR_ALPHA } from '../../src/game/presentation/crowdPlates';
-import { PLATE_HUD_BAND, platesClear } from '../../src/game/presentation/plateSeparation';
-import { VIEWPORT } from '../../src/game/presentation/viewport';
 import { enterLocalGame } from './titleFlow';
+
+/**
+ * The browser runner loads no Vite environment, so the spec cannot import
+ * viewport.ts or plateSeparation.ts. These mirror them: the 384x216 logical
+ * canvas, the 35 px HUD band, the 1 px gap between plates (plateSeparation.ts).
+ */
+const LOGICAL = { width: 384, height: 216 };
+const HUD_BAND = 35;
+const PLATE_GAP = 1;
+const PLATE_W = 18;
+const PLATE_H = 14;
+const platesClear = (a: { x: number; y: number }, b: { x: number; y: number }): boolean =>
+  Math.abs(a.x - b.x) >= PLATE_W + PLATE_GAP || Math.abs(a.y - b.y) >= PLATE_H + PLATE_GAP;
 
 /**
  * CROWD-READABILITY: numberplates fade as other plates and bodies cover them,
@@ -232,9 +243,9 @@ for (const [name, viewport] of Object.entries({ desktop: { width: 1280, height: 
         const half = { w: 9, h: 7 };
         for (const plate of plates) {
           expect(plate.x - half.w, `${plate.id} left edge`).toBeGreaterThanOrEqual(0);
-          expect(plate.x + half.w, `${plate.id} right edge`).toBeLessThanOrEqual(VIEWPORT.logicalWidth);
-          expect(plate.y - half.h, `${plate.id} top edge`).toBeGreaterThanOrEqual(PLATE_HUD_BAND);
-          expect(plate.y + half.h, `${plate.id} bottom edge`).toBeLessThanOrEqual(VIEWPORT.logicalHeight);
+          expect(plate.x + half.w, `${plate.id} right edge`).toBeLessThanOrEqual(LOGICAL.width);
+          expect(plate.y - half.h, `${plate.id} top edge`).toBeGreaterThanOrEqual(HUD_BAND);
+          expect(plate.y + half.h, `${plate.id} bottom edge`).toBeLessThanOrEqual(LOGICAL.height);
         }
         // The plates of the crowd stay tied to their fighters: a row pitch at most.
         for (const plate of plates.slice(0, spots.length)) {
