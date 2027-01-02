@@ -14,7 +14,7 @@ import { KNOCKDOWN_FALLBACK_POSE, knockdownTag, strikePose } from './knockdownPo
 import {
   applyLocalFighterTint, createLocalFighterArt, localFighterKey, localFighterMarkerPosition, LOCAL_FIGHTER_SCALE,
 } from './localFighterArt';
-import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor } from './fighterArt';
+import { createFighterSheets, FighterArt, fighterPortraitKey, preloadFighterSheets, sheetKoAnchor, victoryPoseKeys } from './fighterArt';
 import { matchPointCountdown, matchPointSides, playingSides, seriesHudText } from './seriesText';
 import { preloadStationLayers, StationLayers } from './stationLayers';
 import { ArenaLifePresentation } from './arenaLife';
@@ -281,6 +281,11 @@ export class OnlineScene extends Phaser.Scene {
   /** A fighter's portrait for the result card. */
   portraitUrl(look: string): string {
     return this.textures.getBase64(fighterPortraitKey(this, look));
+  }
+
+  /** A fighter's victory pose frames for the result card, in the order to show them. */
+  victoryPoseUrls(look: string): string[] {
+    return victoryPoseKeys(this, look).map(key => this.textures.getBase64(key));
   }
 
   /** Read-only audio diagnostics used by browser QA; no simulation state is exposed. */

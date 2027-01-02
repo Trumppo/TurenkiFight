@@ -3750,6 +3750,25 @@ tasks:
     out_of_scope: [simulation, protocol, online-result-card, new-art, audio, series-rules]
     notes: "Owner asked for implementation 2027-01-01. Owner approved the look of the victory pose on 2027-01-01 (look only; not milestone acceptance and not a verdict on whether it is fun). In a series the pose replaces the champion portrait on the deciding match; other matches show no portrait, as before. Branch is null because MATCH-INTRO owns graphics/match-intro-victory-pose (one task per branch for check_agent_pr); the PR is the same."
     last_updated: "2027-01-01"
+  - id: ONLINE-VICTORY-POSE
+    title: "Victory pose on the online result card - the same rules as the local card"
+    assigned_role: graphics
+    session_id: graphics-online-victory-pose
+    status: in_progress
+    priority: P2
+    branch: graphics/online-victory-pose
+    specification: docs/TURENKI_FIGHT_FUTURE_PACKAGES.md
+    depends_on: [VICTORY-POSE]
+    scope: [src/online.ts, src/game/presentation/OnlineScene.ts, src/style.css, tests/browser/online-victory-pose.spec.ts, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - The winner of a decided online match strikes the same pose as the local card, from the winner's own costume frames, ending on a held final frame
+      - No pose on a draw or a wave the enemies win, as locally; the pose takes the series portrait's place on the deciding match only
+      - Skipping the reveal (key or pointer) shows the final frame at once; reduced motion shows one frame and starts no timer
+      - The pose never covers result text at 320x568, 390x844, 640x360, 844x390 and 1280x720, also with a 12-letter name
+      - No change to the wire protocol, the result payload or the simulation; npm run build, vitest on victoryPose.test.ts and the online-victory-pose browser spec pass
+    out_of_scope: [simulation, protocol, local-result-card, new-art, audio, series-rules, merge]
+    notes: "Requested 2027-01-01 by the owner, who approved the look of the victory pose on the same day (look only; not milestone acceptance). Branch graphics/online-victory-pose is its own; VICTORY-POSE (PR #321) stays as merged. No CI worker was configured on this machine (TF_WORKER_SSH unset), so the browser spec was run locally by itself."
+    last_updated: "2027-01-02"
   - id: DOCS-STATUS-2027-01
     title: Bring the status documents up to 2027-01-01
     assigned_role: designer
