@@ -55,7 +55,8 @@ async function installResults(page: Page, mode: string, ids = EIGHT, draw = fals
   await expect(page.locator('#victory-reveal')).toBeVisible();
 }
 
-const CJK_TWELVE = '一二三四五六七八九十百千';
+// Twelve CJK characters (written as escapes).
+const CJK_TWELVE = '\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343';
 
 /**
  * Refit: the name and the badge are laid out again when the card is shown after

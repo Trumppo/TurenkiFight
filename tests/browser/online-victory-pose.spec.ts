@@ -165,7 +165,8 @@ for (const viewport of [
   });
 }
 
-const CJK_TWELVE = '一二三四五六七八九十百千';
+// Twelve CJK characters (written as escapes).
+const CJK_TWELVE = '\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343';
 
 /**
  * Refit: the name and the badge are laid out again when the card is shown after
@@ -200,7 +201,7 @@ test('a 12-character CJK winner at 844x390 is not covered by the pose', async ({
   const { server, context, page, peer } = await startMatch(browser, CJK_TWELVE, { width: 844, height: 390 });
   try {
     finishAtTime(server, [80, 10]);
-    await expect(page.locator('#online-result-winner')).toHaveText(${CJK_TWELVE} · P1, { timeout: 10_000 });
+    await expect(page.locator('#online-result-winner')).toHaveText(`${CJK_TWELVE} \u00b7 P1`, { timeout: 10_000 });
     await expect(page.locator('#victory-pose')).toBeVisible();
     await expect.poll(async () => (await bridge(page))?.last ?? false, { timeout: SETTLE_TIMEOUT_MS }).toBe(true);
     await expect.poll(async () => (await readCoverage(page)).covered, { timeout: SETTLE_TIMEOUT_MS }).toEqual([]);
