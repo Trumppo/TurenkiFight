@@ -122,11 +122,12 @@ reported winner won it, and a value edited or written by hand, or restored from 
   it uses. The card's seat lines follow the pads at once: a pad pulled out shows its seat on the keys, and a pad
   plugged back in takes its seat again.
 - **Pads from the lobby:** when the tournament opens, a pad that held a seat other than P1 or P2 in the lobby is
-  released, and it cannot drive the card. When the tournament is left, the lobby's pads and their seats come back,
-  including the seats of pads that were pulled out during the tournament. Nothing stays reserved in the lobby.
+  released, and it drives the card only once it takes a free seat, as below. When the tournament is left, the lobby's
+  pads and their seats come back. A pad that was bound in the lobby and is still unplugged on leave stays reserved
+  for its seat, as in the normal lobby. A pad that was bound only during the tournament reserves nothing after it.
 - **Limitations:** a pad does not follow its entrant. If an entrant moves from P1 to P2 in a later bout, the pad
   stays on P1, and the card says so. The tournament offers no third pad, and it cannot be joined by a pad that has no
-  seat. A pad that a player has not bound to P1 or P2 cannot take a seat on the card.
+  seat. A pad with no seat can take a free P1 with A or Start, and a free P2 with Start once P1 is bound. When both seats are bound, it cannot take a seat.
 - Browser tests cover bot-only bouts, the names, the series and mode, the letters, the two pads with their seats, a
   pad pulled out and plugged back in on the card, a lobby pad released for the tournament, and a HUD name kept after
   the tournament.

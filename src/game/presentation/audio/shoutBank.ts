@@ -38,7 +38,7 @@ const VOICES: Readonly<Record<LookId, Voice>> = {
   P1: { pitch: 165, formant: 1, wave: 'saw', drive: 0.8, breath: 0.25, wobble: 0.02, shouts: {
     attack: [['a', 0, 0.13, 1.2, 0.95]], special: [['e', 0, 0.11, 1, 1.15], ['a', 0.13, 0.28, 1.45, 1.1]],
     hit: [['o', 0, 0.14, 1.05, 0.72]], ko: [['a', 0, 0.62, 1.35, 0.55]] } },
-  // BLUE JACKET, athletic: bright "yeah!".
+  // SUGAR SHIFT, sturdy: bright "yeah!" (voice unchanged by the costume swap).
   P2: { pitch: 215, formant: 1.08, wave: 'saw', drive: 0.4, breath: 0.2, wobble: 0.015, shouts: {
     attack: [['ae', 0, 0.12, 1, 1.25]], special: [['i', 0, 0.09, 1, 1.2], ['ae', 0.09, 0.3, 1.3, 1.5]],
     hit: [['e', 0, 0.12, 1.15, 0.8]], ko: [['ae', 0, 0.55, 1.4, 0.6]] } },
@@ -58,11 +58,11 @@ const VOICES: Readonly<Record<LookId, Voice>> = {
   P6: { pitch: 275, formant: 1.18, wave: 'saw', drive: 0.7, breath: 0.2, wobble: 0.03, shouts: {
     attack: [['o', 0, 0.06, 1, 1.05], ['i', 0.06, 0.09, 1.1, 1.2]], special: [['o', 0, 0.12, 1, 1.1], ['i', 0.12, 0.28, 1.2, 1.5]],
     hit: [['ae', 0, 0.13, 1.3, 0.9]], ko: [['o', 0, 0.2, 1.2, 1.35], ['u', 0.2, 0.42, 1.3, 0.6]] } },
-  // HOODED STUDENT: a thin, rising yelp.
+  // SAUNA REGULAR: a thin, rising yelp (voice unchanged by the costume swap).
   P7: { pitch: 250, formant: 1.12, wave: 'pulse', drive: 0.3, breath: 0.7, wobble: 0.02, shouts: {
     attack: [['i', 0, 0.1, 0.95, 1.3]], special: [['u', 0, 0.12, 0.9, 1.1], ['i', 0.12, 0.26, 1.1, 1.7]],
     hit: [['i', 0, 0.1, 1.35, 0.95]], ko: [['i', 0, 0.55, 1.5, 0.7]] } },
-  // COMMUTER, in a hurry: a nasal "hey".
+  // MOPED YOUTH, in a hurry: a nasal "hey" (voice unchanged by the costume swap).
   P8: { pitch: 188, formant: 0.98, wave: 'pulse', drive: 1.1, breath: 0.3, wobble: 0.025, shouts: {
     attack: [['e', 0, 0.09, 1.2, 1], ['i', 0.09, 0.05, 1, 0.95]], special: [['e', 0, 0.1, 1.1, 1.1], ['e', 0.14, 0.1, 1.2, 1.2], ['a', 0.28, 0.2, 1.45, 1.1]],
     hit: [['a', 0, 0.11, 1.2, 0.85]], ko: [['e', 0, 0.6, 1.3, 0.65]] } },

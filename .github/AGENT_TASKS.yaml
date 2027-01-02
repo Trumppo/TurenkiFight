@@ -3023,6 +3023,27 @@ tasks:
     notes: "Owner approved the choices on 2027-01-01. Hand-placed from reference photos that were only looked at. Kit gained window frame colours, a plain sign (lettering without border), a snow material, an overcast sky and a barn-red wall tone; existing arenas render as before. Owner approved (2027-01-01) the three arenas and removing the Tyovaentalo photo copy and its in-game and UI credit: photo.jpg, the credit line and the credits list are gone, and tests were updated. The docs illustrations in docs/visual/arena-pipeline and the in-game captures docs/screenshots/team-marks/local-arena-tyovaentalo.png and docs/art/body-throw/in-game-tyovaentalo.png are still based on that photo and stay CC BY-SA 4.0 with Vihruli credit (added after the tester's licence finding). The school name board sits above the roofline (364b54f). This records look and licence approval only, not milestone acceptance. Koulu and Tyovaentalo no longer use an image layer. Known limits: desktop captures only at 1280x720 and 640x360; the school's windows are simplified; the winter house keeps a dusk-grey palette for readability."
     last_updated: "2027-01-01"
 
+  - id: TURENKI-FIGHTER-SKETCHES
+    title: Three generic costumes redrawn as Turenki looks (SUGAR SHIFT, SAUNA REGULAR, MOPED YOUTH)
+    assigned_role: graphics-session
+    session_id: graphics-session-20270101-turenki-fighter-sketches
+    status: review
+    branch: graphics/turenki-fighter-sketches
+    pull_request: "https://github.com/Trumppo/TurenkiFight/pull/327"
+    priority: P2
+    specification: docs/art/README.md
+    depends_on: []
+    scope: [scripts/art/looks.mjs, scripts/art/specials.mjs, public/assets/fighters/p2.json, public/assets/fighters/p2.png, public/assets/fighters/p7.json, public/assets/fighters/p7.png, public/assets/fighters/p8.json, public/assets/fighters/p8.png, public/assets/specials/p2.json, public/assets/specials/p2.png, public/assets/specials/p7.json, public/assets/specials/p7.png, public/assets/specials/p8.json, public/assets/specials/p8.png, src/game/session/playerIdentity.ts, src/game/presentation/personas.ts, src/game/presentation/audio/shoutBank.ts, index.html, online.html, tests/fighter-look-colours.test.ts, tests/helpTextNames.test.ts, LICENSE-ASSETS, docs/art/README.md, docs/art/fighters/turenki-looks-2027-01.png]
+    acceptance:
+      - "P2 BLUE JACKET is SUGAR SHIFT, P7 HOODED STUDENT is SAUNA REGULAR and P8 COMMUTER is MOPED YOUTH, drawn as original pixel art with no real person, logo or third-party material"
+      - "Slot ID, fighter type, special move, hitboxes, timing and simulation are unchanged; only artwork, names, persona lines and help text change"
+      - "Main coats of all eight costumes stay at least 17 CIE76 apart under normal and simulated colour-vision deficiency, and no less distinct from the arena floors than the unchanged five"
+      - "Help lists on index.html and online.html name every costume from LOOK_NAMES in slot order and mention no retired name"
+      - "Persona lines are Finnish and at most 60 characters"
+    out_of_scope: [simulation, hitboxes, special-move-rules, slot-ids, fighter-types, retro-fallback-art, in-game-captures]
+    notes: "Owner delegated approval of this costume swap on 2027-01-01; the PR is opened for review and not merged by the agent. This is not milestone or product acceptance. Known limits: the code-drawn classic and fallback art for these slots still shows the previous costumes; the docs roster.png and redesign images are browser captures of the old costumes and are not regenerated; P2 and P8 sit in the mid-tone range against the arena floors, as the shipped coats do."
+    last_updated: "2027-01-02"
+
   - id: PLAN-NEXT-STAGES
     title: Record the owner's acceptance of the work so far and plan stages N1-N8
     assigned_role: planning-session
@@ -3840,6 +3861,25 @@ tasks:
       - Tasks whose pull requests 314-322 are merged have status done
     out_of_scope: [older-task-statuses, milestone-acceptance]
     notes: "done records that the work is merged, not that a milestone is accepted."
+    last_updated: "2027-01-01"
+  - id: BOT-STRESS
+    title: "Overnight headless bot stress run: invariants, determinism and bot-versus-bot win rates"
+    assigned_role: tester
+    session_id: tester-bot-stress-2027-01-01
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/329
+    priority: P2
+    branch: tester/bot-stress
+    specification: docs/BOT_STRESS_2027-01-01.md
+    depends_on: []
+    scope: [benchmarks/stress/botStress.ts, benchmarks/stress/botStressCli.ts, benchmarks/stress/botStressReport.ts, tests/bot-stress.test.ts, docs/BOT_STRESS_2027-01-01.md, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - Thousands of headless bot matches over all arenas, modes, 2-8 fighters and items and arena events on and off are run on the CI worker, in runs of at most 15 minutes
+      - Crashes, invariant violations, unfinished matches and replay differences are reported with the match number that reproduces them
+      - Win rates per costume and fighter type per mode are reported as bot-versus-bot numbers, not human balance
+      - No game value, rule or protocol changes
+    out_of_scope: [game-values, simulation, protocol, balance-decisions, merge, milestone-acceptance]
+    notes: "Owner approved the run on 2027-01-01."
     last_updated: "2027-01-01"
   - id: SERVER-HARDENING
     title: Harden match server connection handling

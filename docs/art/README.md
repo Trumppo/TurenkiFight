@@ -90,13 +90,17 @@ and posture are drawing only: reach and hitboxes belong to the rules and are the
 | Look | Who | Build and head | Costume and gear | Stands and walks |
 | --- | --- | --- | --- | --- |
 | P1 | red coat | tall, long legs, platinum ponytail | long flaring red coat, high collar, tall boots | side on, low open lead hand |
-| P2 | blue jacket | athletic, broad shoulders, backwards cap | blue jacket, shorts, white sneakers | bounces, jogs with high knees |
+| P2 | sugar shift | sturdy, bow-legged, tweed flat cap | blue work smock, trousers, boots | square stance, fists low, short swinging steps |
 | P3 | red hood | hunched hulk, huge bare arms, pointed hood | charcoal vest, red cape, hand wraps, big fists | arms hang low, rolls side to side |
 | P4 | green coat | stooped, fur hat, long white beard | green greatcoat, felt boots | slow sway, short steps |
 | P5 | station master | tallest, chest out, walrus moustache | red-crowned cap, cream tunic, navy striped trousers | hand behind back, stiff march |
 | P6 | kiosk vendor | shortest and round, grey bun, glasses | yellow cardigan, striped apron, red slippers | open palms, waddles |
-| P7 | hooded student | thin and slouched, headphones | lavender hoodie, teal backpack, chunky shoes | hands hang loose, shuffles |
-| P8 | commuter | lanky, bike helmet, ginger beard | orange rain jacket, reflective bands, messenger bag | palm out, long brisk steps |
+| P7 | sauna regular | round-shouldered, towel turban | pale bathrobe, towel over the shoulder, slippers | hands hang loose, slow saunter |
+| P8 | moped youth | lanky, spiky dyed-blue hair | pink windbreaker, white sneakers | arms out on the handlebars, bouncy steps |
+
+Costume swap of TURENKI-FIGHTER-SKETCHES (P2, P7, P8; before and after, 4x, nearest neighbour, rows in pairs, columns idle, walk, punch):
+
+![P2, P7 and P8 before and after](fighters/turenki-looks-2027-01.png)
 
 ![All eight looks](fighters/roster.png)
 

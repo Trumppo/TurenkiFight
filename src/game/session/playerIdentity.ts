@@ -18,21 +18,21 @@ export const DISPLAY_NAME_MAX_WIRE_LENGTH = 64;
 export const LOOK_IDS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'] as const;
 export type LookId = (typeof LOOK_IDS)[number];
 export const LOOK_NAMES: Record<LookId, string> = {
-  P1: 'RED COAT', P2: 'BLUE JACKET', P3: 'RED HOOD', P4: 'GREEN COAT',
-  P5: 'STATION MASTER', P6: 'KIOSK VENDOR', P7: 'HOODED STUDENT', P8: 'COMMUTER',
+  P1: 'RED COAT', P2: 'SUGAR SHIFT', P3: 'RED HOOD', P4: 'GREEN COAT',
+  P5: 'STATION MASTER', P6: 'KIOSK VENDOR', P7: 'SAUNA REGULAR', P8: 'MOPED YOUTH',
 };
 export const isLookId = (value: unknown): value is LookId => LOOK_IDS.includes(value as LookId);
 
 /** The fighter type of each costume, chosen to suit how the fighter looks. */
 export const LOOK_ARCHETYPES: Record<LookId, ArchetypeId> = {
   P1: 'reach', // RED COAT: tall duellist with long legs
-  P2: 'balanced', // BLUE JACKET: athletic all-rounder
+  P2: 'balanced', // SUGAR SHIFT: sturdy all-rounder
   P3: 'heavy', // RED HOOD: hulk with huge arms
   P4: 'balanced', // GREEN COAT: steady old hand
   P5: 'reach', // STATION MASTER: the tallest
   P6: 'heavy', // KIOSK VENDOR: short, round and hard to push
-  P7: 'fast', // HOODED STUDENT: thin and light
-  P8: 'fast', // COMMUTER: lanky, long brisk steps
+  P7: 'fast', // SAUNA REGULAR: light and quick in slippers
+  P8: 'fast', // MOPED YOUTH: lanky, long brisk steps
 };
 
 /** The special move of each costume (owner decision 2026-12-26). */

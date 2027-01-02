@@ -123,54 +123,45 @@ const P1 = fighter('P1', {
   },
 });
 
-// P2 BLUE JACKET: athlete in shorts, backwards cap, broad shoulders, bouncing.
+// P2 SUGAR SHIFT: sugar-factory shift worker in a blue work smock and a cream flat cap, sturdy and bow-legged.
+// Costume swap under delegated approval (2027-01-01, TURENKI-FIGHTER-SKETCHES): same slot, type (balanced) and special (pounce) as the old blue jacket.
+// Flat cap: a low, wide crown and a peak over the brow. Letters: C lit, B base, A shade (gear ramp).
+const FLAT_CAP = [
+  '.......kkkkkkkkk',
+  '.....kkCCCCCCCCCkk',
+  '....kCCCCCCCCCCCCBk',
+  '...kCCCCCCCCCCCCCCBk',
+  '..kkkkkkkkkkkkkkkkkkk',
+  '..kBBBBBBBBBBBBBBBBBk',
+  '..kAAAAAAAAAAAAAAAAAAAk',
+  '...kkkkkkkkkkkkkkkkkkk',
+];
 const P2 = fighter('P2', {
-  coat: '#2467d6', pants: '#232a4a', trim: '#f4f1e8', skin: '#a86b4c', hair: '#2e2028', boot: '#e8e4da', gear: '#2467d6',
+  coat: '#2f5b78', pants: '#3a3f4a', trim: '#efe7d4', skin: '#c98e6a', hair: '#5a3b2a', boot: '#3b2f28',
+  accent: '#1e3a4e', gear: '#8a6d4b', belt: '#2e2620', extra: '#efe7d4',
 }, {
   body: {
-    legs: 1.02, torso: 1, arm: 1, width: 1, shoulder: 10, chest: 11.4, waist: 6.6, hips: 7.4,
-    sleeve: [6.8, 5.2, 4.6], forearm: [4.6, 3], thigh: [7.8, 5.4, 3.8], hunch: 1, neck: 4,
+    legs: 0.96, torso: 1.04, arm: 1.08, width: 1.04, shoulder: 8.4, chest: 10.6, waist: 9.6, hips: 9.6, belly: 5,
+    sleeve: [6.4, 5.2, 5], forearm: [4.4, 3.2], thigh: [7, 5.4, 4.2], hunch: 2, head: [0, 1], neck: 3.6,
   },
-  legwear: 'shorts', footwear: 'sneakers',
-  head: {
-    hat: [-3, 0, [
-      '', '', '',
-      '...........kkkkkk',
-      '.........kkCCCCCCkk',
-      '........kBCCCCCCCCCk',
-      '.......kBBCCCCCCCCCCk',
-      '.......kBBBBBBBBBBBBBk',
-      '.....kkkBBBBBBBkkkkBBk',
-      'kkkkkkkkAAAAAAAkssskAk',
-      'kTTTTTTTkhhhhkssssllk',
-      'kkkkkkkk',
-    ]],
-    features: [],
-  },
+  legwear: 'trousers', footwear: 'boots',
+  coat: { bottom: 22, flare: 0.5 },
+  head: { hat: [0, 1, FLAT_CAP], features: [] },
   torso({ line }, d) {
-    for (const shift of [0, 1]) {
-      line(...d.at(d.pose.chest, -11, 4 + shift), ...d.at(d.pose.chest, 12, 4 + shift), d.L.ramp.white[3 - shift]);
-    }
-    line(...d.at(d.pose.chest, 3, 9), ...d.at(d.waist, 3, -4), d.L.ramp.gi[0]);
-    line(...d.at(d.pose.chest, -3, 10), ...d.at(d.pose.chest, 8, 10), d.L.ramp.white[2]);
-    line(...d.at(d.pose.pelvis, -9, -4), ...d.at(d.pose.pelvis, 9, -4), d.L.ramp.white[1]);
+    // Cream neckerchief and a workwear seam down the smock front.
+    line(...d.at(d.pose.chest, -5, 10), ...d.at(d.pose.chest, 5, 10), d.L.ramp.white[3]);
+    line(...d.at(d.pose.chest, 1, 9), ...d.at(d.waist, 2, -2), d.L.line.gi);
+    line(...d.at(d.waist, -7, 1), ...d.at(d.waist, 7, 1), d.L.ramp.belt[2]);
   },
-  sleeveStripe: true,
+  front(d) {
+    // A patch pocket on the chest.
+    d.part('accent', [d.cap(d.at(d.pose.chest, 3, 3), d.at(d.pose.chest, 6, -2), 3.2, 2.8)]);
+  },
   motion: {
-    // Up on the toes, bouncing, fists high.
-    idle: (s, f) => {
-      const b = [0, -2, -4, -2, 0, 0][f];
-      const up = shiftArms(lift(s, 0, b), 0, b);
-      return {
-        ...up, pelvis: by(up.pelvis, [0, b]), near: hand(up.near, [5, -5]), far: hand(up.far, [-3, -5]),
-        nearLeg: foot(up.nearLeg, [3, Math.min(0, b + 1)]), farLeg: foot(up.farLeg, [-2, Math.min(0, b + 1)]),
-      };
-    },
-    // A jog: high knees and pumping arms.
+    idle: s => ({ ...s, near: hand(s.near, [-3, 10], { fist: 'open' }), far: hand(s.far, [-4, 9], { fist: 'open' }) }),
     walk: (s, f) => {
-      const swing = Math.sin(f / 8 * Math.PI * 2) * 9;
-      const up = stride(s, 1.05, 1.9);
-      return { ...up, near: hand(up.near, [-6 + swing, 3 - Math.abs(swing) / 3]), far: hand(up.far, [-8 - swing, 5]) };
+      const swing = Math.sin(f / 8 * Math.PI * 2) * 4;
+      return { ...stride(s, 0.9, 0.9), near: hand(s.near, [-3 + swing, 10]), far: hand(s.far, [-4 - swing, 9]) };
     },
   },
 });
@@ -461,154 +452,82 @@ const P6 = fighter('P6', {
   },
 });
 
-// P7 HOODED STUDENT: thin and slouched, purple hood, headphones and a big backpack.
+// P7 SAUNA REGULAR: a towel turban and a pale bathrobe, sandals on the slide back from the sauna.
+// Costume swap under delegated approval (2027-01-01, TURENKI-FIGHTER-SKETCHES): same slot, type (fast) and special (slide) as the hooded student.
+const TURBAN = [
+  '......kkkkkkk',
+  '....kkCCCCCCCkk',
+  '...kCCCCCCCCCCCk',
+  '..kCCCBBBBBBBBBCk',
+  '..kCCBBBBBBBBBBBCk',
+  '.kCCBBBBBBBBBBBBBCk',
+  '.kCBBBBBBBBBBBBBBBCk',
+  '.kkkkkkkkkkkkkkkkkkk',
+  '.kCCBBBBBBBBBBBBBBBBCk',
+  '..kkkkkkkkkkkkkkkkkkkk',
+];
 const P7 = fighter('P7', {
-  coat: '#c29af0', pants: '#26222e', trim: '#f4f1e8', skin: '#c98f70', hair: '#1c1620', boot: '#eae6dc',
-  accent: '#2a8a8e', gear: '#c29af0',
+  coat: '#bfe3f2', pants: '#9db9c8', trim: '#8fa9b8', skin: '#e2a98a', hair: '#9a8f82', boot: '#5aa0d8',
+  accent: '#8fa9b8', gear: '#f4f8fa', belt: '#8fa0b0', extra: '#f4f8fa',
 }, {
   body: {
-    legs: 0.98, torso: 0.9, arm: 1.02, width: 0.86, shoulder: 5, chest: 9.4, waist: 9, hips: 8.4,
-    sleeve: [5.6, 5, 5.4], forearm: [3.4, 2.4], thigh: [5.2, 3.8, 3], hunch: 6, head: [3, 2], neck: 3,
+    legs: 0.9, torso: 1.08, arm: 1, width: 1.06, shoulder: 8.4, chest: 11.4, waist: 10.4, hips: 10.8, belly: 6,
+    sleeve: [6.6, 5.6, 5.2], forearm: [4.6, 3.4], thigh: [7.6, 6.2, 5.6], hunch: 0, head: [0, 0], neck: 3.6,
   },
-  legwear: 'trousers', footwear: 'chunky',
-  head: {
-    hat: [-1, -2, [
-      '.........kkkkkk',
-      '......kkkCCCCCCkkk',
-      '....kkBCCCCCCCCCCCkk',
-      '...kBBCCCCCCCCCCCCCCk',
-      '..kABBCCCCCCCCCCCCCCk',
-      '..kABBBBCCCCCCCCCCCCCk',
-      '..kABBBBBBBCCCCCCCCCCk',
-      '..kABBBBBAAAAAAAAACCCk',
-      '..kABBBBAkkkkkkkkkACCk',
-      '..kABBBAkhhhhhhhhhkACk',
-      '..kABBBAkhhhhhHHHhhkkk',
-      '..kABBBAkhhkkhhkkHHk',
-      '..kABBBAk..k..k..kk',
-      '..kABBBBAk',
-      '..kAABBBAk',
-      '..kAABBBBAk',
-      '...kAABBBBAk',
-      '....kkABBBBAk',
-      '......kkAAAAk',
-      '........kkkk',
-    ]],
-    features: [
-      // Headphones over the hood: band and cup.
-      [3, -1, [
-        '.....kkkkkk',
-        '...kkvvvvvvkk',
-        '..kvvkkkkkkvvk',
-        '.kvvk......kvk',
-        '.kvk........k',
-        '.kvk',
-        '.kvk',
-        '.kvk',
-      ]],
-      [3, 8, [
-        '.kkkkk',
-        'kvvvvWk',
-        'kvQQqWk',
-        'kvQQqWk',
-        'kvQqqWk',
-        'kvvvWWk',
-        '.kkkkk',
-      ]],
-    ],
-  },
-  coat: { bottom: 9, flare: 0.35 },
-  behind(d) {
-    // Backpack, strapped high.
-    d.part('accent', [d.cap(d.at(d.pose.chest, -12, 3), d.at(d.waist, -13, 0), 7.4, 8.2)], {
-      details: ({ line }) => {
-        line(...d.at(d.pose.chest, -20, -1), ...d.at(d.pose.chest, -10, -2), d.L.ramp.accent[0]);
-        line(...d.at(d.waist, -20, 0), ...d.at(d.waist, -12, 0), d.L.ramp.accent[3]);
-      },
-    });
-  },
+  legwear: 'trousers', footwear: 'slippers',
+  coat: { bottom: 24, flare: 1.1 },
+  head: { hat: [-1, 1, TURBAN], features: [] },
   torso({ line }, d) {
-    line(...d.at(d.pose.chest, -6, 9), ...d.at(d.waist, -5, 3), d.L.ramp.accent[1]);
-    line(...d.at(d.pose.chest, -5, 9), ...d.at(d.waist, -4, 3), d.L.ramp.accent[2]);
-    line(...d.at(d.waist, -5, 2), ...d.at(d.waist, 9, 2), d.L.ramp.gi[0]);
-    line(...d.at(d.waist, -5, 2), ...d.at(d.waist, -8, -4), d.L.ramp.gi[0]);
-    line(...d.at(d.pose.chest, 2, 7), ...d.at(d.pose.chest, 3, -3), d.L.ramp.white[2]);
-    line(...d.at(d.pose.chest, 7, 7), ...d.at(d.pose.chest, 8, -1), d.L.ramp.white[2]);
+    // Bathrobe V-neck and a tie belt.
+    line(...d.at(d.pose.chest, -6, 8), ...d.at(d.waist, 0, 0), d.L.ramp.white[3]);
+    line(...d.at(d.pose.chest, 6, 8), ...d.at(d.waist, 0, 0), d.L.ramp.white[3]);
+    line(...d.at(d.waist, -10, 1), ...d.at(d.waist, 10, 1), d.L.ramp.belt[2]);
+  },
+  front(d) {
+    // A towel draped over the shoulder.
+    d.part('extra', [d.cap(d.at(d.pose.chest, -8, 6), d.at(d.waist, -9, -2), 3.6, 3.2)]);
   },
   motion: {
-    // Slouched with the hands hanging loose.
-    idle: (s, f) => ({ ...s, near: hand(s.near, [-1, 13], { fist: 'open' }), far: hand(s.far, [-9, 17], { fist: 'open' }) }),
-    // Feet barely leave the ground.
+    idle: s => ({ ...s, near: hand(s.near, [-4, 12]), far: hand(s.far, [-2, 12]) }),
     walk: (s, f) => {
-      const swing = Math.sin(f / 8 * Math.PI * 2) * 6;
-      const up = stride(s, 0.8, 0.35);
-      return { ...up, near: hand(up.near, [-4 + swing, 14], { fist: 'open' }), far: hand(up.far, [-10 - swing, 15], { fist: 'open' }) };
+      const swing = Math.sin(f / 8 * Math.PI * 2) * 3;
+      return { ...s, near: hand(s.near, [-3 + swing, 12]), far: hand(s.far, [-3 - swing, 12]) };
     },
   },
 });
 
-// P8 COMMUTER: lanky cyclist in an orange rain jacket, helmet and messenger bag.
+// P8 MOPED YOUTH: a pink windbreaker, dyed blue spiky hair and white sneakers; arms out on the bars.
+// Costume swap under delegated approval (2027-01-01, TURENKI-FIGHTER-SKETCHES): same slot, type (fast) and special (rush) as the commuter.
+// Spikes: triangular tufts of the light hair ramp; the outline pass draws the ink around them.
+const SPIKES = [
+  '.J.....J.....J.',
+  'JjJ...JjJ...JjJ',
+  'jJjJ.JjJjJ.JjJjJ',
+  'JjjJjjJjjJjjJjjJ',
+  'jHjjJjjHjjJjjHjjJ',
+  'HHHjjHHHjjHHHjjHH',
+  'HHHHHHHHHHHHHHHH',
+];
 const P8 = fighter('P8', {
-  coat: '#e86a0c', pants: '#1f222e', trim: '#dfe8ee', skin: '#f0c2a0', hair: '#8a4a26', boot: '#2a2a36',
-  accent: '#41513f', gear: '#e8eef0',
+  coat: '#f06aa8', pants: '#1f2233', trim: '#f6f2ea', skin: '#e9b48e', hair: '#3d6fd0', boot: '#f4f1e8',
+  accent: '#1f2233', gear: '#f06aa8', belt: '#1f2233', extra: '#f6f2ea',
 }, {
   body: {
-    legs: 1.12, torso: 0.94, arm: 1.08, width: 0.92, shoulder: 6, chest: 9.2, waist: 7.2, hips: 7,
-    sleeve: [5.6, 4.6, 4.2], forearm: [3.6, 2.6], thigh: [6, 4.4, 3.2], hunch: 3, head: [1, 0], neck: 3.2,
+    legs: 1.06, torso: 0.98, arm: 1, width: 0.96, shoulder: 7.6, chest: 10, waist: 7.4, hips: 7.6,
+    sleeve: [6.2, 5, 4.6], forearm: [4, 2.8], thigh: [6.6, 4.8, 3.4], hunch: 4, head: [2, 1], neck: 3.4,
   },
-  legwear: 'trousers', footwear: 'shoes', ankleBands: true,
-  head: {
-    hat: [-5, 0, [
-      '...........kkkkkkkkk',
-      '........kkkvvvvvvvvvkk',
-      '......kkvvvvqqvvvqqvvvk',
-      '....kkvvvvqqvvvqqvvvvvvk',
-      '..kkwwvvqqvvvqqvvvqqvvvvk',
-      'kkWwwwwvvvvvvvvvvvvvvvvvk',
-      '..kkWwwwwwwwwwwwwwwwwwwwwk',
-      '....kkkWWWWWWWWWWWWWWWWWk',
-      '........kkkkkkkkkkkkkkkk',
-      '........khhhhhHHHk',
-      '......khhhhHhknk',
-      '...............nk',
-      '...............nk',
-      '................nk',
-      '................nk',
-      '.................nk',
-      '.................nk',
-      '..................nk',
-      '...................nn',
-    ]],
-    features: [],
-    face: beard(7, ['H', 'h']),
-  },
+  legwear: 'trousers', footwear: 'sneakers',
+  head: { hat: [-1, 3, SPIKES], features: [] },
   torso({ line }, d) {
-    line(...d.at(d.pose.chest, 3, 10), ...d.at(d.waist, 3, -4), d.L.line.gi);
-    for (const [rise, tone] of [[1, 3], [0, 2], [-1, 1]]) {
-      line(...d.at(d.pose.chest, -10, rise - 3), ...d.at(d.pose.chest, 11, rise - 3), d.L.ramp.white[tone]);
-    }
-    line(...d.at(d.pose.pelvis, -9, 0), ...d.at(d.pose.pelvis, 9, 0), d.L.ramp.white[2]);
-    // Bag strap across the chest.
-    line(...d.at(d.pose.chest, 7, 9), ...d.at(d.waist, -7, 0), d.L.ramp.accent[1]);
-    line(...d.at(d.pose.chest, 6, 9), ...d.at(d.waist, -8, 0), d.L.ramp.accent[0]);
-  },
-  front(d) {
-    // Messenger bag on the hip.
-    d.part('accent', [d.cap(d.at(d.pose.pelvis, -10, 2), d.at(d.pose.pelvis, -6, -4), 7, 6.4)], {
-      details: ({ line }) => {
-        line(...d.at(d.pose.pelvis, -17, 2), ...d.at(d.pose.pelvis, -2, 2), d.L.ramp.accent[0]);
-        line(...d.at(d.pose.pelvis, -11, 2), ...d.at(d.pose.pelvis, -8, 2), '#ffd95c');
-      },
-    });
+    for (const shift of [0, 1]) line(...d.at(d.pose.chest, -9, 4 + shift), ...d.at(d.pose.chest, 10, 4 + shift), d.L.ramp.white[3 - shift]);
+    line(...d.at(d.pose.chest, 3, 9), ...d.at(d.waist, 3, -4), d.L.ramp.gi[0]);
   },
   motion: {
-    // Lead palm out to stop you, the other hand on the strap.
-    idle: (s, f) => ({ ...s, near: hand(s.near, [4, 2]), far: hand(s.far, [6, -2], { fist: 'open' }) }),
-    // Brisk, long steps.
+    // Hands forward on the handlebars, weight over the front wheel.
+    idle: s => ({ ...s, near: hand(s.near, [14, -6]), far: hand(s.far, [12, -6]) }),
     walk: (s, f) => {
-      const swing = Math.sin(f / 8 * Math.PI * 2) * 11;
-      const up = stride(s, 1.35, 1.1);
-      return { ...up, near: hand(up.near, [-4 + swing, 10]), far: hand(up.far, [-12 - swing, 9]) };
+      const bob = Math.sin(f / 8 * Math.PI * 2) * 2;
+      return { ...s, near: hand(s.near, [12, -5 + bob]), far: hand(s.far, [10, -5 - bob]) };
     },
   },
 });

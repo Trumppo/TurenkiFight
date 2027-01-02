@@ -51,13 +51,13 @@ The browser only notices a gamepad after you press a button on it in the game wi
 | Costume | Move |
 | --- | --- |
 | RED COAT | Coat spin: hits all around |
-| BLUE JACKET | Pounce kick: a long leap and a kick down, knocks down |
+| SUGAR SHIFT | Pounce kick: a long leap and a kick down, knocks down |
 | RED HOOD | Ground quake: a slam that floors those nearby (jump over it) |
 | GREEN COAT | Stick swing: a wide arc that shoves far |
 | STATION MASTER | Whistle: those nearby stop for a moment |
 | KIOSK VENDOR | Handbag whirl: spins forward, several hits |
-| HOODED STUDENT | Slide tackle: a fast slide that knocks down (jump over it) |
-| COMMUTER | Bumper charge: a long straight rush |
+| SAUNA REGULAR | Slide tackle: a fast slide that knocks down (jump over it) |
+| MOPED YOUTH | Bumper charge: a long straight rush |
 
 A guard stops a special move, it does not hurt a downed fighter or a teammate, and the boss is neither floored nor stopped. A hit before the move ends cancels it, and the charge is spent.
 
