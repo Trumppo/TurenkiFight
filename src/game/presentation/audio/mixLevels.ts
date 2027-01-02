@@ -64,6 +64,7 @@ export const CUE_LIMITS: Readonly<Record<AudioCue, CueLimit>> = {
   'item-throw': normal(2), 'item-break': normal(2), 'shop-bell': normal(1), 'station-train': normal(1),
   // Arena event warnings and passes: a warning must be heard over a brawl.
   'train-horn': high(1), 'letka-call': high(1), 'moped-buzz': high(1), 'school-bell': high(1),
+  'shunt-whistle': high(1),
   'train-pass': normal(1), 'letka-stomp': normal(1), 'moped-pass': normal(1), 'rush-feet': normal(1),
   'train-leave': normal(1), 'letka-leave': normal(1), 'moped-leave': normal(1), 'rush-leave': normal(1),
   'umbrella-hit': normal(2), 'broom-hit': normal(2), 'chair-crash': normal(2), 'crate-clatter': normal(2),

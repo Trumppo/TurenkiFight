@@ -43,7 +43,7 @@ describe('remote bot batch', () => {
     const base = ['--seeds=1', '--matches=1'];
     for (const bad of [
       [], ['--seeds=1'], ['--matches=1'],
-      ['--seeds=1', '--matches=0'], ['--seeds=1', '--matches=76'], ['--seeds=1,2,3,4,5,6', '--matches=1'],
+      ['--seeds=1', '--matches=0'], ['--seeds=1', '--matches=91'], ['--seeds=1,2,3,4,5,6', '--matches=1'],
       ['--seeds=-1', '--matches=1'], ['--seeds=1,1', '--matches=1'],
       [...base, '--max-seconds=0'], [...base, '--max-seconds=901'], [...base, '--max-ticks=0'], [...base, '--max-ticks=1000000'],
       [...base, '--modes=wave'], [...base, '--arenas=moon'], [...base, '--commit=abc'],

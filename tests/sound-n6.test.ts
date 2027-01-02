@@ -221,7 +221,7 @@ describe('mix', () => {
 });
 
 describe('arena event sounds', () => {
-  const moving = ['station', 'tyovaentalo', 'mesku', 'koulu'] as const;
+  const moving = ['station', 'tyovaentalo', 'mesku', 'koulu', 'sokeritehdas'] as const;
 
   it('cuts each leaving sound from the end of its own pass', () => {
     for (const arena of moving) {

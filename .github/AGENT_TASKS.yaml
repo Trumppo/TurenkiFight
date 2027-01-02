@@ -3786,6 +3786,25 @@ tasks:
     out_of_scope: [simulation, protocol, self-hosted-runner, worker-configuration, merge, milestone-acceptance]
     notes: "Requested 2027-01-01. The worker was read, not changed. The Containerfile is not built here, because the image already exists on the worker. Worker at 8ba4395: the two specs with --repeat-each=5, 85 of 85 passed, no retries. Two earlier worker runs found a countdown hold that waited for a snapshot never sent, and a reveal wait that could miss its window; both fixed."
     last_updated: "2027-01-01"
+  - id: ARENA-SOKERITEHDAS
+    title: Turenki sugar factory as a sixth arena with shunted beet wagons
+    assigned_role: gameplay
+    session_id: gameplay-arena-sokeritehdas
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/328
+    priority: P2
+    branch: logic/arena-sokeritehdas
+    specification: docs/ARENA_SOKERITEHDAS.md
+    depends_on: []
+    scope: [src/game/simulation, src/game/presentation, src/game/agent/cli/recorderView.mjs, src/sounds.ts, index.html, online.html, public/assets/sokeritehdas, public/assets/hazards, scripts/art, scripts/visualMatrix.mjs, tests, docs, README.md, LICENSE-ASSETS, .github/AGENT_TASKS.yaml]
+    acceptance:
+      - "sokeritehdas can be picked locally and online, and is accepted by snapshot, room and lobby messages"
+      - "One telegraphed wagon event on the back track costs a fighter who never leaves 20 HP and follows the events switch"
+      - "Existing arenas, the version 1 daily challenge, the campaign and golden hashes are unchanged; protocol version unchanged"
+      - "The backdrop and wagons are drawn by graphics in the same branch before the pull request"
+    out_of_scope: [daily-challenge-v2, campaign, balance-lists, merge, milestone-acceptance]
+    notes: "Owner asked for the arena on 2027-01-01. Logic part done in the first commits of this branch. Graphics part: a hand-placed backdrop from docs/visual/references/turenki-sokeritehdas (no photograph traced), the beet wagon sprite facing left, the marker floor colour and outdoor: true. The owner delegated approval of the art on 2027-01-01 (not milestone acceptance; see docs/GAME_DESIGN_DECISIONS.md)."
+    last_updated: "2027-01-01"
   - id: ARENA-WEATHER
     title: "Arena weather - cosmetic rain or snow over the outdoor arenas, off by default"
     assigned_role: graphics

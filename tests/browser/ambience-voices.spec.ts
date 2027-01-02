@@ -53,7 +53,7 @@ test('the sound board offers every shout, announcer call and arena', async ({ pa
   await page.goto('/sounds.html');
   await expect(page.locator('[data-shout]')).toHaveCount(32);
   await expect(page.locator('[data-call]')).toHaveText(['Match begins', 'Last 10 seconds', 'Winner']);
-  await expect(page.locator('[data-ambience]')).toHaveText(['Asema', 'Työväentalo', 'K-kauppa', 'Mesku', 'Koulun piha', 'Stop']);
+  await expect(page.locator('[data-ambience]')).toHaveText(['Asema', 'Työväentalo', 'K-kauppa', 'Mesku', 'Sokeritehdas', 'Koulun piha', 'Stop']);
   for (const selector of ['[data-call="call-start"]', '[data-shout="P3-ko"]', '[data-ambience="mesku"]', '[data-ambience="off"]']) {
     await page.locator(selector).click();
   }
