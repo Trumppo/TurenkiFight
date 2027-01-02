@@ -3989,7 +3989,7 @@ tasks:
     assigned_role: graphics
     session_id: graphics-crowd-readability
     status: review
-    pull_request: null
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/335
     priority: P2
     branch: graphics/crowd-readability-fade
     specification: docs/CROWD_READABILITY.md
