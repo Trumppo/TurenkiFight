@@ -67,11 +67,20 @@ const whistle = ({ img }, { near }) => {
   box(img, near[0] + 1, near[1] - 5, 8, 5, METAL);
   box(img, near[0] + 2, near[1] - 8, 3, 2, METAL);
 };
-/** The commuter's briefcase, held out as a bumper. */
-const briefcase = ({ img }, { near, far }) => {
-  const x = Math.max(near[0], far[0]), y = (near[1] + far[1]) / 2;
-  box(img, x - 4, y - 11, 12, 22, ['#3a2a1a', '#7a5636', '#b58a58']);
-  box(img, x - 1, y - 14, 5, 2, METAL);
+/** The moped rider's round helmet, held out as a bumper: a lit dome with a dark visor band across the front. */
+const helmet = ({ img }, { near, far }) => {
+  const cx = Math.round(Math.max(near[0], far[0])), cy = Math.round((near[1] + far[1]) / 2) - 3, r = 6;
+  const [dark, mid, light] = ['#2b5f9a', '#4c86c4', '#8fc0ea'];
+  for (let y = cy - r - 1; y <= cy + r + 1; y++) for (let x = cx - r - 1; x <= cx + r + 1; x++) {
+    const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+    if (d > r + 0.5) continue;
+    if (d > r - 0.5) { img.put(x, y, INK); continue; }
+    // Light from the upper left, shade toward the lower right rim.
+    const lit = (cx - x) * 0.6 + (cy - y) * 0.8 > r * 0.4;
+    img.put(x, y, d > r - 2 ? dark : lit ? light : mid);
+  }
+  // Dark visor band across the front of the dome.
+  for (let x = cx + 1; x <= cx + r - 1; x++) for (const y of [cy, cy + 1]) img.put(x, y, '#1a1a24');
 };
 
 // ---------------------------------------------------------------- moves
@@ -153,14 +162,14 @@ export const SPECIAL_ART = {
     [12, at({ p: [79, 90], c: [76, 73], nh: [56, 98], nfist: 'open', fh: [98, 72], na: [106, 102], fa: [96, 100], face: 'hurt', tail: { phase: 3, lift: 1 }, beltSway: 1 })],
     [12, at({ p: [80, 76], c: [84, 60], nh: [94, 66], fh: [108, 58], na: [60, 104], fa: [98, 104], tail: { phase: 4, lift: 0.4 } })],
   ],
-  // Ajopuskuri: lean back, then charge briefcase first, brake.
+  // Ajopuskuri: lean back, then charge helmet first, brake.
   P8: [
-    [14, at({ p: [74, 70], c: [68, 53], nh: [78, 62], fh: [92, 56], na: [56, 104], fa: [92, 101], tail: { phase: 0, lift: -0.2 }, beltSway: 3, prop: briefcase })],
+    [14, at({ p: [74, 70], c: [68, 53], nh: [78, 62], fh: [92, 56], na: [56, 104], fa: [92, 101], tail: { phase: 0, lift: -0.2 }, beltSway: 3, prop: helmet })],
     ...repeat(6, [run[0], run[1]]).map((legs, i) => [5, at({
       p: [76, 72 + (i % 2)], c: [93, 60 + (i % 2)], nh: [116, 64], fh: [122, 56], ...legs, face: 'shout',
-      tail: { phase: i, lift: 2.6 }, beltSway: -5, prop: briefcase,
+      tail: { phase: i, lift: 2.6 }, beltSway: -5, prop: helmet,
     })]),
-    [24, at({ p: [76, 74], c: [72, 57], nh: [100, 64], fh: [108, 56], na: [68, 104], fa: [112, 104], face: 'hurt', tail: { phase: 3, lift: 1.6 }, beltSway: 2, prop: briefcase })],
+    [24, at({ p: [76, 74], c: [72, 57], nh: [100, 64], fh: [108, 56], na: [68, 104], fa: [112, 104], face: 'hurt', tail: { phase: 3, lift: 1.6 }, beltSway: 2, prop: helmet })],
   ],
 };
 

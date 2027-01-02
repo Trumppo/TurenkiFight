@@ -31,7 +31,7 @@ test('the opening countdown names all eight fighters and clears when the fight s
   await expect(rows.nth(0).locator('.intro-name')).toHaveText('P1 BOT');
   await expect(rows.nth(2).locator('.intro-name')).toHaveText('P3 BOT');
   await expect(rows.nth(2).locator('.intro-kind')).toHaveText('RED HOOD · HEAVY');
-  await expect(rows.nth(7).locator('.intro-kind')).toHaveText('COMMUTER · FAST');
+  await expect(rows.nth(7).locator('.intro-kind')).toHaveText('MOPED YOUTH · FAST');
   // Observed state, not a timer: the card goes when the scene reaches the fight.
   await expect.poll(async () => (await sceneState(page)).phase, { timeout: 15_000 }).toBe('fighting');
   await expect(card).toBeHidden();

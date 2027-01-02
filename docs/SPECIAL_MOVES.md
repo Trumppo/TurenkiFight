@@ -23,13 +23,13 @@ Times are ticks (60 per second), distances logical px. "Reach" is ahead / behind
 | Costume | Move | Wind-up / active / recovery | Damage | Reach | Depth | Push | Knockdown | Extra |
 |---|---|---|---|---|---|---|---|---|
 | P1 RED COAT | Takinpyörähdys (`spin`) | 8 / 8 / 18 | 12 | 40 / 40 | 20 | 14 | no | hits all around |
-| P2 BLUE JACKET | Pomppupotku (`pounce`) | 8 / 30 / 14 | 18 | 30 / 4 | 18 | 6 | yes | leap, 3 px per tick; hits on the way down |
+| P2 SUGAR SHIFT | Pomppupotku (`pounce`) | 8 / 30 / 14 | 18 | 30 / 4 | 18 | 6 | yes | leap, 3 px per tick; hits on the way down |
 | P3 RED HOOD | Maanjäristys (`quake`) | 16 / 3 / 24 | 14 | 52 / 52 | 30 | 4 | yes | only 6 px high: jump over it |
 | P4 GREEN COAT | Kepinheilautus (`staff`) | 14 / 6 / 22 | 14 | 64 / 8 | 24 | 44 | no | long arc |
 | P5 STATION MASTER | Pillin vihellys (`whistle`) | 20 / 3 / 16 | 6 | 56 / 56 | 34 | 0 | no | dazes for 36 ticks |
 | P6 KIOSK VENDOR | Käsilaukkumylly (`handbag`) | 8 / 30 / 20 | 6 per hit | 30 / 18 | 18 | 4 | no | hits every 10 ticks, 1.8 px per tick |
-| P7 HOODED STUDENT | Liukutaklaus (`slide`) | 8 / 18 / 24 | 10 | 26 / 0 | 14 | 6 | yes | 4 px per tick, only 8 px high |
-| P8 COMMUTER | Ajopuskuri (`rush`) | 14 / 30 / 24 | 16 | 24 / 0 | 16 | 30 | no | 4.2 px per tick |
+| P7 SAUNA REGULAR | Liukutaklaus (`slide`) | 8 / 18 / 24 | 10 | 26 / 0 | 14 | 6 | yes | 4 px per tick, only 8 px high |
+| P8 MOPED YOUTH | Ajopuskuri (`rush`) | 14 / 30 / 24 | 16 | 24 / 0 | 16 | 30 | no | 4.2 px per tick |
 
 **Daze.** A dazed fighter cannot move or act, and whatever they were doing ends. A knockdown or knockout ends the daze early. For 180 ticks (3 s) after a daze no new one has any effect, so it cannot be chained.
 
