@@ -3754,7 +3754,8 @@ tasks:
     title: "First load - the title screen no longer waits for the game bundle"
     assigned_role: coder
     session_id: coder-load-time
-    status: in_progress
+    status: review
+    pull_request: https://github.com/Trumppo/TurenkiFight/pull/332
     priority: P2
     branch: logic/load-time
     specification: docs/ARCHITECTURE.md
